@@ -1,5 +1,7 @@
 import { getGameFormat } from '../../../domain/tournament/formats';
 import { finalsMatchOf } from '../../../domain/tournament/waterfall-draft';
+import { parseWaterfallGraph } from '../../../domain/tournament/waterfall-graph-text';
+import { lastResortNote } from '../../../domain/tournament/waterfall-room-sizes';
 import { Alert, SectionPanel } from '../../../components/ui';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
 import { WaterfallGraphEditor } from '../waterfall/WaterfallGraphEditor';
@@ -20,6 +22,8 @@ export function WaterfallPanel({ lbQualifiers }: { lbQualifiers: string }) {
     waterfallStandingsSource,
   } = setupDerived(setup, state, lbQualifiers);
   if (!isWaterfallBracket || !format || !numbering) return null;
+  const graph = parseWaterfallGraph(setup.waterfallGraph, { allowIncomplete: true });
+  const roomNote = graph.ok ? lastResortNote(graph.value, derivedRoomSize) : null;
   return (
     <SectionPanel
       hint='route the ranks of every room that go on; the rest are out'
@@ -41,6 +45,11 @@ export function WaterfallPanel({ lbQualifiers }: { lbQualifiers: string }) {
         standingsSource={waterfallStandingsSource}
         text={setup.waterfallGraph}
       />
+      {roomNote ? (
+        <p className='mt-3 text-xs text-muted' id='waterfall-room-note'>
+          {roomNote}
+        </p>
+      ) : null}
       {numbering.pictureError ? (
         <Alert className='mt-3' id='waterfall-picture-error' tone='danger'>
           The settings pictures could not follow the renamed rounds: {numbering.pictureError}

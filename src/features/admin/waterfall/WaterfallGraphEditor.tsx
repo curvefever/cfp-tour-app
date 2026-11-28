@@ -409,6 +409,12 @@ function DraftEditor({
   );
 }
 
+/** The same object while the sizes are the same: a room size worked out from the format is new on every render. */
+function useStableRoomSize(roomSize: RoomSize): RoomSize {
+  const sizes = JSON.stringify(roomSize);
+  return useMemo(() => JSON.parse(sizes) as RoomSize, [sizes]);
+}
+
 export function WaterfallGraphEditor({
   text,
   onChange,
@@ -430,7 +436,8 @@ export function WaterfallGraphEditor({
 }: EditorProps) {
   // Ranks shown past the last routed one while the head count isn't known ("+ Add ranks").
   const [extraRanks, setExtraRanks] = useState(0);
-  const { min, max, ideal } = roomSize;
+  const stableRoomSize = useStableRoomSize(roomSize);
+  const { max } = stableRoomSize;
   const parsed = useMemo(
     () =>
       parseWaterfallDraft(text, {
@@ -446,13 +453,13 @@ export function WaterfallGraphEditor({
   const status = useMemo<GraphStatus>(() => {
     if (!raw.ok) return { ok: false, error: raw.error };
     const validated = validateAndOrderWaterfallGraph(raw.value, {
-      roomSize: { min, max, ideal },
+      roomSize: stableRoomSize,
       entrantCount: entrantCount ?? undefined,
       standingsSource,
       standingsKind,
     });
     return validated.ok ? { ok: true } : { ok: false, error: validated.error };
-  }, [raw, min, max, ideal, entrantCount, standingsSource, standingsKind]);
+  }, [raw, stableRoomSize, entrantCount, standingsSource, standingsKind]);
   // A Qual or Groups line left over from another pooling phase: the table below ignores it, and writing the graph back drops it.
   const hasStrayQualLine = !standingsSource && raw.ok && raw.value.qualBands !== null;
   // The other of the two lines than this tournament's pooling phase feeds: it can be switched to the right one.
@@ -520,11 +527,12 @@ export function WaterfallGraphEditor({
               onClick={() =>
                 onChange(
                   serializeWaterfallDraft(
-                    blankWaterfallDraft(
-                      entrantCount,
-                      { min, max, ideal },
-                      { standingsSource, standingsKind, afterSwiss, firstRoundNumber },
-                    ),
+                    blankWaterfallDraft(entrantCount, roomSize, {
+                      standingsSource,
+                      standingsKind,
+                      afterSwiss,
+                      firstRoundNumber,
+                    }),
                   ),
                 )
               }

@@ -42,6 +42,13 @@ import { rosterFor, testRuntime, type Setup } from './test-fixtures';
 const COUNTS = [24, 31, 37, 43, 53, 60];
 
 describe('generating a layered bracket', () => {
+  it('FFA 37 with 31 in the bracket and a top of 14: the rooms of 6, 6 and 5 pass the graph check', () => {
+    const state = built(37, { ...FFA_QUAL, layeredInBracket: '31', layeredTop: '14' });
+    expect(roomsOf(state, `Round ${FIRST_ROUND} - Upper`)).toEqual([7, 7]);
+    expect(roomsOf(state, `Round ${FIRST_ROUND} - Lower`)).toEqual([6, 6, 5]);
+    expectPlaysToTheFinal(state);
+  });
+
   it('FFA 31 after a qualification table: a Custom bracket the app marks as layered', () => {
     const state = built(31);
     expect(state.scheduleLogic).toBe('waterfall-bracket');

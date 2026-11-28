@@ -24,6 +24,7 @@ import {
   type StandingsSourceKind,
 } from './waterfall-graph-text';
 import type { WaterfallParseResult } from './waterfall-parse-result';
+import { isDeclarableRoomSize, refusedRoomSizeMessage } from './waterfall-room-sizes';
 import { checkWinsRounds, resolveWinTargets, type WinsBand, type WinsRound } from './waterfall-wins';
 
 /**
@@ -253,15 +254,10 @@ function checkSourceLineAndRoomSizes(input: CheckInput): WaterfallParseResult<Ch
     return err(wrongSourceLineMessage(graph.standingsKind, kind));
   }
 
-  // Rule 1: every declared room size must fit the format's own bounds.
+  // Rule 1: every declared room size must be one of the format's own: normal, or a last resort.
   for (const round of roundLines) {
-    for (const size of round.roomSizes) {
-      if (size < roomSize.min || size > roomSize.max) {
-        return err(
-          `Round "${round.label}" declares a room of size ${size}, outside this format's allowed room size (${roomSize.min}-${roomSize.max}).`,
-        );
-      }
-    }
+    const refused = round.roomSizes.find((size) => !isDeclarableRoomSize(size, roomSize));
+    if (refused !== undefined) return err(refusedRoomSizeMessage(round.label, refused, roomSize));
   }
 
   const roundByLabel = new Map(roundLines.map((round) => [round.label.toLowerCase(), round]));
