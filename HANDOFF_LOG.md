@@ -52,7 +52,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 **Pushes.** `79f5745..c2a3804` to `test` for the live check. Nothing to `main`.
 
-**Full suite:** … (the planner's, at the final review).
+**Full suite:** passed on `1b85794` (325 files, 7,935 tests; `.claude/**` excluded, a worktree exists). Final review (planner): eslint, `prettier --check` and the type check clean on the 33 changed source files of the build.
 
 **Out of scope / known effects.**
 - The strict lock ("full rooms only", mainly for team formats) and what happens to the units left over under it: its own build.
