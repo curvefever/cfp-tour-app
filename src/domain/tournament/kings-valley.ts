@@ -1,5 +1,6 @@
 import { newRound } from './new-round';
 import { distributeRooms, isSeatable } from './room-distribution';
+import { normalSizesOnly } from './room-size-policy';
 import type { RoomSize, TournamentRound } from './types';
 
 const KINGS_VALLEY_MOVE_FRACTION = 0.25;
@@ -54,7 +55,8 @@ function holdingRoundMoves(roomSizes: number[], roomSize: RoomSize | undefined):
   });
   const total = roomSizes.reduce((sum, size) => sum + size, 0);
   const eliminated = bands.find((band) => band.eliminates)?.cut ?? 0;
-  return { bands, nextRooms: roomSize ? distributeRooms(total - eliminated, roomSize) : [] };
+  const nextRooms = roomSize ? distributeRooms(total - eliminated, normalSizesOnly(roomSize)) : [];
+  return { bands, nextRooms };
 }
 
 /** The bottom room's cut: the seatable one nearest the default half, the smaller on a tie. */
@@ -100,7 +102,7 @@ export function kingsValleyRoundMoves(
   const total = roomSizes.reduce((sum, size) => sum + size, 0);
   const promote = roomSizes.map((size) => bandCount(size, KINGS_VALLEY_MOVE_FRACTION));
   const eliminated = bottomCut(total, roomSizes[bottom], promote[bottom], roomSize);
-  const nextRooms = distributeRooms(total - eliminated, roomSize);
+  const nextRooms = distributeRooms(total - eliminated, normalSizesOnly(roomSize));
 
   const demote: number[] = [];
   let net = 0;
@@ -177,7 +179,7 @@ export function kingsValleyBracketPhase(
   const rounds: TournamentRound[] = [];
   let total = seedTotal;
   let roundNum = startRoundNum;
-  let roomSizes = distributeRooms(total, config.roomSize);
+  let roomSizes = distributeRooms(total, normalSizesOnly(config.roomSize));
 
   while (true) {
     if (roomSizes.length <= 1) {

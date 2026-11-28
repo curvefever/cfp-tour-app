@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { missingSeats, seatLevel, seatsNormally, splitEvenly } from '../layered-seating';
+import { deriveRoomSize } from '../formats';
+import { missingSeats, seatLevel, seatsNormally } from '../layered-seating';
 import type { RoomSize } from '../types';
+import { requireGameFormat } from './test-fixtures';
 
-const FFA: RoomSize = { min: 6, max: 8, ideal: 8 };
-
-describe('splitEvenly', () => {
-  it('fills the rooms evenly, the larger rooms first', () => {
-    expect(splitEvenly(23, 3)).toEqual([8, 8, 7]);
-    expect(splitEvenly(40, 5)).toEqual([8, 8, 8, 8, 8]);
-    expect(splitEvenly(13, 2)).toEqual([7, 6]);
-  });
-});
+const FFA: RoomSize = deriveRoomSize(requireGameFormat('ffa-individual'));
 
 describe('seatLevel: the fewest rooms that keep every room normal', () => {
   it.each([
@@ -27,19 +21,31 @@ describe('seatLevel: the fewest rooms that keep every room normal', () => {
     expect(seatLevel(players, FFA)).toEqual({ rooms, lastResortRooms: 0 });
   });
 
-  it('uses rooms one seat under the smallest or over the largest only when no normal split exists', () => {
-    expect(seatLevel(5, FFA)).toEqual({ rooms: [5], lastResortRooms: 1 });
-    expect(seatLevel(9, FFA)).toEqual({ rooms: [9], lastResortRooms: 1 });
-    expect(seatLevel(17, FFA)).toEqual({ rooms: [9, 8], lastResortRooms: 1 });
-  });
+  it.each([
+    [4, [4], 1],
+    [5, [5], 1],
+    [9, [9], 1],
+    [10, [5, 5], 2],
+    [11, [6, 5], 1],
+    [17, [6, 6, 5], 1],
+  ])(
+    'seats %i as %j with rooms of a last-resort size, by the room-size policy',
+    (players, rooms, resorts) => {
+      expect(seatLevel(players, FFA)).toEqual({ rooms, lastResortRooms: resorts });
+    },
+  );
 
   it('does not seat a level that no room size reaches', () => {
     expect(seatLevel(0, FFA)).toBeNull();
-    expect(seatLevel(4, FFA)).toBeNull();
+    expect(seatLevel(3, FFA)).toBeNull();
+  });
+
+  it('seats nothing beyond the normal sizes for a room size without last resorts', () => {
+    expect(seatLevel(9, { min: 6, max: 8, ideal: 8 })).toBeNull();
   });
 
   it('follows the room size it is given, not the FFA one', () => {
-    const rooms: RoomSize = { min: 4, max: 5, ideal: 4 };
+    const rooms: RoomSize = { min: 4, max: 5, ideal: 4, lastResort: [3] };
     expect(seatLevel(9, rooms)).toEqual({ rooms: [5, 4], lastResortRooms: 0 });
     expect(seatLevel(7, rooms)).toEqual({ rooms: [4, 3], lastResortRooms: 1 });
   });
@@ -49,6 +55,7 @@ describe('seatsNormally and missingSeats', () => {
   it('says whether a level seats in normal rooms only', () => {
     expect(seatsNormally(23, FFA)).toBe(true);
     expect(seatsNormally(5, FFA)).toBe(false);
+    expect(seatsNormally(3, FFA)).toBe(false);
     expect(seatsNormally(4, FFA)).toBe(false);
   });
 

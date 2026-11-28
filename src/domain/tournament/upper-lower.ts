@@ -2,6 +2,7 @@ import { parseAdvanceToBracket, requestedBracketEntry } from './bracket-entry-de
 import { groupExitIsTotal } from './group-exit';
 import { groupSettingsOf, groupSizesOf } from './group-settings';
 import { roundsBeforeBracket } from './pooling-rounds';
+import { splitEvenly } from './room-size-policy';
 import { upperLowerFinalWins, type UpperLowerFinalWins, type UpperLowerWinsFields } from './upper-lower-wins';
 import type { PersistedSetup, RoomSize } from './types';
 import {
@@ -28,13 +29,6 @@ const range = (from: number, to: number): number[] =>
   Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index);
 
 const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
-
-/** Splits `total` over `parts` rooms evenly, the larger rooms first. */
-function splitEvenly(total: number, parts: number): number[] {
-  const base = Math.floor(total / parts);
-  const extra = total % parts;
-  return Array.from({ length: parts }, (_, index) => base + (index < extra ? 1 : 0));
-}
 
 /**
  * The numbers of units that can enter: two rooms (from 2 × the smallest room to 2 × the largest) or four rooms

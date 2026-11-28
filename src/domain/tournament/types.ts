@@ -48,6 +48,8 @@ export interface RoomSize {
   min: number;
   max: number;
   ideal: number;
+  /** The sizes used only when no split into `min` to `max` exists, best first. */
+  lastResort?: readonly number[];
 }
 
 export interface GameFormatDefinition {

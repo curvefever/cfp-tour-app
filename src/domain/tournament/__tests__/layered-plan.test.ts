@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { deriveRoomSize } from '../formats';
 import {
   bracketGames,
   LAYERED_MIN_IN_BRACKET,
@@ -8,6 +9,7 @@ import {
 } from '../layered-plan';
 import type { BracketRound, LevelName, LevelRound } from '../layered-search';
 import type { RoomSize } from '../types';
+import { requireGameFormat } from './test-fixtures';
 
 /**
  * The layered bracket's plan (`plans/2026-11-16-layered-bracket-generator.md`, "What it gives"): the five brackets of
@@ -15,7 +17,7 @@ import type { RoomSize } from '../types';
  * size in the bracket and every field.
  */
 
-const FFA: RoomSize = { min: 6, max: 8, ideal: 8 };
+const FFA: RoomSize = deriveRoomSize(requireGameFormat('ffa-individual'));
 const FULL = FFA.ideal;
 const HALF = FULL / 2;
 
@@ -250,6 +252,17 @@ describe('a typed top level of 16 may play two rounds before its room: 16, then 
     expect(found.play.value).toBe(26);
     expect(found.inBracket.value).toBe(22);
     expect(found.levels.map((level) => level.players)).toEqual([8, 14]);
+  });
+
+  it('seats the 17 below a typed top of 14 as 6, 6, 5, not 9 and 8', () => {
+    const found = plan({ registered: 100, roomSize: FFA, typed: { inBracket: 31, topLevel: 14 } });
+    expect(found.levels.map((level) => level.players)).toEqual([14, 17]);
+    expect(found.rounds.map(roundText)).toEqual([
+      'Upper 2x7 top 4 stay (6 down); Lower 6+6+5 top 3 stay (8 out)',
+      'semi wait; Lower 8+7 top 4 stay (7 out)',
+      'Lower 8 top 4 last-semi (4 out)',
+    ]);
+    expect(found.lastResortRooms).toBe(1);
   });
 
   it('plans a typed top of 16 at 21 in the bracket in full: out 2, 3, 4', () => {
@@ -754,7 +767,7 @@ describe('a 7th bracket round of its own, when the usual number cannot seat the 
 
   it('is not used when the longer bracket has more rooms of a last-resort size or more where more than half do not stay', () => {
     // Rooms of 5 to 6: 67 registered (60 play) seat 40 in two levels, under 75%; a 6th round gives a size with 3 more such rooms.
-    const found = plan({ registered: 67, roomSize: { min: 5, max: 6, ideal: 6 } });
+    const found = plan({ registered: 67, roomSize: { min: 5, max: 6, ideal: 6, lastResort: [4, 7] } });
     expect(found.bracketRounds.reason).not.toContain('under 75%');
     expect(found.bracketRounds.value).toBeLessThanOrEqual(5);
     expect(found.inBracket.value).toBeLessThan(Math.ceil((3 * found.play.value) / 4));
@@ -899,6 +912,6 @@ describe('the plan does not depend on anything but its input', () => {
     const first = planLayered({ registered: 43, roomSize: FFA });
     const second = planLayered({ registered: 43, roomSize: { ...FFA } });
     expect(second).toEqual(first);
-    expect(FFA).toEqual({ min: 6, max: 8, ideal: 8 });
+    expect(FFA).toEqual({ min: 6, max: 8, ideal: 8, lastResort: [5, 9, 4, 10] });
   });
 });

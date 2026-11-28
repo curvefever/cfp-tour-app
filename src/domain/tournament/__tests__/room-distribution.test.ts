@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { deriveRoomSize } from '../formats';
 import {
   distributeRooms,
   distributeRoomsWithBye,
@@ -163,6 +164,23 @@ describe('fitRoundToPool', () => {
       players: 7,
       advPerRoom: 1,
       advTotal: 1,
+    });
+  });
+
+  it('fits an FFA round planned for 12 to 9 as one room of 9, which takes the whole advancement', () => {
+    const round = buildRound({
+      roundNum: 4,
+      players: 12,
+      rooms: [6, 6],
+      advPerRoom: 3,
+      advTotal: 6,
+    });
+    expect(fitRoundToPool(round, 9, deriveRoomSize(requireGameFormat('ffa-individual')))).toMatchObject({
+      rooms: [9],
+      players: 9,
+      advTotal: 6,
+      advPerRoom: 6,
+      luckyCount: 0,
     });
   });
 

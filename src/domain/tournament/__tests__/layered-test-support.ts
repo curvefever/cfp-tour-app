@@ -1,4 +1,5 @@
 import { answerAbsence } from '../absence-answers';
+import { deriveRoomSize } from '../formats';
 import { generateTournament } from '../generation';
 import { addWalkUpIndividual } from '../reserves';
 import { rosterKeys } from '../roster';
@@ -7,12 +8,12 @@ import { createDefaultSetup, createDefaultTournamentState } from '../state-defau
 import type { TournamentState } from '../types';
 import { indexOf } from './dependency-play-fixtures';
 import { pressNextRound, scoreCurrentRound } from './play-through';
-import { rosterFor, startedState, testRuntime, type Setup } from './test-fixtures';
+import { requireGameFormat, rosterFor, startedState, testRuntime, type Setup } from './test-fixtures';
 
 /** What the tests of a layered bracket generated from the Setup form share. */
 
 export const FFA_QUAL = { gameFormat: 'ffa-individual', poolingPhase: 'qual-table' } as const;
-export const FFA_ROOM = { min: 6, ideal: 8, max: 8 };
+export const FFA_ROOM = deriveRoomSize(requireGameFormat('ffa-individual'));
 
 /** The first bracket round's number: "Round 4" after three qualification rounds. */
 export const FIRST_ROUND = 4;

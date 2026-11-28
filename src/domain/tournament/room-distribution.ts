@@ -1,6 +1,12 @@
 import { HARD_ROOM_PLAYER_CAP } from './formats';
 import { stageMatchFields } from './match-format';
+import { seatBeyondNormal, splitEvenly } from './room-size-policy';
 import type { GameFormatDefinition, OddCountStrategyKey, RoomSize, TournamentRound } from './types';
+
+/** The split when no split into `min` to `max` exists: the room-size policy's, else the fewest rooms within `max`. */
+function seatOutsideNormal(count: number, roomSize: RoomSize): number[] {
+  return seatBeyondNormal(count, roomSize) ?? splitEvenly(count, Math.ceil(count / roomSize.max));
+}
 
 export function distributeRooms(count: number, roomSize: RoomSize): number[] {
   if (count <= 0) return [];
@@ -8,15 +14,10 @@ export function distributeRooms(count: number, roomSize: RoomSize): number[] {
 
   const minRooms = Math.ceil(count / roomSize.max);
   const maxRooms = Math.floor(count / roomSize.min);
-  let roomCount = minRooms;
-  if (maxRooms >= minRooms) {
-    const idealRooms = Math.round(count / roomSize.ideal);
-    roomCount = Math.min(maxRooms, Math.max(minRooms, idealRooms));
-  }
+  if (maxRooms < minRooms) return seatOutsideNormal(count, roomSize);
 
-  const base = Math.floor(count / roomCount);
-  const extra = count % roomCount;
-  return Array.from({ length: roomCount }, (_, index) => base + (index < extra ? 1 : 0));
+  const idealRooms = Math.round(count / roomSize.ideal);
+  return splitEvenly(count, Math.min(maxRooms, Math.max(minRooms, idealRooms)));
 }
 
 /** Whether `count` units can be split into rooms that all lie within [roomSize.min, roomSize.max]. */

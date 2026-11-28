@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { deriveRoomSize } from '../formats';
 import {
   MAX_KINGS_VALLEY_ROUNDS,
   kingsValleyBracketPhase,
@@ -9,6 +10,7 @@ import {
 import { isSeatable } from '../room-distribution';
 import { getMinimumBracketUnits } from '../schedule-generation';
 import type { RoomSize, TournamentRound } from '../types';
+import { requireGameFormat } from './test-fixtures';
 
 const FIXED_ROOM_SIZE: RoomSize = { min: 4, max: 4, ideal: 4 };
 const FFA_ROOM_SIZE: RoomSize = { min: 6, max: 8, ideal: 8 };
@@ -281,5 +283,34 @@ describe('kingsValleyMaxEntrants', () => {
     ['FFA', FFA_ROOM_SIZE, 60],
   ])('is %s: %i entrants', (_label, roomSize, expected) => {
     expect(kingsValleyMaxEntrants(roomSize)).toBe(expected);
+  });
+});
+
+describe('Kings Valley plans in normal sizes only', () => {
+  // The FFA room size a new tournament stores, with its last resorts; FFA_ROOM_SIZE is the one without them.
+  const derived = deriveRoomSize(requireGameFormat('ffa-individual'));
+
+  // 9 would be one room under the last resorts; 31 and 53 are awkward counts.
+  it.each([9, 31, 53])('%i players: the same ladder as with a room size without last resorts', (count) => {
+    expect(kingsValleyBracketPhase(count, 1, { roomSize: derived })).toEqual(
+      kingsValleyBracketPhase(count, 1, { roomSize: FFA_ROOM_SIZE }),
+    );
+  });
+
+  it('seats 9 in rooms of 5 and 4, and keeps the same limit of entrants', () => {
+    expect(kingsValleyBracketPhase(9, 1, { roomSize: derived })[0].rooms).toEqual([5, 4]);
+    expect(kingsValleyMaxEntrants(derived)).toBe(60);
+  });
+
+  // A re-fit after a removal reads the rooms as they are: every pair, a room of one player included.
+  it('moves every pair of room sizes as with a room size without last resorts', () => {
+    for (let top = 1; top <= 8; top += 1) {
+      for (let bottom = 1; bottom <= 8; bottom += 1) {
+        const rooms = [top, bottom];
+        expect(kingsValleyRoundMoves(rooms, derived), rooms.join('+')).toEqual(
+          kingsValleyRoundMoves(rooms, FFA_ROOM_SIZE),
+        );
+      }
+    }
   });
 });

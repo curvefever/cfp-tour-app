@@ -72,7 +72,8 @@ const INDIVIDUAL_FORMATS: Array<Readonly<GameFormatDefinition>> = [
     shortLabel: 'FFA',
     unitLabel: 'Player',
     unitLabelPlural: 'Players',
-    defaultRoomSize: { min: 6, max: 8, ideal: 8 },
+    // The organiser's order is 8 > 7 > 6 > 9 = 5 > 10 = 4; on a tie the smaller room ranks first.
+    defaultRoomSize: { min: 6, max: 8, ideal: 8, lastResort: [5, 9, 4, 10] },
   },
   {
     key: 'individual-1v1',
@@ -217,11 +218,16 @@ export function resolveOddCountStrategy(
   return value || format.defaultOddCountStrategy;
 }
 
+/** A copy that shares nothing with the format table: a tournament stores it as its own. */
+function copyRoomSize({ lastResort, ...sizes }: RoomSize): RoomSize {
+  return lastResort ? { ...sizes, lastResort: [...lastResort] } : sizes;
+}
+
 export function deriveRoomSize(
   format: Readonly<GameFormatDefinition>,
   oddCountStrategy?: OddCountStrategyKey,
 ): RoomSize {
-  if (format.defaultRoomSize) return { ...format.defaultRoomSize };
+  if (format.defaultRoomSize) return copyRoomSize(format.defaultRoomSize);
   const ideal = format.idealRoomSize;
   if (ideal === undefined) {
     throw new Error(`Format ${format.key} has no room-size definition.`);

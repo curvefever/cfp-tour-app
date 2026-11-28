@@ -59,6 +59,15 @@ describe('normalizeLiveTournamentState', () => {
     expect(stored({ scoring: 'fairpoints' }).gamemodeConfig.pointsVersion).toBeUndefined();
   });
 
+  it('keeps the room sizes, the last resorts in order, through the Firebase round trip', () => {
+    const roomSize = { min: 6, max: 8, ideal: 8, lastResort: [5, 9, 4, 10] };
+    const stored = normalizeLiveTournamentState(
+      unmarshalFromFirebase(marshalForFirebase({ title: 'Cup', gamemodeConfig: { roomSize } })),
+      fixedIds,
+    );
+    expect(stored.gamemodeConfig.roomSize).toEqual(roomSize);
+  });
+
   it('pads player/reserve member arrays to teamSize for a team format', () => {
     const state = normalizeLiveTournamentState(
       {
