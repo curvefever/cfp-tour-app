@@ -1,7 +1,7 @@
 import { absentInRoom, playersInPlay } from './absences';
 import { matchResultSettings, matchResultsOfRoom, matchResultsWalkover } from './match-results';
 import { unitRankScore } from './match-format';
-import { usesScaledPoints } from './rule-versions';
+import { scalesLargerRooms, usesScaledPoints } from './rule-versions';
 import { isCurrentRound, isRoundDone } from './round-columns';
 import {
   comparableRoomTotal,
@@ -79,7 +79,7 @@ export function roomPointsByPlace(state: TournamentState, roomSize: number): num
       : Array.from({ length: largestRoom }, (_, index) => standardPoints(index + 1, largestRoom));
   }
   const table = custom ? (positionalPointsTable ?? []) : standardPointsTable(largestRoom);
-  return scaledRoomPoints(table, largestRoom, roomSize);
+  return scaledRoomPoints(table, largestRoom, roomSize, scalesLargerRooms(state));
 }
 
 /** The points a shared place earns: the average, unrounded, of the points of the `count` places it covers. */

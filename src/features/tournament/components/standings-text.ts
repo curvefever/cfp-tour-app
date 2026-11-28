@@ -1,6 +1,10 @@
 import { largestRoomSize, roomPointsByPlace } from '../../../domain/tournament/room-results';
 import { rankingPoints } from '../../../domain/tournament/standing-compare';
-import { usesGroupAverages, usesScaledPoints } from '../../../domain/tournament/rule-versions';
+import {
+  scalesLargerRooms,
+  usesGroupAverages,
+  usesScaledPoints,
+} from '../../../domain/tournament/rule-versions';
 import { getGameFormat } from '../../../domain/tournament/formats';
 import { matchResultSettings } from '../../../domain/tournament/match-results';
 import { formatStandingValue } from '../../../domain/tournament/scoring';
@@ -25,15 +29,17 @@ function placesList(points: readonly number[]): string {
   return points.map((value, index) => `${ordinal(index + 1)} = ${value}`).join(', ');
 }
 
-/** The sizes of the rooms played in counted rounds that are smaller than the largest room, largest first. */
-function smallerRoomSizes(state: TournamentState, largestRoom: number): number[] {
+/** The sizes of the rooms played in counted rounds that read the points table scaled, largest first. */
+function scaledRoomSizes(state: TournamentState, largestRoom: number): number[] {
   const sizes = state.rounds.filter(isCountedRound).flatMap((round) => round.rooms);
-  return [...new Set(sizes)].filter((size) => size >= 2 && size < largestRoom).sort((a, b) => b - a);
+  const largerToo = scalesLargerRooms(state);
+  const isScaled = (size: number) => size >= 2 && (size < largestRoom || (largerToo && size > largestRoom));
+  return [...new Set(sizes)].filter(isScaled).sort((a, b) => b - a);
 }
 
-/** One sentence per smaller room size of the counted rounds, for a tournament that scales points to the room. */
-function smallerRoomSentences(state: TournamentState, largestRoom: number): string[] {
-  return smallerRoomSizes(state, largestRoom).map(
+/** One sentence per scaled room size of the counted rounds, for a tournament that scales points to the room. */
+function scaledRoomSentences(state: TournamentState, largestRoom: number): string[] {
+  return scaledRoomSizes(state, largestRoom).map(
     (size) =>
       `In a room of ${size}: ${placesList(roomPointsByPlace(state, size))} (places spread evenly between first and last).`,
   );
@@ -71,7 +77,7 @@ function pointsSentence(state: TournamentState): string {
   if (usesScaledPoints(state)) {
     return [
       `Each counted round, your place in your room earns points${source}: ${places}.`,
-      ...smallerRoomSentences(state, largestRoom),
+      ...scaledRoomSentences(state, largestRoom),
     ].join(' ');
   }
   if (scoring === 'positional-points') {

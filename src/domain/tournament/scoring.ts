@@ -3,7 +3,13 @@ import { roomMatch } from './match-format';
 import { buildTeamMap } from './roster';
 import { roundsInPlay } from './round-columns';
 import { keepsVacatedSlotScores } from './rule-versions';
-import type { ScoringSystemKey, TeamScoringRuleKey, TournamentRound, TournamentState } from './types';
+import type {
+  PointsVersion,
+  ScoringSystemKey,
+  TeamScoringRuleKey,
+  TournamentRound,
+  TournamentState,
+} from './types';
 
 export function scoreOrDefault(
   raw: string | number | null | undefined,
@@ -304,14 +310,20 @@ export function standardPointsTable(maxRoomSize: number): number[] {
 
 /**
  * The points of each place in a room of `roomSize` units, 1st first, from a table for rooms of `maxRoomSize`.
- * The largest room reads the table as it is. A smaller room reads it at its share of opponents beaten: place p
+ * The largest room reads the table as it is. Another size reads it at its share of opponents beaten (a smaller room,
+ * and with `scaleLargerRooms` a larger one too; without it a larger room gets the table as it is): place p
  * sits at position 1 + (maxRoomSize − 1)(p − 1)/(roomSize − 1), interpolated linearly and rounded to the
  * nearest half point (half up), so 1st and last always earn the table's first and last entries. Integer
  * arithmetic keeps the rounding exact. A lone unit earns the first entry.
  */
-export function scaledRoomPoints(table: readonly number[], maxRoomSize: number, roomSize: number): number[] {
+export function scaledRoomPoints(
+  table: readonly number[],
+  maxRoomSize: number,
+  roomSize: number,
+  scaleLargerRooms = false,
+): number[] {
   const used = table.slice(0, maxRoomSize);
-  if (roomSize >= maxRoomSize) return used;
+  if (roomSize === maxRoomSize || (roomSize > maxRoomSize && !scaleLargerRooms)) return used;
   if (roomSize < 2) return used.slice(0, Math.max(roomSize, 0));
   const gaps = roomSize - 1;
   return Array.from({ length: roomSize }, (_, index) => {
@@ -341,8 +353,11 @@ export const SCORING_SYSTEM_OPTION_LABELS: Record<ScoringSystemKey, string> = {
 const EARLIER_STANDARD_POINTS_LABEL = 'Standard points (1st = largest room size, −1 per place)';
 
 /** The recap's name for a tournament's scoring system: the earlier Standard label when the tournament has no `pointsVersion`. */
-export function scoringSystemLabel(system: ScoringSystemKey, pointsVersion: 2 | undefined): string {
-  return system === 'fairpoints' && pointsVersion !== 2
+export function scoringSystemLabel(
+  system: ScoringSystemKey,
+  pointsVersion: PointsVersion | undefined,
+): string {
+  return system === 'fairpoints' && pointsVersion === undefined
     ? EARLIER_STANDARD_POINTS_LABEL
     : SCORING_SYSTEM_OPTION_LABELS[system];
 }

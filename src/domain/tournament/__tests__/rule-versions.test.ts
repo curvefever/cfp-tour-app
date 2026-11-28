@@ -8,6 +8,7 @@ import {
   layeredKeptPlayOf,
   layeredPlayOf,
   routesAbsenteesByLastPlace,
+  scalesLargerRooms,
   tracksLikelyAbsentees,
   usesAbsences,
   usesGroupAverages,
@@ -41,6 +42,18 @@ describe('rule versions: a tournament stored without a switch keeps the earlier 
     expect(hasDependencyPlayVersion(withConfig({ dependencyPlayVersion: 1 }))).toBe(true);
     expect(isUpperLowerBracket(withConfig({ upperLowerVersion: 1 }))).toBe(true);
     expect(isLayeredBracket(withConfig({ layeredVersion: 1 }))).toBe(true);
+  });
+
+  it('reads the points versions as steps: 3 scales smaller rooms too, and only 3 scales larger ones', () => {
+    const read = (pointsVersion?: number) => {
+      const state = withConfig(pointsVersion ? { pointsVersion } : {});
+      return [usesScaledPoints(state), scalesLargerRooms(state)];
+    };
+    expect([read(), read(2), read(3)]).toEqual([
+      [false, false],
+      [true, false],
+      [true, true],
+    ]);
   });
 
   it('keeps the two app-written marks apart', () => {

@@ -242,6 +242,13 @@ describe('standardPointsTable', () => {
 });
 
 describe('scaledRoomPoints', () => {
+  it('reads a larger room as the table unless asked to scale it, then keeps the first and last entries', () => {
+    expect(scaledRoomPoints([6, 4, 2, 1], 4, 5)).toEqual([6, 4, 2, 1]);
+    expect(scaledRoomPoints([6, 4, 2, 1], 4, 5, true)).toEqual([6, 4.5, 3, 2, 1]);
+    // A longer table is still cut to the largest room first.
+    expect(scaledRoomPoints([6, 4, 2, 1, 0, 0], 4, 5, true)).toEqual([6, 4.5, 3, 2, 1]);
+  });
+
   const custom = [6, 4, 2, 0];
   const longCustom = [10, 8, 6, 5, 4, 3, 2, 1, 0];
 

@@ -17,6 +17,8 @@ export type ScheduleLogicKey =
 export type PoolingPhaseKey = 'none' | 'qual-table' | 'swiss' | 'group-stage';
 
 export type ScoringSystemKey = 'fairpoints' | 'positional-points' | 'match-results';
+/** The versions of the points rule a tournament can store (`gamemodeConfig.pointsVersion`). */
+export type PointsVersion = 2 | 3;
 
 /** The result of one game of a head-to-head match under match-result scoring: Win, Tie Win, Tie Loss, Loss, or Tie (equal scores). */
 export type MatchResultCode = 'W' | 'TW' | 'TL' | 'L' | 'T';
@@ -357,8 +359,8 @@ export interface MaterializedGamemodeConfig {
   matchResultPoints?: [number, number, number, number];
   /** Match-result scoring only: the most points a game can be won by and still be a Tie win (or lost by and still be a Tie loss). */
   tieMargin?: number;
-  /** Which points rule the tournament scores with. Absent = the earlier rule (Standard = largest room size down to 1, a Custom table read place by place, whatever the room size); 2 = the new Standard tables, with a smaller room reading the table scaled to its size (scoring.ts). generation.ts writes 2; a stored tournament without it keeps its points. */
-  pointsVersion?: 2;
+  /** Which points rule the tournament scores with. Absent = the earlier rule (Standard = largest room size down to 1, a Custom table read place by place, whatever the room size); 2 = the new Standard tables, with a smaller room reading the table scaled to its size (scoring.ts); 3 = a room larger than the table's largest reads it scaled too. generation.ts writes 3; a stored tournament keeps the points of its own version. */
+  pointsVersion?: PointsVersion;
   /** Which cut an elimination round makes. Absent = the earlier cut (every room advances the same number, the rest are lucky losers across rooms); 2 = the fair cut (fair-cut.ts: each room size loses its share, a room's winner always advances) in single elimination, Semis and double elimination winners and losers rounds. generation.ts writes 2; a stored tournament without it keeps its cut. */
   cutVersion?: 2;
   /** How a Custom bracket is played. Absent = a column at a time: Next Round sends on the whole column in play. 1 = dependency play: a round is drawn as soon as its own feeders are sent on, several rounds can be in play at once, and Next Round sends on every finished round (`usesDependencyPlay`, `waterfallSteps`, round-columns.ts). generation.ts writes 1 for every new tournament; it only has an effect in a Custom bracket, and a stored tournament without it keeps column play. */

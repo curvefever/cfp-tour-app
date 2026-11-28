@@ -15,7 +15,7 @@ import { createDefaultSetup } from '../../domain/tournament/state-defaults';
 import { parseMatchOverrides } from '../../domain/tournament/round-match-formats';
 import { roundNoteNames } from '../../domain/tournament/round-notes';
 import { readTournamentSettings } from '../../domain/tournament/tournament-settings';
-import type { TournamentSettings, TournamentState } from '../../domain/tournament/types';
+import type { PointsVersion, TournamentSettings, TournamentState } from '../../domain/tournament/types';
 import { parseMatchFormatToken } from '../../domain/tournament/match-format';
 import { waterfallGraphQualAdvance } from '../../domain/tournament/waterfall-draft';
 import { standingsKindOfSetup } from '../../domain/tournament/waterfall-numbering';
@@ -50,7 +50,11 @@ type RecapTitle = 'FORMAT' | 'POOLING' | 'SCORING' | 'BRACKET';
 interface RecapEntry {
   group: RecapTitle;
   label: string | ((settings: TournamentSettings) => string);
-  value: (settings: TournamentSettings, pointsVersion: 2 | undefined, state: TournamentState) => string;
+  value: (
+    settings: TournamentSettings,
+    pointsVersion: PointsVersion | undefined,
+    state: TournamentState,
+  ) => string;
 }
 
 const orDefault = (value: string, fallback: string) => value.trim() || fallback;
@@ -112,7 +116,7 @@ function finalsFormatText(settings: TournamentSettings): string {
 /** "Match results: 3 / 2 / 1 / 0, tie margin 100" for a tournament scored by match results (its resolved settings), else the system's name. */
 function scoringText(
   settings: TournamentSettings,
-  pointsVersion: 2 | undefined,
+  pointsVersion: PointsVersion | undefined,
   state: TournamentState,
 ): string {
   const results = matchResultSettings(state);

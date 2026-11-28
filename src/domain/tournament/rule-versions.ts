@@ -16,7 +16,12 @@ type WithOptionalConfig = Partial<WithConfig>;
 
 /** `pointsVersion` 2: a smaller room reads the points table scaled to its size. Earlier: the same table in every room, Standard from the largest room size down to 1, a Custom table read place by place. */
 export function usesScaledPoints(state: WithConfig): boolean {
-  return state.gamemodeConfig.pointsVersion === 2;
+  return (state.gamemodeConfig.pointsVersion ?? 0) >= 2;
+}
+
+/** `pointsVersion` 3: a room larger than the table's largest reads it scaled, as smaller rooms do (rooms of 9 and 10 in FFA, an over-cap room). Earlier: such a room reads the table as it is, so its places past the table earn nothing. */
+export function scalesLargerRooms(state: WithConfig): boolean {
+  return (state.gamemodeConfig.pointsVersion ?? 0) >= 3;
 }
 
 /** `cutVersion` 2: an elimination round cuts by the fair cut (`fair-cut.ts`). Earlier: every room advances the same number and the rest are lucky losers across rooms. */

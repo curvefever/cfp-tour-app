@@ -98,6 +98,16 @@ describe('standingsExplanation', () => {
       );
     });
 
+    it('version 3 lists a larger room too, which version 2 reads from the table as it is', () => {
+      const FFA = { roomSize: { min: 6, max: 8, ideal: 8 } };
+      const sentence = (pointsVersion: 2 | 3) =>
+        standingsExplanation(stateWith({ ...FFA, pointsVersion }, rounds([9], [8])), display({}, 17))[1];
+      expect(sentence(3)).toContain(
+        'In a room of 9: 1st = 10, 2nd = 8.5, 3rd = 6.5, 4th = 5.5, 5th = 4.5, 6th = 3.5, 7th = 3, 8th = 2, 9th = 1',
+      );
+      expect(sentence(2)).not.toContain('In a room of 9');
+    });
+
     it('ignores the rooms of a round that does not count', () => {
       const state = stateWith({ ...FOUR, pointsVersion: 2 }, [
         { rooms: [4, 3], excludeFromStandings: true },
