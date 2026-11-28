@@ -6,6 +6,70 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## Room-size policy, part 1: one order of preference for room sizes (done — 2026-11-28, on `test`, not `main`)
+
+**Context.** Work queue item 1c ("Room-size policy"). Until now a count that no split into rooms of 6–8 fits was split by whatever `distributeRooms` and the layered bracket's own seating happened to do (9 → 5 + 4 in one, 17 → 9 + 8 in the other), and a hand-made Custom bracket refused every room outside 6–8. Plan `plans/2026-11-28-room-size-policy.md`, built in a split session. Commits: `af0f925` (stage 1), `f2f6330` (stage 2), `c2a3804` (stage 2, Standard points), then this entry with the docs (stage 3).
+
+**The organiser's decisions** (2026-11-28, and the audit answers of 2026-11-16).
+- FFA's order of preference is 8 > 7 > 6, then a wall, then 9 = 5 > 10 = 4 as last resorts, to be avoided as much as possible. A count like 17 should not come out of a plan; forced anyway, 6 + 6 + 5 beats 9 + 8.
+- 9 players are one room of 9, not 5 + 4.
+- Team formats with 3 or more teams per room: full rooms are normal, one team fewer is the last resort, a duel in a 3-team format only when nothing else seats, never one team more.
+- This build is the rule and the hand-made Custom bracket. The strict lock is a later build.
+
+**The planner's decisions.**
+- **Every size has a rank**: the normal sizes from `max` down, then `RoomSize.lastResort` in order. FFA declares `[5, 9, 4, 10]`: on the organiser's ties the smaller room ranks first, which makes 17 come out as 6 + 6 + 5. Of the even splits of a count, the one whose worst room ranks best wins, then the next worst.
+- **The last resorts are stored with the tournament** (in `gamemodeConfig.roomSize`) instead of a new switch: room sizes are the tournament's own data. A tournament stored without them keeps the earlier split.
+- **One function seats a count beyond the normal sizes**, `seatBeyondNormal` (`room-size-policy.ts`), for `distributeRooms` and for the layered bracket's `seatLevel`.
+- Planners that choose advancement counts keep to normal sizes (`isSeatable` reads `min`/`max`, as before).
+
+**Decided during the build.**
+- **Kings Valley keeps normal sizes** (`normalSizesOnly`, at its three `distributeRooms` calls). The plan assumed it only asked `isSeatable`. It also calls `distributeRooms`, and its entrant limit walks up from 8: with 9 as one room, that read as a Final over the room maximum, so the limit became 8 and every FFA Kings Valley from 16 entrants up was refused (found by stage 1's related tests: 28 failures and two files that did not load; three failures came from the layered tests' own room sizes, and the others that were read, by their error or name, pointed to Kings Valley, as did the run with both fixed). It keeps 9 → 5 + 4 until the ladder recipe reworks it. No Kings Valley round reaches `fitRoundToPool` (read from the code): every hop into one, the first and those after a withdrawal included, re-plans the rest of the ladder through `fitKingsValleyTail`, and the preview after a roster change goes through `kingsValleyBracketPhase` too; a Final entered straight from pooling is one room. The other callers of `distributeRooms` (pooling, `fitRoundToPool`, the single-elimination Semis, the losers rounds) follow the new rule.
+- **Standard points: a room larger than the table reads it scaled, from `pointsVersion` 3** (open to correction; the organiser was told by the planner). Stage 2's downstream check found that in a counted room of 9 the 9th place scored 0, the same as a missed round: the table is read at `roomSize.max` (8), and a larger room got it as it was. Before this build those 9 played 5 + 4, so the new rule created the case. A larger room is now interpolated as a smaller one is (FFA 9: 10, 8.5, 6.5, 5.5, 4.5, 3.5, 3, 2, 1). It is a version, not a test for `lastResort`: that would hide a rule switch in a room-size field and leave a team format's over-cap room paying 0. `usesScaledPoints` reads "2 or more" (it read "equal to 2"), and so does the recap's Standard label (it would have given a version 3 tournament the earlier name). The standings explanation lists a larger room too: without that, a room of 9 was shown the table of a room of 8.
+- **The graph editor checked a copy of the room size without the last resorts** (`{ min, max, ideal }`), so Setup and the running "Edit graph" would still have refused a room of 9. It now checks the whole room size (`useStableRoomSize` keeps it the same object for the memo).
+- **A layered plan with a room of a last-resort size could not be generated before this build**: rule 1 refused it (confirmed by putting the old rule back: `Round "Round 4 - Lower" declares a room of size 5, outside this format's allowed room size (6-8).`). Rule 1 now accepts it, and a test generates one and plays it to the Final.
+- **Four layered plans change**, all with 17 below a typed top level, where 9 + 8 is now 6 + 6 + 5 (their later rounds and cuts move with it): in the bracket / top level 25 / 8, 29 / 12, 31 / 14 and 33 / 16. Accepted: it is the organiser's 17 answer. A scratch comparison of 1,105 layered inputs before and after (registered 18–130, and typed numbers in the bracket, top levels, levels and rounds) differed in these four only.
+- `upper-lower.ts` had a second copy of `splitEvenly`; it imports the one in `room-size-policy.ts`.
+- The layered tests' hand-written FFA room sizes had no last resorts, so they now seated nothing beyond 6–8: they take the format's own, and the one made-up 5–6 size declares 4 and 7.
+
+**Correction to the plan.** "If two splits are still level, the one with fewer rooms wins" cannot happen: every size has its own rank and two splits of one count add up to the same number, so they differ before either runs out of rooms. The branch was removed.
+
+**Independently testable parts.**
+1. The rule: `distributeRooms` and `seatLevel` with and without last resorts.
+2. Kings Valley plans as it did.
+3. Rule 1, its refusal wording, the Setup note and the live "Edit graph", on a stored size with and without last resorts.
+4. Points in rooms of 9 and 10 and in an over-cap room, by points version, and the standings explanation.
+
+**Testing performed.**
+- Awkward counts: the plan's table at 4, 5, 9, 10, 11 and 17; every FFA count from 18 to 80 as before; FFA without last resorts 9 → 5 + 4 and 17 → 6 + 6 + 5; 2v2v2v2 at 5, 25 and 31 and 3v3v3 at 4 and 5 unchanged; 1v1 at 31 with Bye unchanged; the layered plans pinned at 31, 37, 43 and 53 unchanged; Kings Valley at 9, 31 and 53 the same ladder as without last resorts, every ladder step of two rooms of 1–8 the same, its limit still 60; a layered bracket at 37 with 31 in it and a top of 14 (rooms 7 + 7 and 6 + 6 + 5) generated and played to the Final; a hand-made bracket at 31 with rooms of 10, 9, 5, 4 and 9 played to the Final in the tests' five orders of Next Round presses, each unit ranked once.
+- Downstream of the large rooms: a Best of 3 gets 11 games for a room of 10 and 10 for 9; a best of a place is accepted where two rooms of different sizes have the place and refused where one has it; a rank past the last place of a room of 5 is refused; a room card draws 10 rows; a generated FFA of 9 scores all nine places. `old-tournaments.test.ts` passes unchanged.
+- One existing expectation changed with the rule: a new tournament stores `pointsVersion` 3.
+- A scratch comparison on stage 1 before the Kings Valley fix (generation only; FFA single elimination, shared-Final double elimination and Kings Valley, two pooling choices, the Semis size automatic and 9, 6–130 players): all 460 differences of 1,500 inputs were Kings Valley. Not run again after the fix; the Kings Valley tests above cover it.
+- Related tests at the last run of each stage: stage 1 286 files / 7,629 tests; stage 2 245 / 6,978, then the points change 287 / 7,640 (one test's parameter type was fixed after it, and its file rerun). Lint, format and types clean on the changed files.
+- `layered-plan.test.ts`, "is tried for 70 to 75 who play and for nobody else", failed once in a related run and took 4.6 s of its 5 s limit in a later one under load (1.8 s alone, twice): likely a timeout. The first failure's error text was not kept, and it did not fail again. Added to `docs/open-items.md`.
+- Reviewer: related tests green after stages 1 and 2; four mutations on stage 1 and five on stage 2, each caught.
+
+**Live check** (test site on `c2a3804`, built-in browser; a new draft, "Room sizes live check (throwaway)", `1795881651568`, a Test run, not generated and left a draft). FFA, Custom bracket, no pooling, a blank start. With the entry round at 9 the note "Rooms of 9 in Round 3: rooms outside 6 to 8 are a last resort." showed under the graph and, with places 1–8 routed to the Final, the panel said "Ready to generate." At 11 the refusal named the sizes and no note showed. No console errors. The draft is left with the round at 11.
+
+**Pushes.** `79f5745..c2a3804` to `test` for the live check. Nothing to `main`.
+
+**Full suite:** … (the planner's, at the final review).
+
+**Out of scope / known effects.**
+- The strict lock ("full rooms only", mainly for team formats) and what happens to the units left over under it: its own build.
+- Last-resort sizes for team formats, and "one team more".
+- Planners using last-resort sizes on purpose (the elimination targets, Kings Valley, the upper and lower bracket, the layered search's preference).
+- A Setup field for room sizes, and the order in THE APP'S PLAN.
+- The reserve over-cap confirm, `arrivesShort` and live line-up edits still read `min`/`max`. So a short entry round is refused whenever one of its rooms would be under the smallest normal size, a declared 4 or 5 included (rule 1 refused such a room before).
+- A Semis size override smaller than the Final (an older known gap).
+- Old tournaments are not migrated: they keep their stored room size, split and points.
+- The running "Edit graph" shows no note about last-resort rooms.
+- The scoring option's label keeps "smaller rooms scaled": silent on larger rooms, not false.
+- The refusal reads `Round "Round 3"` for a round with a default name (older wording).
+- A tab left open from before the deploy reads a version 3 tournament's points as unversioned until it reloads (the new-version banner covers it).
+- `docs/texts-inventory.md` is a snapshot and is not kept in step.
+
+---
+
 ## The app's decisions beside the overrides (done — 2026-11-28, on `test`, not `main`)
 
 **Context.** Rigidity audit, work queue item 1b, with the roadmap's "A schedule picture for a typed head count": both need the plan for a head count worked out before Generate. Plan `plans/2026-11-28-decisions-beside-overrides.md`, built in a split session. Commits: `00f5de7` (stage 1), `eac36ee` (stage 1 follow-up), `cf29a34` (2), `35352b7` (3), `0b02b52` (4, with the docs).

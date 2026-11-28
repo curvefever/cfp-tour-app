@@ -65,9 +65,10 @@ export function largestRoomSize(state: TournamentState): number {
 }
 
 /**
- * The points of each place, 1st first, in a counted pooling room of `roomSize` units. With `pointsVersion` 2 it is the
- * Standard table (or the Custom table's first L entries) read at the room's size; without it, the earlier rule:
- * the same list in every room, Standard from the largest room size down to 1, a Custom table whole.
+ * The points of each place, 1st first, in a counted pooling room of `roomSize` units. From `pointsVersion` 2 it is the
+ * Standard table (or the Custom table's first L entries) read at the size of a smaller room, from 3 of a larger room
+ * too; without a version, the earlier rule: the same list in every room, Standard from the largest room size down to
+ * 1, a Custom table whole.
  */
 export function roomPointsByPlace(state: TournamentState, roomSize: number): number[] {
   const { scoring, positionalPointsTable } = state.gamemodeConfig;
