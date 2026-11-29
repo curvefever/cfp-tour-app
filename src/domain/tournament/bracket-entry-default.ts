@@ -4,7 +4,8 @@ import type { PersistedSetup, RoomSize, ScheduleLogicKey } from './types';
 /**
  * "Advance to bracket" left empty: the number the app works out from the field (`docs/rules.md`, "Pooling phase"). It
  * is 75-85% of those expected to play, picked to fill equal rooms; head-to-head single elimination and the race double
- * elimination take a power of two first. A bracket that seats only some counts (upper and lower) is picked among those.
+ * elimination take a power of two first. A room size with `fullRooms` takes the full-room count closest to 80%, even
+ * outside the range. A bracket that seats only some counts (upper and lower) is picked among those.
  */
 
 export interface PracticeBracketEntry {
@@ -13,7 +14,7 @@ export interface PracticeBracketEntry {
   play: number;
   /** Whether the count is within 75-85% of those expected to play. */
   inRange: boolean;
-  /** The equal rooms the choice fills; null for a power of two and for a count with no such split. */
+  /** The equal rooms the choice fills; null for a power of two and for a count picked without a room split. */
   rooms: { count: number; size: number } | null;
 }
 
@@ -60,6 +61,16 @@ function pickInRange(counts: number[], input: PracticeInput, play: number) {
   return null;
 }
 
+/** With `fullRooms`, the pick comes before the range: the count of full rooms closest to 80%, in the range or not. */
+function pickFullRooms(counts: number[], { fullRooms, ideal }: RoomSize, play: number) {
+  if (!fullRooms) return null;
+  const count = closestToTarget(
+    counts.filter((candidate) => candidate % ideal === 0),
+    play,
+  );
+  return count === undefined ? null : { count, rooms: { count: count / ideal, size: ideal } };
+}
+
 /** The counts the bracket can take: from its floor to everyone registered, only the allowed ones when it has some. */
 function candidateCounts({ registered, roomSize, scheduleLogic, allowed }: PracticeInput): number[] {
   const floor = getMinimumBracketUnits(scheduleLogic, roomSize);
@@ -73,6 +84,8 @@ export function practiceBracketEntry(input: PracticeInput): PracticeBracketEntry
   const from = Math.ceil((3 * play) / 4);
   const to = Math.floor((17 * play) / 20);
   const isInRange = (count: number) => count >= from && count <= to;
+  const full = pickFullRooms(counts, input.roomSize, play);
+  if (full) return { ...full, play, inRange: isInRange(full.count) };
   const picked = pickInRange(counts.filter(isInRange), input, play);
   if (picked) return { ...picked, play, inRange: true };
   // No class has a count in the range: the count closest to 80%; everyone in a field under the floor.

@@ -20,6 +20,19 @@ describe('automaticAdvanceText', () => {
     });
   });
 
+  it('says the nearest full rooms when they are outside 75-85%: 2v2v2v2 at 25', () => {
+    expect(textAt({ gameFormat: 'team-2v2v2v2' }, 25)).toEqual({
+      placeholder: 'automatic: 20',
+      hint: 'Empty: 20, the nearest full rooms to 80% of the 23 expected to play (9 in 10 of 25 registered), in 5 rooms of 4.',
+    });
+  });
+
+  it('keeps 75-85% for full rooms in the range: 2v2v2v2 at 37', () => {
+    expect(textAt({ gameFormat: 'team-2v2v2v2' }, 37).hint).toBe(
+      'Empty: 28, 75-85% of the 33 expected to play (9 in 10 of 37 registered), in 7 rooms of 4.',
+    );
+  });
+
   it('says the nearest the bracket can seat when the count is outside 75-85%: FFA at 14, the floor of 12', () => {
     expect(textAt({}, 14).hint).toBe(
       'Empty: 12, the nearest the bracket can seat to 80% of the 13 expected to play (9 in 10 of 14 registered).',

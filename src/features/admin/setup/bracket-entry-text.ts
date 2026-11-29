@@ -31,10 +31,15 @@ export function automaticAdvanceText(
   if (!seating || !registered) return { placeholder: 'automatic', hint: WAITING_FOR_ROSTER_TEXT };
   const input = { registered, scheduleLogic: setup.scheduleLogic, ...seating };
   const { count, play, inRange, rooms } = practiceBracketEntry(input);
-  const share = inRange ? '75-85% of' : 'the nearest the bracket can seat to 80% of';
   const split = rooms ? `, in ${plural(rooms.count, 'room')} of ${rooms.size}` : '';
   return {
     placeholder: `automatic: ${count}`,
-    hint: `Empty: ${count}, ${share} the ${play} expected to play (9 in 10 of ${registered} registered)${split}.`,
+    hint: `Empty: ${count}, ${shareText(inRange, rooms !== null)} the ${play} expected to play (9 in 10 of ${registered} registered)${split}.`,
   };
+}
+
+/** How the number sits against those expected to play. Outside the range, only a pick of full rooms names rooms. */
+function shareText(inRange: boolean, hasRooms: boolean): string {
+  if (inRange) return '75-85% of';
+  return hasRooms ? 'the nearest full rooms to 80% of' : 'the nearest the bracket can seat to 80% of';
 }

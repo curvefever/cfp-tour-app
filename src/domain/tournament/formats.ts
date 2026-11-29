@@ -32,8 +32,9 @@ export function teamFormatKey(teamSize: number, teamsPerRoom: number): GameForma
 
 /**
  * One team format from the rule. Several teams per room: rooms hold from one
- * team fewer up to the full count. Two teams: head-to-head, where Flex (one
- * 3-team room) is offered only if three teams still fit the player cap.
+ * team fewer up to the full count, and the bracket rounds the app plans hold
+ * full ones. Two teams: head-to-head, where Flex (one 3-team room) is offered
+ * only if three teams still fit the player cap.
  */
 function buildTeamFormat(teamSize: number, teamsPerRoom: number): Readonly<GameFormatDefinition> {
   const label = teamFormatLabel(teamSize, teamsPerRoom);
@@ -49,7 +50,7 @@ function buildTeamFormat(teamSize: number, teamsPerRoom: number): Readonly<GameF
   if (teamsPerRoom >= 3) {
     return {
       ...common,
-      defaultRoomSize: { min: teamsPerRoom - 1, max: teamsPerRoom, ideal: teamsPerRoom },
+      defaultRoomSize: { min: teamsPerRoom - 1, max: teamsPerRoom, ideal: teamsPerRoom, fullRooms: true },
     };
   }
   const flexFits = 3 * teamSize <= HARD_ROOM_PLAYER_CAP;

@@ -52,6 +52,11 @@ export interface RoomSize {
   ideal: number;
   /** The sizes used only when no split into `min` to `max` exists, best first. */
   lastResort?: readonly number[];
+  /**
+   * The bracket rounds the app plans hold full rooms of `ideal`: its "Advance to bracket" and every elimination
+   * target are multiples of it. Set for team formats with three or more teams per room.
+   */
+  fullRooms?: true;
 }
 
 export interface GameFormatDefinition {

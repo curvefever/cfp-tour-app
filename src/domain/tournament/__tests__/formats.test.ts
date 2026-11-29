@@ -12,6 +12,7 @@ import {
 } from '../formats';
 import { generateTournament } from '../generation';
 import { validateRoomCap } from '../room-distribution';
+import { normalSizesOnly } from '../room-size-policy';
 import { createTournamentRuntime } from '../runtime';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import type { GameFormatKey, PersistedSetup, TournamentState } from '../types';
@@ -64,6 +65,15 @@ describe('the team format rule', () => {
     expect(requireGameFormat('team-2v2').supportedOddCountStrategies).toEqual(['none', 'bye', 'flex']);
     expect(requireGameFormat('team-3v3').supportedOddCountStrategies).toEqual(['none', 'bye', 'flex']);
     expect(requireGameFormat('team-4v4').defaultOddCountStrategy).toBe('bye');
+  });
+
+  it('asks for full rooms from three teams per room up only, a mark Kings Valley plans without', () => {
+    const marked = GAME_FORMAT_LIST.filter((format) => deriveRoomSize(format).fullRooms);
+    expect(marked.map((format) => format.key)).toEqual(
+      GAME_FORMAT_LIST.filter((format) => (format.teamsPerRoom ?? 0) >= 3).map((format) => format.key),
+    );
+    expect(deriveRoomSize(requireGameFormat('team-3v3'), 'flex')).not.toHaveProperty('fullRooms');
+    expect(normalSizesOnly(deriveRoomSize(requireGameFormat('team-2v2v2')))).not.toHaveProperty('fullRooms');
   });
 
   it('has no definition for a key outside the rule', () => {
