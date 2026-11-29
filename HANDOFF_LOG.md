@@ -6,6 +6,63 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## Full rooms in team-format brackets: the strict lock, part 1 (done — 2026-11-29, on `test`, not `main`)
+
+**Context.** Work queue item 1, what was left of "Room-size policy": the strict lock. In team formats with three or more teams per room, single elimination after a qualification table planned a short room in almost every bracket round, from two causes: the empty "Advance to bracket" stepped down to rooms of one team fewer (2v2v2v2 at 25: 18, shown as 6 rooms of 3 and seated 4+4+4+3+3), and the cuts accepted any count that normal sizes could seat. Plan `plans/2026-11-29-full-rooms-team-formats.md`, built in a split session. Commits: `529d7bc` (stage 1, the mark and the entry count), `5a25a88` (stage 2, the elimination rounds), then this entry with the docs (stage 3).
+
+**The organiser's decisions** (rigidity audit answer 11, and 2026-11-29).
+- FFA generally needs no lock. Team formats should avoid rooms of one team fewer as much as possible.
+- Full rooms only in the bracket rounds the app plans: "Advance to bracket" and every elimination round are multiples of teams per room, so a bracket can be a round shorter. A typed count, target or Semis size is kept as typed.
+- The entry count is the nearest full-room count to 80%, even outside 75-85% (2v2v2v2 at 25: 20, 87%). 16 only when it is closer.
+- Pooling rounds keep short rooms, since they take everyone registered. Sitting teams out would need a scoring rule in the table: parked.
+
+**The planner's decisions.**
+- The mark is a field of `RoomSize`, `fullRooms?: true`, set by `buildTeamFormat` for three or more teams per room and stored in `gamemodeConfig.roomSize`, so a tournament stored before it plans as before, a live advancement edit included.
+- Kings Valley's ladder is unchanged (`normalSizesOnly` drops the mark). Its empty entry does take full rooms, through the same `requestedBracketEntry`.
+- No Setup switch. A lock for FFA waits until a tournament asks for one.
+
+**What was built.**
+- `bracket-entry-default.ts`: `pickFullRooms`, tried before `pickInRange`: the multiple of `ideal` closest to 80% from the floor to everyone registered, within `allowed`; with none, the earlier rule. `inRange` is reported truthfully.
+- `bracket-entry-text.ts`: outside the range with rooms, "the nearest full rooms to 80% of ..." (only a full-room pick has rooms outside the range).
+- `single-elimination.ts`: with the mark `computeTargets` snaps each step to the nearest multiple of `ideal` (the larger on a tie), and `computeCleanTargets` keeps the curve of the asked number of rounds and leaves out the counts that cut nothing.
+- `room-size-policy.ts`, `withoutFullRooms`, used by `sharedFinalDoubleEliminationBracketPhase`.
+
+**Differs from the plan.**
+- `copyRoomSize` needed no change: its rest spread already keeps the new field.
+- **The shared-Final double elimination is not head to head only** (the planner's error): Setup offers it exactly when a format is not race compatible, so FFA and the team formats of three or more a room play it. The planner chose to have it plan without the mark and to keep only its full-room entry. Measured before that choice, with the mark reaching it and the targets still redrawn as the plan described: all 36 cases tried changed (2v2v2v2, 2v2v2, 3v3v3 and 2v2v2v2v2 at 13 to 53 registered, 2 places from the losers bracket); at 2v2v2 with 25 registered one winners round dropped 18 to 6, and short rooms stayed at the end. Only `fullRooms` is dropped, not `normalSizesOnly`, so FFA keeps its last resorts (the one FFA difference found at 9 to 53 entering with 2 to 4 places from the losers bracket: 9 entering is one room of 9, not 5 + 4).
+- **The targets keep the full curve minus the repeats, not the redraw with fewer rounds** (the planner's choice, after the redraw was found to give 2v2v2 with 18 entering 12, 9, 6, where the approved table says 15, 12, 9, 6). This reproduces both approved tables. The two ways differ at: 2v2v2 and 3v3v3 with 18, 21, 27 and 39 entering, 2v2v2v2 with 28 and 40, 2v2v2v2v2 with 40 (the other rows of the sweep were identical).
+- **22 existing tests now run on a tournament stored without the mark**, with no expected value changed. They test the fair cut, its display and the smaller-room seats on 2v2v2v2 rounds that mix rooms of 3 and 4, and expect the targets of that plan; those rules still apply wherever rooms differ in size. `withShortRoomPlan` (`play-through.ts`) takes the mark off and, for single elimination, plans the bracket again as a live advancement edit does. `fair-cut-fixtures.ts`' `generate` returns it, and the two "pooling none" cases of `smaller-room-seats-places.test.ts` call it.
+
+**Independently testable parts.**
+1. The empty entry in a team format (single elimination and upper and lower) and its Setup line.
+2. Single-elimination targets with the mark, at generation and in a live advancement edit while pooling runs.
+3. The shared-Final double elimination, the same with and without the mark.
+4. A tournament stored without the mark.
+
+**Testing performed.**
+- The entry: 2v2v2v2 at 25 is 20 (5 rooms of 4) and at 13 is 8; 2v2v2 and 3v3v3 at 13, 23, 31 and 37 are 9, 18, 21 and 27; upper and lower in 2v2v2v2 at 9, 19 and 31 is 8, 12 and 16; no full count among those allowed falls back; FFA and 1v1 pins unchanged; a stored 3-4 without the mark picks as before.
+- Sweep (`full-rooms.test.ts`, through generation): 2v2v2v2, 2v2v2 and 3v3v3 at 13, 17, 19, 23, 25, 29, 31, 37 and 53: only full rooms before the Semis, a Semis of two full rooms, targets strictly decreasing down to the Semis size. Both approved tables pinned, and the targets at 53 (2v2v2v2v2 included). 23 typed in 2v2v2v2: one short room, in the first bracket round, then 20, 16, 12, 8. Typed targets 19, 10 kept.
+- The snap's tie goes up (the approved tables alone would pass with a tie going down).
+- Live edit, 2v2v2v2 with 31, to 28: with the mark 24, 20, 16, 12, 8; stored without it 23, 18, 15, 12, 10, 8.
+- Shared Final in 2v2v2, 2v2v2v2, 3v3v3 and 2v2v2v2v2 at 13 to 53 entering: the same rounds with and without the mark; FFA keeps its room of 9.
+- For the open-items entries, a scratch run: every field of 6 to 53 teams that generates after a qualification table, in the four formats, has a short room in the shared Final after its first round and none in that first round, and in the Kings Valley ladder before the Final.
+- Related tests: stage 1 290 files / 7,679 tests, stage 2 271 / 7,421. Lint, format and types clean on the changed files. `layered-plan.test.ts`, "is tried for 70 to 75 who play and for nobody else", failed in one stage 2 run, having taken 5.8 s against its 5 s limit, and passed in the later ones (the known item in `docs/open-items.md`; the layered bracket is FFA, which this build does not change).
+- Reviewer: five mutations on stage 1 and six on stage 2, each caught.
+- No live check (the plan lists none; the Setup line is covered by its test).
+
+**Pushes.** None.
+
+**Out of scope.**
+- A Setup lock for FFA.
+- Sitting out the leftovers in pooling rounds (parked: the table would need a rule for them).
+- Full rooms in the shared-Final double elimination for team formats (`docs/open-items.md`).
+- Kings Valley's rooms: a team ladder still has short rooms, for the ladder recipe (`docs/open-items.md`).
+- Custom bracket graphs, where the organiser's sizes rule.
+- The layered bracket for team formats.
+- Short rooms that later changes make: removals, reserves and absentees seat by `min` and `max` as before.
+
+---
+
 ## Room-size policy, part 1: one order of preference for room sizes (done — 2026-11-28, on `test`, not `main`)
 
 **Context.** Work queue item 1c ("Room-size policy"). Until now a count that no split into rooms of 6–8 fits was split by whatever `distributeRooms` and the layered bracket's own seating happened to do (9 → 5 + 4 in one, 17 → 9 + 8 in the other), and a hand-made Custom bracket refused every room outside 6–8. Plan `plans/2026-11-28-room-size-policy.md`, built in a split session. Commits: `af0f925` (stage 1), `f2f6330` (stage 2), `c2a3804` (stage 2, Standard points), then this entry with the docs (stage 3).
