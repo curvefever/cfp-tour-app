@@ -48,6 +48,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 - For the open-items entries, a scratch run: every field of 6 to 53 teams that generates after a qualification table, in the four formats, has a short room in the shared Final after its first round and none in that first round, and in the Kings Valley ladder before the Final.
 - Related tests: stage 1 290 files / 7,679 tests, stage 2 271 / 7,421. Lint, format and types clean on the changed files. `layered-plan.test.ts`, "is tried for 70 to 75 who play and for nobody else", failed in one stage 2 run, having taken 5.8 s against its 5 s limit, and passed in the later ones (the known item in `docs/open-items.md`; the layered bracket is FFA, which this build does not change).
 - Reviewer: five mutations on stage 1 and six on stage 2, each caught.
+- Full suite: passed on `93cb8ae` (326 files, 7,989 tests, run with `--exclude ".claude/**"`; the layered timeout did not recur).
 - No live check (the plan lists none; the Setup line is covered by its test).
 
 **Pushes.** None.
