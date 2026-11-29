@@ -8,8 +8,10 @@ import {
   sharedFinalDoubleEliminationBracketPhase,
   type SharedFinalDoubleEliminationConfig,
 } from '../double-elimination-shared-final';
+import { deriveRoomSize } from '../formats';
 import { isSeatable } from '../room-distribution';
 import type { RoomSize, TournamentRound } from '../types';
+import { requireGameFormat } from './test-fixtures';
 
 const HEAD_TO_HEAD_ROOM_SIZE: RoomSize = { min: 2, max: 2, ideal: 2 };
 const FFA_ROOM_SIZE: RoomSize = { min: 6, max: 8, ideal: 8 };
@@ -310,5 +312,30 @@ describe('sharedFinalDoubleEliminationBracketPhase -- seatable losers-bracket ro
         }
       }
     });
+  });
+});
+
+describe('sharedFinalDoubleEliminationBracketPhase -- full rooms', () => {
+  const phaseOf = (teams: number, roomSize: RoomSize) =>
+    sharedFinalDoubleEliminationBracketPhase(teams, 1, {
+      roomSize,
+      finalSize: roomSize.ideal,
+      lbQualifiers: 2,
+    });
+
+  it.each(['team-2v2v2', 'team-2v2v2v2', 'team-3v3v3', 'team-2v2v2v2v2'] as const)(
+    '%s plans the same rounds with the full-rooms mark as without it',
+    (gameFormat) => {
+      const marked = deriveRoomSize(requireGameFormat(gameFormat));
+      const { fullRooms, ...unmarked } = marked;
+      expect(fullRooms).toBe(true);
+      for (const teams of [13, 19, 25, 31, 37, 53]) {
+        expect(phaseOf(teams, marked)).toEqual(phaseOf(teams, unmarked));
+      }
+    },
+  );
+
+  it("keeps FFA's last resorts: 9 entering play one room of 9", () => {
+    expect(phaseOf(9, deriveRoomSize(requireGameFormat('ffa-individual')))[0].rooms).toEqual([9]);
   });
 });

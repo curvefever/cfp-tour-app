@@ -2,7 +2,7 @@ import { answerAbsence } from '../absence-answers';
 import { scoredTeamSize, scoreKeysForPosition } from '../scoring';
 import { splitAdvancement } from '../room-distribution';
 import type { TournamentState } from '../types';
-import { buildState, type SweepConfig } from './play-through';
+import { buildState, withShortRoomPlan, type SweepConfig } from './play-through';
 import { ONE_SCORE_PER_TEAM } from '../formats';
 
 /**
@@ -28,10 +28,11 @@ export function config(label: string, count: number, setup: Setup): SweepConfig 
   return { label, count, setup, teams: setup?.gameFormat?.startsWith('team-') ?? false };
 }
 
+/** A team tournament comes back with its bracket planned in short rooms: the shapes the fair cut is about. */
 export function generate(label: string, count: number, setup: Setup): TournamentState {
   const state = buildState(config(label, count, setup));
   if (!state) throw new Error(`generation refused: ${label}`);
-  return state;
+  return withShortRoomPlan(state);
 }
 
 export function firstEliminationIndex(state: TournamentState): number {

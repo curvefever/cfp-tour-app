@@ -5,7 +5,7 @@ import { createTournamentRuntime } from '../runtime';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import type { TournamentState } from '../types';
 import { scoreCurrentRound, scoreThenPress } from './play-through';
-import { fixedIdSource, startedState } from './test-fixtures';
+import { fixedIdSource, rosterFor, startedState } from './test-fixtures';
 
 function build(count: number, overrides: Parameters<typeof createDefaultSetup>[0]): TournamentState {
   return startedState(
@@ -162,6 +162,35 @@ describe('advancement edit: pooling', () => {
       minQualAdv: 12,
       maxQualAdv: 37,
     });
+  });
+});
+
+describe('advancement edit: pooling, a team format', () => {
+  const start = () =>
+    startedState(
+      generateTournament(
+        createDefaultTournamentState({ confirmedCount: 31, players: rosterFor('team-2v2v2v2', 31) }),
+        createDefaultSetup({ gameFormat: 'team-2v2v2v2', poolingPhase: 'qual-table', qualAdv: '' }),
+        createTournamentRuntime({ ids: fixedIdSource() }),
+      ),
+    );
+  const targetsAfterAdvancing28 = (state: TournamentState) =>
+    eliminationAdvTotals(
+      unwrap(applyAdvancementEdit(state, { kind: 'pooling', qualAdv: '28', targetsText: '' })),
+    );
+
+  it('plans full rooms for a tournament stored with the mark', () => {
+    expect(start().gamemodeConfig.roomSize).toMatchObject({ fullRooms: true });
+    expect(targetsAfterAdvancing28(start())).toEqual([24, 20, 16, 12, 8]);
+  });
+
+  it('plans short rooms for a tournament stored without the mark, as before', () => {
+    const state = start();
+    const stored: TournamentState = {
+      ...state,
+      gamemodeConfig: { ...state.gamemodeConfig, roomSize: { min: 3, max: 4, ideal: 4 } },
+    };
+    expect(targetsAfterAdvancing28(stored)).toEqual([23, 18, 15, 12, 10, 8]);
   });
 });
 

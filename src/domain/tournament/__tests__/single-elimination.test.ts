@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeCleanTargets,
   computeEliminationRoundCount,
+  computeTargets,
   defaultSemisSize,
   singleEliminationBracketPhase,
   type SingleEliminationConfig,
@@ -46,6 +47,28 @@ describe('computeCleanTargets', () => {
     }
     expect(targets.length).toBeLessThanOrEqual(6);
     expect(targets[targets.length - 1]).toBe(16);
+  });
+});
+
+describe('targets in full rooms', () => {
+  const FOURS: RoomSize = { min: 3, max: 4, ideal: 4, fullRooms: true };
+  const THREES: RoomSize = { min: 2, max: 3, ideal: 3, fullRooms: true };
+
+  it('snaps each step to the nearest full-room count, the larger on a tie', () => {
+    // The curve from 20 to 8 in five rounds is 17, 14, 12, 10, 8: 14 and 10 are halfway.
+    expect(computeTargets(20, 8, 5, FOURS)).toEqual([16, 16, 12, 12, 8]);
+  });
+
+  it('keeps the curve of the rounds asked for and leaves out the counts that cut nothing', () => {
+    expect(computeCleanTargets(20, 8, 5, FOURS)).toEqual([16, 12, 8]);
+    // Drawing the curve again with fewer rounds would give 12, 9, 6.
+    expect(computeCleanTargets(18, 6, 5, THREES)).toEqual([15, 12, 9, 6]);
+  });
+
+  it('leaves out a first step that stays at a typed entry between full rooms', () => {
+    // From 23 to 8 in sixteen rounds the first step snaps up to 24, and so stays at 23.
+    expect(computeTargets(23, 8, 16, FOURS)[0]).toBe(23);
+    expect(computeCleanTargets(23, 8, 16, FOURS)).toEqual([20, 16, 12, 8]);
   });
 });
 

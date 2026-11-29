@@ -6,6 +6,7 @@ import {
 } from './double-elimination';
 import { newRound } from './new-round';
 import { distributeRoomsWithBye, isSeatable, splitAdvancement } from './room-distribution';
+import { withoutFullRooms } from './room-size-policy';
 import { computeCleanTargets, computeEliminationRoundCount, computeTargets } from './single-elimination';
 import type { RoomSize, TournamentRound } from './types';
 
@@ -440,8 +441,9 @@ export function sharedFinalDoubleEliminationBracketPhase(
     );
   }
 
-  const winners = sharedWinnersRounds(seedTotal, winnersQualifiers, config);
-  const { losers, losersDestinationByWinnersRound } = planSharedLosersRounds(seedTotal, winners, config);
+  const planning = { ...config, roomSize: withoutFullRooms(config.roomSize) };
+  const winners = sharedWinnersRounds(seedTotal, winnersQualifiers, planning);
+  const { losers, losersDestinationByWinnersRound } = planSharedLosersRounds(seedTotal, winners, planning);
   const sequence = sharedOrderOfPlay(winners, losers);
   return sharedRoundsFromOrder({
     sequence,
@@ -449,6 +451,6 @@ export function sharedFinalDoubleEliminationBracketPhase(
     losers,
     losersDestinationByWinnersRound,
     startRoundNum,
-    config,
+    config: planning,
   });
 }

@@ -30,12 +30,16 @@ function snapFriendly(count: number, roomSize: RoomSize): number {
   return count;
 }
 
+/** The full-room count closest to `count`, the larger on a tie. */
+const snapFullRooms = (count: number, { ideal }: RoomSize): number => Math.round(count / ideal) * ideal;
+
 export function computeTargets(start: number, end: number, numRounds: number, roomSize: RoomSize): number[] {
   if (numRounds <= 0) return [];
   if (numRounds === 1) return [end];
   if (start <= end) return Array.from({ length: numRounds }, () => end);
 
   const ratio = Math.pow(end / start, 1 / numRounds);
+  const snap = roomSize.fullRooms ? snapFullRooms : snapFriendly;
   const targets: number[] = [];
   let previous = start;
   for (let index = 1; index <= numRounds; index += 1) {
@@ -43,7 +47,7 @@ export function computeTargets(start: number, end: number, numRounds: number, ro
     if (index === numRounds) {
       target = end;
     } else {
-      target = snapFriendly(Math.round(start * Math.pow(ratio, index)), roomSize);
+      target = snap(Math.round(start * Math.pow(ratio, index)), roomSize);
       target = Math.min(target, previous);
       target = Math.max(target, end);
     }
@@ -64,6 +68,14 @@ export function computeEliminationRoundCount(total: number, floor: number, roomS
   return rounds;
 }
 
+/** Of a curve that never rises, the targets that cut below the one before them. */
+const cuttingTargets = (total: number, targets: number[]): number[] =>
+  targets.filter((target, index) => target < (targets[index - 1] ?? total));
+
+/**
+ * Targets that cut in every round: the curve of `requestedRounds` rounds, or of fewer until it does. With full rooms
+ * the curve of `requestedRounds` rounds stays, and each count that cuts nothing is left out.
+ */
 export function computeCleanTargets(
   total: number,
   floor: number,
@@ -71,6 +83,7 @@ export function computeCleanTargets(
   roomSize: RoomSize,
 ): number[] {
   let rounds = Math.max(1, requestedRounds);
+  if (roomSize.fullRooms) return cuttingTargets(total, computeTargets(total, floor, rounds, roomSize));
   while (rounds > 1) {
     const candidate = computeTargets(total, floor, rounds, roomSize);
     let previous = total;

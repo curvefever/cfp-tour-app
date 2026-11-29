@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildAdvancementTiers } from '../advancement';
 import { isStandingsCutoffRound } from '../cutoff-rounds';
 import { removeRosterUnit } from '../unit-removal';
+import { withShortRoomPlan } from './play-through';
 import {
   isFullFieldRound,
   seatsPerTier,
@@ -352,7 +353,8 @@ describe('the draws after eliminations share the smaller-room seats per finishin
     ['2v2v2v2', 17],
     ['2v2v2v2', 31],
   ])('%s at %i, pooling none: round 4 on follows the shares', (kind, count) => {
-    const { state, places } = playToFinal(startSpread(spreadConfig(kind, count, { pooling: 'none' })));
+    const start = withShortRoomPlan(startSpread(spreadConfig(kind, count, { pooling: 'none' })));
+    const { state, places } = playToFinal(start);
     const checked = placeShares(state, places);
     expect(checked.length).toBeGreaterThan(0);
     expect(Math.min(...checked.map(({ round }) => round))).toBe(3);

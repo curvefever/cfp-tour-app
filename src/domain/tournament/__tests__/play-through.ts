@@ -2,6 +2,8 @@ import { pendingAbsenceQuestions } from '../absences';
 import { answerAbsence } from '../absence-answers';
 import { getGameFormat } from '../formats';
 import { generateTournament } from '../generation';
+import { applyAdvancementEdit } from '../live-advancement-edit';
+import { withoutFullRooms } from '../room-size-policy';
 import { removeRosterUnit } from '../unit-removal';
 import { createTournamentRuntime } from '../runtime';
 import { currentColumn } from '../round-columns';
@@ -37,6 +39,29 @@ export function withEarlierPointsRule(state: TournamentState): TournamentState {
 export function withEarlierCutRule(state: TournamentState): TournamentState {
   const { cutVersion: _cutVersion, ...gamemodeConfig } = state.gamemodeConfig;
   return { ...state, gamemodeConfig };
+}
+
+/**
+ * The state as a tournament stored before full rooms (no `roomSize.fullRooms`), its bracket planned with short rooms:
+ * for tests of rounds that mix room sizes in a team format, whose expectations were captured under that plan. Takes a
+ * state still in its pooling rounds and plans the bracket again as a live advancement edit does.
+ */
+export function withShortRoomPlan(state: TournamentState): TournamentState {
+  const { roomSize } = state.gamemodeConfig;
+  if (!roomSize?.fullRooms) return state;
+  const stored = {
+    ...state,
+    gamemodeConfig: { ...state.gamemodeConfig, roomSize: withoutFullRooms(roomSize) },
+  };
+  // Only single elimination plans its rounds by the mark.
+  if (state.scheduleLogic !== 'single-elimination') return stored;
+  const replanned = applyAdvancementEdit(stored, {
+    kind: 'pooling',
+    qualAdv: String(state.cfg.qualAdv ?? ''),
+    targetsText: state.gamemodeConfig.explicitTargets?.join(',') ?? '',
+  });
+  if (!replanned.ok) throw new Error(replanned.error);
+  return replanned.state;
 }
 
 /** The state as a tournament stored before per-match group standings (no `groupAverageVersion`): a bye and a lone unit's walkover count as wins. */

@@ -23,6 +23,9 @@ export const isNormalSize = (size: number, roomSize: RoomSize): boolean =>
  */
 export const normalSizesOnly = ({ min, max, ideal }: RoomSize): RoomSize => ({ min, max, ideal });
 
+/** The shared-Final double elimination plans short rooms in a team format too; every other size stays. */
+export const withoutFullRooms = ({ fullRooms: _fullRooms, ...roomSize }: RoomSize): RoomSize => roomSize;
+
 /** A size's place in the order of preference, 0 the best; null for a size that is never used. */
 function sizeRank(size: number, roomSize: RoomSize, lastResort: readonly number[]): number | null {
   if (isNormalSize(size, roomSize)) return roomSize.max - size;
