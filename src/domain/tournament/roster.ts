@@ -16,8 +16,8 @@ export function rosterKeys(players: TournamentRoster): string[] {
 
 /**
  * How many units a loaded roster has, as generation counts them; null before a roster is loaded. `confirmedCount` says
- * only that one was loaded: its number stays behind when the roster changes during play and the tournament goes back to
- * draft.
+ * that one was loaded: its number is not kept up while the tournament runs (going back to draft takes it from the roster
+ * again).
  */
 export function loadedUnitCount(state: Pick<TournamentState, 'players' | 'confirmedCount'>): number | null {
   return (state.confirmedCount ?? null) === null ? null : rosterKeys(state.players).length;

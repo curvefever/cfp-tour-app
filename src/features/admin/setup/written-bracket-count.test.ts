@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  builtLadder,
-  generateLadder,
-  ladderForm,
-} from '../../../domain/tournament/__tests__/ladder-test-support';
+import { builtLadder, ladderForm } from '../../../domain/tournament/__tests__/ladder-test-support';
 import { rosterFor, testRuntime } from '../../../domain/tournament/__tests__/test-fixtures';
 import { generateTournament } from '../../../domain/tournament/generation';
 import { removeUnitBeforeStart, reloadRosterBeforeStart } from '../../../domain/tournament/pre-start-edits';
@@ -14,6 +10,7 @@ import { resetTournamentState, withLoadedRoster } from '../../../domain/tourname
 import type { TournamentState } from '../../../domain/tournament/types';
 import { removeRosterUnit } from '../../../domain/tournament/unit-removal';
 import { swapIndividualResult } from '../../../domain/tournament/unit-swaps';
+import { upperLowerSummary } from './upper-lower-summary';
 import { NO_TYPED_COUNT, writtenBracketCount } from './useAppPlan';
 
 /**
@@ -100,15 +97,35 @@ describe('before Confirm & Start', () => {
 });
 
 describe('after "Back to draft", with the roster changed during play', () => {
-  it('a player removed while the tournament ran', () => {
+  /** The draft the reset builds, whose stored count every reader of Setup can trust. */
+  function backToDraft(running: TournamentState, units: number): TournamentState {
+    const draft = resetTournamentState(running);
+    expect(draft.confirmedCount).toBe(units);
+    expectTheRosterCounted(draft, units);
+    return draft;
+  }
+
+  it('a player removed while the tournament ran: the stored count is the roster’s', () => {
     const running = builtLadder(31);
-    expect(generateLadder(31).status).toBe('generated');
-    expectTheRosterCounted(resetTournamentState(removeRosterUnit(running, first(running))), 30);
+    backToDraft(removeRosterUnit(running, first(running)), 30);
   });
 
-  it('a late joiner admitted while the table ran', () => {
+  it('a late joiner admitted while the table ran: the stored count is the roster’s', () => {
     const running = builtLadder(31);
-    const joined = added(addWalkUpIndividual(running, 'Walker', { allowLateJoin: true }, testRuntime()));
-    expectTheRosterCounted(resetTournamentState(joined), 32);
+    backToDraft(added(addWalkUpIndividual(running, 'Walker', { allowLateJoin: true }, testRuntime())), 32);
+  });
+
+  it('is what the upper and lower summary, which reads the stored count, plans for', () => {
+    const running = builtLadder(31);
+    const draft = backToDraft(removeRosterUnit(running, first(running)), 30);
+    const form = ladderForm({ scheduleLogic: 'upper-lower' });
+    expect(upperLowerSummary(form, draft.confirmedCount)).toMatchObject({
+      kind: 'ready',
+      heading: expect.stringMatching(/ of 30 enter/),
+    });
+  });
+
+  it('leaves a tournament with no roster loaded without a count', () => {
+    expect(resetTournamentState(createDefaultTournamentState()).confirmedCount).toBeNull();
   });
 });

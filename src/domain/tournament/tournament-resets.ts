@@ -1,5 +1,6 @@
 import { withFinalistAliasesForLineup } from './anonymous-finalists';
 import { emptySchedule } from './empty-schedule';
+import { loadedUnitCount } from './roster';
 import type { GameFormatKey, TournamentState } from './types';
 
 /** The edits that start over: a loaded roster stored with its format, the roster cleared, the drawn schedule or all play removed. */
@@ -54,7 +55,8 @@ export function withoutDrawnSchedule(state: TournamentState): TournamentState {
 /**
  * Back to a draft: the schedule as generated, with no play in it. Keeps the generated rounds, the groups and the
  * `gamemodeConfig` (the schedule itself) and the room history, and the roster as `withoutDrawnSchedule` does; it also
- * clears the withdrawals and opens the reserve again. The draw of round 1 goes (`assignments` is empty).
+ * clears the withdrawals and opens the reserve again. The draw of round 1 goes (`assignments` is empty). The stored count
+ * of a loaded roster is taken from the roster again: players may have been removed or admitted during play.
  */
 export function resetTournamentState(state: TournamentState): TournamentState {
   const {
@@ -64,5 +66,11 @@ export function resetTournamentState(state: TournamentState): TournamentState {
     gamemodeConfig: _gamemodeConfig,
     ...play
   } = emptySchedule();
-  return withFinalistAliasesForLineup({ ...state, ...play, withdrawnUnits: [], reserveOpen: true });
+  return withFinalistAliasesForLineup({
+    ...state,
+    ...play,
+    confirmedCount: loadedUnitCount(state),
+    withdrawnUnits: [],
+    reserveOpen: true,
+  });
 }
