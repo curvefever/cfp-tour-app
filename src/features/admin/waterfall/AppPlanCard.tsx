@@ -20,10 +20,12 @@ interface AppPlanCardProps {
   changed: boolean;
   onAccept: () => void;
   onKeep: () => void;
+  /** The two plans one above the other on every screen: for a plan too wide to sit beside another. */
+  stacked?: boolean;
 }
 
 /**
- * A new plan while the table runs: the app's plan for the number who play now, beside the plan in use. Nothing changes
+ * A new plan while the table runs: the app's plan for the number who play now, after the plan in use. Nothing changes
  * until "Use the new plan" is pressed; "Keep the current plan" hides the card until that number moves. The typed numbers
  * can be changed here until the first bracket round is drawn (the card is gone from then on).
  */
@@ -40,6 +42,7 @@ export function AppPlanCard({
   changed,
   onAccept,
   onKeep,
+  stacked = false,
 }: AppPlanCardProps) {
   return (
     <div className='mb-4 rounded border border-primary p-3' id={`${id}-card`}>
@@ -49,7 +52,7 @@ export function AppPlanCard({
         {madeFor === null ? 'another number who play' : `${madeFor} who play`}. Nothing changes until you use
         the new plan.
       </p>
-      <div className='grid gap-4 xl:grid-cols-2'>
+      <div className={stacked ? 'grid grid-cols-1 gap-4' : 'grid gap-4 xl:grid-cols-2'}>
         {inUse ? (
           <PlanBlock id={`${id}-in-use`} title='The plan in use'>
             {inUse}

@@ -122,6 +122,12 @@ export function withLadderPlay(gamemodeConfig: GamemodeConfig, play: number): Ga
   return { ...rest, ladderPlay: play };
 }
 
+/** A config without the numbers who play of a ladder's plan, in use or kept: what is left says whether two plans are the same bracket. */
+export function withoutLadderPlayNumbers(gamemodeConfig: GamemodeConfig): GamemodeConfig {
+  const { ladderPlay: _play, ladderKeptPlay: _kept, ...rest } = gamemodeConfig;
+  return rest;
+}
+
 /** The config of a ladder whose plan in use was kept at `play` who play. */
 export function withLadderKept(gamemodeConfig: GamemodeConfig, play: number): GamemodeConfig {
   return { ...gamemodeConfig, ladderKeptPlay: play };

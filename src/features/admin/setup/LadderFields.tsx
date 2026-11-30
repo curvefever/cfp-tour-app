@@ -19,14 +19,17 @@ export function LadderFields({
   onChange,
   hide = [],
   idPrefix = 'cfg',
+  firstRoundNumber,
 }: {
   form: LadderFieldsForm;
   registered: number | null;
   onChange: (key: LadderFieldKey, value: string) => void;
   hide?: LadderFieldKey[];
   idPrefix?: string;
+  /** The first ladder round's number in a tournament under way: the typed numbers out are read against it. */
+  firstRoundNumber?: number;
 }) {
-  const placeholders = ladderPlaceholders(form, registered);
+  const placeholders = ladderPlaceholders(form, registered, firstRoundNumber);
   const number = (key: LadderFieldKey, id: string, label: string, placeholder: string, help: string) =>
     hide.includes(key) ? null : (
       <PlanNumberField

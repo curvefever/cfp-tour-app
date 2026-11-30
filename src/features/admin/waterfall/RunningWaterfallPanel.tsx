@@ -15,6 +15,7 @@ import {
 import { Alert, Button, ButtonRow } from '../../../components/ui';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
 import { ProgressSubsection } from '../ProgressSubsection';
+import { LadderPlanCard } from './LadderPlanCard';
 import { LayeredPlanCard } from './LayeredPlanCard';
 import { UpperLowerLiveFields } from './UpperLowerLiveFields';
 import { WaterfallGraphEditor } from './WaterfallGraphEditor';
@@ -160,6 +161,7 @@ export function RunningWaterfallPanel({ state }: { state: TournamentState }) {
       <ProgressSubsection title='CUSTOM BRACKET GRAPH'>
         <UpperLowerLiveFields state={state} />
         <LayeredPlanCard state={state} />
+        <LadderPlanCard state={state} />
         {success ? (
           <Alert className='mb-3' tone='success'>
             {success}

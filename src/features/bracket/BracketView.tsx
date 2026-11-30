@@ -36,7 +36,7 @@ import { nextColumnStart, usesDependencyPlay } from '../../domain/tournament/rou
 import { canGoBack, goBack } from '../../domain/tournament/go-back';
 import { nextRoundPlan } from '../../domain/tournament/waterfall-steps';
 import { unscoredRooms } from '../../domain/tournament/scoring';
-import { incompleteRoomsMessage, layeredPlanWarning, unscoredRoomsMessage } from './next-round-warning';
+import { incompleteRoomsMessage, newPlanWarning, unscoredRoomsMessage } from './next-round-warning';
 import { nextRoundLine, reopenedNote } from './next-round-line';
 import { hasRoundNotes } from './title-bar-marks';
 import { usePanelSpace } from './use-panel-space';
@@ -80,7 +80,7 @@ export function BracketView() {
     [app.state, app.isViewer, preview],
   );
   // Every hook sits above the early return below: the page can be open before the rounds arrive.
-  const layeredWarning = useMemo(() => layeredPlanWarning(app.state), [app.state]);
+  const planWarning = useMemo(() => newPlanWarning(app.state), [app.state]);
   if (!app.state.rounds.length) {
     return (
       <>
@@ -114,7 +114,7 @@ export function BracketView() {
       : { rooms: unscoredRooms(app.state), message: unscoredRoomsMessage };
     if (confirmation.rooms.length > 0 && !window.confirm(confirmation.message(app.state, confirmation.rooms)))
       return;
-    if (layeredWarning && !window.confirm(`${layeredWarning} Go on anyway?`)) return;
+    if (planWarning && !window.confirm(`${planWarning} Go on anyway?`)) return;
     let result;
     try {
       result = advanceTournamentRound(app.state);
@@ -266,9 +266,9 @@ export function BracketView() {
             </Button>
           ) : null}
           {planLine ? <p className='m-0 basis-full text-sm text-muted'>{planLine}</p> : null}
-          {layeredWarning ? (
-            <p className='m-0 basis-full text-sm text-warning' id='layered-plan-waiting'>
-              {layeredWarning}
+          {planWarning ? (
+            <p className='m-0 basis-full text-sm text-warning' id='new-plan-waiting'>
+              {planWarning}
             </p>
           ) : null}
         </ButtonRow>

@@ -13,8 +13,10 @@ import {
   players,
   withLateJoiners,
 } from '../../domain/tournament/__tests__/layered-test-support';
+import { ladderAt } from '../../domain/tournament/__tests__/ladder-test-support';
+import { keepLadderPlan } from '../../domain/tournament/ladder-replan';
 import { checkLayeredPlan, keepLayeredPlan } from '../../domain/tournament/layered-replan';
-import { layeredPlanWarning, unscoredRoomsMessage } from './next-round-warning';
+import { newPlanWarning, unscoredRoomsMessage } from './next-round-warning';
 
 describe('unscoredRoomsMessage', () => {
   it('names a room of a single round plainly, and lists several with commas', () => {
@@ -61,14 +63,14 @@ describe('unscoredRoomsMessage', () => {
   });
 });
 
-describe('layeredPlanWarning', () => {
+describe('newPlanWarning', () => {
   /** 31 registered, three absent, seven late joiners (35 play): round 3, the last table round, in play. */
   const atLastTableRound = () => afterSevenJoined();
 
   it('names a waiting new plan on the last table round, and says Next Round plays the plan in use', () => {
     const state = atLastTableRound();
     expect(state.curRound).toBe(state.rounds.findIndex((round) => round.isWaterfall) - 1);
-    expect(layeredPlanWarning(state)).toBe(
+    expect(newPlanWarning(state)).toBe(
       'A new plan for the bracket is waiting in Admin: 35 play now. Next Round plays the plan in use.',
     );
   });
@@ -78,19 +80,31 @@ describe('layeredPlanWarning', () => {
     const early = withLateJoiners(afterThreeAbsent(), 7);
     expect(early.curRound).toBe(early.rounds.findIndex((round) => round.isWaterfall) - 2);
     expect(checkLayeredPlan(early).kind).toBe('new');
-    expect(layeredPlanWarning(early)).toBeNull();
+    expect(newPlanWarning(early)).toBeNull();
     const last = playRound(early, players(early).slice(0, 3));
     expect(checkLayeredPlan(last).kind).toBe('new');
-    expect(layeredPlanWarning(last)).toMatch(/^A new plan for the bracket is waiting in Admin: 35 play now/);
+    expect(newPlanWarning(last)).toMatch(/^A new plan for the bracket is waiting in Admin: 35 play now/);
   });
 
   it('is silent while the table has rounds to go, when no plan waits, and once the plan is kept', () => {
-    expect(layeredPlanWarning(afterThreeAbsent())).toBeNull();
+    expect(newPlanWarning(afterThreeAbsent())).toBeNull();
     // The same three stay absent in round 2: 28 play, as planned.
     const three = afterThreeAbsent();
     const noChange = playRound(three, players(three).slice(0, 3));
-    expect(layeredPlanWarning(noChange)).toBeNull();
-    expect(layeredPlanWarning(keepLayeredPlan(atLastTableRound()))).toBeNull();
+    expect(newPlanWarning(noChange)).toBeNull();
+    expect(newPlanWarning(keepLayeredPlan(atLastTableRound()))).toBeNull();
+  });
+
+  it('speaks for a ladder too: 27 of 31 play on its last table round, until the plan is kept', () => {
+    const second = ladderAt(4);
+    expect(newPlanWarning(second)).toBeNull();
+    const third = playRound(second, players(second).slice(0, 4));
+    const last = playRound(third, players(third).slice(0, 4));
+    expect(last.curRound).toBe(last.rounds.findIndex((round) => round.isWaterfall) - 1);
+    expect(newPlanWarning(last)).toBe(
+      'A new plan for the bracket is waiting in Admin: 27 play now. Next Round plays the plan in use.',
+    );
+    expect(newPlanWarning(keepLadderPlan(last))).toBeNull();
   });
 
   it('is silent for a tournament that is not a layered bracket', () => {
@@ -106,8 +120,8 @@ describe('layeredPlanWarning', () => {
       },
     });
     if (!start) throw new Error('no state');
-    expect(layeredPlanWarning(start)).toBeNull();
-    expect(layeredPlanWarning(built(31))).toBeNull();
+    expect(newPlanWarning(start)).toBeNull();
+    expect(newPlanWarning(built(31))).toBeNull();
     expect(players(built(31))).toHaveLength(31);
   });
 });

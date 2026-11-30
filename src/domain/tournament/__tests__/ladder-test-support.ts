@@ -3,6 +3,7 @@ import { generateTournament } from '../generation';
 import { USUAL_FORM_VALUES } from '../layered-form';
 import { planLadder, type LadderPlan } from '../ladder-plan';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
+import { playRound, players } from './layered-test-support';
 import type { TournamentState } from '../types';
 import { requireGameFormat, rosterFor, startedState, testRuntime, type Setup } from './test-fixtures';
 
@@ -33,6 +34,15 @@ export function generateLadder(count: number, setup: Setup = {}) {
 
 export function builtLadder(count: number, setup: Setup = {}): TournamentState {
   return startedState(generateLadder(count, setup));
+}
+
+/**
+ * A ladder of 31 registered, planned for 28, under way: with `absent` of them away from round 1 on, round 2 is in play
+ * and 31 less `absent` play. With none, round 1 is in play and nothing is known of who is away.
+ */
+export function ladderAt(absent = 0): TournamentState {
+  const start = builtLadder(31);
+  return absent === 0 ? start : playRound(start, players(start).slice(0, absent));
 }
 
 export function ladderPlanFor(count: number): LadderPlan {

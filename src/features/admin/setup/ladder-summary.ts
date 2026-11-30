@@ -103,7 +103,8 @@ function numbersOf(plan: LadderPlan): LadderNumber[] {
   ];
 }
 
-function flagsOf(plan: LadderPlan, roomSize: RoomSize): string[] {
+/** The plan's flags in words: rooms of a size outside the normal ones, and rounds that cut over half of the bottom room. */
+export function ladderFlags(plan: LadderPlan, roomSize: RoomSize): string[] {
   const flags: string[] = [];
   if (plan.lastResortRooms > 0) flags.push(lastResortFlag(plan.lastResortRooms, roomSize));
   if (plan.overHalfRounds > 0) {
@@ -222,7 +223,7 @@ export function ladderSummary(
     kind: 'ready',
     heading: ladderHeading(plan, registered),
     numbers: numbersOf(plan),
-    flags: flagsOf(plan, roomSize),
+    flags: ladderFlags(plan, roomSize),
     grid: ladderGridOf(plan, firstRound, form.ladderOutCounts),
     noLongerApply: [...planned.orphans, ...unused],
     differsFromUsual: differsFromUsualValues(form, registered),
@@ -233,11 +234,13 @@ export function ladderSummary(
 export function ladderPlaceholders(
   form: LadderForm,
   registered: number | null,
+  /** The number of the first ladder round when the tournament is under way and numbers it itself. */
+  firstRoundNumber?: number,
 ): Record<'play' | 'inLadder' | 'bracketRounds', string> {
   const automatic = 'automatic';
   const none = { play: automatic, inLadder: automatic, bracketRounds: automatic };
   if (registered === null) return none;
-  const planned = planLadderFor(form, registered);
+  const planned = planLadderFor(form, registered, firstRoundNumber);
   if (!planned.ok) return none;
   const { plan } = planned;
   return {

@@ -92,8 +92,16 @@ export function replannable(state: TournamentState): { first: number; roomSize: 
   return isUpperLowerBracket(state) ? notEnteredYet(state) : null;
 }
 
-/** Where a layered bracket can still be planned again: its mark is set and no bracket round is drawn. */
-export function layeredReplannable(state: TournamentState): { first: number } | null {
-  const found = isLayeredBracket(state) ? notEnteredYet(state) : null;
+/** Where a bracket planned from the head count can still be planned again, for one that is marked as its kind. */
+function planAgainFrom(state: TournamentState, marked: boolean): { first: number } | null {
+  const found = marked ? notEnteredYet(state) : null;
   return found && { first: found.first };
 }
+
+/** Where a layered bracket can still be planned again: its mark is set and no bracket round is drawn. */
+export const layeredReplannable = (state: TournamentState): { first: number } | null =>
+  planAgainFrom(state, isLayeredBracket(state));
+
+/** Where a ladder can still be planned again: its mark is set and no bracket round is drawn. */
+export const ladderReplannable = (state: TournamentState): { first: number } | null =>
+  planAgainFrom(state, isLadderBracket(state));
