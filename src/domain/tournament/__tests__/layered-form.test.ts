@@ -250,6 +250,13 @@ describe('"Games in all"', () => {
     expect({ ...asked, bracketRounds: own.bracketRounds }).toEqual(own);
   });
 
+  it('of equal games, takes the app’s own plan over typed bracket rounds that make them', () => {
+    const typed = planOf(60, { layeredRounds: '5' });
+    expect([typed.games, typed.inBracket.value]).toEqual([12, 45]);
+    expect([planOf(60).games, planOf(60).inBracket.value]).toEqual([12, 40]);
+    expect(planOf(60, { gamesTarget: '12' }).inBracket.value).toBe(40);
+  });
+
   it('gives way to typed bracket rounds: the plan is the one without the condition', () => {
     const typed = planOf(43, { layeredRounds: '5' });
     expect(planOf(43, { layeredRounds: '5', gamesTarget: '14' })).toEqual(typed);

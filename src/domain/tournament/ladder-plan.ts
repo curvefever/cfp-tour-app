@@ -53,6 +53,8 @@ export interface LadderInput {
   /** How games are counted, for the length shown; they are not an input to the plan. */
   games?: LayeredGames;
   typed?: LadderTyped;
+  /** The typed bracket rounds are a number "Games in all" is trying, not the organiser's: for the words of a reason. */
+  roundsFromGames?: boolean;
 }
 
 export interface LadderPlan {
@@ -86,6 +88,8 @@ interface Basis {
   roomSize: RoomSize;
   play: number;
   typed: LadderTyped;
+  /** See `LadderInput.roundsFromGames`. */
+  roundsFromGames?: boolean;
   search: (players: number, rounds: number) => Ladder | null;
 }
 
@@ -221,7 +225,8 @@ function inLadderReason(size: number, basis: Basis): string {
   const fit = `the best fit between 75% and 85% of the ${play} who play`;
   const widened = Math.max(0, share.from - size, size - share.to);
   if (widened === 0) return fit;
-  const shaped = typed.bracketRounds !== undefined || (typed.outCounts ?? []).length > 0;
+  const typedRounds = typed.bracketRounds !== undefined && !basis.roundsFromGames;
+  const shaped = typedRounds || (typed.outCounts ?? []).length > 0;
   return `${fit}, looked at ${counted(widened, 'size')} wider each way because no size in that range makes a ladder in normal rooms${shaped ? ' with the numbers you typed' : ''}`;
 }
 
@@ -421,6 +426,7 @@ function planWithin(input: LadderInput, diagnose: boolean): LadderResult {
     roomSize: input.roomSize,
     play: play.value,
     typed,
+    roundsFromGames: input.roundsFromGames,
     search: createLadderSearch(
       input.roomSize,
       new Map((typed.outCounts ?? []).map((entry) => [entry.round, entry.out])),

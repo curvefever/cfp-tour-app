@@ -135,7 +135,12 @@ function ladderToGames(input: LadderInput, target: number | undefined): LadderRe
   return planToGames(
     target,
     { from: LADDER_MIN_BRACKET_ROUNDS, to: LADDER_MAX_BRACKET_ROUNDS },
-    (bracketRounds) => planLadder({ ...input, typed: { ...input.typed, bracketRounds } }),
+    (bracketRounds) =>
+      planLadder(
+        bracketRounds === undefined
+          ? input
+          : { ...input, roundsFromGames: true, typed: { ...input.typed, bracketRounds } },
+      ),
     keepsOutCounts,
   );
 }

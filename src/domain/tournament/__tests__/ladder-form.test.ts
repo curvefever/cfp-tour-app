@@ -217,10 +217,28 @@ describe('"Games in all"', () => {
   });
 
   it('never leaves out a number typed for a round the app’s own ladder has', () => {
-    // Without the typed number, 12 games take 5 bracket rounds, which have no Round 7 among the ladder rounds.
-    const plan = planOf(43, { gamesTarget: '12', ladderOutCounts: 'Round 7: 2' });
-    expect(plan.outCounts).toEqual([{ round: 2, out: 2, applies: true }]);
+    // 12 games take 5 bracket rounds, whose two ladder rounds have no Round 7: they would drop the typed number.
+    expect(planOf(31, { gamesTarget: '12' }).rounds).toHaveLength(2);
+    const plan = planOf(31, { gamesTarget: '12', ladderOutCounts: 'Round 7: 3' });
+    expect(plan.outCounts).toEqual([{ round: 2, out: 3, applies: true }]);
     expect([plan.games, plan.bracketRounds.value]).toEqual([13, 6]);
+  });
+
+  it('of two numbers of games as far from the one asked for, takes the fewer', () => {
+    // Two games a bracket round: 5, 6 and 7 bracket rounds can only make 12, 14 and 16 games here.
+    const gamesAt = (gamesTarget: string) => planOf(31, { bracketGames: '2', gamesTarget }).games;
+    expect(planOf(31, { bracketGames: '2' }).games).toBe(16);
+    // The app's own plan makes 16, the one over: the one under takes its place.
+    expect(gamesAt('15')).toBe(14);
+    // Neither is the app's own: the one under comes first, and the one over does not take its place.
+    expect(gamesAt('13')).toBe(12);
+  });
+
+  it('where the games widen the range of sizes, does not call them numbers you typed', () => {
+    const widened =
+      'the best fit between 75% and 85% of the 30 who play, looked at 2 sizes wider each way because no size in that range makes a ladder in normal rooms';
+    expect(planOf(33, { gamesTarget: '11' }).inLadder.reason).toBe(widened);
+    expect(planOf(33, { ladderRounds: '4' }).inLadder.reason).toBe(`${widened} with the numbers you typed`);
   });
 
   it('keeps a number typed for a round no ladder of its own has as one that no longer applies', () => {
