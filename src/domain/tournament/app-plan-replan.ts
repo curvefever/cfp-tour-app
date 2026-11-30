@@ -63,6 +63,10 @@ export type AppPlanCheck<Plan> =
 
 export type AppPlanSaved = { ok: true; state: TournamentState } | { ok: false; message: string };
 
+/** Why no new plan can be used once the bracket cannot be planned again. */
+export const NOT_REPLANNABLE =
+  'The bracket has been entered or edited by hand: its plan is no longer worked out again.';
+
 /** The number who play now: the roster less the units absent from their last round and not back; before the first table round is sent on, the number expected. */
 export function appPlanPlayNow<Plan>(kind: AppPlanKind<Plan>, state: TournamentState): number {
   const roster = rosterKeys(state.players);
@@ -220,10 +224,7 @@ export function acceptAppPlan<Plan>(
   overrides: Partial<TournamentSettings> = {},
 ): AppPlanSaved {
   if (!kind.replannable(state) || !state.settings) {
-    return {
-      ok: false,
-      message: 'The bracket has been entered or edited by hand: its plan is no longer worked out again.',
-    };
+    return { ok: false, message: NOT_REPLANNABLE };
   }
   const playNow = appPlanPlayNow(kind, state);
   const planned = planFromState(kind, state, overrides, playNow);

@@ -19,7 +19,7 @@ import {
 import { LadderFields } from '../setup/LadderFields';
 import { LadderGrids } from '../setup/LadderGrid';
 import { NoLongerApplies, TypedLinesToClear } from '../setup/PlanParts';
-import { AppPlanCard } from './AppPlanCard';
+import { AppPlanCard, playCounts } from './AppPlanCard';
 import { useAppPlanCard, type AppPlanActions } from './useAppPlanCard';
 
 const LADDER_ACTIONS: AppPlanActions<LadderPlan, LadderOverrides> = {
@@ -76,6 +76,7 @@ export function LadderPlanCard({ state }: { state: TournamentState }) {
   return (
     <AppPlanCard
       changed={card.changed}
+      counts={playCounts(waiting.playNow, inUse?.play.value ?? null)}
       error={card.error}
       fields={
         <>
@@ -104,7 +105,6 @@ export function LadderPlanCard({ state }: { state: TournamentState }) {
           />
         ) : null
       }
-      madeFor={inUse?.play.value ?? null}
       next={
         proposal.kind === 'new' && summary.kind === 'ready' ? (
           <>
@@ -131,7 +131,6 @@ export function LadderPlanCard({ state }: { state: TournamentState }) {
       }
       onAccept={card.acceptPlan}
       onKeep={card.keepPlan}
-      playNow={waiting.playNow}
       refusal={proposal.kind === 'refused' ? proposal.message : 'No new plan.'}
       refusalExtra={
         summary.kind === 'refused' ? (

@@ -3,6 +3,7 @@ import { loadedUnitCount } from '../../../domain/tournament/roster';
 import { upperLowerByHand } from '../../../domain/tournament/upper-lower-form';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
 import { upperLowerSummary } from './upper-lower-summary';
+import { UpperLowerRoomList } from './UpperLowerRoomList';
 import { NO_TYPED_COUNT, writtenBracketCount, type AppPlan } from './useAppPlan';
 import { useSetupUpdate } from './useSetupChange';
 
@@ -30,7 +31,7 @@ export function UpperLowerPanel({
 
   return (
     <SectionPanel
-      hint='worked out from the head count, and again whenever it changes during the pooling rounds'
+      hint='worked out from the head count; a change during the pooling rounds is offered as a new plan'
       title='UPPER AND LOWER BRACKET'
     >
       {summary.kind === 'waiting' ? (
@@ -44,17 +45,7 @@ export function UpperLowerPanel({
       ) : (
         <div id='upper-lower-summary'>
           <p className='text-sm font-semibold'>{summary.heading}</p>
-          <p className='mb-3 text-sm'>{summary.rooms}</p>
-          <ul className='flex flex-col gap-1.5'>
-            {summary.rounds.map((round) => (
-              <li className='flex flex-col text-sm' key={round.name}>
-                <span>
-                  <b>{round.name}</b> <span className='text-muted'>· {round.rooms}</span>
-                </span>
-                <span className='text-muted'>{round.goes}</span>
-              </li>
-            ))}
-          </ul>
+          <UpperLowerRoomList rooms={summary.rooms} rounds={summary.rounds} />
           {/* The graph it writes is for the roster's count: with only a typed count there is none to write it for. */}
           {roster === null ? null : (
             <ButtonRow className='mt-3'>

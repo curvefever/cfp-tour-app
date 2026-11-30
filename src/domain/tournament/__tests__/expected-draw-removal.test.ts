@@ -7,6 +7,8 @@ import type { TournamentState } from '../types';
 import { pressed, resolveEveryTie, scoreRound } from './dependency-play-fixtures';
 import { spreadConfig, startSpread } from './spread-play';
 import { rosterFor, startedState, testRuntime } from './test-fixtures';
+import { acceptUpperLowerPlan } from '../upper-lower-replan';
+import { storedAtVersionOne } from './upper-lower-stored';
 
 /**
  * The Expected draw shown after a removal is accurate: a unit leaves a room (scored or not) and the next rounds
@@ -33,10 +35,13 @@ function upperLower(count: number): TournamentState {
   );
 }
 
+/** Version 1 works its rooms out again by itself, so the draw after a removal is known at once. */
+const upperLowerAtVersionOne = (count: number): TournamentState => storedAtVersionOne(upperLower(count));
+
 const singleElimination = (count: number): TournamentState => startSpread(spreadConfig('ffa', count));
 
 const FORMATS: Array<[string, (count: number) => TournamentState]> = [
-  ['upper and lower bracket after a qualification table', upperLower],
+  ['upper and lower bracket of version 1 after a qualification table', upperLowerAtVersionOne],
   ['single elimination after a qualification table', singleElimination],
 ];
 
@@ -103,4 +108,21 @@ describe('the Expected draw after a removal equals what Next Round draws', () =>
       expect(compared).toBeGreaterThan(starts.length * 2);
     });
   });
+});
+
+describe('an upper and lower bracket that asks first, its plan in use too big after a removal', () => {
+  it.each([29, 31])(
+    '%i players: no Expected draw until the new plan is used, then the draw Next Round makes',
+    (count) => {
+      const last = poolingStarts(upperLower(count)).at(-1) as TournamentState;
+      for (const target of removalTargets(last)) {
+        const removed = removeRosterUnit(last, target);
+        const scored = scoreRound(removed, removed.curRound);
+        expect(expectedRounds(resolveEveryTie(scored, scored.curRound))).toBeNull();
+        const used = acceptUpperLowerPlan(scored);
+        if (!used.ok) throw new Error(used.message);
+        expect(expectExpectedToMatchNextRound(used.state, `${count} players, ${target}`)).toBeGreaterThan(0);
+      }
+    },
+  );
 });

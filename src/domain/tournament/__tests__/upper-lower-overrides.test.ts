@@ -17,6 +17,7 @@ import {
   playToBracketEntry,
 } from './dependency-play-fixtures';
 import { rosterFor, startedState, testRuntime } from './test-fixtures';
+import { storedAtVersionOne } from './upper-lower-stored';
 
 type Setup = Parameters<typeof createDefaultSetup>[0];
 
@@ -255,7 +256,7 @@ describe('"Adjust rounds by hand", then edited, and the option chosen again', ()
     );
     const again = built(31, { ...QUAL, waterfallGraph: edited });
     const fresh = built(31, QUAL);
-    expect(again.gamemodeConfig.upperLowerVersion).toBe(1);
+    expect(again.gamemodeConfig.upperLowerVersion).toBe(2);
     expect(again.rounds.map((round) => [round.customLabel, round.rooms, round.waterfallRoutes])).toEqual(
       fresh.rounds.map((round) => [round.customLabel, round.rooms, round.waterfallRoutes]),
     );
@@ -371,10 +372,11 @@ describe('the automatic entry follows the pooling setting', () => {
   });
 
   it('the re-work reads the same rule: Advance to bracket 32 grows with a joiner, 24 does not', () => {
-    const wide = built(30, { ...FFA, qualAdv: '32' });
+    // Version 1 works the rooms out by itself.
+    const wide = storedAtVersionOne(built(30, { ...FFA, qualAdv: '32' }));
     expect(entryOf(wide)).toBe(30);
     expect(entryOf(removeRosterUnit(wide, rosterKeys(wide.players)[0]))).toBe(29);
-    const narrow = built(30, FFA);
+    const narrow = storedAtVersionOne(built(30, FFA));
     expect(entryOf(removeRosterUnit(narrow, rosterKeys(narrow.players)[0]))).toBe(24);
   });
 

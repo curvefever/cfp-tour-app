@@ -11,7 +11,7 @@ import { LayeredFields, type LayeredFieldKey } from '../setup/LayeredFields';
 import { LayeredGrids } from '../setup/LayeredGrid';
 import { LayeredTopCounts, TypedTopCounts } from '../setup/LayeredTopCounts';
 import { gridOf, layeredSummary, planHeading } from '../setup/layered-summary';
-import { AppPlanCard } from './AppPlanCard';
+import { AppPlanCard, playCounts } from './AppPlanCard';
 import { useAppPlanCard, type AppPlanActions } from './useAppPlanCard';
 
 const LAYERED_ACTIONS: AppPlanActions<LayeredPlan, LayeredOverrides> = {
@@ -52,6 +52,7 @@ export function LayeredPlanCard({ state }: { state: TournamentState }) {
   return (
     <AppPlanCard
       changed={card.changed}
+      counts={playCounts(waiting.playNow, waiting.inUse?.play.value ?? null)}
       error={card.error}
       fields={
         <>
@@ -80,7 +81,6 @@ export function LayeredPlanCard({ state }: { state: TournamentState }) {
       inUse={
         waiting.inUse ? <LayeredPlanSummary firstRound={waiting.firstRound} plan={waiting.inUse} /> : null
       }
-      madeFor={waiting.inUse?.play.value ?? null}
       next={
         proposal.kind === 'new' ? (
           <LayeredPlanSummary firstRound={proposal.firstRound} plan={proposal.next} />
@@ -88,7 +88,6 @@ export function LayeredPlanCard({ state }: { state: TournamentState }) {
       }
       onAccept={card.acceptPlan}
       onKeep={card.keepPlan}
-      playNow={waiting.playNow}
       refusal={proposal.kind === 'refused' ? proposal.message : 'No new plan.'}
       refusalExtra={
         summary.kind === 'refused' ? (

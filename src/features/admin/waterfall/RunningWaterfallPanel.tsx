@@ -18,6 +18,7 @@ import { ProgressSubsection } from '../ProgressSubsection';
 import { LadderPlanCard } from './LadderPlanCard';
 import { LayeredPlanCard } from './LayeredPlanCard';
 import { UpperLowerLiveFields } from './UpperLowerLiveFields';
+import { UpperLowerPlanCard } from './UpperLowerPlanCard';
 import { WaterfallGraphEditor } from './WaterfallGraphEditor';
 import { generatedConfig } from '../../../domain/tournament/generated-config';
 import { hasAppWrittenMark } from '../../../domain/tournament/rule-versions';
@@ -162,6 +163,7 @@ export function RunningWaterfallPanel({ state }: { state: TournamentState }) {
         <UpperLowerLiveFields state={state} />
         <LayeredPlanCard state={state} />
         <LadderPlanCard state={state} />
+        <UpperLowerPlanCard state={state} />
         {success ? (
           <Alert className='mb-3' tone='success'>
             {success}

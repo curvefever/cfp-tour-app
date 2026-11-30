@@ -66,7 +66,7 @@ describe('generating an upper and lower bracket', () => {
     const state = built(31, QUAL);
     expect(state.scheduleLogic).toBe('waterfall-bracket');
     expect(bracketLogicOf(state)).toBe('upper-lower');
-    expect(state.gamemodeConfig.upperLowerVersion).toBe(1);
+    expect(state.gamemodeConfig.upperLowerVersion).toBe(2);
     expect(state.gamemodeConfig.bracketPhase).toBe('waterfall-bracket');
     expect(state.settings?.scheduleLogic).toBe('upper-lower');
     expect(state.cfg.qualAdv).toBe(31);
@@ -248,7 +248,7 @@ describe('the match formats of an upper and lower bracket', () => {
     if (!result.ok) return;
     expect(formatOf(result.state, 'Final').bestOf).toBe(5);
     expect(formatOf(result.state, 'Semi-Final B').bestOf).toBeUndefined();
-    expect(result.state.gamemodeConfig.upperLowerVersion).toBe(1);
+    expect(result.state.gamemodeConfig.upperLowerVersion).toBe(2);
   });
 
   it('a live change of the Semis and of one round formats them', () => {
@@ -261,7 +261,7 @@ describe('the match formats of an upper and lower bracket', () => {
     if (!result.ok) return;
     expect(formatOf(result.state, 'Semi-Final A').bestOf).toBe(3);
     expect(formatOf(result.state, 'Round 5 - Lower').numGames).toBe(2);
-    expect(result.state.gamemodeConfig.upperLowerVersion).toBe(1);
+    expect(result.state.gamemodeConfig.upperLowerVersion).toBe(2);
   });
 });
 

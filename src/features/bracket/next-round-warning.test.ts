@@ -16,6 +16,9 @@ import {
 import { ladderAt } from '../../domain/tournament/__tests__/ladder-test-support';
 import { keepLadderPlan } from '../../domain/tournament/ladder-replan';
 import { checkLayeredPlan, keepLayeredPlan } from '../../domain/tournament/layered-replan';
+import { addWalkUpIndividual } from '../../domain/tournament/reserves';
+import { removeRosterUnit } from '../../domain/tournament/unit-removal';
+import { keepUpperLowerPlan } from '../../domain/tournament/upper-lower-replan';
 import { newPlanWarning, unscoredRoomsMessage } from './next-round-warning';
 
 describe('unscoredRoomsMessage', () => {
@@ -123,5 +126,38 @@ describe('newPlanWarning', () => {
     expect(newPlanWarning(start)).toBeNull();
     expect(newPlanWarning(built(31))).toBeNull();
     expect(players(built(31))).toHaveLength(31);
+  });
+});
+
+describe('newPlanWarning for an upper and lower bracket', () => {
+  /** 31 registered with everyone in the bracket, on the last table round. */
+  function onTheLastTableRound(): TournamentState {
+    let state = built(31, {
+      gameFormat: 'ffa-individual',
+      poolingPhase: 'qual-table',
+      scheduleLogic: 'upper-lower',
+      qualAdv: '32',
+    });
+    const first = state.rounds.findIndex((round) => round.isWaterfall);
+    while (state.curRound < first - 1) state = playRound(state, []);
+    return state;
+  }
+
+  it('says a new plan is waiting after a late joiner, until the plan in use is kept', () => {
+    const joined = addWalkUpIndividual(onTheLastTableRound(), 'Late', { allowLateJoin: true });
+    if (joined.status !== 'added') throw new Error(JSON.stringify(joined));
+    expect(newPlanWarning(joined.state)).toBe(
+      'A new plan for the bracket is waiting in Admin: 32 play now. Next Round plays the plan in use.',
+    );
+    expect(newPlanWarning(keepUpperLowerPlan(joined.state))).toBeNull();
+  });
+
+  it('says the plan in use cannot start the bracket after a withdrawal, kept or not', () => {
+    const state = onTheLastTableRound();
+    const removed = removeRosterUnit(state, players(state)[0]);
+    const warning =
+      "The plan in use can't start the bracket: use the new plan waiting in Admin (A NEW PLAN FOR THE BRACKET) first.";
+    expect(newPlanWarning(removed)).toBe(warning);
+    expect(newPlanWarning(keepUpperLowerPlan(removed))).toBe(warning);
   });
 });

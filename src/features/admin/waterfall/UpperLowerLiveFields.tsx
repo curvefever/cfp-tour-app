@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Button, ButtonRow, Field, Input } from '../../../components/ui';
 import { isRoundReached } from '../../../domain/tournament/round-columns';
 import { rosterKeys } from '../../../domain/tournament/roster';
-import { isUpperLowerBracket } from '../../../domain/tournament/rule-versions';
+import { asksBeforeUpperLowerReplan, isUpperLowerBracket } from '../../../domain/tournament/rule-versions';
 import { upperLowerAutomaticPlaceholder } from '../setup/upper-lower-summary';
 import type { TournamentState } from '../../../domain/tournament/types';
 import {
@@ -14,8 +14,8 @@ import { useTournamentApp } from '../../tournament/TournamentProvider';
 /**
  * While the built-in upper and lower bracket is still in its pooling rounds (no bracket round drawn): "Advance to
  * bracket" and "Upper rooms", editable as in Setup. Save writes them to the settings and works the rooms out again with
- * them, so the app goes on re-working them when the head count changes. From the first bracket round drawn, "Edit
- * graph" is the way.
+ * them for the units now in the roster; the app goes on working them out when the head count changes. From the first
+ * bracket round drawn, "Edit graph" is the way.
  */
 export function UpperLowerLiveFields({ state }: { state: TournamentState }) {
   const app = useTournamentApp();
@@ -45,8 +45,9 @@ export function UpperLowerLiveFields({ state }: { state: TournamentState }) {
   return (
     <div className='mb-4' id='upper-lower-live-fields'>
       <p className='mb-2 text-sm text-muted'>
-        The rooms are worked out from the head count and again whenever it changes, until the first bracket
-        round is drawn.
+        {asksBeforeUpperLowerReplan(state)
+          ? 'The rooms are worked out from the head count. When it changes, a new plan is offered below, until the first bracket round is drawn.'
+          : 'The rooms are worked out from the head count and again whenever it changes, until the first bracket round is drawn.'}
       </p>
       {fallback ? (
         <Alert className='mb-3' id='upper-lower-fallback' tone='info'>

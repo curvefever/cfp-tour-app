@@ -100,7 +100,7 @@ describe('generating with Upper rooms', () => {
     expect(roomsOf(state, 'Round 4 - Upper')).toEqual([8, 8]);
     expect(roomsOf(state, 'Round 4 - Lower')).toEqual([7, 6]);
     expect(state.settings?.upperLowerUpper).toBe('16');
-    expect(state.gamemodeConfig.upperLowerVersion).toBe(1);
+    expect(state.gamemodeConfig.upperLowerVersion).toBe(2);
     expect(state.rounds.find((round) => round.standingsRoutes)?.standingsRoutes).toHaveLength(29);
   });
 

@@ -41,7 +41,7 @@ export type ScheduleFormat = PoolingFormatConfig &
   Pick<WaterfallBracketConfig, 'finalsGames' | 'finalsBestOf'> &
   Partial<Pick<SharedFinalDoubleEliminationConfig, 'lbQualifiers'>> &
   Partial<Pick<WaterfallBracketConfig, 'graph'>> & {
-    upperLowerVersion?: 1;
+    upperLowerVersion?: 1 | 2;
     layeredVersion?: 1;
     ladderVersion?: 1;
   };

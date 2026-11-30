@@ -21,6 +21,11 @@ import {
   withLayeredKept,
   withLayeredPlay,
   withoutAppWrittenMark,
+  asksBeforeUpperLowerReplan,
+  upperLowerKeptPlayOf,
+  upperLowerPlayOf,
+  withUpperLowerKept,
+  withUpperLowerPlay,
 } from '../rule-versions';
 import type { TournamentState } from '../types';
 
@@ -162,5 +167,30 @@ describe('rule versions: a tournament stored without a switch keeps the earlier 
       hasAppWrittenMark(config as TournamentState['gamemodeConfig']),
     );
     expect(marks).toEqual([false, true, true, true]);
+  });
+});
+
+describe('an upper and lower bracket that asks first (version 2)', () => {
+  it('is told apart from version 1, which works its rooms out by itself', () => {
+    expect(asksBeforeUpperLowerReplan(withConfig({ upperLowerVersion: 2 }))).toBe(true);
+    expect(asksBeforeUpperLowerReplan(withConfig({ upperLowerVersion: 1 }))).toBe(false);
+    expect(asksBeforeUpperLowerReplan(withConfig({}))).toBe(false);
+    expect(isUpperLowerBracket(withConfig({ upperLowerVersion: 2 }))).toBe(true);
+  });
+
+  it('reads the numbers its plans were made for and kept at, at version 2 only', () => {
+    const numbers = { upperLowerPlay: 31, upperLowerKeptPlay: 32 };
+    const asking = withConfig({ upperLowerVersion: 2, ...numbers });
+    expect([upperLowerPlayOf(asking), upperLowerKeptPlayOf(asking)]).toEqual([31, 32]);
+    const earlier = withConfig({ upperLowerVersion: 1, ...numbers });
+    expect([upperLowerPlayOf(earlier), upperLowerKeptPlayOf(earlier)]).toEqual([undefined, undefined]);
+  });
+
+  it('a new plan clears the kept number, and a hand edit drops both', () => {
+    const config = withConfig({ upperLowerVersion: 2, upperLowerPlay: 31 }).gamemodeConfig;
+    const kept = withUpperLowerKept(config, 32);
+    expect(kept.upperLowerKeptPlay).toBe(32);
+    expect(withUpperLowerPlay(kept, 33)).toEqual({ upperLowerVersion: 2, upperLowerPlay: 33 });
+    expect(withoutAppWrittenMark(kept)).toEqual({});
   });
 });

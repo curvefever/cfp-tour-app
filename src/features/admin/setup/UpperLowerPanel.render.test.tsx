@@ -297,7 +297,7 @@ describe('both saves of Edit graph make it a Custom bracket', () => {
 
   it('a plain save hands over a state without the version', () => {
     current = { state: drawn(), setup: createDefaultSetup() };
-    expect(current.state.gamemodeConfig.upperLowerVersion).toBe(1);
+    expect(current.state.gamemodeConfig.upperLowerVersion).toBe(2);
     render(<RunningWaterfallPanel state={current.state} />);
     fireEvent.click(screen.getByRole('button', { name: 'Edit graph' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));

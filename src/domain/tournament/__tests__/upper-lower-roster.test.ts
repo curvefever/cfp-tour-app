@@ -23,6 +23,7 @@ import {
 } from './dependency-play-fixtures';
 import { rosterFor, startedState, testRuntime } from './test-fixtures';
 import { throughTheDatabase } from './through-the-database';
+import { storedAtVersionOne } from './upper-lower-stored';
 
 /**
  * The head count changes during pooling: the built-in upper and lower bracket works its rooms out again from the units
@@ -48,15 +49,15 @@ const GROUPS = {
   oddCountStrategy: 'bye',
 } as const;
 
+/** A tournament of version 1, which works its rooms out again by itself: version 2 is in `upper-lower-replan.test.ts`. */
 function built(count: number, setup: Setup): TournamentState {
   const form = createDefaultSetup({ scheduleLogic: 'upper-lower', ...setup });
-  return startedState(
-    generateTournament(
-      createDefaultTournamentState({ confirmedCount: count, players: rosterFor(form.gameFormat, count) }),
-      form,
-      testRuntime(),
-    ),
+  const generated = generateTournament(
+    createDefaultTournamentState({ confirmedCount: count, players: rosterFor(form.gameFormat, count) }),
+    form,
+    testRuntime(),
   );
+  return storedAtVersionOne(startedState(generated));
 }
 
 const bracketOf = (state: TournamentState): TournamentRound[] =>

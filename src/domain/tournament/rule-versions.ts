@@ -69,6 +69,32 @@ export function isUpperLowerBracket(state: WithConfig): boolean {
   return Boolean(state.gamemodeConfig.upperLowerVersion);
 }
 
+/** `upperLowerVersion` 2: a change of head count during pooling is offered as a new plan, and nothing changes until the organiser uses it. Version 1: the rooms are worked out again by themselves. */
+export function asksBeforeUpperLowerReplan(state: WithConfig): boolean {
+  return state.gamemodeConfig.upperLowerVersion === 2;
+}
+
+/** The units in the roster that the plan in use of an upper and lower bracket of version 2 was made for, or undefined (`upperLowerPlay`). */
+export function upperLowerPlayOf(state: WithConfig): number | undefined {
+  return asksBeforeUpperLowerReplan(state) ? state.gamemodeConfig.upperLowerPlay : undefined;
+}
+
+/** The units in the roster at which the organiser kept the plan in use of an upper and lower bracket, or undefined for none (`upperLowerKeptPlay`). */
+export function upperLowerKeptPlayOf(state: WithConfig): number | undefined {
+  return asksBeforeUpperLowerReplan(state) ? state.gamemodeConfig.upperLowerKeptPlay : undefined;
+}
+
+/** The config of an upper and lower bracket planned for `units`: any kept number is cleared, the plan in use is the new one. */
+export function withUpperLowerPlay(gamemodeConfig: GamemodeConfig, units: number): GamemodeConfig {
+  const { upperLowerKeptPlay: _kept, ...rest } = gamemodeConfig;
+  return { ...rest, upperLowerPlay: units };
+}
+
+/** The config of an upper and lower bracket whose plan in use was kept at `units` in the roster. */
+export function withUpperLowerKept(gamemodeConfig: GamemodeConfig, units: number): GamemodeConfig {
+  return { ...gamemodeConfig, upperLowerKeptPlay: units };
+}
+
 /** `layeredVersion`: the Custom bracket is the layered bracket the app writes (`layered-graph.ts`). Like the upper and lower mark it marks a format, not an earlier rule. */
 export function isLayeredBracket(state: WithConfig): boolean {
   return Boolean(state.gamemodeConfig.layeredVersion);
@@ -146,6 +172,8 @@ export function hasAppWrittenMark(
 export function withoutAppWrittenMark(gamemodeConfig: GamemodeConfig): GamemodeConfig {
   const {
     upperLowerVersion: _upperLower,
+    upperLowerPlay: _upperLowerPlay,
+    upperLowerKeptPlay: _upperLowerKept,
     layeredVersion: _layered,
     layeredPlay: _play,
     layeredKeptPlay: _kept,

@@ -373,7 +373,11 @@ export interface MaterializedGamemodeConfig {
   /** How a Custom bracket is played. Absent = a column at a time: Next Round sends on the whole column in play. 1 = dependency play: a round is drawn as soon as its own feeders are sent on, several rounds can be in play at once, and Next Round sends on every finished round (`usesDependencyPlay`, `waterfallSteps`, round-columns.ts). generation.ts writes 1 for every new tournament; it only has an effect in a Custom bracket, and a stored tournament without it keeps column play. */
   dependencyPlayVersion?: 1;
   /** Marks a Custom bracket the app works out itself: the built-in upper and lower bracket (upper-lower.ts). `scheduleLogic` stays 'waterfall-bracket'; this is what `bracketLogicOf` reads. */
-  upperLowerVersion?: 1;
+  upperLowerVersion?: 1 | 2;
+  /** An upper and lower bracket of version 2 only: the units in the roster that its plan in use was made for. Read only in `rule-versions.ts`. */
+  upperLowerPlay?: number;
+  /** An upper and lower bracket of version 2 only: the units in the roster at which the organiser pressed "Keep the current plan". Read only in `rule-versions.ts`. */
+  upperLowerKeptPlay?: number;
   /** Marks a Custom bracket the app works out itself: the layered bracket (layered-plan.ts, layered-graph.ts). `scheduleLogic` stays 'waterfall-bracket'; read only in `rule-versions.ts`. */
   layeredVersion?: 1;
   /** A layered bracket only: the number who play that its plan was made for (`planLayered`'s expected to play). Stored with the mark so a later plan can be compared with it; read only in `rule-versions.ts`. */

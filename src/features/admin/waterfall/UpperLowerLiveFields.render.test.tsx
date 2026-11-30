@@ -6,6 +6,7 @@ import { rosterFor, testRuntime } from '../../../domain/tournament/__tests__/tes
 import { generateTournament } from '../../../domain/tournament/generation';
 import { removeRosterUnit } from '../../../domain/tournament/unit-removal';
 import { rosterKeys } from '../../../domain/tournament/roster';
+import { storedAtVersionOne } from '../../../domain/tournament/__tests__/upper-lower-stored';
 import { createDefaultSetup, createDefaultTournamentState } from '../../../domain/tournament/state-defaults';
 import type { TournamentState } from '../../../domain/tournament/types';
 import { RunningWaterfallPanel } from './RunningWaterfallPanel';
@@ -75,7 +76,8 @@ describe('the running Admin fields of an upper and lower bracket in its pooling 
     expect(roomsOf(saved[0], 'Round 4 - Upper')).toEqual([8, 8]);
     expect(roomsOf(saved[0], 'Round 4 - Lower')).toEqual([7, 6]);
     expect(saved[0].settings?.upperLowerUpper).toBe('16');
-    expect(saved[0].gamemodeConfig.upperLowerVersion).toBe(1);
+    expect(saved[0].gamemodeConfig.upperLowerVersion).toBe(2);
+    expect(saved[0].gamemodeConfig.upperLowerPlay).toBe(29);
     expect(screen.getByText('Saved.')).toBeTruthy();
   });
 
@@ -104,8 +106,8 @@ describe('the running Admin fields of an upper and lower bracket in its pooling 
     );
   });
 
-  it('say so when a typed "Upper rooms" no longer seats after a removal, and the rooms are split evenly', () => {
-    let state = built(29, { upperLowerUpper: '16' });
+  it('at version 1, say so when a typed "Upper rooms" no longer seats after a removal, split evenly', () => {
+    let state = storedAtVersionOne(built(29, { upperLowerUpper: '16' }));
     state = removeRosterUnit(
       removeRosterUnit(state, rosterKeys(state.players)[0]),
       rosterKeys(state.players)[1],

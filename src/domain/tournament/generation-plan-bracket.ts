@@ -237,7 +237,7 @@ export function planStoredSettings(
     absenceVersion: 4,
     vacantSlotVersion: 1,
     dependencyPlayVersion: 1,
-    ...(chosen === 'upper-lower' ? { upperLowerVersion: 1 as const } : {}),
+    ...(chosen === 'upper-lower' ? { upperLowerVersion: 2 as const, upperLowerPlay: plan.unitCount } : {}),
     ...(layeredPlay !== undefined ? { layeredVersion: 1 as const, layeredPlay } : {}),
     ...(ladderPlay !== undefined ? { ladderVersion: 1 as const, ladderPlay } : {}),
     drawPublication: config.drawPublication,
