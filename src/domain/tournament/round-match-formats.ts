@@ -237,6 +237,7 @@ export function bracketStageLabel(scheduleLogic: ScheduleLogicKey): string {
       return 'Bracket rounds format';
     case 'single-elimination':
       return 'Elimination rounds';
+    case 'ladder':
     case 'kings-valley':
       return 'Ladder rounds';
     default:

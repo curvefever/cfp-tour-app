@@ -12,7 +12,9 @@ export type ScheduleLogicKey =
   /** Only a Setup choice and a settings snapshot hold it: the tournament it generates is a Custom bracket (`state.scheduleLogic` is 'waterfall-bracket', `gamemodeConfig.upperLowerVersion` marks it). */
   | 'upper-lower'
   /** Same as 'upper-lower': only a Setup choice and a settings snapshot hold it; the tournament is a Custom bracket marked by `gamemodeConfig.layeredVersion`. */
-  | 'layered';
+  | 'layered'
+  /** Same as 'upper-lower': only a Setup choice and a settings snapshot hold it; the tournament is a Custom bracket marked by `gamemodeConfig.ladderVersion`. */
+  | 'ladder';
 
 export type PoolingPhaseKey = 'none' | 'qual-table' | 'swiss' | 'group-stage';
 
@@ -378,6 +380,12 @@ export interface MaterializedGamemodeConfig {
   layeredPlay?: number;
   /** A layered bracket only: the number who play at which the organiser pressed "Keep the current plan"; the card for a new plan comes back only when the number who play moves away from it. Read only in `rule-versions.ts`. */
   layeredKeptPlay?: number;
+  /** Marks a Custom bracket the app works out itself: the ladder (ladder-plan.ts, ladder-graph.ts). `scheduleLogic` stays 'waterfall-bracket'; read only in `rule-versions.ts`. */
+  ladderVersion?: 1;
+  /** A ladder only: the number who play that its plan was made for (`planLadder`'s expected to play). Read only in `rule-versions.ts`. */
+  ladderPlay?: number;
+  /** A ladder only: the number who play at which the organiser pressed "Keep the current plan". Read only in `rule-versions.ts`. */
+  ladderKeptPlay?: number;
   /** How a group stage ranks its groups. Absent = total points, a bye and a lone unit's walkover counted as wins; 2 = points per match played, with a bye or a match against an absent or removed unit not counted (group-standings.ts, `usesGroupAverages`). generation.ts writes 2; a stored tournament without it keeps its standings. */
   groupAverageVersion?: 2;
   /** Whether a typed score of 0 asks if the unit was absent (absences.ts). Absent = the earlier behaviour: no questions, no marks, no per-player weighting. generation.ts writes 3; a stored tournament without it keeps its scores. 1 = the same, with a Custom bracket room routing an absentee by its rank (below every present unit); 2 = an absentee of a Custom bracket room never takes a seat above the room's last place: it keeps its rank's seat only when that seat leads where the room's last place goes, else it is out (`routesAbsenteesByLastPlace`); 3 = version 2 plus likely absentees: the draws place a unit absent from its last round first, one per room, and the confirmation mark reads "?" until the organiser marks it back (`tracksLikelyAbsentees`, `likely-absentees.ts`); 4 = version 3 plus pairing: a head-to-head pooling draw after the tournament's first round puts the likely absentees in pairs together, and a leftover one takes the bye, worth no points while it is likely absent (`pairsLikelyAbsentees`). */
@@ -573,6 +581,12 @@ export interface PersistedSetup {
   layeredTopCounts: string;
   /** What the first semi-final's other half do, typed: 'play-on' or 'wait'; '' = the app's own. */
   layeredSemiOthers: '' | 'play-on' | 'wait';
+  /** The ladder's typed numbers, each '' = the app's own (`planLadder`): how many are expected to play, how many are in the ladder and the bracket rounds after the table. */
+  ladderExpected: string;
+  ladderInLadder: string;
+  ladderRounds: string;
+  /** The numbers out of the ladder rounds typed per round, one line each ("Round 6: 3"; `ladder-form.ts`); '' = the app's own. */
+  ladderOutCounts: string;
   oddCountStrategy: OddCountStrategyKey | '';
   teamScoringRule: TeamScoringRuleKey | '';
   roster: string;

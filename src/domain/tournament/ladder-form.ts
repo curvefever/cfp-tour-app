@@ -1,0 +1,183 @@
+import {
+  appGateRefusal,
+  keepingPlans,
+  parseTypedLines,
+  readTypedNumbers,
+  roundFormatToken,
+  typedWholeNumber,
+  type AppGate,
+  type TypedLine,
+} from './app-plan-form';
+import { deriveRoomSize, getGameFormat } from './formats';
+import { ladderGraphText } from './ladder-graph';
+import { planLadder, type LadderPlan, type LadderTyped } from './ladder-plan';
+import { layeredGamesOf } from './layered-form';
+import { roundsBeforeBracket } from './pooling-rounds';
+import type { GameFormatKey, PersistedSetup, PoolingPhaseKey, RoomSize } from './types';
+import { isHeadToHeadRoom } from './upper-lower-wins';
+
+/**
+ * What the Setup form and a head count make of a ladder: the gate (which game formats and which pooling phases it is
+ * written for), the plan, and the graph text the Custom bracket engine plays. The two lists are the only place that says
+ * where it is offered: widening it means adding entries.
+ */
+
+/** The game formats a ladder is written for: free-for-all rooms. */
+export const LADDER_FORMATS: readonly GameFormatKey[] = ['ffa-individual'];
+
+/** The pooling phases a ladder can follow: a qualification table, which ranks the players for its first rooms. */
+export const LADDER_POOLING_PHASES: readonly PoolingPhaseKey[] = ['qual-table'];
+
+/** What to pick instead: Kings Valley where it plays the format (never head to head), and the others. */
+function alternatives(gameFormat: GameFormatKey): string {
+  const format = getGameFormat(gameFormat);
+  const kingsValley = format && !isHeadToHeadRoom(deriveRoomSize(format)) ? 'Kings Valley, ' : '';
+  return `pick ${kingsValley}the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead`;
+}
+
+const GATE: AppGate = {
+  name: 'A ladder',
+  formats: LADDER_FORMATS,
+  phases: LADDER_POOLING_PHASES,
+  alternatives,
+};
+
+export type LadderForm = Pick<
+  PersistedSetup,
+  | 'gameFormat'
+  | 'poolingPhase'
+  | 'poolingDefaultsVersion'
+  | 'qualRoundsOverride'
+  | 'swissRoundsOverride'
+  | 'groupSize'
+  | 'roundRobinMode'
+  | 'nonCountingRounds'
+  | 'poolingGames'
+  | 'poolingBestOf'
+  | 'bracketGames'
+  | 'bracketBestOf'
+  | 'semisGames'
+  | 'semisBestOf'
+  | 'finalsGames'
+  | 'finalsBestOf'
+  | 'losersGames'
+  | 'losersBestOf'
+  | 'matchOverrides'
+  | 'ladderExpected'
+  | 'ladderInLadder'
+  | 'ladderRounds'
+  | 'ladderOutCounts'
+>;
+
+/** Why a ladder is not offered for this game format and pooling phase, or null when it is. */
+export const ladderGateRefusal = (form: Pick<LadderForm, 'gameFormat' | 'poolingPhase'>): string | null =>
+  appGateRefusal(GATE, form);
+
+const OUT_NAME = /^Round (\d+)$/;
+
+type Typed =
+  | {
+      ok: true;
+      typed: LadderTyped;
+      /** Typed numbers out whose round name is no ladder round of any ladder (a number before the first, or another name): they no longer apply. */
+      orphans: TypedLine[];
+    }
+  | { ok: false; message: string };
+
+/** What the organiser typed in the ladder fields, or the first that is no number (the plan's own limits are checked by the plan). */
+export function ladderTypedOf(form: LadderForm, firstRound: number): Typed {
+  const numbers = readTypedNumbers({
+    play: [form.ladderExpected, 'Expected to play'],
+    inLadder: [form.ladderInLadder, 'In the ladder'],
+    bracketRounds: [form.ladderRounds, 'Bracket rounds'],
+  });
+  if (!numbers.ok) return numbers;
+  const orphans: TypedLine[] = [];
+  const outCounts: NonNullable<LadderTyped['outCounts']> = [];
+  for (const line of parseTypedLines(form.ladderOutCounts)) {
+    const out = typedWholeNumber(line.value);
+    if (!out) {
+      return {
+        ok: false,
+        message: `The number out in ${line.name} must be a whole number — got "${line.value}".`,
+      };
+    }
+    const named = OUT_NAME.exec(line.name);
+    const round = named ? Number(named[1]) - firstRound : -1;
+    if (round < 0) orphans.push(line);
+    else outCounts.push({ round, out });
+  }
+  return {
+    ok: true,
+    typed: { ...numbers.typed, ...(outCounts.length > 0 ? { outCounts } : {}) },
+    orphans,
+  };
+}
+
+export type LadderFormPlan =
+  | { ok: true; plan: LadderPlan; roomSize: RoomSize; firstRound: number; orphans: TypedLine[] }
+  | { ok: false; message: string };
+
+/**
+ * The plan for the form and the head count, or why there is none: the gate first, then the plan's own refusals. The last
+ * few answers are kept (`keepingPlans`). `firstRoundNumber` is the number of the first ladder round when it is not the
+ * one the form's table rounds give (a tournament under way).
+ */
+export const planLadderFor = keepingPlans(planLadderForUncached);
+
+/** `planLadderFor` without the kept answers: for the test that the two give the same plan. */
+export function planLadderForUncached(
+  form: LadderForm,
+  registered: number,
+  firstRoundNumber?: number,
+): LadderFormPlan {
+  const gate = ladderGateRefusal(form);
+  if (gate) return { ok: false, message: gate };
+  const format = getGameFormat(form.gameFormat);
+  if (!format) return { ok: false, message: 'This game format is not available yet.' };
+  const roomSize = deriveRoomSize(format);
+  const firstRound = firstRoundNumber ?? roundsBeforeBracket(form, registered) + 1;
+  const typed = ladderTypedOf(form, firstRound);
+  if (!typed.ok) return typed;
+  const planned = planLadder({
+    registered,
+    roomSize,
+    firstRound,
+    games: layeredGamesOf(form, roomSize, registered),
+    typed: typed.typed,
+  });
+  if (!planned.ok) return planned;
+  return { ok: true, plan: planned.plan, roomSize, firstRound, orphans: typed.orphans };
+}
+
+/** The graph text of the ladder for the form and the head count, or why there is none. */
+export function ladderGraphFor(
+  form: LadderForm,
+  registered: number,
+): { ok: true; text: string; play: number } | { ok: false; message: string } {
+  const planned = planLadderFor(form, registered);
+  if (!planned.ok) return planned;
+  return {
+    ok: true,
+    text: ladderGraphText(planned.plan, planned.firstRound),
+    play: planned.plan.play.value,
+  };
+}
+
+/**
+ * The graph text "Adjust rounds by hand" hands to the Custom bracket: the worked-out rounds, each with the match format
+ * the Setup selects and the per-round overrides gave it.
+ */
+export function ladderByHand(
+  form: LadderForm,
+  registered: number,
+): { ok: true; text: string } | { ok: false; message: string } {
+  const planned = planLadderFor(form, registered);
+  if (!planned.ok) return planned;
+  return {
+    ok: true,
+    text: ladderGraphText(planned.plan, planned.firstRound, (roundName) =>
+      roundFormatToken(roundName, form, 'ladder'),
+    ),
+  };
+}

@@ -3,6 +3,7 @@ import { requestedBracketEntry } from './bracket-entry-default';
 import { deriveRoomSize, resolveOddCountStrategy } from './formats';
 import { groupExitRefusal, groupsLineExit } from './group-exit';
 import { groupSizesOf } from './group-settings';
+import { ladderGraphFor } from './ladder-form';
 import { layeredGraphFor } from './layered-form';
 import { planUpperLower, upperLowerGraphText } from './upper-lower';
 import { parseWaterfallGraph } from './waterfall-graph-text';
@@ -102,8 +103,8 @@ function upperLowerGraphFor(
 }
 
 /**
- * The room size, the odd-count strategy, the graph of a Custom bracket (typed, or derived for an upper and lower or a
- * layered bracket) and who advances to the bracket (`config.qualAdv`).
+ * The room size, the odd-count strategy, the graph of a Custom bracket (typed, or derived for a bracket the app
+ * writes) and who advances to the bracket (`config.qualAdv`).
  */
 export function planBracketShape(
   form: GenerationForm,
@@ -116,7 +117,7 @@ export function planBracketShape(
   const oddCountStrategy = resolveOddCountStrategy(format, form.oddCountStrategy);
   const roomSize = deriveRoomSize(format, oddCountStrategy);
 
-  // An upper and lower bracket or a layered bracket reads the graph the app derives from the head count, not the form's.
+  // A bracket the app writes reads the graph derived from the head count, not the form's.
   let graphText = form.waterfallGraph;
   if (chosen === 'upper-lower') {
     const derived = upperLowerGraphFor(form, unitCount, formatRoomSize, unitPlural);
@@ -129,6 +130,13 @@ export function planBracketShape(
     if (!derived.ok) return refuse(derived.message);
     graphText = derived.text;
     layeredPlay = derived.play;
+  }
+  let ladderPlay: number | undefined;
+  if (chosen === 'ladder') {
+    const derived = ladderGraphFor(form, unitCount);
+    if (!derived.ok) return refuse(derived.message);
+    graphText = derived.text;
+    ladderPlay = derived.play;
   }
 
   // After a qualification table or a group stage the waterfall graph's own Qual or Groups routing decides
@@ -193,6 +201,7 @@ export function planBracketShape(
       roomSize,
       graphText,
       layeredPlay,
+      ladderPlay,
       waterfallGraph,
       graphHasQualSource,
       graphHasGroupsSource,

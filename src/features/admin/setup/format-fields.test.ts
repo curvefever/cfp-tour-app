@@ -79,6 +79,18 @@ const BY_LOGIC: Record<PersistedSetup['scheduleLogic'], FormatField[]> = {
     'semisGames',
     'semisBestOf',
   ],
+  ladder: [
+    'ladderExpected',
+    'ladderInLadder',
+    'ladderRounds',
+    'ladderOutCounts',
+    'finalsGames',
+    'finalsBestOf',
+    'bracketGames',
+    'bracketBestOf',
+    'semisGames',
+    'semisBestOf',
+  ],
   layered: [
     'layeredExpected',
     'layeredInBracket',
@@ -96,15 +108,15 @@ const BY_LOGIC: Record<PersistedSetup['scheduleLogic'], FormatField[]> = {
   ],
 };
 
-/** An upper and lower bracket has its own "Advance to bracket", after any pooling phase, in place of the table's; a group stage's exit stays (it is the automatic number). A layered bracket has none: it works the number out. */
+/** An upper and lower bracket has its own "Advance to bracket", after any pooling phase, in place of the table's; a group stage's exit stays (it is the automatic number). A layered bracket and a ladder have none: they work the number out. */
 function poolingFieldsOf(
   poolingPhase: string,
   scheduleLogic: string,
   byPooling: FormatField[],
 ): FormatField[] {
-  if (scheduleLogic !== 'upper-lower' && scheduleLogic !== 'layered') return byPooling;
+  if (!['upper-lower', 'layered', 'ladder'].includes(scheduleLogic)) return byPooling;
   const own = byPooling.filter((field) => field !== 'qualAdv');
-  if (scheduleLogic === 'layered' || poolingPhase === 'none') return own;
+  if (scheduleLogic !== 'upper-lower' || poolingPhase === 'none') return own;
   return [...own, 'upperLowerAdvance', 'upperLowerUpper'];
 }
 
@@ -152,6 +164,7 @@ describe('the uneven-wins Finals format', () => {
       'kings-valley',
       'waterfall-bracket',
       'layered',
+      'ladder',
     ] as const) {
       expect(
         unevenFields({ gameFormat: 'individual-1v1', scheduleLogic, poolingPhase: 'swiss' }),

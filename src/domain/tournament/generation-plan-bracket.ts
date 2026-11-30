@@ -212,7 +212,8 @@ export function planStoredSettings(
   form: GenerationForm,
   plan: PlanAfterEliminationOverrides,
 ): Planned<TournamentPlan> {
-  const { format, chosen, schedule, matchConfig, config, oddCountStrategy, roomSize, layeredPlay } = plan;
+  const { format, chosen, schedule, matchConfig, config, oddCountStrategy, roomSize } = plan;
+  const { layeredPlay, ladderPlay } = plan;
   const { qualRounds, swissRounds, nonCountingRounds, waterfallGraph } = plan;
   const { positionalPointsTable, matchResults, semisOverride, finalOverride, semisDefault } = plan;
   const { grandFinalWbTarget, grandFinalLbTarget, lbQualifiers } = plan;
@@ -238,6 +239,7 @@ export function planStoredSettings(
     dependencyPlayVersion: 1,
     ...(chosen === 'upper-lower' ? { upperLowerVersion: 1 as const } : {}),
     ...(layeredPlay !== undefined ? { layeredVersion: 1 as const, layeredPlay } : {}),
+    ...(ladderPlay !== undefined ? { ladderVersion: 1 as const, ladderPlay } : {}),
     drawPublication: config.drawPublication,
     ...(lbQualifiers !== undefined ? { lbQualifiers } : {}),
     ...(explicitTargets !== undefined ? { explicitTargets } : {}),

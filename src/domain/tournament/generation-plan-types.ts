@@ -52,6 +52,8 @@ export interface PlanAfterBracketShape extends PlanAfterPoolingSettings {
   graphText: string;
   /** The number who play a layered bracket's plan was made for. */
   layeredPlay: number | undefined;
+  /** The number who play a ladder's plan was made for. */
+  ladderPlay: number | undefined;
   waterfallGraph: OrderedWaterfallGraph | undefined;
   /** The graph is fed by the final standings of a qualification table or a Swiss. */
   graphHasQualSource: boolean;

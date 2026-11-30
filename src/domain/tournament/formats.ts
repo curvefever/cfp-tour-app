@@ -160,6 +160,11 @@ export const SCHEDULE_LOGIC_WORDS: Record<ScheduleLogicKey, ChoiceWords> = {
     recap: 'Layered bracket',
     list: 'Layered bracket',
   },
+  ladder: {
+    setup: 'Ladder (the app writes it)',
+    recap: 'Ladder',
+    list: 'Ladder',
+  },
 };
 
 /** `list` is null for "None": the format line names no pooling phase. */

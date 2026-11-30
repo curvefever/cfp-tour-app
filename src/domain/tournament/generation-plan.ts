@@ -2,6 +2,7 @@ import { isAppWrittenLogic } from './app-written-bracket';
 import { getGameFormat, deriveRoomSize } from './formats';
 import { groupExitRefusal } from './group-exit';
 import { GROUP_SIZE_BOUNDS, groupSettingsOf } from './group-settings';
+import { ladderGateRefusal } from './ladder-form';
 import { layeredGateRefusal } from './layered-form';
 import { QUALIFICATION_ROUNDS, computeSwissRoundCount } from './pooling';
 import {
@@ -55,7 +56,13 @@ function roundsOverrideRefusal(raw: string, label: string): string | null {
   return `${label} round count override must be a whole number from 1 to ${MAX_POOLING_ROUNDS_OVERRIDE} — got "${raw}".`;
 }
 
-/** The roster, the game format, the minimum head count and the layered gate. */
+/** Why the bracket chosen is not written for this game format and pooling phase, for the two that have a gate. */
+function gateRefusalOf(chosen: ScheduleLogicKey, form: GenerationForm): string | null {
+  if (chosen === 'ladder') return ladderGateRefusal(form);
+  return chosen === 'layered' ? layeredGateRefusal(form) : null;
+}
+
+/** The roster, the game format, the minimum head count and the gate of a layered bracket or a ladder. */
 function planRoster(form: GenerationForm, current: TournamentState): Planned<PlanAfterRoster> {
   if (current.confirmedCount === null || current.confirmedCount === undefined) {
     return refuse('Load a roster first — click "Load roster & reserves" before generating a schedule.');
@@ -70,9 +77,9 @@ function planRoster(form: GenerationForm, current: TournamentState): Planned<Pla
       'The roster was loaded for a different game format — click "Load roster & reserves" again before generating.',
     );
   }
-  // An upper and lower bracket or a layered bracket is generated as a Custom bracket over a graph the app derives; the
-  // choice is kept in the form (and so in the settings snapshot) and on the config (`upperLowerVersion`,
-  // `layeredVersion`), never in `state.scheduleLogic`.
+  // A bracket the app writes (upper and lower, layered, ladder) is generated as a Custom bracket over a graph the app
+  // derives; the choice is kept in the form (and so in the settings snapshot) and on the config (its mark), never in
+  // `state.scheduleLogic`.
   const chosen = form.scheduleLogic;
   const schedule = isAppWrittenLogic(chosen) ? 'waterfall-bracket' : chosen;
   if (!format.defaultRoomSize && !format.idealRoomSize) {
@@ -83,8 +90,8 @@ function planRoster(form: GenerationForm, current: TournamentState): Planned<Pla
   const unitPlural = format.unitLabelPlural.toLowerCase();
   const belowFloor = registeredBelowFloorMessage(chosen, formatRoomSize, unitPlural, unitCount);
   if (belowFloor) return refuse(belowFloor);
-  const layeredGate = chosen === 'layered' ? layeredGateRefusal(form) : null;
-  if (layeredGate) return refuse(layeredGate);
+  const gate = gateRefusalOf(chosen, form);
+  if (gate) return refuse(gate);
 
   return {
     ok: true,

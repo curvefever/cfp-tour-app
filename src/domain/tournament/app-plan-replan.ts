@@ -31,8 +31,6 @@ export interface AppPlanKind<Plan> {
   withoutPlayNumbers: (config: GamemodeConfig) => GamemodeConfig;
   /** The setting "Expected to play". */
   expectedKey: keyof TournamentSettings;
-  /** The typed numbers the organiser may change when a new plan is offered. */
-  overrideKeys: ReadonlyArray<keyof TournamentSettings>;
   /** The plan the settings give, "Expected to play" already set to the number to plan for. */
   planFor: (
     settings: TournamentSettings,

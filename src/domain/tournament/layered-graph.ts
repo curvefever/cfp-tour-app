@@ -1,6 +1,7 @@
+import { bandsText, graphTextOf, qualLine, roundLine, type Band, type Goers } from './app-graph-text';
 import type { LayeredPlan } from './layered-plan';
 import type { BracketRound, EntryLevel, LevelName, LevelRound } from './layered-search';
-import { QUAL_LABEL, roomIndexToLetter } from './waterfall-graph-text';
+import { roomIndexToLetter } from './waterfall-graph-text';
 
 /**
  * The layered bracket as Custom bracket graph text (`ROUNDS:` / `ROUTES:`), the form the Custom bracket engine plays
@@ -13,18 +14,6 @@ import { QUAL_LABEL, roomIndexToLetter } from './waterfall-graph-text';
 const SEMI_FINAL_A = 'Semi-Final A';
 const SEMI_FINAL_B = 'Semi-Final B';
 const FINAL = 'Final';
-
-/** A rank band of a room: `to` null is a rank no line routes, which goes out. */
-interface Band {
-  first: number;
-  last: number;
-  to: string;
-}
-
-const bandsText = (bands: Band[]): string =>
-  bands
-    .map((band) => `${band.first === band.last ? band.first : `${band.first}-${band.last}`}->${band.to}`)
-    .join(', ');
 
 /** The seats of a round's rooms as a ROUNDS line writes them: `8`, `2x8`, or `8+8+7` when the rooms differ. */
 function seatsText(rooms: number[]): string {
@@ -69,12 +58,6 @@ function levelBands(
   return bands;
 }
 
-/** A ROUNDS line: the name, the seats and the round's match format token when there is one (the Final carries none). */
-function roundLine(name: string, seats: string, formatOf: (roundName: string) => string): string {
-  const token = formatOf(name);
-  return `${name} = ${seats}${token ? ` ${token}` : ''}`;
-}
-
 function routeLines(name: string, bandsOfRooms: Band[][]): string[] {
   return bandsOfRooms.flatMap((bands, room) => {
     const address = bandsOfRooms.length > 1 ? `${name}.${roomIndexToLetter(room + 1)}` : name;
@@ -82,16 +65,9 @@ function routeLines(name: string, bandsOfRooms: Band[][]): string[] {
   });
 }
 
-/** The `Qual` line: the table's ranks go to the levels, the Upper level first; ranks below the last level are out at the table. */
-function qualLine(entry: EntryLevel[], names: RoundNames): string {
-  let next = 1;
-  const bands = entry.map(({ name, players }) => {
-    const band = { first: next, last: next + players - 1, to: names.of(0, name) };
-    next += players;
-    return band;
-  });
-  return `${QUAL_LABEL}: ${bandsText(bands)}`;
-}
+/** The table's ranks go to the levels, the Upper level first; ranks below the last level are out at the table. */
+const levelEntry = (entry: EntryLevel[], names: RoundNames): Goers[] =>
+  entry.map(({ name, players }) => ({ players, to: names.of(0, name) }));
 
 /**
  * The graph text of a plan. `firstRoundNumber` is the number of the first bracket round ("Round 5" after four table
@@ -106,7 +82,7 @@ export function layeredGraphText(
   const names = new RoundNames(plan.rounds, firstRoundNumber);
   const full = plan.finalPlayers;
   const roundLines: string[] = [];
-  const routes: string[] = [qualLine(plan.levels, names)];
+  const routes: string[] = [qualLine(levelEntry(plan.levels, names))];
   plan.rounds.forEach((round, index) => {
     if (round.firstSemiFinal) {
       const { upperHalf, others } = names.afterSemiFinalA(index);
@@ -133,5 +109,5 @@ export function layeredGraphText(
   });
   roundLines.push(roundLine(SEMI_FINAL_B, `${full}`, formatOf), `${FINAL} = ${full} FINAL`);
   routes.push(`${SEMI_FINAL_B}: ${bandsText([{ first: 1, last: plan.lastSemiFinal.toFinal, to: FINAL }])}`);
-  return ['ROUNDS:', ...roundLines, '', 'ROUTES:', ...routes, ''].join('\n');
+  return graphTextOf(roundLines, routes);
 }

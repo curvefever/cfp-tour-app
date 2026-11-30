@@ -336,6 +336,32 @@ describe('the recap of a layered bracket', () => {
   });
 });
 
+describe('the recap of a ladder', () => {
+  const ladder = {
+    scheduleLogic: 'ladder',
+    gameFormat: 'ffa-individual',
+    poolingPhase: 'qual-table',
+  } as const satisfies Partial<PersistedSetup>;
+
+  it('names the schedule logic and the ladder rounds’ format, with no "Advance to bracket" line', () => {
+    const items = groupItems(stateOf({ ...ladder, qualAdv: '24' }));
+    expect(items['Schedule logic']).toBe('Ladder');
+    expect(items['Ladder rounds']).toBe('Single game');
+    expect(items['Advance to bracket']).toBeUndefined();
+  });
+
+  it('lists the four numbers, "Automatic" where nothing was typed', () => {
+    const typed = groupItems(
+      stateOf({ ...ladder, ladderInLadder: '22', ladderOutCounts: 'Round 4: 3\nRound 5: 2' }),
+    );
+    expect(typed['In the ladder']).toBe('22');
+    expect(typed['Out of the ladder rounds']).toBe('Round 4: 3, Round 5: 2');
+    expect(typed['Expected to play']).toBe('Automatic');
+    expect(typed['Bracket rounds']).toBe('Automatic');
+    expect(groupItems(stateOf(ladder))['Out of the ladder rounds']).toBe('Automatic');
+  });
+});
+
 describe('the recap of pooling numbers left to the app', () => {
   const itemsAt = (setup: Partial<PersistedSetup>, n: number | undefined) =>
     groupItems({ ...stateOf(setup), cfg: n === undefined ? {} : { n } });
@@ -382,6 +408,7 @@ describe('the recap against the Setup form', () => {
     'waterfall-bracket',
     'upper-lower',
     'layered',
+    'ladder',
   ];
   const poolings: PersistedSetup['poolingPhase'][] = ['none', 'qual-table', 'swiss', 'group-stage'];
   const scorings: PersistedSetup['scoring'][] = ['fairpoints', 'positional-points', 'match-results'];

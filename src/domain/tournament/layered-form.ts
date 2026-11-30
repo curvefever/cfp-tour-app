@@ -1,5 +1,15 @@
-import { deriveRoomSize, getGameFormat, POOLING_PHASE_WORDS } from './formats';
-import { appWrittenStageOf } from './app-written-bracket';
+import {
+  appGateRefusal,
+  keepingPlans,
+  parseTypedLines,
+  readTypedNumbers,
+  roundFormatToken,
+  typedLinesText,
+  typedWholeNumber,
+  withTypedLine,
+  type AppGate,
+} from './app-plan-form';
+import { deriveRoomSize, getGameFormat } from './formats';
 import { layeredGraphText } from './layered-graph';
 import {
   planLayered,
@@ -8,8 +18,7 @@ import {
   type LayeredPlan,
   type LayeredTyped,
 } from './layered-plan';
-import { bestOfGameCount, matchFormatToken, parseMatchFormatToken } from './match-format';
-import { matchFormatConfig, parseMatchOverrides, stageFormat } from './round-match-formats';
+import { bestOfGameCount } from './match-format';
 import { poolingRoundsOf, roundsBeforeBracket } from './pooling-rounds';
 import type { GameFormatKey, PersistedSetup, PoolingPhaseKey, RoomSize } from './types';
 
@@ -25,16 +34,13 @@ export const LAYERED_FORMATS: readonly GameFormatKey[] = ['ffa-individual'];
 /** The pooling phases a layered bracket can follow: a qualification table, which ranks the players into levels. */
 export const LAYERED_POOLING_PHASES: readonly PoolingPhaseKey[] = ['qual-table'];
 
-/** Each pooling phase as a refusal names it. */
-const POOLING_PHASE_WHERE: Record<PoolingPhaseKey, string> = {
-  none: 'without a pooling phase',
-  'qual-table': 'after a qualification table',
-  swiss: 'after a Swiss',
-  'group-stage': 'after a group stage',
+const GATE: AppGate = {
+  name: 'A layered bracket',
+  formats: LAYERED_FORMATS,
+  phases: LAYERED_POOLING_PHASES,
+  alternatives: () =>
+    'pick the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead',
 };
-
-const ALTERNATIVES =
-  'pick the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead';
 
 export type LayeredForm = Pick<
   PersistedSetup,
@@ -67,18 +73,8 @@ export type LayeredForm = Pick<
 >;
 
 /** Why a layered bracket is not offered for this game format and pooling phase, or null when it is. */
-export function layeredGateRefusal(form: Pick<LayeredForm, 'gameFormat' | 'poolingPhase'>): string | null {
-  if (!LAYERED_FORMATS.includes(form.gameFormat)) {
-    const label = getGameFormat(form.gameFormat)?.label ?? form.gameFormat;
-    const written = LAYERED_FORMATS.map((key) => getGameFormat(key)?.label ?? key).join(' or ');
-    return `A layered bracket is not available for ${label} yet: it is written for ${written}. Please ${ALTERNATIVES}.`;
-  }
-  if (!LAYERED_POOLING_PHASES.includes(form.poolingPhase)) {
-    const follows = LAYERED_POOLING_PHASES.map((phase) => POOLING_PHASE_WORDS[phase].recap.toLowerCase());
-    return `A layered bracket cannot be written ${POOLING_PHASE_WHERE[form.poolingPhase]} yet: it follows the ${follows.join(' or the ')}. Choose a qualification table, or ${ALTERNATIVES}.`;
-  }
-  return null;
-}
+export const layeredGateRefusal = (form: Pick<LayeredForm, 'gameFormat' | 'poolingPhase'>): string | null =>
+  appGateRefusal(GATE, form);
 
 export type LayeredFormPlan =
   | {
@@ -98,57 +94,29 @@ export interface TopCountLine {
 }
 
 /** The lines of the `layeredTopCounts` field, in the order typed. */
-export function parseTopCounts(text: string): TopCountLine[] {
-  return text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const at = line.lastIndexOf(':');
-      return at < 0
-        ? { name: line, top: '' }
-        : { name: line.slice(0, at).trim(), top: line.slice(at + 1).trim() };
-    });
-}
+export const parseTopCounts = (text: string): TopCountLine[] =>
+  parseTypedLines(text).map(({ name, value }) => ({ name, top: value }));
 
 export const topCountsText = (lines: TopCountLine[]): string =>
-  lines.map((line) => `${line.name}: ${line.top}`).join('\n');
+  typedLinesText(lines.map(({ name, top }) => ({ name, value: top })));
 
 /** The field's text with the number of one round and level set, or taken out when `top` is empty. */
-export function withTopCount(text: string, name: string, top: string): string {
-  const lines = parseTopCounts(text);
-  const known = lines.some((line) => line.name === name);
-  const next = known
-    ? lines.map((line) => (line.name === name ? { name, top } : line))
-    : [...lines, { name, top }];
-  return topCountsText(next.filter((line) => line.top.trim() !== ''));
-}
+export const withTopCount: (text: string, name: string, top: string) => string = withTypedLine;
 
 const COUNT_NAME = /^Round (\d+) - (Upper|Middle|Lower)$/;
 
 type Typed = { ok: true; typed: LayeredTyped; orphans: TopCountLine[] } | { ok: false; message: string };
 
-/** A typed whole number, undefined when the field is empty, null when it is not a positive whole number. */
-function wholeNumber(raw: string): number | null | undefined {
-  const text = raw.trim();
-  if (!text) return undefined;
-  return /^[1-9][0-9]*$/.test(text) ? Number(text) : null;
-}
-
 /** What the organiser typed in the layered fields, or the first that is no number (the plan's own limits are checked by the plan). */
 export function layeredTypedOf(form: LayeredForm, firstRound: number): Typed {
-  const numbers = {
+  const numbers = readTypedNumbers({
     play: [form.layeredExpected, 'Expected to play'],
     inBracket: [form.layeredInBracket, 'In the bracket'],
     bracketRounds: [form.layeredRounds, 'Bracket rounds'],
     topLevel: [form.layeredTop, 'Top level'],
-  } as const;
-  const typed: LayeredTyped = {};
-  for (const [key, [raw, label]] of Object.entries(numbers)) {
-    const value = wholeNumber(raw);
-    if (value === null) return { ok: false, message: `${label} must be a whole number — got "${raw}".` };
-    if (value !== undefined) typed[key as keyof typeof numbers] = value;
-  }
+  });
+  if (!numbers.ok) return numbers;
+  const typed: LayeredTyped = { ...numbers.typed };
   const levels = form.layeredLevels.trim();
   if (levels && levels !== '2' && levels !== '3') {
     return { ok: false, message: `Levels must be 2 or 3 — got "${form.layeredLevels}".` };
@@ -158,7 +126,7 @@ export function layeredTypedOf(form: LayeredForm, firstRound: number): Typed {
   const orphans: TopCountLine[] = [];
   const topCounts: NonNullable<LayeredTyped['topCounts']> = [];
   for (const line of parseTopCounts(form.layeredTopCounts)) {
-    const top = wholeNumber(line.top);
+    const top = typedWholeNumber(line.top);
     if (!top) {
       return {
         ok: false,
@@ -174,6 +142,9 @@ export function layeredTypedOf(form: LayeredForm, firstRound: number): Typed {
   return { ok: true, typed, orphans };
 }
 
+/** The settings a plan's games are counted from: the table's rounds and the formats of every stage. */
+export type PlanGamesForm = Omit<LayeredForm, `layered${string}`>;
+
 /** The most games a room can need in a stage: a Best of N takes its deciding game, else the games summed. */
 function gamesOfStage(games: string, bestOf: string, roomUnits: number): number {
   const best = Number.parseInt(bestOf, 10);
@@ -184,7 +155,7 @@ function gamesOfStage(games: string, bestOf: string, roomUnits: number): number 
  * How the form's formats count the games of the whole tournament: every table round (pooling format), an ordinary
  * bracket round (bracket rounds format), a Semi-Final and the Final. Per-round overrides are not counted.
  */
-export function layeredGamesOf(form: LayeredForm, roomSize: RoomSize, registered: number): LayeredGames {
+export function layeredGamesOf(form: PlanGamesForm, roomSize: RoomSize, registered: number): LayeredGames {
   const room = roomSize.ideal;
   const table =
     roundsBeforeBracket(form, registered) * gamesOfStage(form.poolingGames, form.poolingBestOf, room);
@@ -220,30 +191,12 @@ export function differsFromUsualValues(form: LayeredForm, registered: number): b
   );
 }
 
-/** The most plans kept: the running Admin plans the same few inputs again after every score. */
-const PLAN_CACHE_SIZE = 8;
-const planCache = new Map<string, LayeredFormPlan>();
-
 /**
- * The plan for the form and the head count, or why there is none: the gate first, then the plan's own refusals. The
- * answer for the same form, head count and first round is kept (a few of them, the oldest dropped first), so a score
- * that leaves the number who play as it is does not plan again. The plan is pure in its inputs: the answer is the one
- * planning would give, and the plans it returns are read, never changed.
+ * The plan for the form and the head count, or why there is none: the gate first, then the plan's own refusals. The last
+ * few answers are kept (`keepingPlans`). `firstRoundNumber` is the number of the first bracket round when it is not the one
+ * the form's table rounds give (a tournament under way).
  */
-export function planLayeredFor(
-  form: LayeredForm,
-  registered: number,
-  /** The number of the first bracket round when it is not the one the form's table rounds give (a tournament under way). */
-  firstRoundNumber?: number,
-): LayeredFormPlan {
-  const key = JSON.stringify([form, registered, firstRoundNumber]);
-  const kept = planCache.get(key);
-  if (kept) return kept;
-  const made = planLayeredForUncached(form, registered, firstRoundNumber);
-  if (planCache.size >= PLAN_CACHE_SIZE) planCache.delete(planCache.keys().next().value as string);
-  planCache.set(key, made);
-  return made;
-}
+export const planLayeredFor = keepingPlans(planLayeredForUncached);
 
 /** `planLayeredFor` without the kept answers: for the test that the two give the same plan. */
 export function planLayeredForUncached(
@@ -290,15 +243,6 @@ export function layeredGraphFor(
   };
 }
 
-/** The match format of a round as a ROUNDS-line token, or '' for the default single game (the Final carries none). */
-function tokenOf(roundName: string, form: LayeredForm): string {
-  if (roundName === 'Final') return '';
-  const override = parseMatchFormatToken(parseMatchOverrides(form.matchOverrides)[roundName] ?? '');
-  const match =
-    override ?? stageFormat(appWrittenStageOf(roundName, false), matchFormatConfig(form, 'layered'));
-  return match.bestOf !== undefined || match.games !== 1 ? matchFormatToken(match) : '';
-}
-
 /**
  * The graph text "Adjust rounds by hand" hands to the Custom bracket: the worked-out rounds, each with the match format
  * the Setup selects and the per-round overrides gave it.
@@ -311,6 +255,8 @@ export function layeredByHand(
   if (!planned.ok) return planned;
   return {
     ok: true,
-    text: layeredGraphText(planned.plan, planned.firstRound, (roundName) => tokenOf(roundName, form)),
+    text: layeredGraphText(planned.plan, planned.firstRound, (roundName) =>
+      roundFormatToken(roundName, form, 'layered'),
+    ),
   };
 }

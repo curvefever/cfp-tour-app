@@ -99,7 +99,6 @@ const LAYERED: AppPlanKind<LayeredPlan> = {
   withKept: withLayeredKept,
   withoutPlayNumbers: withoutLayeredPlayNumbers,
   expectedKey: 'layeredExpected',
-  overrideKeys: LAYERED_OVERRIDE_KEYS,
   planFor: (settings, registered, firstRound) => planLayeredFor(settings, registered, firstRound),
   graphText: layeredGraphText,
   // A card is for a change in the bracket's shape: not for one that only moves the first Lower rooms, unless the plan in

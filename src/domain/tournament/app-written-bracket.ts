@@ -1,17 +1,21 @@
 import { deriveRoomSize, getGameFormat } from './formats';
 import { isRoundReached } from './round-columns';
-import { isLayeredBracket, isUpperLowerBracket } from './rule-versions';
+import { isLadderBracket, isLayeredBracket, isUpperLowerBracket } from './rule-versions';
 import type { RoomSize, ScheduleLogicKey, TournamentRound, TournamentState } from './types';
 
 /**
- * What every bracket the app writes itself has in common (the built-in upper and lower bracket and the layered bracket): at runtime it is
+ * What every bracket the app writes itself has in common (the built-in upper and lower bracket, the layered bracket and the ladder): at runtime it is
  * a Custom bracket, a mark on `gamemodeConfig` (read in `rule-versions.ts`) says the app wrote it, its rounds carry the
  * match stage they play, and it can be worked out again until a bracket round is drawn. Nothing here depends on the
  * shape of a particular bracket.
  */
 
 /** The schedule logics whose bracket the app writes: only a Setup choice and a settings snapshot hold one, and the tournament it makes is a Custom bracket. */
-export const APP_WRITTEN_LOGICS = ['upper-lower', 'layered'] as const satisfies readonly ScheduleLogicKey[];
+export const APP_WRITTEN_LOGICS = [
+  'upper-lower',
+  'layered',
+  'ladder',
+] as const satisfies readonly ScheduleLogicKey[];
 
 export type AppWrittenLogic = (typeof APP_WRITTEN_LOGICS)[number];
 
@@ -41,18 +45,19 @@ export function nearestText(
   return [below, above].filter((value) => value !== undefined).join(' or ');
 }
 
-/** What reads the logic of a tournament: the schedule logic, or `'upper-lower'` or `'layered'` for a Custom bracket the app works out itself. */
+/** What reads the logic of a tournament: the schedule logic, or one of `APP_WRITTEN_LOGICS` for a Custom bracket the app works out itself. */
 export type BracketLogic = ScheduleLogicKey;
 
 /**
- * The logic a tournament is set up and shown with. At runtime an upper and lower bracket or a layered bracket is a
- * Custom bracket (`state.scheduleLogic` is `'waterfall-bracket'`, never `'upper-lower'` or `'layered'`); the mark on
- * `gamemodeConfig` (`rule-versions.ts`) says which.
+ * The logic a tournament is set up and shown with. At runtime a bracket the app wrote is a Custom bracket
+ * (`state.scheduleLogic` is `'waterfall-bracket'`, never one of `APP_WRITTEN_LOGICS`); the mark on `gamemodeConfig`
+ * (`rule-versions.ts`) says which.
  */
 export function bracketLogicOf(
   state: Pick<TournamentState, 'scheduleLogic' | 'gamemodeConfig'>,
 ): BracketLogic {
   if (isUpperLowerBracket(state)) return 'upper-lower';
+  if (isLadderBracket(state)) return 'ladder';
   return isLayeredBracket(state) ? 'layered' : state.scheduleLogic;
 }
 

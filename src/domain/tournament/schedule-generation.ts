@@ -40,7 +40,11 @@ export type ScheduleFormat = PoolingFormatConfig &
   MatchFormatConfig &
   Pick<WaterfallBracketConfig, 'finalsGames' | 'finalsBestOf'> &
   Partial<Pick<SharedFinalDoubleEliminationConfig, 'lbQualifiers'>> &
-  Partial<Pick<WaterfallBracketConfig, 'graph'>> & { upperLowerVersion?: 1; layeredVersion?: 1 };
+  Partial<Pick<WaterfallBracketConfig, 'graph'>> & {
+    upperLowerVersion?: 1;
+    layeredVersion?: 1;
+    ladderVersion?: 1;
+  };
 
 /** What `buildScheduleRounds` builds the rounds from: not the Setup form, but the numbers worked out from it. */
 export interface ScheduleInput {
@@ -70,7 +74,8 @@ export function getMinimumBracketUnits(bracketPhase: ScheduleLogicKey, roomSize:
   // graph (validateAndOrderWaterfallGraph's rule 9, checked in generation.ts)
   // -- this early, generic gate only needs to let any positive count through
   // so that later, more specific error reaches the organiser instead.
-  if (bracketPhase === 'waterfall-bracket' || bracketPhase === 'layered') return 1;
+  if (bracketPhase === 'waterfall-bracket' || bracketPhase === 'layered' || bracketPhase === 'ladder')
+    return 1;
   // Two rooms of the smallest size: the floor of an upper and lower bracket (upper-lower.ts).
   if (bracketPhase === 'upper-lower') return 2 * roomSize.min;
   if (bracketPhase === 'double-elimination') return 4;
@@ -157,7 +162,7 @@ function buildProgression(input: ScheduleInput): TournamentProgression {
     case 'waterfall-bracket': {
       const format = { ...input.format, graph: heldForPhase(input.format.graph) };
       bracket = waterfallBracketPhase(pooled.seedTotal, pooled.nextRoundNum, format);
-      // The rounds of a bracket the app wrote (upper and lower, layered) play match stages, marked before the formats are applied.
+      // The rounds of a bracket the app wrote (upper and lower, layered, ladder) play match stages, marked before the formats are applied.
       if (hasAppWrittenMark(format)) bracket = markAppWrittenStages(bracket);
       pooledRounds = withStandingsRoutes(
         pooledRounds,
@@ -167,9 +172,10 @@ function buildProgression(input: ScheduleInput): TournamentProgression {
     }
     case 'upper-lower':
     case 'layered':
+    case 'ladder':
       // Only a Setup choice: the tournament it makes is a Custom bracket, whose bracket phase is 'waterfall-bracket'.
       throw new Error(
-        'An upper and lower bracket or a layered bracket is built as a Custom bracket, not as a bracket phase of its own.',
+        'A bracket the app writes is built as a Custom bracket, not as a bracket phase of its own.',
       );
   }
   return {

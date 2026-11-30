@@ -131,6 +131,13 @@ export function visibleFormatFields(choices: FormatChoices): ReadonlySet<FormatF
   add(isUpperLower && isHeadToHead(format), 'finalsUnevenWins', 'finalsUpperWins', 'finalsLowerWins');
   add(isLayered, 'layeredExpected', 'layeredInBracket', 'layeredRounds', 'layeredLevels', 'layeredTop');
   add(isLayered, 'layeredTopCounts', 'layeredSemiOthers');
+  add(
+    choices.scheduleLogic === 'ladder',
+    'ladderExpected',
+    'ladderInLadder',
+    'ladderRounds',
+    'ladderOutCounts',
+  );
   add((format?.supportedOddCountStrategies?.length ?? 0) > 1, 'oddCountStrategy');
   add(poolingPhase !== 'none' && choices.scoring === 'positional-points', 'positionalPointsTable');
   add(

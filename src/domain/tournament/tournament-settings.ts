@@ -56,6 +56,10 @@ export const SETTING_KEYS = [
   'layeredTop',
   'layeredTopCounts',
   'layeredSemiOthers',
+  'ladderExpected',
+  'ladderInLadder',
+  'ladderRounds',
+  'ladderOutCounts',
   'oddCountStrategy',
   'teamScoringRule',
 ] as const satisfies readonly (keyof PersistedSetup)[];

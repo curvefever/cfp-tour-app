@@ -247,6 +247,26 @@ const RECAP: Record<RecapField, RecapEntry> = {
     value: (settings) =>
       ({ '': 'Automatic', 'play-on': 'Play on', wait: 'Wait' })[settings.layeredSemiOthers],
   },
+  ladderExpected: {
+    group: 'POOLING',
+    label: 'Expected to play',
+    value: (settings) => orDefault(settings.ladderExpected, 'Automatic'),
+  },
+  ladderInLadder: {
+    group: 'POOLING',
+    label: 'In the ladder',
+    value: (settings) => orDefault(settings.ladderInLadder, 'Automatic'),
+  },
+  ladderRounds: {
+    group: 'POOLING',
+    label: 'Bracket rounds',
+    value: (settings) => orDefault(settings.ladderRounds, 'Automatic'),
+  },
+  ladderOutCounts: {
+    group: 'POOLING',
+    label: 'Out of the ladder rounds',
+    value: (settings) => orDefault(settings.ladderOutCounts.split('\n').join(', '), 'Automatic'),
+  },
   nonCountingRounds: {
     group: 'POOLING',
     label: 'Non-counting rounds',

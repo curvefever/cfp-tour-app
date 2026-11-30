@@ -3,8 +3,11 @@ import {
   hasDependencyPlayVersion,
   hasAppWrittenMark,
   hasFairCutVersion,
+  isLadderBracket,
   isLayeredBracket,
   isUpperLowerBracket,
+  ladderKeptPlayOf,
+  ladderPlayOf,
   layeredKeptPlayOf,
   layeredPlayOf,
   routesAbsenteesByLastPlace,
@@ -13,6 +16,8 @@ import {
   usesAbsences,
   usesGroupAverages,
   usesScaledPoints,
+  withLadderKept,
+  withLadderPlay,
   withLayeredKept,
   withLayeredPlay,
   withoutAppWrittenMark,
@@ -125,15 +130,37 @@ describe('rule versions: a tournament stored without a switch keeps the earlier 
     });
   });
 
+  it('reads a ladder by its own mark and numbers, and drops them with the mark', () => {
+    const marked = { ladderVersion: 1, ladderPlay: 28, ladderKeptPlay: 26 } as const;
+    expect(isLadderBracket(withConfig(marked))).toBe(true);
+    expect(isLadderBracket(withConfig({ layeredVersion: 1 }))).toBe(false);
+    expect(isLayeredBracket(withConfig({ ladderVersion: 1 }))).toBe(false);
+    expect([ladderPlayOf(withConfig(marked)), ladderKeptPlayOf(withConfig(marked))]).toEqual([28, 26]);
+    const unmarked = withConfig({ layeredVersion: 1, ladderPlay: 28, ladderKeptPlay: 26 });
+    expect([ladderPlayOf(unmarked), ladderKeptPlayOf(unmarked)]).toEqual([undefined, undefined]);
+    const config = { ...marked, cutVersion: 2 } as TournamentState['gamemodeConfig'];
+    expect(withoutAppWrittenMark(config)).toEqual({ cutVersion: 2 });
+  });
+
+  it('writes a ladder’s planned number and clears the kept one, or keeps the plan in use at a number', () => {
+    const config = {
+      ladderVersion: 1,
+      ladderPlay: 28,
+      ladderKeptPlay: 26,
+    } as TournamentState['gamemodeConfig'];
+    expect(withLadderPlay(config, 24)).toEqual({ ladderVersion: 1, ladderPlay: 24 });
+    expect(withLadderKept({ ladderVersion: 1, ladderPlay: 28 }, 26)).toEqual(config);
+  });
+
   it('leaves a config with no mark as it is', () => {
     const config = { cutVersion: 2 } as TournamentState['gamemodeConfig'];
     expect(withoutAppWrittenMark(config)).toEqual({ cutVersion: 2 });
   });
 
-  it('says whether a config carries either mark', () => {
-    const marks = [{}, { upperLowerVersion: 1 }, { layeredVersion: 1 }].map((config) =>
+  it('says whether a config carries any app-written mark', () => {
+    const marks = [{}, { upperLowerVersion: 1 }, { layeredVersion: 1 }, { ladderVersion: 1 }].map((config) =>
       hasAppWrittenMark(config as TournamentState['gamemodeConfig']),
     );
-    expect(marks).toEqual([false, true, true]);
+    expect(marks).toEqual([false, true, true, true]);
   });
 });

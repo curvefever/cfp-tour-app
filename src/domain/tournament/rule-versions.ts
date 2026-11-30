@@ -101,20 +101,51 @@ export function withLayeredKept(gamemodeConfig: GamemodeConfig, play: number): G
   return { ...gamemodeConfig, layeredKeptPlay: play };
 }
 
-/** Whether a config carries the mark of a bracket the app wrote itself, either kind (a config as the builders hold it, not a whole state). */
-export function hasAppWrittenMark(
-  gamemodeConfig: Pick<GamemodeConfig, 'upperLowerVersion' | 'layeredVersion'>,
-): boolean {
-  return Boolean(gamemodeConfig.upperLowerVersion || gamemodeConfig.layeredVersion);
+/** `ladderVersion`: the Custom bracket is the ladder the app writes (`ladder-graph.ts`). Like the other two marks it marks a format, not an earlier rule. */
+export function isLadderBracket(state: WithConfig): boolean {
+  return Boolean(state.gamemodeConfig.ladderVersion);
 }
 
-/** The config of a Custom bracket the organiser has taken over by hand: no longer marked as a bracket the app wrote (the upper and lower bracket or the layered bracket). */
+/** The number who play that a ladder's plan was made for, or undefined for a tournament that is not one (`ladderPlay`). */
+export function ladderPlayOf(state: WithConfig): number | undefined {
+  return isLadderBracket(state) ? state.gamemodeConfig.ladderPlay : undefined;
+}
+
+/** The number who play at which the organiser kept the ladder's plan in use, or undefined for none (`ladderKeptPlay`). */
+export function ladderKeptPlayOf(state: WithConfig): number | undefined {
+  return isLadderBracket(state) ? state.gamemodeConfig.ladderKeptPlay : undefined;
+}
+
+/** The config of a ladder planned for `play` who play: any kept number is cleared, the plan in use is the new one. */
+export function withLadderPlay(gamemodeConfig: GamemodeConfig, play: number): GamemodeConfig {
+  const { ladderKeptPlay: _kept, ...rest } = gamemodeConfig;
+  return { ...rest, ladderPlay: play };
+}
+
+/** The config of a ladder whose plan in use was kept at `play` who play. */
+export function withLadderKept(gamemodeConfig: GamemodeConfig, play: number): GamemodeConfig {
+  return { ...gamemodeConfig, ladderKeptPlay: play };
+}
+
+/** Whether a config carries the mark of a bracket the app wrote itself, of any kind (a config as the builders hold it, not a whole state). */
+export function hasAppWrittenMark(
+  gamemodeConfig: Pick<GamemodeConfig, 'upperLowerVersion' | 'layeredVersion' | 'ladderVersion'>,
+): boolean {
+  return Boolean(
+    gamemodeConfig.upperLowerVersion || gamemodeConfig.layeredVersion || gamemodeConfig.ladderVersion,
+  );
+}
+
+/** The config of a Custom bracket the organiser has taken over by hand: no longer marked as a bracket the app wrote (the upper and lower bracket, the layered bracket or the ladder). */
 export function withoutAppWrittenMark(gamemodeConfig: GamemodeConfig): GamemodeConfig {
   const {
     upperLowerVersion: _upperLower,
     layeredVersion: _layered,
     layeredPlay: _play,
     layeredKeptPlay: _kept,
+    ladderVersion: _ladder,
+    ladderPlay: _ladderPlay,
+    ladderKeptPlay: _ladderKept,
     ...unmarked
   } = gamemodeConfig;
   return unmarked;

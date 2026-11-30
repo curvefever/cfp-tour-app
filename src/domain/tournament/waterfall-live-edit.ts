@@ -413,7 +413,7 @@ export function applyWaterfallGraphEdit(state: TournamentState, text: string): W
 
 /**
  * A graph save made by hand in the running Admin ("Edit graph"). On a bracket the app wrote (the upper and lower
- * bracket, the layered bracket) it makes it a Custom bracket for good: the mark is dropped and every round's stage cleared (the rounds keep the formats they have; the
+ * bracket, the layered bracket, the ladder) it makes it a Custom bracket for good: the mark is dropped and every round's stage cleared (the rounds keep the formats they have; the
  * graph text carries them), and the settings snapshot reads Custom bracket, so the app stops working the rooms out and
  * Copy settings copies the edited graph.
  */
