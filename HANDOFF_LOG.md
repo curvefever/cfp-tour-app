@@ -6,6 +6,78 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## The ladder (the app writes it), FFA after a table (done — 2026-11-30, on `test`, not `main`)
+
+**Context.** The second of the two bracket recipes from the rigidity audit: after the layered bracket, the ladder (rooms ordered top to bottom, places move players up, keep them, move them down or put them out). Plan `plans/2026-11-29-ladder.md` (reference model `plans/2026-11-29-ladder-model.mjs`, recipe `plans/2026-11-16-ladder-recipe.md`), built in a split session. Commits: `9789aec` (stage 1), `c0f9a73` + `5176337` (stage 2), `35d7017` (stage 3), `27eda11` (stage 4), `c5cbe3e`, `b69dac4`, `ef51c57` (Setup follow-ups), `49f89c6` (stage 5), `8e7da0b`, `7c5028b`, `b07f010` (fixes), `c0340d1`, `713f674` (two screen changes asked after the live check), then the docs.
+
+**The organiser's decisions** (2026-11-29).
+1. Built like the layered bracket: the app writes the whole ladder as a Custom bracket from those expected to play; it is planned again while the table runs, and a new plan waits on a card to accept or keep, never silent.
+2. First build: FFA after a qualification table. Team formats, head to head and a ladder with no table come later.
+3. Kings Valley stays in Setup, unchanged, until the ladder covers its formats. Stored Kings Valley tournaments keep playing.
+4. A field too large for the bracket rounds wanted: the app adds bracket rounds and shows the number as its own, with the reason; the organiser can type over it.
+5. Semi-Final A plays the Semis format. At 6 bracket rounds with two-game semi-finals and Final, a ladder is a 13-game evening.
+6. Large fields: up to 10 bracket rounds is acceptable when the field justifies it, and so is cutting most of a bottom room.
+7. Names and shapes approved on the drawings of 31 and 43 registered.
+
+**The planner's calls**, open to correction.
+- The share in the ladder is the layered bracket's, 75% to 85% of those expected to play (9 in 10 registered, or typed), not the recipe's 70% to 85%.
+- Typed numbers: expected to play, in the ladder, bracket rounds, and the number out of each ladder round. The moves stay the app's.
+- The card comes up for any change of the plan. The layered bracket's "only when the shape changes" is not copied: one player more or less moves a room in the middle (22 seats 8, 7, 7; 23 seats 8, 8, 7) and changes the later cuts, so the exception would almost never apply.
+- Marks of its own (`ladderVersion`, `ladderPlay`, `ladderKeptPlay`); stored layered tournaments keep their field names.
+
+**What was built** (current state: `docs/rules.md`, "Ladder"; `docs/views.md`; the code map in `HANDOFF.md`).
+- *Stage 1, no behaviour change.* One list of app-written brackets (`APP_WRITTEN_LOGICS`, `isAppWrittenLogic`), the re-planning shared (`app-plan-replan.ts`), the card shared (`AppPlanCard.tsx`, `useAppPlanCard.ts`).
+- *Stage 2, the plan.* `ladder-plan.ts`, `ladder-moves.ts` (the moves along the chain of rooms; ties tried in the order 2, 3, 1, 4, 5 from the top room down), `ladder-search.ts`. The plans as built, registered: expected to play / in the ladder / out of each ladder round / bracket rounds / games:
+  - 22: 20 / 18 / 2 / 4 / 11. 20 registered is refused.
+  - 24: 22 / 18 / 2 / 4 / 11
+  - 27: 24 / 20 / 2, 2 / 5 / 12
+  - 29: 26 / 22 / 2, 2, 2 / 6 / 13
+  - 31: 28 / 23 / 2, 2, 3 / 6 / 13
+  - 33: 30 / 24 / 2, 3, 3 / 6 / 13
+  - 37: 33 / 26 / 3, 4, 3 / 6 / 13
+  - 41: 37 / 28 / 4, 2, 3, 3 / 7 / 14
+  - 43: 39 / 30 / 4, 3, 4, 3 / 7 / 14
+  - 47: 42 / 32 / 4, 4, 2, 3, 3 / 8 / 15
+  - 53: 48 / 36 / 4, 4, 4, 2, 3, 3 / 9 / 16
+  - 61: 55 / 44 / 4, 4, 4, 4, 4, 3, 5 / 10 / 17
+
+  The model agreed on the 32 cases compared (21 to 50 registered, and 37 with 31 and with 36 expected to play).
+- *Stage 3.* The graph (`ladder-graph.ts`: every room a round of its own, a `Qual` line by rank), the form (`ladder-form.ts`), the `ladder` schedule logic, its marks and settings recap; the graph text and form code shared with the layered bracket (`app-graph-text.ts`, `app-plan-form.ts`).
+- *Stage 4.* Setup: the panel, its fields and the grid of rooms by round (`LadderPanel.tsx`, `LadderFields.tsx`, `LadderGrid.tsx`, `ladder-summary.ts`; shared parts in `PlanParts.tsx`, `plan-summary-text.ts`). The organiser judged the panel good.
+- *Setup follow-ups.* Before a roster is loaded the layered and ladder panels and their field placeholders follow the typed head count (`writtenBracketCount`); with a roster they count its units as generation does (`loadedUnitCount`, `domain/roster.ts`); the waiting text is "Type a head count, or load the roster, to see the plan."
+- *Stage 5.* Planning again while the table runs: `ladder-replan.ts`, `LadderPlanCard.tsx` (the two plans one above the other, `stacked`: side by side each is too narrow for 6 to 10 columns), and the Next Round warning for either kind of waiting plan (`newPlanWarning`, element `new-plan-waiting`).
+- *Back to draft* takes a loaded roster's count from the roster again (`resetTournamentState`): players removed or admitted during play left `confirmedCount` behind.
+- *Card headings.* The plan headings on both cards start at "N expected to play". While a tournament runs the roster and the number a plan was made for differ, and the plan in use could read a "registered" number that never was. Setup's panel keeps it.
+- *No room letter on a one-room round* (the organiser's answer after the live check; every Custom bracket, hand-made graphs included). `namesItsRooms` (`room-title.ts`): the card has no header, so the exit arrow, which sat on it, is on the round's title bar; the follow box, Rankings' where line, folded boxes, the admin's rooms-scored panel, the absence and tie cards and both Next Round warnings name the round alone. The card header's match-format tag repeated the title bar's, so nothing is lost with it. Rounds of two or more rooms keep their letters; built-in formats are unchanged (`FinalColumn` and the room frame are shared, but the rule asks `isWaterfall`). Left as they were: the line-up corrections (never offered for such a round), the lucky-loser and best-of-place panels (they need two rooms or more), Kings Valley's "→ Room X" exit lines, the returning-unit messages (head-to-head pooling only) and the line-up error texts. The phone round strip, the projected slot labels, the graph editor and the schedule picture already named no room there.
+
+**Differs from the plan.**
+- The search has a file of its own (`ladder-search.ts`), and the moves are worked along the chain of rooms, not by trying every combination.
+- The graph test's "four rounds of 31" are three ladder rounds and the ending.
+- Stage 3 already needed a line in the format-fields rule.
+- The plan's live check of "a typed head count, no roster" could not pass: the typed count fed only the side panel, in the layered bracket too. Fixed in `c5cbe3e`. The panels let a loaded roster win over a typed count; the side panel does the opposite (31 loaded and 43 typed: the panels show 31, the side panel 43). "Adjust rounds by hand" is hidden with only a typed count: it writes the graph for the roster.
+- `layeredPlanWarning` became `newPlanWarning`.
+
+**Found while building, and fixed.**
+- Refusals: 43 with 4 bracket rounds gave a general message, and a suggested number was not checked against the other typed numbers; the reason for a widened size did not say the typed numbers caused it. A suggested value now keeps all the others typed (the layered bracket's suggestions are not checked that way). A typed cut is honoured even outside 75% to 85%, with the reason (31 registered with 6 typed out of Round 5: 24 in the ladder, cuts 6, 1, 1).
+- Screen checks of Setup: the grid cut off the Final column, and a click in the middle of a narrow Out field hit its arrows (typing 4 gave 14).
+- Live check: after "Use the new plan", one more removal that changed nothing put up a card of two identical ladders. The two brackets were compared as JSON text, and the database returns objects with their keys sorted. `sameStoredValue` is now the comparison (`7c5028b`), also before the upper and lower bracket saves its own re-plan (`b07f010`). Production still compares the layered and the upper and lower bracket as text (`main` at `6695dad`); nothing was tried there. The layered card mostly hides it, since it shows no card for two plans of the same shape.
+
+**Facts worth knowing.** A ladder is planned up to 78 registered; 79 is refused. At 10 bracket rounds, the number of rounds that cut over half a bottom room is 1 at 61 registered, 2 at 65, 3 at 68, 4 at 70 and 7 at 75. As in the layered bracket, a refused typed number replaces the whole grid until it is cleared. Wording the plan did not give is the implementer's (the panel hint, the confirm, the field help, "Out, the app's" / "Out, yours").
+
+**Independently testable parts.** The shared list and re-planning. The plan and the moves. The graph, form and generation. The Setup panel. The typed head count and the roster count. The card and its warning. The count after Back to draft. The stored-value comparison. The card headings. The one-room rule.
+
+**Testing performed.**
+- Tests of the plan, the moves (every ladder round from 17 to 56 players), the graph (every field from 21 to 78 passes the graph check), the form, generation (22, 31, 37, 43, 53, 61), the re-planning (a bracket read back from the database included, `__tests__/through-the-database.ts`), the summary, the panel, the card, the roster count after every way of changing it, and a Bracket render test of rounds of one room (no letter, one exit arrow) and of several (letters kept).
+- 31 and 43 registered played to the Final on the engine: every room at the planned size, every move as planned by place, the ending's routes, any order of play, everyone ranked.
+- The 12 expectations the one-room rule changed were updated; in the three saved tournaments' rows only 12 card titles went, no row changed.
+- eslint, prettier and typecheck clean at each commit, with the related tests (a 30 s limit: some slow sweeps pass alone but run over 5 s under load).
+- Local screenshot checks of Setup at 31, 43 and 61 and of the card, at 1280 and 390 (a throwaway Playwright spec on made-up tournaments; nothing of it committed).
+- Live on the test site, one throwaway test run of 31 names: the panel and recap, the Bracket's columns, no card at 28, the card at 27 ("Use the new plan" seated Round 5 8, 7, 7), the identical card at 26 and its absence after the fix. Left for the organiser: 25 play, a card waiting (21 in the ladder, 5 bracket rounds, 12 games). The Next Round warning for a ladder was not tried there.
+
+**Out of scope.** Teams of three or four. Head to head (the 3v3 form of May 2025). A ladder with no table. A Swiss or a group stage before the ladder. Typing the moves. Taking Kings Valley out of Setup. Adapting to a withdrawal once the first ladder round is drawn. Fields above what 10 bracket rounds bring down. Comparing rooms of different sizes.
+
+---
+
 ## Full rooms in team-format brackets: the strict lock, part 1 (done — 2026-11-29, on `test`, not `main`)
 
 **Context.** Work queue item 1, what was left of "Room-size policy": the strict lock. In team formats with three or more teams per room, single elimination after a qualification table planned a short room in almost every bracket round, from two causes: the empty "Advance to bracket" stepped down to rooms of one team fewer (2v2v2v2 at 25: 18, shown as 6 rooms of 3 and seated 4+4+4+3+3), and the cuts accepted any count that normal sizes could seat. Plan `plans/2026-11-29-full-rooms-team-formats.md`, built in a split session. Commits: `529d7bc` (stage 1, the mark and the entry count), `5a25a88` (stage 2, the elimination rounds), then this entry with the docs (stage 3).
@@ -1018,6 +1090,8 @@ The chain is 30 lines of code and no function of the file is over 40.
 
 ## The layered bracket, written by the app (done — 2026-11-21, on `test`; pushed up to `59eaeda`, stage 9b and the close-out not pushed)
 
+**Fixed 2026-11-30 — see 'The ladder (the app writes it)' above**: the re-plan compared the stored and the rebuilt bracket as JSON text, and the database returns keys sorted.
+
 ### Context and reasoning
 The rigidity audit ended with the organiser's decision that the app writes brackets itself, as schedules of the Custom bracket kind. This is the first of the two recipes: the **layered bracket**, FFA after a qualification table. The organiser gives the head count and, if they wish, numbers; the app works out how many are in the bracket, the levels (Upper, Middle, Lower), the rooms of every round and who stays, shows each number as its own with the reason, and plans again around any number typed over. It is a Custom bracket at runtime exactly as the built-in upper and lower bracket is (`state.scheduleLogic` stays `waterfall-bracket`, the mark is `layeredVersion`), so dependency play, the expected draw, absentees, exit colours, Rankings and the bracket preview work unchanged. The upper and lower bracket stays as it is for the formats the layered one does not cover yet.
 
@@ -1387,6 +1461,8 @@ Right after stage 9 was pushed, the Bracket tab crashed on the test site with Re
 **Out of scope (written down, not dropped).** A flexible upper and lower bracket (any number of rooms per side, unequal sides, more than two levels): `docs/roadmap.md`, "A flexible upper and lower bracket". A head-count-aware default for "Advance to bracket": `docs/roadmap.md`, "Letting the app choose the best setup", point 3. Settings pictures shared between boxes (the 24-picture limit comes sooner with 9 boxes): `docs/open-items.md`, "Settings pictures: reuse and limits". A Best of N in multi-unit rooms running long (9 games for a Best of 3 in 8, 17 for a Best of 5): the rule stays, the organiser avoids such settings (`docs/open-items.md`, a new limitation). Ranking units by bracket depth: "Waterfall depth in Rankings". The two legend limitations above, and a pooling room with match-result codes (a wider points column) can show slightly fewer than 4 game columns: no special case.
 
 ## The built-in upper and lower bracket (done — 2026-11-09, on production, `main` `91126b7`; live check passed)
+
+**Fixed 2026-11-30 — see 'The ladder (the app writes it)' above**: the check before saving a re-plan compared the two brackets as JSON text, so the same bracket read back from the database was saved again.
 
 **Context.** The organiser raised it on 2026-11-05 for the next FFA tournament and as a recurring system. Live tournament `1793555835749` (4v4, groups of 4, 4, 3) had played it through a Custom bracket: the groups' places 1–4 into `Round 4 - Upper`, 5–8 into `Round 4 - Lower`, the Upper winners into Semi-Final A and its losers down beside the Lower winners, the Lower losers into a ranking room, `Round 5 - Lower` and `Round 6 - Lower` leading to Semi-Final B (which the loser of Semi-Final A also enters), both Semi winners in the Final. The build makes that a Bracket option: no graph to author, the rooms worked out from the head count at any count (31, 37, 43, 53) and again when it changes. It was planned, built and reviewed in a split session (a planner/reviewer and an implementer), stage by stage; each stage was one local commit on `test`. Rules: `docs/rules.md`, "Upper and lower bracket"; Setup and Bracket: `docs/views.md`.
 
