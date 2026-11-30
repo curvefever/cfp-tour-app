@@ -73,6 +73,8 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 - eslint, prettier and typecheck clean at each commit, with the related tests (a 30 s limit: some slow sweeps pass alone but run over 5 s under load).
 - Local screenshot checks of Setup at 31, 43 and 61 and of the card, at 1280 and 390 (a throwaway Playwright spec on made-up tournaments; nothing of it committed).
 - Live on the test site, one throwaway test run of 31 names: the panel and recap, the Bracket's columns, no card at 28, the card at 27 ("Use the new plan" seated Round 5 8, 7, 7), the identical card at 26 and its absence after the fix. Left for the organiser: 25 play, a card waiting (21 in the ladder, 5 bracket rounds, 12 games). The Next Round warning for a ladder was not tried there.
+- Final review (planner, 2026-11-30): every stage reviewed with mutation checks (32 in all, each caught by a test); eslint, prettier and typecheck clean over the 98 source and test files the build changed; no e2e (no routing, tab shell or auth change).
+- Full suite: passed on `cacea9d`, but for one test: 8194 of 8195, and the one is the known slow test in `layered-plan.test.ts` ("is tried for 70 to 75 who play and for nobody else"), over Vitest's 5 s limit under the full run's load; alone the file passes 187/187. See `docs/open-items.md`, "One layered-plan test runs close to the default timeout".
 
 **Out of scope.** Teams of three or four. Head to head (the 3v3 form of May 2025). A ladder with no table. A Swiss or a group stage before the ladder. Typing the moves. Taking Kings Valley out of Setup. Adapting to a withdrawal once the first ladder round is drawn. Fields above what 10 bracket rounds bring down. Comparing rooms of different sizes.
 
