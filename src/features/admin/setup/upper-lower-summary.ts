@@ -55,7 +55,7 @@ export const upperLowerOut = (registered: number, inBracket: number): number =>
   Math.max(0, expectedToPlay(registered) - inBracket);
 
 /** The one line over a plan, worded as the other brackets the app writes word theirs. Setup puts the registered before it. */
-export const upperLowerHeading = (registered: number, inBracket: number): string =>
+const upperLowerHeading = (registered: number, inBracket: number): string =>
   `${expectedToPlay(registered)} expected to play · ${inBracket} in the bracket · ${upperLowerOut(registered, inBracket)} out at the table`;
 
 const ranksText = (band: Pick<UpperLowerBand, 'first' | 'last'>): string =>

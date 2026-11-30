@@ -74,24 +74,35 @@ describe('the card for a new plan of an upper and lower bracket', () => {
     expect(card()).toBeNull();
   });
 
-  it('says how many there are, then shows both plans in the words of the Setup panel, one above the other', () => {
+  it('says how many there are, then shows both plans, one above the other', () => {
     show(oneJoined());
     expect(card()?.textContent).toContain(
       'A NEW PLAN FOR THE BRACKET32 players now, and the plan in use was made for 31. Nothing changes until you use the new plan.',
     );
     const inUse = element('upper-lower-plan-in-use');
     const next = element('upper-lower-plan-new');
-    // No "registered": while the tournament runs the roster and the number a plan was made for differ.
-    expect(inUse.querySelector('p')?.textContent).toBe(
-      '28 expected to play · 31 in the bracket · 0 out at the table',
-    );
-    expect(next.querySelector('p')?.textContent).toBe(
-      '29 expected to play · 32 in the bracket · 0 out at the table',
-    );
+    // Counted from the units in the roster: no "registered", and no "expected to play", which is Setup's estimate.
+    expect(inUse.querySelector('p')?.textContent).toBe('31 players · 31 in the bracket · 0 out at the table');
+    expect(next.querySelector('p')?.textContent).toBe('32 players · 32 in the bracket · 0 out at the table');
     expect(inUse.textContent).toContain('upper 8, 8 · lower 8, 7');
     expect(next.textContent).toContain('upper 8, 8 · lower 8, 8');
     expect(next.textContent).toContain('1–4 → Semi-Final A · 5–8 → Round 5 - Lower');
     expect(inUse.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('counts those out at the table from the units, in the format’s own word: 9 teams, then 7', () => {
+    const groups = {
+      gameFormat: 'team-2v2',
+      poolingPhase: 'group-stage',
+      groupSize: '4',
+      groupExit: 'fair-cut',
+      oddCountStrategy: 'bye',
+    } as const;
+    show(without(without(built(9, groups))));
+    expect(card()?.textContent).toContain('7 teams now, and the plan in use was made for 9.');
+    const heading = (id: string) => element(id).querySelector('p')?.textContent;
+    expect(heading('upper-lower-plan-in-use')).toBe('9 teams · 8 in the bracket · 1 out at the table');
+    expect(heading('upper-lower-plan-new')).toBe('7 teams · 4 in the bracket · 3 out at the table');
   });
 
   it('has the two buttons and nothing to type', () => {

@@ -8,7 +8,7 @@ import {
   upperLowerShortfall,
   type UpperLowerPlanned,
 } from '../../../domain/tournament/upper-lower-replan';
-import { upperLowerHeading, upperLowerRoomLines } from '../setup/upper-lower-summary';
+import { upperLowerRoomLines } from '../setup/upper-lower-summary';
 import { UpperLowerRoomList } from '../setup/UpperLowerRoomList';
 import { AppPlanCard } from './AppPlanCard';
 import { useAppPlanCard, type AppPlanActions } from './useAppPlanCard';
@@ -25,11 +25,24 @@ const UPPER_LOWER_ACTIONS: AppPlanActions<UpperLowerPlanned, Record<never, never
 const evenSplitText = (plan: UpperLowerPlanned): string =>
   `Upper rooms (${plan.unseatedUpper}) can't be seated with ${plan.entry} in the bracket: the new plan splits the rooms evenly, and using it clears that number.`;
 
-/** One plan: who is in the bracket, then its rooms by round. */
-function PlanLines({ plan, roomSize }: { plan: UpperLowerPlanned; roomSize: RoomSize }) {
+/**
+ * One plan: who is in the bracket, then its rooms by round. The card works from the units in the roster, so its heading
+ * counts those out at the table from them: "expected to play" is Setup's estimate, from before anyone has played.
+ */
+function PlanLines({
+  plan,
+  roomSize,
+  units,
+}: {
+  plan: UpperLowerPlanned;
+  roomSize: RoomSize;
+  units: string;
+}) {
   return (
     <>
-      <p className='text-sm font-semibold'>{upperLowerHeading(plan.units, plan.entry)}</p>
+      <p className='text-sm font-semibold'>
+        {`${plan.units} ${units} · ${plan.entry} in the bracket · ${plan.units - plan.entry} out at the table`}
+      </p>
       <UpperLowerRoomList {...upperLowerRoomLines(plan, roomSize)} />
     </>
   );
@@ -56,10 +69,10 @@ export function UpperLowerPlanCard({ state }: { state: TournamentState }) {
       counts={`${playNow} ${units} now, and the plan in use was made for ${inUse?.units ?? 'another number'}.`}
       error={card.error}
       id='upper-lower-plan'
-      inUse={inUse ? <PlanLines plan={inUse} roomSize={roomSize} /> : null}
+      inUse={inUse ? <PlanLines plan={inUse} roomSize={roomSize} units={units} /> : null}
       next={
         <>
-          <PlanLines plan={next} roomSize={roomSize} />
+          <PlanLines plan={next} roomSize={roomSize} units={units} />
           {next.unseatedUpper === null ? null : (
             <p className='mt-2 text-sm text-warning' id='upper-lower-plan-even-split'>
               {evenSplitText(next)}
