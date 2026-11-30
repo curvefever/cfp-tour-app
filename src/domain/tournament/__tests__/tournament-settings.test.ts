@@ -71,6 +71,7 @@ const ALTERNATE_SETTINGS: Pick<PersistedSetup, (typeof SETTING_KEYS)[number]> = 
   ladderInLadder: '22',
   ladderRounds: '6',
   ladderOutCounts: 'Round 6: 3',
+  gamesTarget: '14',
   oddCountStrategy: 'bye',
   teamScoringRule: 'sum-members',
   matchOverrides: 'Round 2: GAMES 2\nSemis: BO3',

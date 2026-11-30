@@ -1,7 +1,9 @@
 import {
   appGateRefusal,
+  gamesTargetOf,
   keepingPlans,
   parseTypedLines,
+  planToGames,
   readTypedNumbers,
   roundFormatToken,
   typedLinesText,
@@ -12,10 +14,14 @@ import {
 import { deriveRoomSize, getGameFormat } from './formats';
 import { layeredGraphText } from './layered-graph';
 import {
+  MAX_BRACKET_ROUNDS,
+  MIN_BRACKET_ROUNDS,
   planLayered,
   USUAL_GAMES,
   type LayeredGames,
+  type LayeredInput,
   type LayeredPlan,
+  type LayeredResult,
   type LayeredTyped,
 } from './layered-plan';
 import { bestOfGameCount } from './match-format';
@@ -70,6 +76,7 @@ export type LayeredForm = Pick<
   | 'layeredTop'
   | 'layeredTopCounts'
   | 'layeredSemiOthers'
+  | 'gamesTarget'
 >;
 
 /** Why a layered bracket is not offered for this game format and pooling phase, or null when it is. */
@@ -143,7 +150,7 @@ export function layeredTypedOf(form: LayeredForm, firstRound: number): Typed {
 }
 
 /** The settings a plan's games are counted from: the table's rounds and the formats of every stage. */
-export type PlanGamesForm = Omit<LayeredForm, `layered${string}`>;
+export type PlanGamesForm = Omit<LayeredForm, `layered${string}` | 'gamesTarget'>;
 
 /** The most games a room can need in a stage: a Best of N takes its deciding game, else the games summed. */
 function gamesOfStage(games: string, bestOf: string, roomUnits: number): number {
@@ -192,6 +199,35 @@ export function differsFromUsualValues(form: PlanGamesForm, registered: number):
 }
 
 /**
+ * Whether `candidate` has what `own` has of the numbers typed per round (all of them, with no `own`): the round and
+ * level of every typed top places, and a first semi-final the typed choice for its other half still applies to.
+ */
+function keepsTypedRounds(candidate: LayeredPlan, own: LayeredPlan | null): boolean {
+  const topCounts = candidate.topCounts.every(
+    (entry, index) => entry.applies || own?.topCounts[index].applies === false,
+  );
+  const { setBy, value } = candidate.semiOthers;
+  const semiOthersLost = setBy === 'organiser' && value === 'last-semi';
+  return topCounts && (!semiOthersLost || own?.semiOthers.value === 'last-semi');
+}
+
+/** The plan, its bracket rounds chosen by "Games in all" when that is typed and the bracket rounds are not. */
+function layeredToGames(input: LayeredInput, target: number | undefined): LayeredResult {
+  if (target === undefined || input.typed?.bracketRounds !== undefined) return planLayered(input);
+  return planToGames(
+    target,
+    { from: MIN_BRACKET_ROUNDS, to: MAX_BRACKET_ROUNDS },
+    (bracketRounds) =>
+      planLayered(
+        bracketRounds === undefined
+          ? input
+          : { ...input, roundsFromGames: true, typed: { ...input.typed, bracketRounds } },
+      ),
+    keepsTypedRounds,
+  );
+}
+
+/**
  * The plan for the form and the head count, or why there is none: the gate first, then the plan's own refusals. The last
  * few answers are kept (`keepingPlans`). `firstRoundNumber` is the number of the first bracket round when it is not the one
  * the form's table rounds give (a tournament under way).
@@ -212,13 +248,16 @@ export function planLayeredForUncached(
   const firstRound = firstRoundNumber ?? roundsBeforeBracket(form, registered) + 1;
   const typed = layeredTypedOf(form, firstRound);
   if (!typed.ok) return typed;
-  const planned = planLayered({
+  const games = gamesTargetOf(form.gamesTarget);
+  if (!games.ok) return games;
+  const input = {
     registered,
     roomSize,
     firstRound,
     games: layeredGamesOf(form, roomSize, registered),
     typed: typed.typed,
-  });
+  };
+  const planned = layeredToGames(input, games.target);
   if (!planned.ok) return planned;
   return {
     ok: true,

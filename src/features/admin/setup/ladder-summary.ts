@@ -5,7 +5,7 @@ import type { RoomMove } from '../../../domain/tournament/ladder-moves';
 import type { LadderPlan } from '../../../domain/tournament/ladder-plan';
 import { differsFromUsualValues } from '../../../domain/tournament/layered-form';
 import type { RoomSize } from '../../../domain/tournament/types';
-import { NOTHING_TO_PLAN, lastResortFlag, sourceOf } from './plan-summary-text';
+import { NOTHING_TO_PLAN, gamesAgainst, lastResortFlag, sourceOf } from './plan-summary-text';
 
 /**
  * What the Setup panel of a ladder says for this form and head count: the numbers the app worked out, each with who set
@@ -73,7 +73,7 @@ export function ladderHeading(plan: LadderPlan): string {
   return `${plan.play.value} expected to play · ${plan.inLadder.value} in the ladder · ${plan.outAtTable} out at the table · ${plan.games} games`;
 }
 
-function numbersOf(plan: LadderPlan): LadderNumber[] {
+function numbersOf(plan: LadderPlan, gamesTarget: string): LadderNumber[] {
   return [
     { key: 'play', label: 'Expected to play', value: `${plan.play.value}`, source: sourceOf(plan.play) },
     {
@@ -98,7 +98,9 @@ function numbersOf(plan: LadderPlan): LadderNumber[] {
       key: 'games',
       label: 'Games',
       value: `${plan.games}`,
-      source: 'the whole tournament, the table included, as the formats count them',
+      source:
+        gamesAgainst(plan.games, gamesTarget) ??
+        'the whole tournament, the table included, as the formats count them',
     },
   ];
 }
@@ -222,7 +224,7 @@ export function ladderSummary(
   return {
     kind: 'ready',
     heading: `${registered} registered · ${ladderHeading(plan)}`,
-    numbers: numbersOf(plan),
+    numbers: numbersOf(plan, form.gamesTarget),
     flags: ladderFlags(plan, roomSize),
     grid: ladderGridOf(plan, firstRound, form.ladderOutCounts),
     noLongerApply: [...planned.orphans, ...unused],

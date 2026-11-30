@@ -1,4 +1,4 @@
-import { appWrittenStageOf, type AppWrittenLogic } from './app-written-bracket';
+import { appWrittenStageOf, type AppWrittenLogic, type PlanNumber } from './app-written-bracket';
 import { getGameFormat, POOLING_PHASE_WORDS } from './formats';
 import { matchFormatToken, parseMatchFormatToken } from './match-format';
 import {
@@ -69,6 +69,77 @@ export function readTypedNumbers<Key extends string>(
     if (value !== undefined) typed[key] = value;
   }
   return { ok: true, typed };
+}
+
+/** The most games "Games in all" may ask for. */
+const MAX_GAMES_IN_ALL = 60;
+
+/**
+ * The "Games in all" typed, undefined when the field is empty; or why it cannot be read. The settings stored with a
+ * tournament generated before the field was there have no value at all, which reads as empty.
+ */
+export function gamesTargetOf(
+  raw = '',
+): { ok: true; target: number | undefined } | { ok: false; message: string } {
+  const target = typedWholeNumber(raw);
+  if (target === null || (target !== undefined && target > MAX_GAMES_IN_ALL)) {
+    return {
+      ok: false,
+      message: `Games in all must be a whole number from 1 to ${MAX_GAMES_IN_ALL} — got "${raw}".`,
+    };
+  }
+  return { ok: true, target };
+}
+
+/** What choosing by the games reads of a plan. */
+interface TimedPlan {
+  games: number;
+  bracketRounds: PlanNumber;
+}
+
+type Planned<Plan> = { ok: true; plan: Plan } | { ok: false; message: string };
+
+/** Why the app took these bracket rounds, when "Games in all" chose them. */
+function gamesReason(plan: TimedPlan, target: number): string {
+  const rounds = `${plan.bracketRounds.value} bracket rounds`;
+  const wanted = `${target} ${target === 1 ? 'game' : 'games'} in all`;
+  return plan.games === target
+    ? `${rounds} make ${plan.games} games, your games in all`
+    : `the closest to your ${wanted}: ${rounds} make ${plan.games}`;
+}
+
+/** Whether `plan` is closer to the games wanted than `other`; of two as close, the one with fewer games. */
+function isCloser(plan: TimedPlan, other: TimedPlan, target: number): boolean {
+  const distance = Math.abs(plan.games - target);
+  const otherDistance = Math.abs(other.games - target);
+  return distance < otherDistance || (distance === otherDistance && plan.games < other.games);
+}
+
+/**
+ * The plan whose games are the target, or the closest to it, over the bracket rounds from `from` to `to`; each candidate
+ * is the plan with that number of bracket rounds typed. Of two as close, the one with fewer games; of equal games, the
+ * app's own plan without the condition, then the fewer bracket rounds. `keeps` says whether a candidate still has every
+ * number typed per round that the app's own plan has (all of them when it has no plan): one that leaves a typed number
+ * out is not a candidate. With no candidate the app's own answer stands.
+ */
+export function planToGames<Plan extends TimedPlan>(
+  target: number,
+  range: { from: number; to: number },
+  planWith: (bracketRounds?: number) => Planned<Plan>,
+  keeps: (candidate: Plan, own: Plan | null) => boolean,
+): Planned<Plan> {
+  const own = planWith();
+  const ownPlan = own.ok ? own.plan : null;
+  let best = ownPlan;
+  // A plan that meets the target cannot be beaten by a later candidate, so the rest need not be made.
+  for (let rounds = range.from; rounds <= range.to && best?.games !== target; rounds += 1) {
+    const made = planWith(rounds);
+    if (!made.ok || !keeps(made.plan, ownPlan)) continue;
+    if (!best || isCloser(made.plan, best, target)) best = made.plan;
+  }
+  if (!best) return own;
+  const reason = gamesReason(best, target);
+  return { ok: true, plan: { ...best, bracketRounds: { ...best.bracketRounds, setBy: 'app', reason } } };
 }
 
 /** One line of a field that holds a number per round: a round's name and the number as typed. */

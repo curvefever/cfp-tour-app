@@ -84,6 +84,8 @@ export interface LayeredInput {
   /** How games are counted, for the length shown; they are not an input to the plan. */
   games?: LayeredGames;
   typed?: LayeredTyped;
+  /** The typed bracket rounds are a number "Games in all" is trying, not the organiser's: for the words of a reason. */
+  roundsFromGames?: boolean;
 }
 
 export type LayeredNumber = PlanNumber;
@@ -206,6 +208,8 @@ interface Basis {
   roomSize: RoomSize;
   games: LayeredGames;
   typed?: LayeredTyped;
+  /** See `LayeredInput.roundsFromGames`. */
+  roundsFromGames?: boolean;
   /** One bracket round more than the usual: tried when the usual number cannot seat the share of those who play. */
   extraRound: boolean;
   /** The search of each number of levels, made when first asked for: a plan asks it for many sizes and shapes. */
@@ -417,12 +421,11 @@ function levelCountNumber(bracket: Bracket, size: number, basis: Basis): Layered
     return app(2, `two levels up to ${TWO_LEVEL_MAX_IN_BRACKET} in the bracket`);
   }
   const asked = basis.typed?.bracketRounds;
-  return asked !== undefined && asked < ROUNDS_BY_LEVELS[3]
-    ? app(
-        2,
-        `two levels: three levels need at least ${ROUNDS_BY_LEVELS[3]} bracket rounds, and you asked for ${asked}`,
-      )
-    : app(2, `two levels: no three-level bracket seats ${size} in the bracket`);
+  if (asked === undefined || asked >= ROUNDS_BY_LEVELS[3]) {
+    return app(2, `two levels: no three-level bracket seats ${size} in the bracket`);
+  }
+  const why = basis.roundsFromGames ? `your games in all allow ${asked}` : `you asked for ${asked}`;
+  return app(2, `two levels: three levels need at least ${ROUNDS_BY_LEVELS[3]} bracket rounds, and ${why}`);
 }
 
 /** What the first semi-final's other half do in this bracket, and whether the organiser typed it. */
@@ -579,6 +582,7 @@ function planWithin(input: LayeredInput, diagnose: boolean): LayeredResult {
     roomSize,
     games: input.games ?? USUAL_GAMES,
     typed,
+    roundsFromGames: input.roundsFromGames,
     extraRound: false,
     searches: new Map(),
   };

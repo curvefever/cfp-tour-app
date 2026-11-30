@@ -1,3 +1,4 @@
+import { gamesTargetOf } from '../../../domain/tournament/app-plan-form';
 import type { PlanNumber } from '../../../domain/tournament/app-written-bracket';
 import type { RoomSize } from '../../../domain/tournament/types';
 
@@ -10,6 +11,16 @@ export const NOTHING_TO_PLAN = 'Type a head count, or load the roster, to see th
 export const sourceOf = (number: PlanNumber): string => {
   if (number.setBy === 'app') return `the app's: ${number.reason}`;
   return number.reason ? `yours: ${number.reason}` : 'yours';
+};
+
+/** The games of a plan against "Games in all": "14, your games in all", "13 · 1 under your 14" or "16 · 2 over your 14"; null when none is typed. */
+export const gamesAgainst = (games: number, typed: string | undefined): string | null => {
+  const wanted = gamesTargetOf(typed);
+  if (!wanted.ok || wanted.target === undefined) return null;
+  const { target } = wanted;
+  if (games === target) return `${games}, your games in all`;
+  const gap = games < target ? `${target - games} under` : `${games - target} over`;
+  return `${games} · ${gap} your ${target}`;
 };
 
 export const roomsWord = (count: number): string => (count === 1 ? '1 room' : `${count} rooms`);

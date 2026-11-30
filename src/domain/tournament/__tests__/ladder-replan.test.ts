@@ -9,7 +9,7 @@ import { removeRosterUnit } from '../unit-removal';
 import { finalsMatchOf, serializeWaterfallDraft, waterfallDraftFromRounds } from '../waterfall-draft';
 import { applyHandGraphEdit } from '../waterfall-live-edit';
 import { expectPlaysToTheFinal, indexOf, playToBracketEntry } from './dependency-play-fixtures';
-import { ladderAt } from './ladder-test-support';
+import { builtLadder, ladderAt } from './ladder-test-support';
 import { built, playRound, players } from './layered-test-support';
 import { throughTheDatabase } from './through-the-database';
 
@@ -179,5 +179,31 @@ describe('where nothing is planned again', () => {
     if (!edited.ok) return;
     expect(checkLadderPlan(edited.state)).toEqual({ kind: 'none' });
     expect(acceptLadderPlan(edited.state)).toEqual({ ok: false, message: GONE });
+  });
+});
+
+describe('"Games in all" during the table', () => {
+  /** 43 registered and expected, round 1 played by all, then three removed: 40 play. */
+  function fortyPlay(gamesTarget: string): TournamentState {
+    const state = playRound(builtLadder(43, { ladderExpected: '43', gamesTarget }), []);
+    return players(state)
+      .slice(-3)
+      .reduce((current, unit) => removeRosterUnit(current, unit), state);
+  }
+
+  it('settings stored before there was a "Games in all" plan again as with none', () => {
+    const state = fortyPlay('');
+    const { gamesTarget: _absent, ...stored } = state.settings as NonNullable<TournamentState['settings']>;
+    const older = { ...state, settings: stored as TournamentState['settings'] };
+    expect(newPlan(older).next).toEqual(newPlan(state).next);
+    expect(accepted(older).rounds).toEqual(accepted(state).rounds);
+  });
+
+  it('the new plan keeps the games, where the app’s own would take fewer', () => {
+    expect(newPlan(fortyPlay('')).next.games).toBe(14);
+    const check = newPlan(fortyPlay('15'));
+    expect([check.playNow, check.inUse?.games, check.next.games]).toEqual([40, 15, 15]);
+    expect(check.next.bracketRounds.reason).toBe('8 bracket rounds make 15 games, your games in all');
+    expect(accepted(fortyPlay('15')).settings?.gamesTarget).toBe('15');
   });
 });

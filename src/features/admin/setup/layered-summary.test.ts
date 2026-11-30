@@ -307,3 +307,24 @@ describe('the typed top places of each room and the other half of Semi-Final A',
     expect(readyOf(layeredSummary(form(), 24)).semiOthers.noLongerApplies).toBe(false);
   });
 });
+
+describe('the games of a layered bracket against "Games in all"', () => {
+  const games = (count: number, gamesTarget: string) =>
+    readyOf(layeredSummary(form({ ...USUAL, gamesTarget }), count)).numbers.filter(
+      (number) => number.label === 'Games',
+    );
+
+  it('reads settings stored without the field as no condition, as a plan card passes them', () => {
+    const { gamesTarget: _absent, ...stored } = form(USUAL);
+    expect(layeredSummary(stored as ReturnType<typeof form>, 31)).toEqual(layeredSummary(form(USUAL), 31));
+  });
+
+  it('adds the games to the numbers only when they are asked for, with where they stand', () => {
+    expect(games(31, '')).toEqual([]);
+    expect(games(43, '14')).toEqual([
+      { key: 'games', label: 'Games', value: '14', source: '14, your games in all' },
+    ]);
+    expect(games(31, '14').map((number) => number.source)).toEqual(['12 · 2 under your 14']);
+    expect(games(43, '6').map((number) => number.source)).toEqual(['11 · 5 over your 6']);
+  });
+});

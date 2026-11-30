@@ -159,3 +159,94 @@ describe('"Adjust rounds by hand"', () => {
     expect(ladderByHand(ladderForm(), 20)).toMatchObject({ ok: false });
   });
 });
+
+describe('"Games in all"', () => {
+  function planOf(registered: number, setup: Setup = {}) {
+    const planned = planLadderFor(ladderForm(setup), registered);
+    if (!planned.ok) throw new Error(planned.message);
+    return planned.plan;
+  }
+
+  /** The games, the bracket rounds and the number in the ladder. */
+  const shapeOf = (registered: number, gamesTarget: string) => {
+    const plan = planOf(registered, { gamesTarget });
+    return [plan.games, plan.bracketRounds.value, plan.inLadder.value];
+  };
+
+  it.each([
+    // registered, then [games, bracket rounds, in the ladder] with no condition, 12, 13 and 14
+    [31, [13, 6, 23], [12, 5, 23], [13, 6, 23], [13, 6, 23]],
+    [37, [13, 6, 26], [12, 5, 25], [13, 6, 26], [14, 7, 28]],
+    [43, [14, 7, 30], [13, 6, 30], [13, 6, 30], [14, 7, 30]],
+    [53, [16, 9, 36], [14, 7, 35], [14, 7, 35], [14, 7, 35]],
+  ])('%i registered: the games asked for, or the closest', (registered, none, twelve, thirteen, fourteen) => {
+    expect(['', '12', '13', '14'].map((target) => shapeOf(registered, target))).toEqual([
+      none,
+      twelve,
+      thirteen,
+      fourteen,
+    ]);
+  });
+
+  it('says why the bracket rounds were taken: the games met, or the closest', () => {
+    expect(planOf(43, { gamesTarget: '14' }).bracketRounds).toEqual({
+      value: 7,
+      setBy: 'app',
+      reason: '7 bracket rounds make 14 games, your games in all',
+    });
+    expect(planOf(43, { gamesTarget: '6' }).bracketRounds).toEqual({
+      value: 6,
+      setBy: 'app',
+      reason: 'the closest to your 6 games in all: 6 bracket rounds make 13',
+    });
+    expect(planOf(31, { gamesTarget: '1' }).bracketRounds.reason).toBe(
+      'the closest to your 1 game in all: 4 bracket rounds make 11',
+    );
+  });
+
+  it('left empty, changes nothing: the plan with the app’s own reason', () => {
+    expect(planOf(43, { gamesTarget: '' }).bracketRounds.reason).toBe(
+      '30 in the ladder need 7 bracket rounds so that no bottom room loses more than half',
+    );
+  });
+
+  it('gives way to typed bracket rounds: the plan is the one without the condition', () => {
+    const typed = planOf(43, { ladderRounds: '6' });
+    expect(planOf(43, { ladderRounds: '6', gamesTarget: '16' })).toEqual(typed);
+    expect(typed.games).toBe(13);
+  });
+
+  it('never leaves out a number typed for a round the app’s own ladder has', () => {
+    // Without the typed number, 12 games take 5 bracket rounds, which have no Round 7 among the ladder rounds.
+    const plan = planOf(43, { gamesTarget: '12', ladderOutCounts: 'Round 7: 2' });
+    expect(plan.outCounts).toEqual([{ round: 2, out: 2, applies: true }]);
+    expect([plan.games, plan.bracketRounds.value]).toEqual([13, 6]);
+  });
+
+  it('keeps a number typed for a round no ladder of its own has as one that no longer applies', () => {
+    const plan = planOf(43, { gamesTarget: '12', ladderOutCounts: 'Round 10: 3' });
+    expect(plan.outCounts).toEqual([{ round: 5, out: 3, applies: false }]);
+    expect(plan.games).toBe(13);
+  });
+
+  it.each(['many', '0', '61', '12.5', '-3'])('refuses "%s", in generation as in the plan', (gamesTarget) => {
+    const message = `Games in all must be a whole number from 1 to 60 — got "${gamesTarget}".`;
+    expect(planLadderFor(ladderForm({ gamesTarget }), 31)).toEqual({ ok: false, message });
+    expect(generateLadder(31, { gamesTarget })).toEqual({ status: 'invalid', message });
+  });
+
+  it('takes 60, the most it may ask for', () => {
+    expect(planOf(31, { gamesTarget: '60' }).bracketRounds.value).toBe(6);
+  });
+
+  it('is kept in the settings snapshot, and the generated ladder plays it', () => {
+    const state = builtLadder(43, { gamesTarget: '13' });
+    expect(state.settings?.gamesTarget).toBe('13');
+    expect(state.cfg.qualAdv).toBe(30);
+    // Six bracket rounds, so three ladder rounds: the two-room stage is Round 8.
+    const names = state.rounds.map((round) => round.customLabel);
+    expect(names).toContain('Round 8 - Room 2');
+    expect(names).not.toContain('Round 8 - Room 1');
+    expect(names).not.toContain('Round 9 - Room 2');
+  });
+});

@@ -267,6 +267,11 @@ const RECAP: Record<RecapField, RecapEntry> = {
     label: 'Out of the ladder rounds',
     value: (settings) => orDefault(settings.ladderOutCounts.split('\n').join(', '), 'Automatic'),
   },
+  gamesTarget: {
+    group: 'BRACKET',
+    label: 'Games in all',
+    value: (settings) => settings.gamesTarget,
+  },
   nonCountingRounds: {
     group: 'POOLING',
     label: 'Non-counting rounds',
@@ -409,7 +414,9 @@ function rosterItem(state: TournamentState): RecapItem {
 export function settingsRecapGroups(state: TournamentState): RecapGroup[] {
   const settings = settingsOf(state);
   const shown = visibleFormatFields(settings);
-  const fields = (Object.keys(RECAP) as RecapField[]).filter((field) => shown.has(field));
+  // "Games in all" is optional: it is listed only when it was typed.
+  const isListed = (field: RecapField) => field !== 'gamesTarget' || settings.gamesTarget.trim() !== '';
+  const fields = (Object.keys(RECAP) as RecapField[]).filter((field) => shown.has(field) && isListed(field));
   const groups: RecapGroup[] = TITLES.map((title) => ({
     title,
     items: fields

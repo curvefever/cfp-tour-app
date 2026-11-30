@@ -168,3 +168,42 @@ describe('the placeholders of the ladder fields', () => {
     expect(ladderPlaceholders(ladderForm(), 20)).toEqual(none);
   });
 });
+
+describe('the games of a ladder against "Games in all"', () => {
+  const games = (count: number, gamesTarget: string) =>
+    numbers(ready(count, { gamesTarget }))
+      .find(([label]) => label === 'Games')
+      ?.slice(1);
+
+  it('says where the games stand: met, under or over', () => {
+    expect(games(43, '14')).toEqual(['14', '14, your games in all']);
+    expect(games(31, '14')).toEqual(['13', '13 · 1 under your 14']);
+    expect(games(53, '12')).toEqual(['14', '14 · 2 over your 12']);
+    expect(games(31, '')).toEqual([
+      '13',
+      'the whole tournament, the table included, as the formats count them',
+    ]);
+  });
+
+  it('reads settings stored without the field as no condition, as a plan card passes them', () => {
+    const { gamesTarget: _absent, ...stored } = ladderForm();
+    expect(ladderSummary(stored as ReturnType<typeof ladderForm>, 31)).toEqual(
+      ladderSummary(ladderForm(), 31),
+    );
+  });
+
+  it('shows the gap beside typed bracket rounds', () => {
+    const summary = ready(43, { ladderRounds: '6', gamesTarget: '14' });
+    expect(numbers(summary).slice(3)).toEqual([
+      ['Bracket rounds', '6', 'yours'],
+      ['Games', '13', '13 · 1 under your 14'],
+    ]);
+  });
+
+  it('is refused in the words of generation', () => {
+    expect(ladderSummary(ladderForm({ gamesTarget: '99' }), 31)).toMatchObject({
+      kind: 'refused',
+      message: 'Games in all must be a whole number from 1 to 60 — got "99".',
+    });
+  });
+});

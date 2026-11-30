@@ -72,6 +72,7 @@ const BY_LOGIC: Record<PersistedSetup['scheduleLogic'], FormatField[]> = {
   'kings-valley': ['bracketGames', 'bracketBestOf', 'finalsGames', 'finalsBestOf'],
   'waterfall-bracket': ['finalsGames', 'finalsBestOf', 'waterfallGraph', 'waterfallNumberedFrom'],
   'upper-lower': [
+    'gamesTarget',
     'bracketGames',
     'bracketBestOf',
     'finalsGames',
@@ -84,6 +85,7 @@ const BY_LOGIC: Record<PersistedSetup['scheduleLogic'], FormatField[]> = {
     'ladderInLadder',
     'ladderRounds',
     'ladderOutCounts',
+    'gamesTarget',
     'finalsGames',
     'finalsBestOf',
     'bracketGames',
@@ -99,6 +101,7 @@ const BY_LOGIC: Record<PersistedSetup['scheduleLogic'], FormatField[]> = {
     'layeredTop',
     'layeredTopCounts',
     'layeredSemiOthers',
+    'gamesTarget',
     'bracketGames',
     'bracketBestOf',
     'finalsGames',

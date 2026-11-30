@@ -104,6 +104,7 @@ export function createDefaultSetup(overrides: Partial<PersistedSetup> = {}): Per
     ladderInLadder: '',
     ladderRounds: '',
     ladderOutCounts: '',
+    gamesTarget: '',
     oddCountStrategy: '',
     teamScoringRule: '',
     roster: '',

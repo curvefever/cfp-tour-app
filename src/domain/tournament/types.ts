@@ -587,6 +587,8 @@ export interface PersistedSetup {
   ladderRounds: string;
   /** The numbers out of the ladder rounds typed per round, one line each ("Round 6: 3"; `ladder-form.ts`); '' = the app's own. */
   ladderOutCounts: string;
+  /** "Games in all": the games the whole tournament should take, the table included; '' = no condition. The ladder and the layered bracket choose their bracket rounds to meet it (`planToGames`). */
+  gamesTarget: string;
   oddCountStrategy: OddCountStrategyKey | '';
   teamScoringRule: TeamScoringRuleKey | '';
   roster: string;

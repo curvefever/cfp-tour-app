@@ -6,6 +6,8 @@ import {
   layeredByHand,
   layeredGamesOf,
   layeredTypedOf,
+  planLayeredFor,
+  planLayeredForUncached,
 } from '../layered-form';
 import { bracketGames, USUAL_GAMES } from '../layered-plan';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
@@ -190,4 +192,110 @@ describe('"Adjust rounds by hand"', () => {
       expect(byHand.gamemodeConfig.layeredVersion).toBeUndefined();
     },
   );
+});
+
+describe('"Games in all"', () => {
+  const usual = (setup: Setup = {}) => formOf({ ...USUAL_FORM_VALUES, ...setup });
+
+  function planOf(registered: number, setup: Setup = {}) {
+    const planned = planLayeredFor(usual(setup), registered);
+    if (!planned.ok) throw new Error(planned.message);
+    return planned.plan;
+  }
+
+  /** The games, the bracket rounds and the number in the bracket. */
+  const shapeOf = (registered: number, gamesTarget: string) => {
+    const plan = planOf(registered, { gamesTarget });
+    return [plan.games, plan.bracketRounds.value, plan.inBracket.value];
+  };
+
+  it.each([
+    // registered, then [games, bracket rounds, in the bracket] with no condition, 12, 13 and 14
+    [31, [11, 4, 23], [12, 5, 24], [12, 5, 24], [12, 5, 24]],
+    [37, [12, 5, 28], [12, 5, 28], [13, 6, 28], [13, 6, 28]],
+    [43, [12, 5, 32], [12, 5, 32], [13, 6, 32], [14, 7, 32]],
+    [53, [12, 5, 40], [12, 5, 40], [13, 6, 40], [14, 7, 40]],
+  ])('%i registered: the games asked for, or the closest', (registered, none, twelve, thirteen, fourteen) => {
+    expect(['', '12', '13', '14'].map((target) => shapeOf(registered, target))).toEqual([
+      none,
+      twelve,
+      thirteen,
+      fourteen,
+    ]);
+  });
+
+  it('says why the bracket rounds were taken: the games met, or the closest', () => {
+    expect(planOf(43, { gamesTarget: '14' }).bracketRounds).toEqual({
+      value: 7,
+      setBy: 'app',
+      reason: '7 bracket rounds make 14 games, your games in all',
+    });
+    expect(planOf(31, { gamesTarget: '14' }).bracketRounds.reason).toBe(
+      'the closest to your 14 games in all: 5 bracket rounds make 12',
+    );
+    expect(planOf(43, { gamesTarget: '6' }).bracketRounds.reason).toBe(
+      'the closest to your 6 games in all: 4 bracket rounds make 11',
+    );
+  });
+
+  it('left empty, changes nothing: the plan with the app’s own reason', () => {
+    expect(planOf(43, { gamesTarget: '' }).bracketRounds.reason).toBe(
+      'the usual 5 bracket rounds for two levels',
+    );
+  });
+
+  it('keeps the app’s own plan when it already makes the games asked for, whatever else makes them', () => {
+    const own = planOf(37);
+    const asked = planOf(37, { gamesTarget: '12' });
+    expect({ ...asked, bracketRounds: own.bracketRounds }).toEqual(own);
+  });
+
+  it('gives way to typed bracket rounds: the plan is the one without the condition', () => {
+    const typed = planOf(43, { layeredRounds: '5' });
+    expect(planOf(43, { layeredRounds: '5', gamesTarget: '14' })).toEqual(typed);
+    expect(typed.games).toBe(12);
+  });
+
+  it('never leaves out top places typed for a round the app’s own bracket has', () => {
+    // 11 games take 4 bracket rounds, which have no Round 7 - Lower.
+    expect(planOf(43, { gamesTarget: '11' }).bracketRounds.value).toBe(4);
+    const plan = planOf(43, { gamesTarget: '11', layeredTopCounts: 'Round 7 - Lower: 4' });
+    expect(plan.topCounts).toEqual([{ round: 2, level: 'Lower', top: 4, applies: true }]);
+    expect([plan.games, plan.bracketRounds.value]).toEqual([12, 5]);
+  });
+
+  it('never takes bracket rounds that leave the typed other half of Semi-Final A no choice', () => {
+    expect(planOf(43, { gamesTarget: '11' }).semiOthers.value).toBe('last-semi');
+    // The app's own bracket has the choice: "wait" stays a choice, at a game more than asked.
+    const plan = planOf(43, { gamesTarget: '11', layeredSemiOthers: 'wait' });
+    expect(plan.semiOthers).toEqual({ value: 'wait', setBy: 'organiser' });
+    expect(plan.games).toBe(12);
+  });
+
+  it('names the games in all where it leaves three levels too few bracket rounds', () => {
+    expect(planOf(70, { gamesTarget: '12' }).levelCount.reason).toBe(
+      'two levels: three levels need at least 6 bracket rounds, and your games in all allow 5',
+    );
+    expect(planOf(70, { layeredRounds: '5' }).levelCount.reason).toBe(
+      'two levels: three levels need at least 6 bracket rounds, and you asked for 5',
+    );
+  });
+
+  it('refuses what is no number of games, in generation as in the plan', () => {
+    const message = 'Games in all must be a whole number from 1 to 60 — got "a lot".';
+    expect(planLayeredFor(usual({ gamesTarget: 'a lot' }), 31)).toEqual({ ok: false, message });
+    expect(generate(31, { gamesTarget: 'a lot' })).toEqual({ status: 'invalid', message });
+  });
+
+  it('is read by no other schedule logic: an upper and lower bracket generates whatever it says', () => {
+    expect(generate(31, { scheduleLogic: 'upper-lower', gamesTarget: 'a lot' }).status).toBe('generated');
+  });
+
+  it('is part of what a kept plan was made from', () => {
+    const gamesOf = (gamesTarget: string) => planOf(43, { gamesTarget }).games;
+    expect([gamesOf('14'), gamesOf('11'), gamesOf('14')]).toEqual([14, 11, 14]);
+    expect(planLayeredFor(usual({ gamesTarget: '14' }), 43)).toEqual(
+      planLayeredForUncached(usual({ gamesTarget: '14' }), 43),
+    );
+  });
 });

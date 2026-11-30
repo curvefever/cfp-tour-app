@@ -1,7 +1,9 @@
 import {
   appGateRefusal,
+  gamesTargetOf,
   keepingPlans,
   parseTypedLines,
+  planToGames,
   readTypedNumbers,
   roundFormatToken,
   typedWholeNumber,
@@ -10,7 +12,15 @@ import {
 } from './app-plan-form';
 import { deriveRoomSize, getGameFormat } from './formats';
 import { ladderGraphText } from './ladder-graph';
-import { planLadder, type LadderPlan, type LadderTyped } from './ladder-plan';
+import {
+  LADDER_MAX_BRACKET_ROUNDS,
+  LADDER_MIN_BRACKET_ROUNDS,
+  planLadder,
+  type LadderInput,
+  type LadderPlan,
+  type LadderResult,
+  type LadderTyped,
+} from './ladder-plan';
 import { layeredGamesOf } from './layered-form';
 import { roundsBeforeBracket } from './pooling-rounds';
 import type { GameFormatKey, PersistedSetup, PoolingPhaseKey, RoomSize } from './types';
@@ -67,6 +77,7 @@ export type LadderForm = Pick<
   | 'ladderInLadder'
   | 'ladderRounds'
   | 'ladderOutCounts'
+  | 'gamesTarget'
 >;
 
 /** Why a ladder is not offered for this game format and pooling phase, or null when it is. */
@@ -114,6 +125,21 @@ export function ladderTypedOf(form: LadderForm, firstRound: number): Typed {
   };
 }
 
+/** Whether `candidate` has the round of every number out that `own` has (of every one typed, with no `own`). */
+const keepsOutCounts = (candidate: LadderPlan, own: LadderPlan | null): boolean =>
+  candidate.outCounts.every((entry, index) => entry.applies || own?.outCounts[index].applies === false);
+
+/** The plan, its bracket rounds chosen by "Games in all" when that is typed and the bracket rounds are not. */
+function ladderToGames(input: LadderInput, target: number | undefined): LadderResult {
+  if (target === undefined || input.typed?.bracketRounds !== undefined) return planLadder(input);
+  return planToGames(
+    target,
+    { from: LADDER_MIN_BRACKET_ROUNDS, to: LADDER_MAX_BRACKET_ROUNDS },
+    (bracketRounds) => planLadder({ ...input, typed: { ...input.typed, bracketRounds } }),
+    keepsOutCounts,
+  );
+}
+
 export type LadderFormPlan =
   | { ok: true; plan: LadderPlan; roomSize: RoomSize; firstRound: number; orphans: TypedLine[] }
   | { ok: false; message: string };
@@ -139,13 +165,16 @@ export function planLadderForUncached(
   const firstRound = firstRoundNumber ?? roundsBeforeBracket(form, registered) + 1;
   const typed = ladderTypedOf(form, firstRound);
   if (!typed.ok) return typed;
-  const planned = planLadder({
+  const games = gamesTargetOf(form.gamesTarget);
+  if (!games.ok) return games;
+  const input = {
     registered,
     roomSize,
     firstRound,
     games: layeredGamesOf(form, roomSize, registered),
     typed: typed.typed,
-  });
+  };
+  const planned = ladderToGames(input, games.target);
   if (!planned.ok) return planned;
   return { ok: true, plan: planned.plan, roomSize, firstRound, orphans: typed.orphans };
 }

@@ -431,13 +431,14 @@ describe('the recap against the Setup form', () => {
     for (const choice of choices) {
       const groups = settingsRecapGroups(stateOf(choice));
       const listed = groups.filter((group) => group.title !== 'ROSTER AND SHARING');
-      // The Best of N settings are read through the Semis and Finals format rows, and the match-result settings through the scoring row, not listed of their own.
+      // The Best of N settings are read through the Semis and Finals format rows, and the match-result settings through the scoring row, not listed of their own. "Games in all" is listed only once typed.
       const shown = [...visibleFormatFields(choice)].filter(
         (field) =>
           !field.endsWith('BestOf') &&
           field !== 'matchResultPoints' &&
           field !== 'tieMargin' &&
           field !== 'waterfallNumberedFrom' &&
+          field !== 'gamesTarget' &&
           !field.startsWith('finalsUneven') &&
           field !== 'finalsUpperWins' &&
           field !== 'finalsLowerWins',
@@ -550,5 +551,18 @@ describe('the match format of every stage in the recap', () => {
     );
     expect(custom['Elimination rounds']).toBeUndefined();
     expect(custom['Winners rounds']).toBeUndefined();
+  });
+});
+
+describe('"Games in all" in the recap', () => {
+  const recap = (setup: Partial<PersistedSetup>) => itemsOf(settingsRecapGroups(stateOf(setup)));
+  const ladder = { scheduleLogic: 'ladder', poolingPhase: 'qual-table' } as const;
+
+  it('is listed when it was typed for a bracket the app writes, and only then', () => {
+    expect(recap({ ...ladder, gamesTarget: '14' })['Games in all']).toBe('14');
+    expect(recap(ladder)).not.toHaveProperty('Games in all');
+    expect(recap({ scheduleLogic: 'single-elimination', gamesTarget: '14' })).not.toHaveProperty(
+      'Games in all',
+    );
   });
 });

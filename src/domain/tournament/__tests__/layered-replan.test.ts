@@ -499,3 +499,20 @@ describe('the plans kept between checks', () => {
     expect(checkLayeredPlan(scored)).toEqual(checkLayeredPlan(state));
   });
 });
+
+describe('"Games in all" during the table', () => {
+  /** 43 registered and expected, round 1 played by all, then three removed: 40 play. */
+  function fortyPlay(gamesTarget: string): TournamentState {
+    const state = playRound(built(43, { ...FFA_QUAL, layeredExpected: '43', gamesTarget }), []);
+    return players(state)
+      .slice(-3)
+      .reduce((current, unit) => removeRosterUnit(current, unit), state);
+  }
+
+  it('the new plan keeps the games, where the app’s own would take fewer', () => {
+    expect(newOf(checkLayeredPlan(fortyPlay(''))).next.games).toBe(10);
+    const check = newOf(checkLayeredPlan(fortyPlay('11')));
+    expect([check.playNow, check.inUse?.games, check.next.games]).toEqual([40, 11, 11]);
+    expect(check.next.bracketRounds.reason).toBe('6 bracket rounds make 11 games, your games in all');
+  });
+});

@@ -131,6 +131,8 @@ export function visibleFormatFields(choices: FormatChoices): ReadonlySet<FormatF
   add(isUpperLower && isHeadToHead(format), 'finalsUnevenWins', 'finalsUpperWins', 'finalsLowerWins');
   add(isLayered, 'layeredExpected', 'layeredInBracket', 'layeredRounds', 'layeredLevels', 'layeredTop');
   add(isLayered, 'layeredTopCounts', 'layeredSemiOthers');
+  // "Games in all" is set in the versions panel, not the Format panel; the recap lists it once it is typed.
+  add(isAppWritten, 'gamesTarget');
   add(
     choices.scheduleLogic === 'ladder',
     'ladderExpected',

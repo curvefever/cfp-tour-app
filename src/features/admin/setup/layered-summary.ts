@@ -9,7 +9,7 @@ import {
 } from '../../../domain/tournament/layered-form';
 import type { LayeredPlan } from '../../../domain/tournament/layered-plan';
 import type { RoomSize } from '../../../domain/tournament/types';
-import { NOTHING_TO_PLAN, lastResortFlag, roomsWord, sourceOf } from './plan-summary-text';
+import { NOTHING_TO_PLAN, gamesAgainst, lastResortFlag, roomsWord, sourceOf } from './plan-summary-text';
 
 /**
  * What the Setup panel of a layered bracket says for this form and head count: the numbers the app worked out, each with
@@ -19,7 +19,7 @@ import { NOTHING_TO_PLAN, lastResortFlag, roomsWord, sourceOf } from './plan-sum
 
 /** One number of the plan as the list shows it. */
 export interface SummaryNumber {
-  key: 'play' | 'inBracket' | 'levels' | 'topLevel' | 'bracketRounds';
+  key: 'play' | 'inBracket' | 'levels' | 'topLevel' | 'bracketRounds' | 'games';
   label: string;
   value: string;
   /** "the app's: <reason>", "yours", or "yours: <what the app made of it>". */
@@ -95,6 +95,12 @@ export type LayeredSummary =
       /** The form's table rounds, Semis or Finals format differ from the usual values. */
       differsFromUsual: boolean;
     };
+
+/** The games, as a number of the list when "Games in all" is typed: the heading has them in any case. */
+function gamesNumbersOf(plan: LayeredPlan, gamesTarget: string): SummaryNumber[] {
+  const source = gamesAgainst(plan.games, gamesTarget);
+  return source ? [{ key: 'games', label: 'Games', value: `${plan.games}`, source }] : [];
+}
 
 function numbersOf(plan: LayeredPlan): SummaryNumber[] {
   const levels = plan.levels.map((level) => `${level.name} ${level.players}`).join(' · ');
@@ -231,7 +237,7 @@ export function layeredSummary(
   return {
     kind: 'ready',
     heading: `${registered} registered · ${planHeading(plan)}`,
-    numbers: numbersOf(plan),
+    numbers: [...numbersOf(plan), ...gamesNumbersOf(plan, form.gamesTarget)],
     flags: flagsOf(plan, roomSize),
     grid: gridOf(plan, firstRound),
     topCounts: topCountRowsOf(plan, firstRound, form.layeredTopCounts),
@@ -249,7 +255,7 @@ export function layeredSummary(
 export function layeredPlaceholders(
   form: LayeredForm,
   registered: number | null,
-): Record<SummaryNumber['key'], string> {
+): Record<Exclude<SummaryNumber['key'], 'games'>, string> {
   const automatic = 'automatic';
   const none = {
     play: automatic,
