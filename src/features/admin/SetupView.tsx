@@ -101,8 +101,8 @@ export function SetupView() {
           />
           <WaterfallPanel lbQualifiers={lbQualifiers} />
           <UpperLowerPanel />
-          <LayeredPanel />
-          <LadderPanel />
+          <LayeredPanel appPlan={appPlan} />
+          <LadderPanel appPlan={appPlan} />
           <InfoContentPanel />
           <RosterPanel onLoaded={() => setError('')} />
         </div>

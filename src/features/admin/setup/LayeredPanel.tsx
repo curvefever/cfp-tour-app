@@ -5,6 +5,7 @@ import { LayeredGrids } from './LayeredGrid';
 import { layeredSummary } from './layered-summary';
 import { LayeredTopCounts, TypedTopCounts } from './LayeredTopCounts';
 import { PlanNumberList, UsualValuesNote } from './PlanParts';
+import { NO_TYPED_COUNT, writtenBracketCount, type AppPlan } from './useAppPlan';
 import { useSetupUpdate } from './useSetupChange';
 
 /** Asked before "Adjust rounds by hand" hands the rounds over: the app stops working the rooms out. */
@@ -12,14 +13,15 @@ const HAND_CONFIRM =
   'The rounds become a Custom bracket graph that you edit yourself: the app will no longer work the levels and rooms out. Choosing "Layered bracket" again works them out again and drops the graph. Continue?';
 
 /** The layered bracket's levels, rooms and rounds, read only, where the Custom bracket's graph sits: the app works them out from the head count and what is typed. */
-export function LayeredPanel() {
+export function LayeredPanel({ appPlan = NO_TYPED_COUNT }: { appPlan?: Pick<AppPlan, 'count' | 'tooMany'> }) {
   const { state, setup } = useTournamentApp();
   const updateSetup = useSetupUpdate();
   if (setup.scheduleLogic !== 'layered') return null;
-  const summary = layeredSummary(setup, state.confirmedCount || null);
+  const roster = state.confirmedCount || null;
+  const summary = layeredSummary(setup, writtenBracketCount(roster, appPlan));
 
   function adjustByHand() {
-    const text = layeredByHand(setup, state.confirmedCount ?? 0);
+    const text = layeredByHand(setup, roster ?? 0);
     if (!text.ok || !window.confirm(HAND_CONFIRM)) return;
     updateSetup((current) => ({ ...current, scheduleLogic: 'waterfall-bracket', waterfallGraph: text.text }));
   }
@@ -71,9 +73,12 @@ export function LayeredPanel() {
           ) : null}
           <LayeredGrids grid={summary.grid} id='layered-grid' />
           {summary.differsFromUsual ? <UsualValuesNote id='layered-usual' onUse={useUsualValues} /> : null}
-          <ButtonRow>
-            <Button onClick={adjustByHand}>Adjust rounds by hand</Button>
-          </ButtonRow>
+          {/* The graph it writes is for the roster's count: with only a typed count there is none to write it for. */}
+          {roster === null ? null : (
+            <ButtonRow>
+              <Button onClick={adjustByHand}>Adjust rounds by hand</Button>
+            </ButtonRow>
+          )}
         </div>
       )}
     </SectionPanel>

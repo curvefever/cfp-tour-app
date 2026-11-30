@@ -7,6 +7,7 @@ import { createDefaultSetup, createDefaultTournamentState } from '../../../domai
 import type { PersistedSetup } from '../../../domain/tournament/types';
 import { FormatPanel } from './FormatPanel';
 import { LadderPanel } from './LadderPanel';
+import { useAppPlan } from './useAppPlan';
 
 let current: { state: ReturnType<typeof createDefaultTournamentState>; setup: PersistedSetup };
 /** What the panels handed to `updateSetup`: the form after each change. */
@@ -204,5 +205,59 @@ describe('the ladder in the format panel', () => {
     expect(screen.queryByLabelText('Advance to bracket')).toBeNull();
     fireEvent.change(field('In the ladder (optional)'), { target: { value: '22' } });
     expect(setups.at(-1)?.ladderInLadder).toBe('22');
+  });
+});
+
+/** The panel and the format panel as the Setup view feeds them: the head count typed in THE APP'S PLAN. */
+function WithTypedCount({ typed }: { typed: string }) {
+  const appPlan = useAppPlan(typed, '2');
+  return (
+    <>
+      <FormatPanel
+        appPlan={appPlan}
+        error=''
+        lbQualifiers='2'
+        onGenerate={() => {}}
+        setLbQualifiers={() => {}}
+      />
+      <LadderPanel appPlan={appPlan} />
+    </>
+  );
+}
+
+describe('a head count typed for the app’s plan', () => {
+  const placeholder = (label: string) => screen.getByLabelText<HTMLInputElement>(label).placeholder;
+
+  it('31 typed and no roster: the whole plan, the app’s numbers as placeholders, no "Adjust rounds by hand"', () => {
+    atCount(null);
+    render(<WithTypedCount typed='31' />);
+    expect(
+      screen.getByText(
+        '31 registered · 28 expected to play · 23 in the ladder · 5 out at the table · 13 games',
+      ),
+    ).toBeTruthy();
+    expect(box('Round 5 · Room 3').textContent).toContain('72 up · 3 stay · 2 out');
+    expect(outOf('Round 7').placeholder).toBe('3');
+    expect(placeholder('Expected to play (optional)')).toBe('28');
+    expect(placeholder('In the ladder (optional)')).toBe('23');
+    expect(placeholder('Bracket rounds (optional)')).toBe('6');
+    expect(screen.queryByRole('button', { name: 'Adjust rounds by hand' })).toBeNull();
+  });
+
+  it('leaves a loaded roster in charge: 31 loaded and 43 typed shows 31', () => {
+    atCount(31);
+    render(<WithTypedCount typed='43' />);
+    expect(screen.getByText(/^31 registered · 28 expected to play · 23 in the ladder/)).toBeTruthy();
+    expect(placeholder('In the ladder (optional)')).toBe('23');
+    expect(screen.getByRole('button', { name: 'Adjust rounds by hand' })).toBeTruthy();
+  });
+
+  it('waits for a roster where the typed count is too many to work out', () => {
+    atCount(null);
+    render(<WithTypedCount typed='201' />);
+    expect(element('ladder-summary').textContent).toBe(
+      'Works out the ladder’s rooms and rounds from the head count once a roster is loaded.',
+    );
+    expect(placeholder('In the ladder (optional)')).toBe('automatic');
   });
 });

@@ -6,6 +6,7 @@ import { createDefaultSetup, createDefaultTournamentState } from '../../../domai
 import type { PersistedSetup } from '../../../domain/tournament/types';
 import { FormatPanel } from './FormatPanel';
 import { LayeredPanel } from './LayeredPanel';
+import { useAppPlan } from './useAppPlan';
 
 let current: { state: ReturnType<typeof createDefaultTournamentState>; setup: PersistedSetup };
 /** What the panels handed to `updateSetup`: the form after each change. */
@@ -322,5 +323,57 @@ describe('the other half of Semi-Final A where the first semi-final is in the la
     atCount(24);
     render(<LayeredPanel />);
     expect(document.querySelector('[data-no-longer-applies="semi-others"]')).toBeNull();
+  });
+});
+
+/** The panel and the format panel as the Setup view feeds them: the head count typed in THE APP'S PLAN. */
+function WithTypedCount({ typed }: { typed: string }) {
+  const appPlan = useAppPlan(typed, '2');
+  return (
+    <>
+      <FormatPanel
+        appPlan={appPlan}
+        error=''
+        lbQualifiers='2'
+        onGenerate={() => {}}
+        setLbQualifiers={() => {}}
+      />
+      <LayeredPanel appPlan={appPlan} />
+    </>
+  );
+}
+
+describe('a head count typed for the app’s plan', () => {
+  const placeholder = (label: string) => screen.getByLabelText<HTMLInputElement>(label).placeholder;
+
+  it('31 typed and no roster: the whole plan, the app’s numbers as placeholders, no "Adjust rounds by hand"', () => {
+    atCount(null);
+    render(<WithTypedCount typed='31' />);
+    expect(
+      screen.getByText(
+        '31 registered · 28 expected to play · 23 in the bracket · 5 out at the table · 9 games',
+      ),
+    ).toBeTruthy();
+    expect(document.getElementById('layered-grid')).toBeTruthy();
+    expect(placeholder('Expected to play (optional)')).toBe('28');
+    expect(placeholder('In the bracket (optional)')).toBe('23');
+    expect(screen.queryByRole('button', { name: 'Adjust rounds by hand' })).toBeNull();
+  });
+
+  it('leaves a loaded roster in charge: 31 loaded and 43 typed shows 31', () => {
+    atCount(31);
+    render(<WithTypedCount typed='43' />);
+    expect(screen.getByText(/^31 registered · 28 expected to play · 23 in the bracket/)).toBeTruthy();
+    expect(placeholder('In the bracket (optional)')).toBe('23');
+    expect(screen.getByRole('button', { name: 'Adjust rounds by hand' })).toBeTruthy();
+  });
+
+  it('waits for a roster where the typed count is too many to work out', () => {
+    atCount(null);
+    render(<WithTypedCount typed='201' />);
+    expect(
+      screen.getByText('Works out the levels, rooms and rounds from the head count once a roster is loaded.'),
+    ).toBeTruthy();
+    expect(placeholder('In the bracket (optional)')).toBe('automatic');
   });
 });

@@ -53,7 +53,7 @@ import { LayeredFields } from './LayeredFields';
 import { MatchSelect } from './MatchSelect';
 import { RoundOverrideList } from './RoundOverrideList';
 import { setupDerived } from './setup-derived';
-import type { AppPlan } from './useAppPlan';
+import { writtenBracketCount, type AppPlan } from './useAppPlan';
 import { useMatchSettingsChange } from './useMatchSettingsChange';
 import { useSetupChange, useSetupUpdate } from './useSetupChange';
 
@@ -84,8 +84,9 @@ function GroupExitHelpText({ help }: { help: ReturnType<typeof groupExitHelpLine
 }
 
 /** No plan: each field keeps its own words, and the app's number is worked out for the registered count. */
-const NO_PLAN: Pick<AppPlan, 'count' | 'appValue'> = {
+const NO_PLAN: Pick<AppPlan, 'count' | 'tooMany' | 'appValue'> = {
   count: null,
+  tooMany: false,
   appValue: () => ({ value: null, typed: false }),
 };
 
@@ -133,7 +134,7 @@ export function FormatPanel({
   setLbQualifiers,
 }: {
   /** The plan THE APP'S PLAN shows: the override fields read their numbers for the same head count. */
-  appPlan?: Pick<AppPlan, 'count' | 'appValue'>;
+  appPlan?: Pick<AppPlan, 'count' | 'tooMany' | 'appValue'>;
   error: string;
   lbQualifiers: string;
   onGenerate: () => void;
@@ -146,6 +147,7 @@ export function FormatPanel({
   const registered = state.confirmedCount ?? null;
   const { appValue } = appPlan;
   const planCount = appPlan.count ?? registered;
+  const bracketCount = writtenBracketCount(registered, appPlan);
   const format = getGameFormat(setup.gameFormat);
   const shown = visibleFormatFields(setup);
   const layeredOffered = layeredGateRefusal(setup) === null;
@@ -507,10 +509,10 @@ export function FormatPanel({
           </PresenceField>
         ) : null}
         {shown.has('layeredExpected') ? (
-          <LayeredFields form={setup} onChange={change} registered={registered} />
+          <LayeredFields form={setup} onChange={change} registered={bracketCount} />
         ) : null}
         {shown.has('ladderExpected') ? (
-          <LadderFields form={setup} onChange={change} registered={registered} />
+          <LadderFields form={setup} onChange={change} registered={bracketCount} />
         ) : null}
         {format?.supportedOddCountStrategies && shown.has('oddCountStrategy') ? (
           <PresenceField htmlFor='cfg-odd-count-strategy' label='Odd-count strategy'>

@@ -31,6 +31,19 @@ export interface AppPlan {
   appValue: AppValueReader;
 }
 
+/** A panel given no plan of the app's: only a loaded roster gives it a head count. */
+export const NO_TYPED_COUNT: Pick<AppPlan, 'count' | 'tooMany'> = { count: null, tooMany: false };
+
+/**
+ * The head count Setup shows a bracket the app writes from a plan for (its panel and its fields' placeholders): the
+ * loaded roster's; before a roster is loaded, the one THE APP'S PLAN is for, so a typed one that is not too many to
+ * work out. Null with neither.
+ */
+export const writtenBracketCount = (
+  roster: number | null,
+  appPlan: Pick<AppPlan, 'count' | 'tooMany'>,
+): number | null => roster || (appPlan.tooMany ? null : appPlan.count);
+
 /** A typed head count: a positive whole number; anything else, an empty field included, is none. */
 function typedHeadCount(typed: string | null): number | null {
   return typed !== null && /^[1-9]\d*$/.test(typed) ? Number(typed) : null;
