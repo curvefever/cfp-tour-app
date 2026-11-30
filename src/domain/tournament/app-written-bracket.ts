@@ -25,6 +25,22 @@ export interface PlanNumber {
   reason: string;
 }
 
+/** "27 or 29", "29" or "": the nearest number below and above a number that cannot be used, among those that can. */
+export function nearestText(
+  works: (value: number) => boolean,
+  from: number,
+  lowest: number,
+  highest: number,
+): string {
+  let below: number | undefined;
+  for (let value = from - 1; value >= lowest && below === undefined; value -= 1)
+    if (works(value)) below = value;
+  let above: number | undefined;
+  for (let value = from + 1; value <= highest && above === undefined; value += 1)
+    if (works(value)) above = value;
+  return [below, above].filter((value) => value !== undefined).join(' or ');
+}
+
 /** What reads the logic of a tournament: the schedule logic, or `'upper-lower'` or `'layered'` for a Custom bracket the app works out itself. */
 export type BracketLogic = ScheduleLogicKey;
 

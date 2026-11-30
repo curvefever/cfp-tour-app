@@ -1,4 +1,4 @@
-import type { PlanNumber } from './app-written-bracket';
+import { nearestText, type PlanNumber } from './app-written-bracket';
 import { expectedToPlay } from './bracket-entry-default';
 import {
   compareKeys,
@@ -508,22 +508,6 @@ function neighbours(size: number, registered: number, basis: Basis): string {
 function roundsWords(size: number, basis: Basis): string {
   const rounds = wantedRounds(basis, basis.typed?.levels ?? usualLevels(size));
   return `${rounds - 1} or ${rounds} bracket rounds`;
-}
-
-/** "27 or 29", "29" or "": the nearest number below and above a number that cannot be used, among those that can. */
-function nearestText(
-  works: (value: number) => boolean,
-  from: number,
-  lowest: number,
-  highest: number,
-): string {
-  let below: number | undefined;
-  for (let value = from - 1; value >= lowest && below === undefined; value -= 1)
-    if (works(value)) below = value;
-  let above: number | undefined;
-  for (let value = from + 1; value <= highest && above === undefined; value += 1)
-    if (works(value)) above = value;
-  return [below, above].filter((value) => value !== undefined).join(' or ');
 }
 
 const roundNameOf = (first: number, entry: TypedTopCount): string =>
