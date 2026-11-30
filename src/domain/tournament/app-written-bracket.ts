@@ -10,6 +10,21 @@ import type { RoomSize, ScheduleLogicKey, TournamentRound, TournamentState } fro
  * shape of a particular bracket.
  */
 
+/** The schedule logics whose bracket the app writes: only a Setup choice and a settings snapshot hold one, and the tournament it makes is a Custom bracket. */
+export const APP_WRITTEN_LOGICS = ['upper-lower', 'layered'] as const satisfies readonly ScheduleLogicKey[];
+
+export type AppWrittenLogic = (typeof APP_WRITTEN_LOGICS)[number];
+
+export const isAppWrittenLogic = (logic: ScheduleLogicKey): logic is AppWrittenLogic =>
+  (APP_WRITTEN_LOGICS as readonly ScheduleLogicKey[]).includes(logic);
+
+/** One number of a plan the app writes: its value, who set it, and the app's reason (empty when the organiser set it). */
+export interface PlanNumber {
+  value: number;
+  setBy: 'app' | 'organiser';
+  reason: string;
+}
+
 /** What reads the logic of a tournament: the schedule logic, or `'upper-lower'` or `'layered'` for a Custom bracket the app works out itself. */
 export type BracketLogic = ScheduleLogicKey;
 

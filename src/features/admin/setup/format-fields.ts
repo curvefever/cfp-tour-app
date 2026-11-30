@@ -1,3 +1,4 @@
+import { isAppWrittenLogic } from '../../../domain/tournament/app-written-bracket';
 import { getGameFormat } from '../../../domain/tournament/formats';
 import { matchResultsAllowed } from '../../../domain/tournament/match-results';
 import type { MatchSettings, RoundStage } from '../../../domain/tournament/round-match-formats';
@@ -104,7 +105,7 @@ export function visibleFormatFields(choices: FormatChoices): ReadonlySet<FormatF
   const isUpperLower = choices.scheduleLogic === 'upper-lower';
   // A layered bracket reads the same three selects as the upper and lower bracket, and works out how many it takes.
   const isLayered = choices.scheduleLogic === 'layered';
-  const isAppWritten = isUpperLower || isLayered;
+  const isAppWritten = isAppWrittenLogic(choices.scheduleLogic);
   const fields = new Set<FormatField>([
     'gameFormat',
     'scheduleLogic',

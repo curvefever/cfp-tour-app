@@ -1,3 +1,4 @@
+import { isAppWrittenLogic } from '../../../domain/tournament/app-written-bracket';
 import { unitLabelPluralLower } from '../../../domain/tournament/formats';
 import type { GenerationForm } from '../../../domain/tournament/generation-plan-types';
 import { groupExitIsTotal } from '../../../domain/tournament/group-exit';
@@ -74,8 +75,7 @@ function roomDecisions({ state }: GeneratedPreview): PlanDecision[] {
 function hasAdvanceField(form: GenerationForm): boolean {
   if (standingsKindOfSetup(form) !== null) return false;
   if (form.poolingPhase !== 'group-stage') return visibleFormatFields(form).has('qualAdv');
-  const appWritten = form.scheduleLogic === 'upper-lower' || form.scheduleLogic === 'layered';
-  return !appWritten && groupExitIsTotal(form);
+  return !isAppWrittenLogic(form.scheduleLogic) && groupExitIsTotal(form);
 }
 
 function entryDecisions(form: GenerationForm, { plan }: GeneratedPreview): PlanDecision[] {

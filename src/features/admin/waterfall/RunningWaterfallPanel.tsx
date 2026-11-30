@@ -19,10 +19,10 @@ import { LayeredPlanCard } from './LayeredPlanCard';
 import { UpperLowerLiveFields } from './UpperLowerLiveFields';
 import { WaterfallGraphEditor } from './WaterfallGraphEditor';
 import { generatedConfig } from '../../../domain/tournament/generated-config';
-import { isLayeredBracket, isUpperLowerBracket } from '../../../domain/tournament/rule-versions';
+import { hasAppWrittenMark } from '../../../domain/tournament/rule-versions';
 import { isCurrentRound, isRoundReached } from '../../../domain/tournament/round-columns';
 
-/** Said while the tournament is an upper and lower or a layered bracket: a hand edit ends the automatic rooms (`applyHandGraphEdit`). */
+/** Said while the tournament is a bracket the app wrote: a hand edit ends the automatic rooms (`applyHandGraphEdit`). */
 const HAND_EDIT_MESSAGE =
   'Saving here makes this a Custom bracket: the app stops working the rooms out when the head count changes.';
 
@@ -192,7 +192,7 @@ export function RunningWaterfallPanel({ state }: { state: TournamentState }) {
       <Alert className='mb-3' tone='info'>
         {CAUTION_MESSAGE}
       </Alert>
-      {isUpperLowerBracket(state) || isLayeredBracket(state) ? (
+      {hasAppWrittenMark(state.gamemodeConfig) ? (
         <Alert className='mb-3' tone='info'>
           {HAND_EDIT_MESSAGE}
         </Alert>

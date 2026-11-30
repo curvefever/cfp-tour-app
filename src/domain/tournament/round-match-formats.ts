@@ -16,7 +16,7 @@ import {
 } from './match-format';
 import { isPoolingRound } from './pooling';
 import { roundNoteNames, roundNoteRows } from './round-notes';
-import { bracketLogicOf } from './app-written-bracket';
+import { bracketLogicOf, isAppWrittenLogic } from './app-written-bracket';
 import type {
   MaterializedGamemodeConfig,
   PersistedSetup,
@@ -120,7 +120,7 @@ export function matchFormatConfig(
   const finalsBestOf = bestOfSetting(form.finalsBestOf, schedule !== 'double-elimination');
   const semisBestOf = bestOfSetting(
     form.semisBestOf,
-    schedule === 'single-elimination' || schedule === 'upper-lower' || schedule === 'layered',
+    schedule === 'single-elimination' || isAppWrittenLogic(schedule),
   );
   const overrides = parseMatchOverrides(form.matchOverrides);
   return {

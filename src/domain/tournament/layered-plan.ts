@@ -1,3 +1,4 @@
+import type { PlanNumber } from './app-written-bracket';
 import { expectedToPlay } from './bracket-entry-default';
 import {
   compareKeys,
@@ -85,12 +86,7 @@ export interface LayeredInput {
   typed?: LayeredTyped;
 }
 
-/** One number of the plan: its value, who set it, and the app's reason (empty when the organiser set it). */
-export interface LayeredNumber {
-  value: number;
-  setBy: 'app' | 'organiser';
-  reason: string;
-}
+export type LayeredNumber = PlanNumber;
 
 export interface LayeredPlan {
   registered: number;

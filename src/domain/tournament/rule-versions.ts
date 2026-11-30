@@ -90,6 +90,12 @@ export function withLayeredPlay(gamemodeConfig: GamemodeConfig, play: number): G
   return { ...rest, layeredPlay: play };
 }
 
+/** A config without the numbers who play of a layered bracket's plan, in use or kept: what is left says whether two plans are the same bracket. */
+export function withoutLayeredPlayNumbers(gamemodeConfig: GamemodeConfig): GamemodeConfig {
+  const { layeredPlay: _play, layeredKeptPlay: _kept, ...rest } = gamemodeConfig;
+  return rest;
+}
+
 /** The config of a layered bracket whose plan in use was kept at `play` who play. */
 export function withLayeredKept(gamemodeConfig: GamemodeConfig, play: number): GamemodeConfig {
   return { ...gamemodeConfig, layeredKeptPlay: play };

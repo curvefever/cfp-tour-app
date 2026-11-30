@@ -1,3 +1,4 @@
+import { isAppWrittenLogic } from './app-written-bracket';
 import { getGameFormat, deriveRoomSize } from './formats';
 import { groupExitRefusal } from './group-exit';
 import { GROUP_SIZE_BOUNDS, groupSettingsOf } from './group-settings';
@@ -73,7 +74,7 @@ function planRoster(form: GenerationForm, current: TournamentState): Planned<Pla
   // choice is kept in the form (and so in the settings snapshot) and on the config (`upperLowerVersion`,
   // `layeredVersion`), never in `state.scheduleLogic`.
   const chosen = form.scheduleLogic;
-  const schedule = chosen === 'upper-lower' || chosen === 'layered' ? 'waterfall-bracket' : chosen;
+  const schedule = isAppWrittenLogic(chosen) ? 'waterfall-bracket' : chosen;
   if (!format.defaultRoomSize && !format.idealRoomSize) {
     return refuse('This game format has no room size.');
   }
