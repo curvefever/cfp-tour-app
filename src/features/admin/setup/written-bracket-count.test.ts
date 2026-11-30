@@ -121,7 +121,7 @@ describe('after "Back to draft", with the roster changed during play', () => {
     const form = ladderForm({ scheduleLogic: 'upper-lower' });
     expect(upperLowerSummary(form, draft.confirmedCount)).toMatchObject({
       kind: 'ready',
-      heading: expect.stringMatching(/ of 30 enter/),
+      heading: expect.stringMatching(/^30 registered · /),
     });
   });
 

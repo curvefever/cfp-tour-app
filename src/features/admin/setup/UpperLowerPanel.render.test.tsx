@@ -61,43 +61,48 @@ describe('the Setup panel', () => {
     expect(screen.queryByText('UPPER AND LOWER BRACKET')).toBeNull();
   });
 
-  it('asks for a roster', () => {
+  it('asks for a head count or a roster', () => {
     atCount(null);
     render(<UpperLowerPanel />);
-    expect(screen.getByText('Works out the rooms from the head count once a roster is loaded.')).toBeTruthy();
+    expect(screen.getByText('Type a head count, or load the roster, to see the plan.')).toBeTruthy();
   });
 
   it('works out the rooms for the typed head count before a roster is loaded, with no graph to hand over', () => {
     atCount(null);
     render(<UpperLowerPanel appPlan={{ count: 31, tooMany: false }} />);
-    expect(screen.getByText('31 of 31 enter: upper 8, 8 · lower 8, 7')).toBeTruthy();
+    expect(
+      screen.getByText('31 registered · 28 expected to play · 31 in the bracket · 0 out at the table'),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Adjust rounds by hand' })).toBeNull();
   });
 
   it('takes the roster over a typed head count, and no typed count that is too many to work out', () => {
     atCount(31);
     const { unmount } = render(<UpperLowerPanel appPlan={{ count: 37, tooMany: false }} />);
-    expect(screen.getByText('31 of 31 enter: upper 8, 8 · lower 8, 7')).toBeTruthy();
+    expect(screen.getByText(/^31 registered · /)).toBeTruthy();
     unmount();
     atCount(null);
     render(<UpperLowerPanel appPlan={{ count: 900, tooMany: true }} />);
-    expect(screen.getByText('Works out the rooms from the head count once a roster is loaded.')).toBeTruthy();
+    expect(screen.getByText('Type a head count, or load the roster, to see the plan.')).toBeTruthy();
   });
 
-  it('31 of 31 enter, with a line per round', () => {
+  it('31 in the bracket of 31: the heading, the rooms on their own line, then a line per round', () => {
     atCount(31);
     render(<UpperLowerPanel />);
-    expect(screen.getByText('31 of 31 enter: upper 8, 8 · lower 8, 7')).toBeTruthy();
+    expect(
+      screen.getByText('31 registered · 28 expected to play · 31 in the bracket · 0 out at the table'),
+    ).toBeTruthy();
+    expect(screen.getByText('upper 8, 8 · lower 8, 7')).toBeTruthy();
     expect(screen.getByText('Round 4 - Upper')).toBeTruthy();
     expect(screen.getByText('1–4 → Semi-Final A · 5–8 → Round 5 - Lower')).toBeTruthy();
   });
 
-  it('37 registered: 32 enter and the 5 out are named', () => {
+  it('37 registered: 32 in the bracket and 1 of the 33 expected to play out at the table', () => {
     atCount(37);
     render(<UpperLowerPanel />);
-    expect(
-      screen.getByText('32 of 37 enter (5 out in the qualification table): upper 8, 8 · lower 8, 8'),
-    ).toBeTruthy();
+    const heading = '37 registered · 33 expected to play · 32 in the bracket · 1 out at the table';
+    expect(screen.getByText(heading)).toBeTruthy();
+    expect(screen.getByText('upper 8, 8 · lower 8, 8')).toBeTruthy();
   });
 
   it('shows a refusal as an alert, in the words of generation', () => {

@@ -85,7 +85,9 @@ describe.each([31, 37, 43, 53])('the lines at %i registered', (count) => {
   it('give the upper and lower bracket’s numbers as its own panel does', () => {
     const line = plannedLine(count, 'upper-lower');
     const summary = readyOf(upperLowerSummary(formOf({ scheduleLogic: 'upper-lower' }), count));
-    expect(summary.heading).toContain(`${line.inBracket} of ${count} enter`);
+    expect(summary.heading).toContain(
+      `${line.inBracket} in the bracket · ${line.outAtTable} out at the table`,
+    );
     expect(line.shape[0]).toBe(line.inBracket);
     expect(line.flags).toEqual([]);
   });

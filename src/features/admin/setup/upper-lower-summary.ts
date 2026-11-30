@@ -1,6 +1,7 @@
+import { expectedToPlay } from '../../../domain/tournament/bracket-entry-default';
 import { deriveRoomSize, getGameFormat } from '../../../domain/tournament/formats';
 import { groupSettingsOf, groupSizesOf } from '../../../domain/tournament/group-settings';
-import type { PersistedSetup, PoolingPhaseKey } from '../../../domain/tournament/types';
+import type { PersistedSetup, RoomSize } from '../../../domain/tournament/types';
 import { planUpperLowerFor } from '../../../domain/tournament/upper-lower-form';
 import type { UpperLowerFinalWins } from '../../../domain/tournament/upper-lower-wins';
 import {
@@ -9,6 +10,7 @@ import {
   type UpperLowerBand,
   type UpperLowerRound,
 } from '../../../domain/tournament/upper-lower';
+import { NOTHING_TO_PLAN } from './plan-summary-text';
 
 /**
  * The placeholder of the upper and lower "Advance to bracket" field: the number the pooling setting asks for when the
@@ -30,8 +32,6 @@ export function upperLowerAutomaticPlaceholder(
   return request === null ? 'automatic' : `automatic: ${request}`;
 }
 
-export const NO_ROSTER_TEXT = 'Works out the rooms from the head count once a roster is loaded.';
-
 /** One round of the bracket as the Setup panel lists it: its name, its rooms and where its units go. */
 interface UpperLowerSummaryRound {
   name: string;
@@ -39,17 +39,24 @@ interface UpperLowerSummaryRound {
   goes: string;
 }
 
+/** A bracket as it is listed: the rooms of its two sides on one line, then a line per round. */
+export interface UpperLowerRoomLines {
+  rooms: string;
+  rounds: UpperLowerSummaryRound[];
+}
+
 export type UpperLowerSummary =
   | { kind: 'waiting'; message: string }
   | { kind: 'refused'; message: string }
-  | { kind: 'ready'; heading: string; rounds: UpperLowerSummaryRound[] };
+  | ({ kind: 'ready'; heading: string } & UpperLowerRoomLines);
 
-const OUT_AT: Record<PoolingPhaseKey, string> = {
-  none: 'before the bracket',
-  'qual-table': 'in the qualification table',
-  swiss: 'in the Swiss',
-  'group-stage': 'in the groups',
-};
+/** Those of the units expected to play who are out at the table; nobody when the bracket takes more than are expected. */
+export const upperLowerOut = (registered: number, inBracket: number): number =>
+  Math.max(0, expectedToPlay(registered) - inBracket);
+
+/** The one line over a plan, worded as the other brackets the app writes word theirs. Setup puts the registered before it. */
+export const upperLowerHeading = (registered: number, inBracket: number): string =>
+  `${expectedToPlay(registered)} expected to play · ${inBracket} in the bracket · ${upperLowerOut(registered, inBracket)} out at the table`;
 
 const ranksText = (band: Pick<UpperLowerBand, 'first' | 'last'>): string =>
   band.first === band.last ? `${band.first}` : `${band.first}–${band.last}`;
@@ -74,27 +81,36 @@ function goesText(round: UpperLowerRound, finalWins: UpperLowerFinalWins | null)
   return parts.join(' · ');
 }
 
-/**
- * What the Setup panel of an upper and lower bracket says for this form and head count: the rooms that come out of it
- * and the rounds that follow, or why there is no bracket (the same words generation refuses with), or that it waits for
- * a roster.
- */
-export function upperLowerSummary(setup: PersistedSetup, registered: number | null): UpperLowerSummary {
-  const format = getGameFormat(setup.gameFormat);
-  if (!format || registered === null) return { kind: 'waiting', message: NO_ROSTER_TEXT };
-  const planned = planUpperLowerFor(setup, registered);
-  if (!planned.ok) return { kind: 'refused', message: planned.message };
-  const { plan, roomSize } = planned;
+/** The rooms and rounds of a bracket with `entry` units in it, as they are listed. */
+export function upperLowerRoomLines(
+  plan: { entry: number; upper: number | null; firstRound: number; finalWins: UpperLowerFinalWins | null },
+  roomSize: RoomSize,
+): UpperLowerRoomLines {
   const shape = upperLowerShape(plan.entry, roomSize, plan.firstRound, plan.upper);
-  const out = registered - plan.entry;
-  const outText = out > 0 ? ` (${out} out ${OUT_AT[setup.poolingPhase]})` : '';
   return {
-    kind: 'ready',
-    heading: `${plan.entry} of ${registered} enter${outText}: upper ${shape.upper.join(', ')} · lower ${shape.lower.join(', ')}`,
+    rooms: `upper ${shape.upper.join(', ')} · lower ${shape.lower.join(', ')}`,
     rounds: shape.rounds.map((round) => ({
       name: round.name,
       rooms: roomsText(round.real),
       goes: goesText(round, plan.finalWins),
     })),
+  };
+}
+
+/**
+ * What the Setup panel of an upper and lower bracket says for this form and head count: who is in the bracket, its
+ * rooms and the rounds that follow, or why there is no bracket (the same words generation refuses with), or that it
+ * waits for a head count.
+ */
+export function upperLowerSummary(setup: PersistedSetup, registered: number | null): UpperLowerSummary {
+  const format = getGameFormat(setup.gameFormat);
+  if (!format || registered === null) return { kind: 'waiting', message: NOTHING_TO_PLAN };
+  const planned = planUpperLowerFor(setup, registered);
+  if (!planned.ok) return { kind: 'refused', message: planned.message };
+  const { plan, roomSize } = planned;
+  return {
+    kind: 'ready',
+    heading: `${registered} registered · ${upperLowerHeading(registered, plan.entry)}`,
+    ...upperLowerRoomLines(plan, roomSize),
   };
 }

@@ -1,6 +1,5 @@
 import { gamesTargetOf } from '../../../domain/tournament/app-plan-form';
 import { APP_WRITTEN_LOGICS, type AppWrittenLogic } from '../../../domain/tournament/app-written-bracket';
-import { expectedToPlay } from '../../../domain/tournament/bracket-entry-default';
 import { SCHEDULE_LOGIC_WORDS } from '../../../domain/tournament/formats';
 import { ladderGateRefusal, planLadderFor } from '../../../domain/tournament/ladder-form';
 import { layeredGateRefusal, planLayeredFor } from '../../../domain/tournament/layered-form';
@@ -10,6 +9,7 @@ import { upperLowerShape } from '../../../domain/tournament/upper-lower';
 import { ladderFlags, ladderGridOf } from './ladder-summary';
 import { gridOf, layeredFlags } from './layered-summary';
 import { NOTHING_TO_PLAN } from './plan-summary-text';
+import { upperLowerOut } from './upper-lower-summary';
 
 /**
  * The brackets the app can write for this form and head count, one line each, for the versions panel of Setup. Each line
@@ -94,8 +94,7 @@ function upperLowerVersion(form: PersistedSetup, count: number): Planned {
   return {
     ok: true,
     inBracket: plan.entry,
-    // Counted from those expected to play, as the other lines count it; an entry that takes more leaves nobody out.
-    outAtTable: Math.max(0, expectedToPlay(count) - plan.entry),
+    outAtTable: upperLowerOut(count, plan.entry),
     games,
     flags: [],
     shape: playersByColumn,

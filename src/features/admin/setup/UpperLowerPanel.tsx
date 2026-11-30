@@ -43,7 +43,8 @@ export function UpperLowerPanel({
         </Alert>
       ) : (
         <div id='upper-lower-summary'>
-          <p className='mb-3 text-sm font-semibold'>{summary.heading}</p>
+          <p className='text-sm font-semibold'>{summary.heading}</p>
+          <p className='mb-3 text-sm'>{summary.rooms}</p>
           <ul className='flex flex-col gap-1.5'>
             {summary.rounds.map((round) => (
               <li className='flex flex-col text-sm' key={round.name}>

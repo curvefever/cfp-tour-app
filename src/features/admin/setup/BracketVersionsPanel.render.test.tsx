@@ -128,7 +128,8 @@ describe('the versions panel', () => {
     expect(screen.getByRole('heading', { name: 'VERSIONS FOR 43 PLAYERS' })).toBeTruthy();
     expect(row('ladder').textContent).toContain('30in it');
     fireEvent.click(useThis('Upper and lower bracket'));
-    expect(document.getElementById('upper-lower-summary')?.textContent).toContain('of 43 enter');
+    const below = document.getElementById('upper-lower-summary')?.textContent;
+    expect(below).toContain('43 registered · 39 expected to play');
   });
 
   it('waits for a head count, with the field there already', () => {
