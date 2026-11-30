@@ -204,6 +204,16 @@ describe('typed numbers', () => {
   );
 });
 
+describe('a typed number that takes the size out of the range', () => {
+  it('widens the range, and the reason says the typed numbers are why', () => {
+    const made = plan(31, { outCounts: [{ round: 0, out: 6 }] });
+    expect(row(made)).toMatchObject({ inLadder: 24, out: [6, 1, 1] });
+    expect(made.inLadder.reason).toBe(
+      'the best fit between 75% and 85% of the 28 who play, looked at 1 size wider each way because no size in that range makes a ladder in normal rooms with the numbers you typed',
+    );
+  });
+});
+
 describe('a typed number nothing seats', () => {
   it.each([
     // No ladder of any length takes it.

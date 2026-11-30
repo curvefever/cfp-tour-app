@@ -211,16 +211,18 @@ function bracketRoundsNumber(sized: Sized, fewerHadALadder: boolean, basis: Basi
   );
 }
 
-function inLadderReason(size: number, play: number): string {
+/** Why the app chose this size. A typed cut or number of rounds is named when it is among what took the size out of the range. */
+function inLadderReason(size: number, basis: Basis): string {
+  const { play, typed } = basis;
   const share = shareOf(play);
   if (share.to < LADDER_MIN_IN_LADDER) {
     return `${size}: a ladder needs at least ${LADDER_MIN_IN_LADDER}, more than 85% of the ${play} who play`;
   }
   const fit = `the best fit between 75% and 85% of the ${play} who play`;
   const widened = Math.max(0, share.from - size, size - share.to);
-  return widened === 0
-    ? fit
-    : `${fit}, looked at ${counted(widened, 'size')} wider each way because no size in that range makes a ladder in normal rooms`;
+  if (widened === 0) return fit;
+  const shaped = typed.bracketRounds !== undefined || (typed.outCounts ?? []).length > 0;
+  return `${fit}, looked at ${counted(widened, 'size')} wider each way because no size in that range makes a ladder in normal rooms${shaped ? ' with the numbers you typed' : ''}`;
 }
 
 function planOf(
@@ -235,8 +237,7 @@ function planOf(
   return {
     registered: input.registered,
     play,
-    inLadder:
-      typedSize === undefined ? app(sized.size, inLadderReason(sized.size, play.value)) : yours(typedSize),
+    inLadder: typedSize === undefined ? app(sized.size, inLadderReason(sized.size, basis)) : yours(typedSize),
     outAtTable: play.value - sized.size,
     bracketRounds: bracketRoundsNumber(sized, found.fewerHadALadder, basis),
     // The two-room stage is the round of the first semi-final, as `bracketGames` counts it.
