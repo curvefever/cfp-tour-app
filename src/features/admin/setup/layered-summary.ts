@@ -129,7 +129,7 @@ function numbersOf(plan: LayeredPlan): SummaryNumber[] {
 }
 
 /** The plan's flags in words: rooms of a size outside the normal ones, and rooms where more than half do not stay. */
-function flagsOf(plan: LayeredPlan, roomSize: RoomSize): string[] {
+export function layeredFlags(plan: LayeredPlan, roomSize: RoomSize): string[] {
   const flags: string[] = [];
   if (plan.lastResortRooms > 0) flags.push(lastResortFlag(plan.lastResortRooms, roomSize));
   if (plan.longShotRooms > 0) {
@@ -238,7 +238,7 @@ export function layeredSummary(
     kind: 'ready',
     heading: `${registered} registered · ${planHeading(plan)}`,
     numbers: [...numbersOf(plan), ...gamesNumbersOf(plan, form.gamesTarget)],
-    flags: flagsOf(plan, roomSize),
+    flags: layeredFlags(plan, roomSize),
     grid: gridOf(plan, firstRound),
     topCounts: topCountRowsOf(plan, firstRound, form.layeredTopCounts),
     noLongerApply: noLongerApplyOf(plan, firstRound, planned.orphans),

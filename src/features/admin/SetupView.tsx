@@ -10,6 +10,7 @@ import { useTournamentApp } from '../tournament/TournamentProvider';
 import type { CopyOutcome } from './copy-settings/CopySettingsPanel';
 import type { CopiedInfo } from './copy-settings/past-tournament-settings';
 import { InfoContentPanel } from './InfoContentPanel';
+import { BracketVersionsPanel } from './setup/BracketVersionsPanel';
 import { ConfirmStartBar } from './setup/ConfirmStartBar';
 import { FormatPanel } from './setup/FormatPanel';
 import { RosterPanel } from './setup/RosterPanel';
@@ -99,6 +100,7 @@ export function SetupView() {
             onGenerate={generate}
             setLbQualifiers={setLbQualifiers}
           />
+          <BracketVersionsPanel appPlan={appPlan} />
           <WaterfallPanel lbQualifiers={lbQualifiers} />
           <UpperLowerPanel />
           <LayeredPanel appPlan={appPlan} />

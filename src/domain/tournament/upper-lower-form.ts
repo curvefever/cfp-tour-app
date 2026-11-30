@@ -1,10 +1,17 @@
 import { deriveRoomSize, getGameFormat, unitLabelPluralLower } from './formats';
 import { registeredBelowFloorMessage } from './generation-plan';
+import { layeredGamesOf, type PlanGamesForm } from './layered-form';
 import { matchFormatToken, parseMatchFormatToken } from './match-format';
 import { matchFormatConfig, parseMatchOverrides, stageFormat } from './round-match-formats';
 import type { PersistedSetup, RoomSize } from './types';
+import { assignWaterfallColumns } from './waterfall-graph-order';
 import { appWrittenStageOf } from './app-written-bracket';
-import { planUpperLower, upperLowerGraphText, type UpperLowerRound } from './upper-lower';
+import {
+  planUpperLower,
+  upperLowerGraphText,
+  type UpperLowerRound,
+  type UpperLowerShape,
+} from './upper-lower';
 
 /**
  * What the Setup form and a head count make of an upper and lower bracket, read by the Setup panel and by "Adjust
@@ -24,6 +31,50 @@ export function planUpperLowerFor(form: PersistedSetup, registered: number): Upp
   if (tooFew) return { ok: false, message: tooFew };
   const plan = planUpperLower(form, registered, roomSize, unitPlural);
   return plan.ok ? { ok: true, plan, roomSize } : plan;
+}
+
+/** The bracket round (the Bracket's column, from 1) of every round of the shape, whose rounds list each feeder before what it feeds. */
+function columnsOf(rounds: UpperLowerRound[]): number[] {
+  const columns = assignWaterfallColumns(
+    rounds.map(({ name }) => ({
+      label: name,
+      column: null,
+      feeders: rounds.flatMap((feeder, index) =>
+        feeder.rooms.some((bands) => bands.some((band) => band.to === name)) ? [index] : [],
+      ),
+    })),
+  );
+  if (!columns.ok) throw new Error(columns.error);
+  return columns.value;
+}
+
+/**
+ * The games of the whole tournament with an upper and lower bracket, and the units playing in each bracket round. The
+ * games are counted as the other brackets the app writes count theirs: the table's, then for each bracket round the most
+ * any of its rooms' stages takes (the formats of the selects; per-round overrides are not counted).
+ */
+export function upperLowerGames(
+  form: PlanGamesForm,
+  shape: UpperLowerShape,
+  roomSize: RoomSize,
+  registered: number,
+): { games: number; playersByColumn: number[] } {
+  const games = layeredGamesOf(form, roomSize, registered);
+  const ofStage = { bracket: games.bracket ?? 1, semis: games.semis, finals: games.final };
+  const columns = columnsOf(shape.rounds);
+  const byColumn = Array.from({ length: Math.max(...columns) }, (_, index) =>
+    shape.rounds.filter((_round, at) => columns[at] === index + 1),
+  );
+  return {
+    games: byColumn.reduce(
+      (total, rounds) =>
+        total + Math.max(...rounds.map((round) => ofStage[appWrittenStageOf(round.name, round.isFinal)])),
+      games.table,
+    ),
+    playersByColumn: byColumn.map((rounds) =>
+      rounds.flatMap((round) => round.real).reduce((total, seats) => total + seats, 0),
+    ),
+  };
 }
 
 /** The match format of a round as a ROUNDS-line token, or '' for the default single game. */

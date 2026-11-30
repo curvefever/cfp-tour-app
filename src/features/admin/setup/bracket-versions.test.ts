@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+import { LADDER_SETUP } from '../../../domain/tournament/__tests__/ladder-test-support';
+import type { Setup } from '../../../domain/tournament/__tests__/test-fixtures';
+import { createDefaultSetup } from '../../../domain/tournament/state-defaults';
+import { bracketVersions, type VersionLine } from './bracket-versions';
+import { ladderSummary } from './ladder-summary';
+import { layeredSummary } from './layered-summary';
+import { upperLowerSummary } from './upper-lower-summary';
+
+/** FFA after the usual qualification table, the one form that allows all three brackets the app writes. */
+const formOf = (setup: Setup = {}) =>
+  createDefaultSetup({ scheduleLogic: 'ladder', ...LADDER_SETUP, ...setup });
+
+function linesOf(count: number, setup: Setup = {}): VersionLine[] {
+  const versions = bracketVersions(formOf(setup), count);
+  if (versions?.kind !== 'ready') throw new Error(JSON.stringify(versions));
+  return versions.lines;
+}
+
+function plannedLine(count: number, logic: VersionLine['logic'], setup: Setup = {}) {
+  const line = linesOf(count, setup).find((entry) => entry.logic === logic);
+  if (!line || line.refused !== null) throw new Error(JSON.stringify(line));
+  return line;
+}
+
+function readyOf<Summary extends { kind: string }>(summary: Summary): Extract<Summary, { kind: 'ready' }> {
+  if (summary.kind !== 'ready') throw new Error(JSON.stringify(summary));
+  return summary as Extract<Summary, { kind: 'ready' }>;
+}
+
+describe('when there are versions to compare', () => {
+  it('is three lines for FFA after a table, in the order of the schedule logic select', () => {
+    expect(linesOf(31).map((line) => [line.logic, line.name])).toEqual([
+      ['upper-lower', 'Upper and lower bracket'],
+      ['layered', 'Layered bracket'],
+      ['ladder', 'Ladder'],
+    ]);
+  });
+
+  it.each<[string, Setup]>([
+    ['FFA after a Swiss', { poolingPhase: 'swiss' }],
+    ['2v2v2v2 after a table', { gameFormat: 'team-2v2v2v2' }],
+    ['1v1 after groups', { gameFormat: 'individual-1v1', poolingPhase: 'group-stage' }],
+    ['FFA with no pooling phase', { poolingPhase: 'none' }],
+  ])('is nothing for %s, which allows at most one bracket the app writes', (_name, setup) => {
+    expect(bracketVersions(formOf(setup), 31)).toBeNull();
+  });
+
+  it('waits for a head count in the words of the panels', () => {
+    expect(bracketVersions(formOf(), null)).toEqual({
+      kind: 'waiting',
+      message: 'Type a head count, or load the roster, to see the plan.',
+      gamesRefusal: null,
+    });
+  });
+});
+
+describe.each([31, 37, 43, 53])('the lines at %i registered', (count) => {
+  it('give the ladder’s numbers as its own panel does', () => {
+    const line = plannedLine(count, 'ladder');
+    const summary = readyOf(ladderSummary(formOf(), count));
+    expect(summary.heading).toContain(
+      `${line.inBracket} in the ladder · ${line.outAtTable} out at the table · ${line.games} games`,
+    );
+    expect(line.flags).toEqual(summary.flags);
+    const playing = summary.grid.columns.map((column) =>
+      column.boxes.reduce((total, box) => total + (box?.seats ?? 0), 0),
+    );
+    expect(line.shape).toEqual(playing);
+    expect(line.shape[0]).toBe(line.inBracket);
+  });
+
+  it('give the layered bracket’s numbers as its own panel does', () => {
+    const line = plannedLine(count, 'layered');
+    const summary = readyOf(layeredSummary(formOf({ scheduleLogic: 'layered' }), count));
+    expect(summary.heading).toContain(
+      `${line.inBracket} in the bracket · ${line.outAtTable} out at the table · ${line.games} games`,
+    );
+    expect(line.flags).toEqual(summary.flags);
+    expect(line.shape).toHaveLength(summary.grid.columns.length);
+    // Everyone in the bracket plays its first round, but those who wait.
+    expect(line.shape[0]).toBe(line.inBracket - summary.grid.columns[0].waiting);
+  });
+
+  it('give the upper and lower bracket’s numbers as its own panel does', () => {
+    const line = plannedLine(count, 'upper-lower');
+    const summary = readyOf(upperLowerSummary(formOf({ scheduleLogic: 'upper-lower' }), count));
+    expect(summary.heading).toContain(`${line.inBracket} of ${count} enter`);
+    expect(line.outAtTable).toBe(count - line.inBracket);
+    expect(line.shape[0]).toBe(line.inBracket);
+    expect(line.flags).toEqual([]);
+  });
+});
+
+describe('the games and the rounds of an upper and lower bracket', () => {
+  it('31 registered, four rooms: five bracket rounds, each as long as its longest stage', () => {
+    const line = plannedLine(31, 'upper-lower');
+    // 24 in four rooms of 6. Round 6 is Semi-Final A beside two lower rooms; too few are left for a ranking room.
+    // 4 table games; one for Round 5, two beside Semi-Final A, one for Round 7, two each for Semi-Final B and the Final.
+    expect([line.inBracket, line.games, line.shape]).toEqual([24, 12, [24, 20, 8, 8, 8]]);
+  });
+
+  it('13 registered, two rooms: three bracket rounds', () => {
+    const line = plannedLine(13, 'upper-lower');
+    // Upper 7 and lower 6; then the Semi-Final of 7 (too few are left for a ranking room); then the Final.
+    expect([line.games, line.shape]).toEqual([4 + 1 + 2 + 2, [13, 7, 8]]);
+  });
+
+  it('counts the formats the selects give each stage, a Best of N at its most games', () => {
+    expect(plannedLine(31, 'upper-lower', { bracketGames: '2' }).games).toBe(4 + 2 + 2 + 2 + 2 + 2);
+    expect(plannedLine(31, 'upper-lower', { finalsBestOf: '3' }).games).toBe(4 + 1 + 2 + 1 + 2 + 9);
+  });
+});
+
+describe('the games against "Games in all"', () => {
+  const notes = (count: number, gamesTarget: string) =>
+    linesOf(count, { gamesTarget }).map((line) =>
+      line.refused === null ? [line.gamesNote, line.gamesMet] : line.refused,
+    );
+
+  it('is the number alone with none typed', () => {
+    expect(notes(31, '')).toEqual([
+      ['12', null],
+      ['11', null],
+      ['13', null],
+    ]);
+  });
+
+  it('says met, under or over; the brackets that can change their length are planned to it', () => {
+    expect(notes(31, '12')).toEqual([
+      ['12 ✓', true],
+      ['12 ✓', true],
+      ['12 ✓', true],
+    ]);
+    expect(notes(31, '14')).toEqual([
+      ['12 · 2 under', false],
+      ['12 · 2 under', false],
+      ['13 · 1 under', false],
+    ]);
+    expect(notes(31, '11')).toEqual([
+      ['12 · 1 over', false],
+      ['11 ✓', true],
+      ['11 ✓', true],
+    ]);
+  });
+
+  it('shows the lines without it, and why, when it cannot be read', () => {
+    const versions = bracketVersions(formOf({ gamesTarget: '99' }), 31);
+    expect(versions?.gamesRefusal).toBe('Games in all must be a whole number from 1 to 60 — got "99".');
+    expect(versions).toMatchObject({ kind: 'ready', lines: linesOf(31) });
+  });
+
+  it('reads each bracket’s own typed fields', () => {
+    expect(plannedLine(31, 'ladder', { ladderInLadder: '22' }).inBracket).toBe(22);
+    expect(plannedLine(31, 'layered', { layeredInBracket: '20' }).inBracket).toBe(20);
+    expect(plannedLine(31, 'upper-lower', { upperLowerAdvance: '24' }).inBracket).toBe(24);
+  });
+});
+
+describe('a bracket that cannot be planned', () => {
+  it('shows its own refusal and keeps its line: a ladder at 20 registered', () => {
+    const lines = linesOf(20);
+    const ladder = lines.find((line) => line.logic === 'ladder');
+    const summary = ladderSummary(formOf(), 20);
+    expect(summary.kind).toBe('refused');
+    expect(ladder?.refused).toBe(summary.kind === 'refused' ? summary.message : '');
+    expect(lines.filter((line) => line.refused === null).map((line) => line.logic)).toEqual([
+      'upper-lower',
+      'layered',
+    ]);
+  });
+});
+
+describe('the version in use', () => {
+  const inUse = (setup: Setup) =>
+    linesOf(31, setup)
+      .filter((line) => line.inUse)
+      .map((line) => line.logic);
+
+  it('follows the schedule logic, and is none with another one', () => {
+    expect(inUse({ scheduleLogic: 'upper-lower' })).toEqual(['upper-lower']);
+    expect(inUse({ scheduleLogic: 'layered' })).toEqual(['layered']);
+    expect(inUse({ scheduleLogic: 'ladder' })).toEqual(['ladder']);
+    expect(inUse({ scheduleLogic: 'single-elimination' })).toEqual([]);
+  });
+});
