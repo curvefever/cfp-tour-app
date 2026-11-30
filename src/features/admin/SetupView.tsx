@@ -102,7 +102,7 @@ export function SetupView() {
           />
           <BracketVersionsPanel appPlan={appPlan} />
           <WaterfallPanel lbQualifiers={lbQualifiers} />
-          <UpperLowerPanel />
+          <UpperLowerPanel appPlan={appPlan} />
           <LayeredPanel appPlan={appPlan} />
           <LadderPanel appPlan={appPlan} />
           <InfoContentPanel />

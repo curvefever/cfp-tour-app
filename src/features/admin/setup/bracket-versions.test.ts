@@ -86,7 +86,6 @@ describe.each([31, 37, 43, 53])('the lines at %i registered', (count) => {
     const line = plannedLine(count, 'upper-lower');
     const summary = readyOf(upperLowerSummary(formOf({ scheduleLogic: 'upper-lower' }), count));
     expect(summary.heading).toContain(`${line.inBracket} of ${count} enter`);
-    expect(line.outAtTable).toBe(count - line.inBracket);
     expect(line.shape[0]).toBe(line.inBracket);
     expect(line.flags).toEqual([]);
   });
@@ -109,6 +108,25 @@ describe('the games and the rounds of an upper and lower bracket', () => {
   it('counts the formats the selects give each stage, a Best of N at its most games', () => {
     expect(plannedLine(31, 'upper-lower', { bracketGames: '2' }).games).toBe(4 + 2 + 2 + 2 + 2 + 2);
     expect(plannedLine(31, 'upper-lower', { finalsBestOf: '3' }).games).toBe(4 + 1 + 2 + 1 + 2 + 9);
+  });
+});
+
+describe('out at the table', () => {
+  const out = (count: number, setup: Setup = {}) =>
+    linesOf(count, setup).map((line) =>
+      line.refused === null ? [line.inBracket, line.outAtTable] : line.refused,
+    );
+
+  it('is counted from those expected to play on every line: 28 of 31 registered', () => {
+    expect(out(31)).toEqual([
+      [24, 4],
+      [23, 5],
+      [23, 5],
+    ]);
+  });
+
+  it('is nobody where a typed "Advance to bracket" takes everyone registered', () => {
+    expect(out(31, { upperLowerAdvance: '31' })[0]).toEqual([31, 0]);
   });
 });
 

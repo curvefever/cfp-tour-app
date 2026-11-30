@@ -1,5 +1,6 @@
 import { gamesTargetOf } from '../../../domain/tournament/app-plan-form';
 import { APP_WRITTEN_LOGICS, type AppWrittenLogic } from '../../../domain/tournament/app-written-bracket';
+import { expectedToPlay } from '../../../domain/tournament/bracket-entry-default';
 import { SCHEDULE_LOGIC_WORDS } from '../../../domain/tournament/formats';
 import { ladderGateRefusal, planLadderFor } from '../../../domain/tournament/ladder-form';
 import { layeredGateRefusal, planLayeredFor } from '../../../domain/tournament/layered-form';
@@ -17,7 +18,7 @@ import { NOTHING_TO_PLAN } from './plan-summary-text';
 
 /** What one bracket's plan comes to. */
 interface VersionFigures {
-  /** Units in the bracket, and units out at the table. */
+  /** Units in the bracket, and those of the units expected to play who are out at the table. */
   inBracket: number;
   outAtTable: number;
   games: number;
@@ -93,7 +94,8 @@ function upperLowerVersion(form: PersistedSetup, count: number): Planned {
   return {
     ok: true,
     inBracket: plan.entry,
-    outAtTable: count - plan.entry,
+    // Counted from those expected to play, as the other lines count it; an entry that takes more leaves nobody out.
+    outAtTable: Math.max(0, expectedToPlay(count) - plan.entry),
     games,
     flags: [],
     shape: playersByColumn,

@@ -67,6 +67,23 @@ describe('the Setup panel', () => {
     expect(screen.getByText('Works out the rooms from the head count once a roster is loaded.')).toBeTruthy();
   });
 
+  it('works out the rooms for the typed head count before a roster is loaded, with no graph to hand over', () => {
+    atCount(null);
+    render(<UpperLowerPanel appPlan={{ count: 31, tooMany: false }} />);
+    expect(screen.getByText('31 of 31 enter: upper 8, 8 · lower 8, 7')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Adjust rounds by hand' })).toBeNull();
+  });
+
+  it('takes the roster over a typed head count, and no typed count that is too many to work out', () => {
+    atCount(31);
+    const { unmount } = render(<UpperLowerPanel appPlan={{ count: 37, tooMany: false }} />);
+    expect(screen.getByText('31 of 31 enter: upper 8, 8 · lower 8, 7')).toBeTruthy();
+    unmount();
+    atCount(null);
+    render(<UpperLowerPanel appPlan={{ count: 900, tooMany: true }} />);
+    expect(screen.getByText('Works out the rooms from the head count once a roster is loaded.')).toBeTruthy();
+  });
+
   it('31 of 31 enter, with a line per round', () => {
     atCount(31);
     render(<UpperLowerPanel />);

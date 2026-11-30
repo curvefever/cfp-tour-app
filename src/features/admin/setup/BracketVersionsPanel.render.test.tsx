@@ -42,7 +42,7 @@ function show(count: number | null, setup: Partial<PersistedSetup> = {}, appPlan
   const panels = () => (
     <>
       <BracketVersionsPanel appPlan={appPlan} />
-      <UpperLowerPanel />
+      <UpperLowerPanel appPlan={appPlan} />
       <LayeredPanel appPlan={appPlan} />
       <LadderPanel appPlan={appPlan} />
     </>
@@ -127,6 +127,8 @@ describe('the versions panel', () => {
     show(null, {}, { count: 43, tooMany: false });
     expect(screen.getByRole('heading', { name: 'VERSIONS FOR 43 PLAYERS' })).toBeTruthy();
     expect(row('ladder').textContent).toContain('30in it');
+    fireEvent.click(useThis('Upper and lower bracket'));
+    expect(document.getElementById('upper-lower-summary')?.textContent).toContain('of 43 enter');
   });
 
   it('waits for a head count, with the field there already', () => {
