@@ -8,7 +8,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ## Versions side by side, a games condition, and upper and lower asking first (2026-11-30, committed on `test`; not pushed, test-site live check outstanding)
 
-**Context.** Step 8 of the rigidity audit, "versions side by side, and planning again when registrations move". Plan `plans/2026-11-30-versions-side-by-side.md`, built by an implementer session and reviewed stage by stage by a planner/reviewer session.
+**Context.** Step 8 of the rigidity audit, "versions side by side, and planning again when registrations move". Built by an implementer session and reviewed stage by stage by a planner/reviewer session.
 
 **The organiser's decisions** (2026-11-30).
 1. Setup compares the app-written brackets only: ladder, layered, upper and lower.
@@ -41,7 +41,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 - Reviews: each stage reviewed by the planner with mutation checks; the three that survived at stage 1 are pinned by tests.
 - Live check, stage 2 (localhost, organiser signed in): "New tournament" stores a record before Setup opens, so it was not pressed; the page's writes were blocked, a made-up id (1000000000000) was loaded through the app's own loader with in-page stand-ins for both database links, and all five of its database nodes read empty afterwards. 43 and 31 typed, "Use this", games in all 14, 12 and 99, at 1280 and 390 px: no fault.
 - Live check, stage 3: **the planned check on the test site has not run.** It needs `test` pushed (the plan's "no push" clashed with a test-site check; the planner holds that pushing for it is right), and the implementer session's push was denied by its permission system, so it waits for the organiser. As a rehearsal only, on localhost with the same stand-ins: FFA 31 with an upper and lower bracket, one player removed, the card, the Next Round warning on the last table round, "Use the new plan", then Next Round into the bracket; 390 px without sideways scroll.
-- Full suite: (the reviewer fills this in at the final review).
+- Full suite: passed on `385974c` but for timeouts: 8315 of 8319, plus a "Timeout calling onTaskUpdate" error. The 4 failures are sweeps in `layered-plan.test.ts` that went over Vitest's 5 s limit under the full run's load ("Four layered-plan tests run close to the default timeout", `docs/open-items.md`). The file passes alone, 187 of 187, in the same time at `385974c` and at `7a16e84` before the build (about 10.5 s). Final review (planner): eslint, prettier and typecheck clean over the 57 source files the build changed; no e2e (the plan lists none).
 
 **Out of scope.** Built-in formats or the hand-made Custom bracket in the list; switching version on the card; changing match formats to meet the games condition, or a games condition for upper and lower; the panel for forms with one app-written bracket (now an Idea in `docs/open-items.md`); conditions other than games; the FFA Setup lock and "Which pooling system ranks best"; upper and lower counting absentees as the ladder does.
 
