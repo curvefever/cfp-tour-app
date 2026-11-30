@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest';
+import { ladderForm } from '../../../domain/tournament/__tests__/ladder-test-support';
+import type { Setup } from '../../../domain/tournament/__tests__/test-fixtures';
+import {
+  NO_LADDER_ROSTER_TEXT,
+  ladderPlaceholders,
+  ladderSummary,
+  type LadderBox,
+  type LadderSummary,
+} from './ladder-summary';
+
+type Ready = Extract<LadderSummary, { kind: 'ready' }>;
+
+function ready(count: number, setup: Setup = {}): Ready {
+  const summary = ladderSummary(ladderForm(setup), count);
+  if (summary.kind !== 'ready') throw new Error(JSON.stringify(summary));
+  return summary;
+}
+
+/** A box as one line: its name, seats, moves, and "ends" when the room is gone after it. */
+const boxText = (box: LadderBox | null): string =>
+  box ? `${box.name} ${box.seats}: ${box.goes}${box.ends ? ' (ends)' : ''}` : '';
+
+const columnsText = (summary: Ready) =>
+  summary.grid.columns.map((column) => [column.title, column.boxes.map(boxText), column.out]);
+
+const numbers = (summary: Ready) =>
+  summary.numbers.map((number) => [number.label, number.value, number.source]);
+
+describe('the summary of a ladder', () => {
+  it('waits for a roster', () => {
+    expect(ladderSummary(ladderForm(), null)).toEqual({ kind: 'waiting', message: NO_LADDER_ROSTER_TEXT });
+  });
+
+  it('is refused in the words of generation, with the numbers typed out of a round to clear', () => {
+    expect(ladderSummary(ladderForm({ ladderOutCounts: 'Round 6: 7' }), 31)).toEqual({
+      kind: 'refused',
+      message: '7 out cannot be used in Round 6; 4 can.',
+      typedOutCounts: [{ name: 'Round 6', value: '7' }],
+    });
+    expect(ladderSummary(ladderForm({ poolingPhase: 'swiss' }), 31)).toMatchObject({
+      kind: 'refused',
+      message: expect.stringMatching(/^A ladder cannot be written after a Swiss yet/),
+    });
+  });
+
+  it('31 registered: the heading and the five numbers, each with who set it and why', () => {
+    const summary = ready(31);
+    expect(summary.heading).toBe(
+      '31 registered · 28 expected to play · 23 in the ladder · 5 out at the table · 13 games',
+    );
+    expect(numbers(summary)).toEqual([
+      ['Expected to play', '28', "the app's: 9 in 10 of the 31 registered"],
+      ['In the ladder', '23', "the app's: the best fit between 75% and 85% of the 28 who play"],
+      ['Out at the table', '5', 'the 28 who play less the 23 in the ladder'],
+      ['Bracket rounds', '6', "the app's: the usual 6 bracket rounds"],
+      ['Games', '13', 'the whole tournament, the table included, as the formats count them'],
+    ]);
+    expect(summary.flags).toEqual([]);
+    expect(summary.noLongerApply).toEqual([]);
+    expect(summary.differsFromUsual).toBe(false);
+  });
+
+  it('31 registered: a column per round, with the rooms and moves as drawn and approved', () => {
+    const summary = ready(31);
+    expect(summary.grid.rows).toEqual(['Room 1', 'Room 2', 'Room 3']);
+    expect(columnsText(summary)).toEqual([
+      [
+        'Round 5',
+        ['Room 1 8: 5 stay · 3 down', 'Room 2 8: 2 up · 2 stay · 4 down', 'Room 3 7: 2 up · 3 stay · 2 out'],
+        2,
+      ],
+      [
+        'Round 6',
+        ['Room 1 7: 5 stay · 2 down', 'Room 2 7: 2 up · 2 stay · 3 down', 'Room 3 7: 2 up · 3 stay · 2 out'],
+        2,
+      ],
+      [
+        'Round 7',
+        ['Room 1 7: 5 stay · 2 down', 'Room 2 6: 3 up · 3 stay', 'Room 3 6: 3 up · 3 out (ends)'],
+        3,
+      ],
+      [
+        'Round 8',
+        [
+          'Semi-Final A 8: 4 to the Final · 4 to Semi-Final B',
+          'Round 8 - Room 2 8: 4 to Semi-Final B · 4 out',
+          '',
+        ],
+        4,
+      ],
+      ['Semi-Final B', ['Semi-Final B 8: 4 to the Final · 4 out', '', ''], 4],
+      ['Final', ['Final 8: the title is decided here', '', ''], 0],
+    ]);
+  });
+
+  it('43 registered: seven bracket rounds, and a fourth room that ends after Round 6', () => {
+    const summary = ready(43);
+    expect(summary.grid.columns.map((column) => column.title)).toEqual([
+      'Round 5',
+      'Round 6',
+      'Round 7',
+      'Round 8',
+      'Round 9',
+      'Semi-Final B',
+      'Final',
+    ]);
+    expect(summary.grid.rows).toHaveLength(4);
+    expect(boxText(summary.grid.columns[1].boxes[3])).toBe('Room 4 6: 3 up · 3 out (ends)');
+    expect(boxText(summary.grid.columns[3].boxes[2])).toBe('Room 3 6: 3 up · 3 out (ends)');
+    expect(summary.grid.columns.slice(0, 4).map((column) => column.out)).toEqual([4, 3, 4, 3]);
+  });
+
+  it('puts the number out of each ladder round in its bottom room, with what is typed', () => {
+    const outs = (summary: Ready) =>
+      summary.grid.columns.flatMap((column) => column.boxes.flatMap((box) => (box?.out ? [box.out] : [])));
+    expect(outs(ready(31))).toEqual([
+      { round: 'Round 5', planned: 2, typed: '' },
+      { round: 'Round 6', planned: 2, typed: '' },
+      { round: 'Round 7', planned: 3, typed: '' },
+    ]);
+    expect(outs(ready(31, { ladderOutCounts: 'Round 6: 4' }))[1]).toEqual({
+      round: 'Round 6',
+      planned: 4,
+      typed: '4',
+    });
+  });
+
+  it('shows a typed number as yours', () => {
+    const summary = ready(31, { ladderInLadder: '22' });
+    expect(numbers(summary)[1]).toEqual(['In the ladder', '22', 'yours']);
+    expect(ready(31, { ladderRounds: '10' }).numbers[3].source).toBe(
+      'yours: you asked for 10 bracket rounds; this ladder takes 6',
+    );
+  });
+
+  it('lists the lines for rounds the plan does not have, a name no round can have first', () => {
+    const summary = ready(31, { ladderOutCounts: 'Semi-Final A: 2\nRound 9: 3' });
+    expect(summary.noLongerApply).toEqual([
+      { name: 'Semi-Final A', value: '2' },
+      { name: 'Round 9', value: '3' },
+    ]);
+  });
+
+  it('flags the rounds whose bottom room loses more than half', () => {
+    expect(ready(43, { ladderRounds: '6' }).flags).toEqual([
+      '3 rounds where the bottom room loses more than half of its players',
+    ]);
+    expect(ready(61).flags).toEqual(['1 round where the bottom room loses more than half of its players']);
+  });
+
+  it('says when the form differs from the usual values', () => {
+    expect(ready(31, { semisGames: '1' }).differsFromUsual).toBe(true);
+    expect(ready(31, { qualRoundsOverride: '3' }).differsFromUsual).toBe(true);
+  });
+});
+
+describe('the placeholders of the ladder fields', () => {
+  it('are the numbers the app works out, given what else is typed', () => {
+    expect(ladderPlaceholders(ladderForm(), 31)).toEqual({ play: '28', inLadder: '23', bracketRounds: '6' });
+    expect(ladderPlaceholders(ladderForm({ ladderExpected: '36' }), 37)).toEqual({
+      play: '36',
+      inLadder: '28',
+      bracketRounds: '7',
+    });
+  });
+
+  it('say "automatic" without a roster or without a ladder', () => {
+    const none = { play: 'automatic', inLadder: 'automatic', bracketRounds: 'automatic' };
+    expect(ladderPlaceholders(ladderForm(), null)).toEqual(none);
+    expect(ladderPlaceholders(ladderForm(), 20)).toEqual(none);
+  });
+});

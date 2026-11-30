@@ -7,8 +7,9 @@ import {
   type LayeredForm,
   type TopCountLine,
 } from '../../../domain/tournament/layered-form';
-import type { LayeredNumber, LayeredPlan } from '../../../domain/tournament/layered-plan';
+import type { LayeredPlan } from '../../../domain/tournament/layered-plan';
 import type { RoomSize } from '../../../domain/tournament/types';
+import { lastResortFlag, roomsWord, sourceOf } from './plan-summary-text';
 
 /**
  * What the Setup panel of a layered bracket says for this form and head count: the numbers the app worked out, each with
@@ -98,11 +99,6 @@ export type LayeredSummary =
       differsFromUsual: boolean;
     };
 
-const sourceOf = (number: LayeredNumber): string => {
-  if (number.setBy === 'app') return `the app's: ${number.reason}`;
-  return number.reason ? `yours: ${number.reason}` : 'yours';
-};
-
 function numbersOf(plan: LayeredPlan): SummaryNumber[] {
   const levels = plan.levels.map((level) => `${level.name} ${level.players}`).join(' · ');
   return [
@@ -129,16 +125,10 @@ function numbersOf(plan: LayeredPlan): SummaryNumber[] {
   ];
 }
 
-const roomsWord = (count: number): string => (count === 1 ? '1 room' : `${count} rooms`);
-
 /** The plan's flags in words: rooms of a size outside the normal ones, and rooms where more than half do not stay. */
 function flagsOf(plan: LayeredPlan, roomSize: RoomSize): string[] {
   const flags: string[] = [];
-  if (plan.lastResortRooms > 0) {
-    flags.push(
-      `${roomsWord(plan.lastResortRooms)} of a size outside ${roomSize.min} to ${roomSize.max}, the last resort to seat everyone`,
-    );
-  }
+  if (plan.lastResortRooms > 0) flags.push(lastResortFlag(plan.lastResortRooms, roomSize));
   if (plan.longShotRooms > 0) {
     flags.push(
       `${roomsWord(plan.longShotRooms)} where more than half of the players do not stay in their level`,

@@ -1,7 +1,8 @@
-import { Input, Select } from '../../../components/ui';
+import { Select } from '../../../components/ui';
 import type { PersistedSetup } from '../../../domain/tournament/types';
 import { PresenceField } from '../../presence/PresenceField';
 import { layeredPlaceholders } from './layered-summary';
+import { PlanNumberField } from './PlanParts';
 
 type NumberKey = 'layeredExpected' | 'layeredInBracket' | 'layeredRounds' | 'layeredTop';
 export type LayeredFieldKey = NumberKey | 'layeredLevels';
@@ -31,17 +32,14 @@ export function LayeredFields({
   const placeholders = layeredPlaceholders(form, registered);
   const number = (key: NumberKey, id: string, label: string, placeholder: string, help: string) =>
     hide.includes(key) ? null : (
-      <PresenceField htmlFor={`${idPrefix}-${id}`} label={label}>
-        <Input
-          id={`${idPrefix}-${id}`}
-          type='number'
-          min='1'
-          placeholder={placeholder}
-          value={form[key]}
-          onChange={(e) => onChange(key, e.target.value)}
-        />
-        <p className='text-xs text-muted'>{help}</p>
-      </PresenceField>
+      <PlanNumberField
+        help={help}
+        id={`${idPrefix}-${id}`}
+        label={label}
+        onChange={(value) => onChange(key, value)}
+        placeholder={placeholder}
+        value={form[key]}
+      />
     );
   return (
     <>

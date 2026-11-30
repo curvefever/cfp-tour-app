@@ -1,6 +1,7 @@
 import { Button, Input, Select } from '../../../components/ui';
 import { withTopCount, type TopCountLine } from '../../../domain/tournament/layered-form';
 import type { SemiOthersRow, TopCountRow } from './layered-summary';
+import { NoLongerApplies, TypedLinesToClear } from './PlanParts';
 
 /** What the first semi-final's other half do, as the select words it. */
 const SEMI_OTHERS_WORDS = {
@@ -8,19 +9,6 @@ const SEMI_OTHERS_WORDS = {
   wait: 'Wait for Semi-Final B',
   'last-semi': 'Go to Semi-Final B (it is in the last round)',
 } as const;
-
-/** A typed line for a round or level the plan does not have: shown, never dropped silently, and cleared by the organiser. */
-function NoLongerApplies({ line, onClear }: { line: TopCountLine; onClear: (name: string) => void }) {
-  return (
-    <li className='flex flex-wrap items-center gap-2 text-sm' data-no-longer-applies={line.name}>
-      <span>
-        <b>{line.name}</b> the top {line.top}
-      </span>
-      <span className='text-warning'>no longer applies</span>
-      <Button onClick={() => onClear(line.name)}>Clear</Button>
-    </li>
-  );
-}
 
 /** The top places of each room per round and level, each empty with the app's number as placeholder, and the other half of Semi-Final A. */
 export function LayeredTopCounts({
@@ -67,7 +55,12 @@ export function LayeredTopCounts({
           </li>
         ))}
         {noLongerApply.map((line) => (
-          <NoLongerApplies key={line.name} line={line} onClear={(name) => setTop(name, '')} />
+          <NoLongerApplies
+            key={line.name}
+            name={line.name}
+            onClear={(name) => setTop(name, '')}
+            what={`the top ${line.top}`}
+          />
         ))}
       </ul>
       <div className='flex flex-wrap items-center gap-2 text-sm'>
@@ -109,18 +102,11 @@ export function TypedTopCounts({
   topCountsText: string;
   onTopCounts: (text: string) => void;
 }) {
-  if (lines.length === 0) return null;
-  const clear = (name: string) => onTopCounts(withTopCount(topCountsText, name, ''));
   return (
-    <ul className='mt-3 flex flex-col gap-1.5' id='layered-typed-top-counts'>
-      {lines.map((line) => (
-        <li className='flex flex-wrap items-center gap-2 text-sm' key={line.name}>
-          <span>
-            <b>{line.name}</b> the top {line.top}, yours
-          </span>
-          <Button onClick={() => clear(line.name)}>Clear</Button>
-        </li>
-      ))}
-    </ul>
+    <TypedLinesToClear
+      id='layered-typed-top-counts'
+      lines={lines.map((line) => ({ name: line.name, what: `the top ${line.top}` }))}
+      onClear={(name) => onTopCounts(withTopCount(topCountsText, name, ''))}
+    />
   );
 }

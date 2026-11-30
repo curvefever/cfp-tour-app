@@ -178,7 +178,7 @@ export const USUAL_FORM_VALUES = {
 } as const satisfies Partial<PersistedSetup>;
 
 /** Whether the form's table rounds, non-counting rounds, Semis or Finals format differ from the usual values. */
-export function differsFromUsualValues(form: LayeredForm, registered: number): boolean {
+export function differsFromUsualValues(form: PlanGamesForm, registered: number): boolean {
   const games = layeredGamesOf(form, { min: 1, ideal: 8, max: 8 }, registered);
   const { rounds, nonCounting } = poolingRoundsOf(form, registered);
   return (

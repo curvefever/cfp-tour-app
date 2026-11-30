@@ -17,6 +17,7 @@ import { AppPlanPanel } from './setup/AppPlanPanel';
 import { TournamentPanel } from './setup/TournamentPanel';
 import { useAppPlan } from './setup/useAppPlan';
 import { useWaterfallNumbering, WaterfallNumberingContext } from './setup/useWaterfallNumbering';
+import { LadderPanel } from './setup/LadderPanel';
 import { LayeredPanel } from './setup/LayeredPanel';
 import { UpperLowerPanel } from './setup/UpperLowerPanel';
 import { WaterfallPanel } from './setup/WaterfallPanel';
@@ -101,6 +102,7 @@ export function SetupView() {
           <WaterfallPanel lbQualifiers={lbQualifiers} />
           <UpperLowerPanel />
           <LayeredPanel />
+          <LadderPanel />
           <InfoContentPanel />
           <RosterPanel onLoaded={() => setError('')} />
         </div>

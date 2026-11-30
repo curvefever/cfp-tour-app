@@ -1,0 +1,251 @@
+import { parseTypedLines, type TypedLine } from '../../../domain/tournament/app-plan-form';
+import { getGameFormat } from '../../../domain/tournament/formats';
+import { planLadderFor, type LadderForm } from '../../../domain/tournament/ladder-form';
+import type { RoomMove } from '../../../domain/tournament/ladder-moves';
+import type { LadderPlan } from '../../../domain/tournament/ladder-plan';
+import { differsFromUsualValues } from '../../../domain/tournament/layered-form';
+import type { RoomSize } from '../../../domain/tournament/types';
+import { lastResortFlag, sourceOf } from './plan-summary-text';
+
+/**
+ * What the Setup panel of a ladder says for this form and head count: the numbers the app worked out, each with who set
+ * it and why, the grid of rooms by rounds with who moves where, the flags in words, and whether the form differs from the
+ * usual values; or why there is no ladder (the words generation refuses with), or that it waits for a roster. Pure.
+ */
+
+export const NO_LADDER_ROSTER_TEXT =
+  'Works out the ladder’s rooms and rounds from the head count once a roster is loaded.';
+
+/** One number of the plan as the list shows it. */
+export interface LadderNumber {
+  key: 'play' | 'inLadder' | 'outAtTable' | 'bracketRounds' | 'games';
+  label: string;
+  value: string;
+  source: string;
+}
+
+/** One room of one round. */
+export interface LadderBox {
+  /** "Room 2" in a ladder round; in the ending, the round's own name. */
+  name: string;
+  seats: number;
+  /** "2 up · 3 stay · 2 out". */
+  goes: string;
+  /** The room is not there in the next round. */
+  ends: boolean;
+  /** On the bottom room of a ladder round: the round's name, the number out in the plan and the number as typed ('' for none). */
+  out: { round: string; planned: number; typed: string } | null;
+}
+
+export interface LadderColumn {
+  title: string;
+  /** One entry per row of the grid (`LadderGridModel.rows`): null where the round has no such room. */
+  boxes: Array<LadderBox | null>;
+  /** Players out of the ladder after this round. */
+  out: number;
+}
+
+export interface LadderGridModel {
+  /** "Room 1" (the top) to "Room k". */
+  rows: string[];
+  columns: LadderColumn[];
+}
+
+export type LadderSummary =
+  | { kind: 'waiting'; message: string }
+  | {
+      kind: 'refused';
+      message: string;
+      /** The numbers typed out of a round, so that one can be cleared while the ladder is refused. */
+      typedOutCounts: TypedLine[];
+    }
+  | {
+      kind: 'ready';
+      heading: string;
+      numbers: LadderNumber[];
+      flags: string[];
+      grid: LadderGridModel;
+      /** Numbers typed out of a round this plan does not have. */
+      noLongerApply: TypedLine[];
+      /** The form's table rounds, Semis or Finals format differ from the usual values. */
+      differsFromUsual: boolean;
+    };
+
+/** The one line over a plan: the players, the ladder, who is out at the table, and the games. */
+export function ladderHeading(plan: LadderPlan, registered: number): string {
+  return `${registered} registered · ${plan.play.value} expected to play · ${plan.inLadder.value} in the ladder · ${plan.outAtTable} out at the table · ${plan.games} games`;
+}
+
+function numbersOf(plan: LadderPlan): LadderNumber[] {
+  return [
+    { key: 'play', label: 'Expected to play', value: `${plan.play.value}`, source: sourceOf(plan.play) },
+    {
+      key: 'inLadder',
+      label: 'In the ladder',
+      value: `${plan.inLadder.value}`,
+      source: sourceOf(plan.inLadder),
+    },
+    {
+      key: 'outAtTable',
+      label: 'Out at the table',
+      value: `${plan.outAtTable}`,
+      source: `the ${plan.play.value} who play less the ${plan.inLadder.value} in the ladder`,
+    },
+    {
+      key: 'bracketRounds',
+      label: 'Bracket rounds',
+      value: `${plan.bracketRounds.value}`,
+      source: sourceOf(plan.bracketRounds),
+    },
+    {
+      key: 'games',
+      label: 'Games',
+      value: `${plan.games}`,
+      source: 'the whole tournament, the table included, as the formats count them',
+    },
+  ];
+}
+
+function flagsOf(plan: LadderPlan, roomSize: RoomSize): string[] {
+  const flags: string[] = [];
+  if (plan.lastResortRooms > 0) flags.push(lastResortFlag(plan.lastResortRooms, roomSize));
+  if (plan.overHalfRounds > 0) {
+    const rounds = plan.overHalfRounds === 1 ? '1 round' : `${plan.overHalfRounds} rounds`;
+    flags.push(`${rounds} where the bottom room loses more than half of its players`);
+  }
+  return flags;
+}
+
+const goesText = (move: RoomMove): string =>
+  [
+    [move.up, 'up'],
+    [move.stay, 'stay'],
+    [move.down, 'down'],
+    [move.out, 'out'],
+  ]
+    .filter(([count]) => count !== 0)
+    .map(([count, word]) => `${count} ${word}`)
+    .join(' · ');
+
+const roundName = (firstRound: number, index: number): string => `Round ${firstRound + index}`;
+
+/** The rooms of every ladder round, in a column each. */
+function ladderColumns(
+  plan: LadderPlan,
+  firstRound: number,
+  rows: string[],
+  typedText: string,
+): LadderColumn[] {
+  const typed = new Map(parseTypedLines(typedText).map((line) => [line.name, line.value]));
+  return plan.rounds.map((round, index) => {
+    const title = roundName(firstRound, index);
+    const roomsNext = plan.rounds[index + 1]?.rooms.length ?? 2;
+    const boxes = rows.map((name, room): LadderBox | null => {
+      const move = round.rooms[room];
+      if (!move) return null;
+      const isBottom = room === round.rooms.length - 1;
+      return {
+        name,
+        seats: move.size,
+        goes: goesText(move),
+        ends: room >= roomsNext,
+        out: isBottom ? { round: title, planned: round.out, typed: typed.get(title) ?? '' } : null,
+      };
+    });
+    return { title, boxes, out: round.out };
+  });
+}
+
+/** The two-room stage, Semi-Final B and the Final. */
+function endingColumns(plan: LadderPlan, firstRound: number, rows: string[]): LadderColumn[] {
+  const { room, goOn } = plan.ending;
+  const rest = room - goOn;
+  const box = (name: string, goes: string): LadderBox => ({
+    name,
+    seats: room,
+    goes,
+    ends: false,
+    out: null,
+  });
+  const column = (title: string, boxes: LadderBox[], out: number): LadderColumn => ({
+    title,
+    boxes: rows.map((_, row) => boxes[row] ?? null),
+    out,
+  });
+  const stage = roundName(firstRound, plan.rounds.length);
+  return [
+    column(
+      stage,
+      [
+        box('Semi-Final A', `${goOn} to the Final · ${rest} to Semi-Final B`),
+        box(`${stage} - Room 2`, `${goOn} to Semi-Final B · ${rest} out`),
+      ],
+      rest,
+    ),
+    column('Semi-Final B', [box('Semi-Final B', `${goOn} to the Final · ${rest} out`)], rest),
+    column('Final', [box('Final', 'the title is decided here')], 0),
+  ];
+}
+
+/** The grid: a column per bracket round and a row per room, the top room first. */
+export function ladderGridOf(plan: LadderPlan, firstRound: number, typedOutCounts = ''): LadderGridModel {
+  const count = Math.max(...plan.rounds.map((round) => round.rooms.length));
+  const rows = Array.from({ length: count }, (_, index) => `Room ${index + 1}`);
+  return {
+    rows,
+    columns: [
+      ...ladderColumns(plan, firstRound, rows, typedOutCounts),
+      ...endingColumns(plan, firstRound, rows),
+    ],
+  };
+}
+
+/** The summary of the ladder for this form and head count (null before a roster is loaded). */
+export function ladderSummary(
+  form: LadderForm,
+  registered: number | null,
+  /** The number of the first ladder round when the tournament is under way and numbers it itself. */
+  firstRoundNumber?: number,
+): LadderSummary {
+  const format = getGameFormat(form.gameFormat);
+  if (!format || registered === null) return { kind: 'waiting', message: NO_LADDER_ROSTER_TEXT };
+  const planned = planLadderFor(form, registered, firstRoundNumber);
+  if (!planned.ok) {
+    return {
+      kind: 'refused',
+      message: planned.message,
+      typedOutCounts: parseTypedLines(form.ladderOutCounts),
+    };
+  }
+  const { plan, roomSize, firstRound } = planned;
+  const unused = plan.outCounts
+    .filter((entry) => !entry.applies)
+    .map((entry) => ({ name: roundName(firstRound, entry.round), value: `${entry.out}` }));
+  return {
+    kind: 'ready',
+    heading: ladderHeading(plan, registered),
+    numbers: numbersOf(plan),
+    flags: flagsOf(plan, roomSize),
+    grid: ladderGridOf(plan, firstRound, form.ladderOutCounts),
+    noLongerApply: [...planned.orphans, ...unused],
+    differsFromUsual: differsFromUsualValues(form, registered),
+  };
+}
+
+/** The placeholders of the typed fields: the number the app works out, given what else is typed ("automatic" when there is no plan). */
+export function ladderPlaceholders(
+  form: LadderForm,
+  registered: number | null,
+): Record<'play' | 'inLadder' | 'bracketRounds', string> {
+  const automatic = 'automatic';
+  const none = { play: automatic, inLadder: automatic, bracketRounds: automatic };
+  if (registered === null) return none;
+  const planned = planLadderFor(form, registered);
+  if (!planned.ok) return none;
+  const { plan } = planned;
+  return {
+    play: `${plan.play.value}`,
+    inLadder: `${plan.inLadder.value}`,
+    bracketRounds: `${plan.bracketRounds.value}`,
+  };
+}

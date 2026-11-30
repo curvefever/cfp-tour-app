@@ -46,7 +46,9 @@ import { AppValueInput, WouldUseLine, appPlaceholder, type AppValue } from './Ap
 import { automaticAdvanceText } from './bracket-entry-text';
 import { groupExitHelpLine, groupsLineExitText } from './group-exit-help';
 import { upperLowerAutomaticPlaceholder } from './upper-lower-summary';
+import { ladderGateRefusal } from '../../../domain/tournament/ladder-form';
 import { layeredGateRefusal } from '../../../domain/tournament/layered-form';
+import { LadderFields } from './LadderFields';
 import { LayeredFields } from './LayeredFields';
 import { MatchSelect } from './MatchSelect';
 import { RoundOverrideList } from './RoundOverrideList';
@@ -147,6 +149,7 @@ export function FormatPanel({
   const format = getGameFormat(setup.gameFormat);
   const shown = visibleFormatFields(setup);
   const layeredOffered = layeredGateRefusal(setup) === null;
+  const ladderOffered = ladderGateRefusal(setup) === null;
   const exitHelp = groupExitHelpLine(setup, registered, (format?.unitLabelPlural ?? 'players').toLowerCase());
   const raceCompatible = isRaceCompatible(format, setup.oddCountStrategy);
   const scheduleOptions = useMemo(
@@ -272,6 +275,9 @@ export function FormatPanel({
             <option value='upper-lower'>{SCHEDULE_LOGIC_WORDS['upper-lower'].setup}</option>
             {layeredOffered || setup.scheduleLogic === 'layered' ? (
               <option value='layered'>{SCHEDULE_LOGIC_WORDS.layered.setup}</option>
+            ) : null}
+            {ladderOffered || setup.scheduleLogic === 'ladder' ? (
+              <option value='ladder'>{SCHEDULE_LOGIC_WORDS.ladder.setup}</option>
             ) : null}
             <option value='waterfall-bracket'>{SCHEDULE_LOGIC_WORDS['waterfall-bracket'].setup}</option>
           </Select>
@@ -502,6 +508,9 @@ export function FormatPanel({
         ) : null}
         {shown.has('layeredExpected') ? (
           <LayeredFields form={setup} onChange={change} registered={registered} />
+        ) : null}
+        {shown.has('ladderExpected') ? (
+          <LadderFields form={setup} onChange={change} registered={registered} />
         ) : null}
         {format?.supportedOddCountStrategies && shown.has('oddCountStrategy') ? (
           <PresenceField htmlFor='cfg-odd-count-strategy' label='Odd-count strategy'>

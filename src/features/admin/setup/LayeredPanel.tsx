@@ -2,31 +2,14 @@ import { Alert, Button, ButtonRow, SectionPanel } from '../../../components/ui';
 import { USUAL_FORM_VALUES, layeredByHand } from '../../../domain/tournament/layered-form';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
 import { LayeredGrids } from './LayeredGrid';
-import { layeredSummary, type SummaryNumber } from './layered-summary';
+import { layeredSummary } from './layered-summary';
 import { LayeredTopCounts, TypedTopCounts } from './LayeredTopCounts';
+import { PlanNumberList, UsualValuesNote } from './PlanParts';
 import { useSetupUpdate } from './useSetupChange';
 
 /** Asked before "Adjust rounds by hand" hands the rounds over: the app stops working the rooms out. */
 const HAND_CONFIRM =
   'The rounds become a Custom bracket graph that you edit yourself: the app will no longer work the levels and rooms out. Choosing "Layered bracket" again works them out again and drops the graph. Continue?';
-
-const USUAL_LINE =
-  'The usual tournament has 4 table rounds with the first not counted, and two games for the Semi-Finals and the Final. The form has other values.';
-
-function NumberList({ numbers }: { numbers: SummaryNumber[] }) {
-  return (
-    <ul className='flex flex-col gap-1.5' id='layered-numbers'>
-      {numbers.map((number) => (
-        <li className='flex flex-col text-sm' key={number.key}>
-          <span>
-            <b>{number.label}</b> <span>{number.value}</span>
-          </span>
-          <span className='text-muted'>{number.source}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** The layered bracket's levels, rooms and rounds, read only, where the Custom bracket's graph sits: the app works them out from the head count and what is typed. */
 export function LayeredPanel() {
@@ -70,7 +53,7 @@ export function LayeredPanel() {
       ) : (
         <div className='flex flex-col gap-4' id='layered-summary'>
           <p className='text-sm font-semibold'>{summary.heading}</p>
-          <NumberList numbers={summary.numbers} />
+          <PlanNumberList id='layered-numbers' numbers={summary.numbers} />
           <LayeredTopCounts
             noLongerApply={summary.noLongerApply}
             rows={summary.topCounts}
@@ -87,14 +70,7 @@ export function LayeredPanel() {
             </ul>
           ) : null}
           <LayeredGrids grid={summary.grid} id='layered-grid' />
-          {summary.differsFromUsual ? (
-            <div className='flex flex-col gap-2' id='layered-usual'>
-              <p className='text-sm text-muted'>{USUAL_LINE}</p>
-              <ButtonRow>
-                <Button onClick={useUsualValues}>Use the usual values</Button>
-              </ButtonRow>
-            </div>
-          ) : null}
+          {summary.differsFromUsual ? <UsualValuesNote id='layered-usual' onUse={useUsualValues} /> : null}
           <ButtonRow>
             <Button onClick={adjustByHand}>Adjust rounds by hand</Button>
           </ButtonRow>
