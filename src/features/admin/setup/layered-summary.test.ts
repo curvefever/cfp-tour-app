@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultSetup } from '../../../domain/tournament/state-defaults';
-import {
-  NO_LAYERED_ROSTER_TEXT,
-  layeredPlaceholders,
-  layeredSummary,
-  type GridColumn,
-  type LayeredSummary,
-} from './layered-summary';
+import { layeredPlaceholders, layeredSummary, type GridColumn, type LayeredSummary } from './layered-summary';
 
 const form = (setup: Parameters<typeof createDefaultSetup>[0] = {}) =>
   createDefaultSetup({
@@ -39,7 +33,10 @@ function lineOf(column: GridColumn): string {
 
 describe('the Setup panel of a layered bracket', () => {
   it('waits for a roster', () => {
-    expect(layeredSummary(form(), null)).toEqual({ kind: 'waiting', message: NO_LAYERED_ROSTER_TEXT });
+    expect(layeredSummary(form(), null)).toEqual({
+      kind: 'waiting',
+      message: 'Type a head count, or load the roster, to see the plan.',
+    });
   });
 
   it('is refused in the words of the gate: a Swiss, no pooling phase, a head-to-head format', () => {

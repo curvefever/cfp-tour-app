@@ -15,8 +15,8 @@ import { ConfirmStartBar } from './ConfirmStartBar';
 import { planDecisions, type PlanDecision } from './plan-decisions';
 import { schedulePreviewRows, type SchedulePreviewRow } from './schedule-preview-rows';
 import { MAX_TYPED_COUNT, type AppPlan } from './useAppPlan';
+import { NOTHING_TO_PLAN } from './plan-summary-text';
 
-const NOTHING_TO_PLAN = 'Type a head count, or load the roster, to see the plan.';
 const STALE_SCHEDULE =
   'The generated schedule uses the earlier settings: Generate again before Confirm & Start.';
 

@@ -5,16 +5,13 @@ import type { RoomMove } from '../../../domain/tournament/ladder-moves';
 import type { LadderPlan } from '../../../domain/tournament/ladder-plan';
 import { differsFromUsualValues } from '../../../domain/tournament/layered-form';
 import type { RoomSize } from '../../../domain/tournament/types';
-import { lastResortFlag, sourceOf } from './plan-summary-text';
+import { NOTHING_TO_PLAN, lastResortFlag, sourceOf } from './plan-summary-text';
 
 /**
  * What the Setup panel of a ladder says for this form and head count: the numbers the app worked out, each with who set
  * it and why, the grid of rooms by rounds with who moves where, the flags in words, and whether the form differs from the
- * usual values; or why there is no ladder (the words generation refuses with), or that it waits for a roster. Pure.
+ * usual values; or why there is no ladder (the words generation refuses with), or that it waits for a head count. Pure.
  */
-
-export const NO_LADDER_ROSTER_TEXT =
-  'Works out the ladder’s rooms and rounds from the head count once a roster is loaded.';
 
 /** One number of the plan as the list shows it. */
 export interface LadderNumber {
@@ -208,7 +205,7 @@ export function ladderSummary(
   firstRoundNumber?: number,
 ): LadderSummary {
   const format = getGameFormat(form.gameFormat);
-  if (!format || registered === null) return { kind: 'waiting', message: NO_LADDER_ROSTER_TEXT };
+  if (!format || registered === null) return { kind: 'waiting', message: NOTHING_TO_PLAN };
   const planned = planLadderFor(form, registered, firstRoundNumber);
   if (!planned.ok) {
     return {

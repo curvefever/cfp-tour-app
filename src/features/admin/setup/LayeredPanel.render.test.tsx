@@ -52,9 +52,7 @@ describe('the Setup panel of a layered bracket', () => {
   it('asks for a roster', () => {
     atCount(null);
     render(<LayeredPanel />);
-    expect(
-      screen.getByText('Works out the levels, rooms and rounds from the head count once a roster is loaded.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Type a head count, or load the roster, to see the plan.')).toBeTruthy();
   });
 
   it('shows a refusal as an alert, in the words of generation', () => {
@@ -371,9 +369,7 @@ describe('a head count typed for the app’s plan', () => {
   it('waits for a roster where the typed count is too many to work out', () => {
     atCount(null);
     render(<WithTypedCount typed='201' />);
-    expect(
-      screen.getByText('Works out the levels, rooms and rounds from the head count once a roster is loaded.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Type a head count, or load the roster, to see the plan.')).toBeTruthy();
     expect(placeholder('In the bracket (optional)')).toBe('automatic');
   });
 });

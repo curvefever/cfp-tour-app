@@ -59,7 +59,7 @@ describe('the Setup panel of a ladder', () => {
     atCount(null);
     render(<LadderPanel />);
     expect(element('ladder-summary').textContent).toBe(
-      'Works out the ladder’s rooms and rounds from the head count once a roster is loaded.',
+      'Type a head count, or load the roster, to see the plan.',
     );
   });
 
@@ -256,7 +256,7 @@ describe('a head count typed for the app’s plan', () => {
     atCount(null);
     render(<WithTypedCount typed='201' />);
     expect(element('ladder-summary').textContent).toBe(
-      'Works out the ladder’s rooms and rounds from the head count once a roster is loaded.',
+      'Type a head count, or load the roster, to see the plan.',
     );
     expect(placeholder('In the ladder (optional)')).toBe('automatic');
   });

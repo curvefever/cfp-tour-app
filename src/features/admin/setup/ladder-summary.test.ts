@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ladderForm } from '../../../domain/tournament/__tests__/ladder-test-support';
 import type { Setup } from '../../../domain/tournament/__tests__/test-fixtures';
-import {
-  NO_LADDER_ROSTER_TEXT,
-  ladderPlaceholders,
-  ladderSummary,
-  type LadderBox,
-  type LadderSummary,
-} from './ladder-summary';
+import { ladderPlaceholders, ladderSummary, type LadderBox, type LadderSummary } from './ladder-summary';
 
 type Ready = Extract<LadderSummary, { kind: 'ready' }>;
 
@@ -29,7 +23,10 @@ const numbers = (summary: Ready) =>
 
 describe('the summary of a ladder', () => {
   it('waits for a roster', () => {
-    expect(ladderSummary(ladderForm(), null)).toEqual({ kind: 'waiting', message: NO_LADDER_ROSTER_TEXT });
+    expect(ladderSummary(ladderForm(), null)).toEqual({
+      kind: 'waiting',
+      message: 'Type a head count, or load the roster, to see the plan.',
+    });
   });
 
   it('is refused in the words of generation, with the numbers typed out of a round to clear', () => {

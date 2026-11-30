@@ -9,16 +9,13 @@ import {
 } from '../../../domain/tournament/layered-form';
 import type { LayeredPlan } from '../../../domain/tournament/layered-plan';
 import type { RoomSize } from '../../../domain/tournament/types';
-import { lastResortFlag, roomsWord, sourceOf } from './plan-summary-text';
+import { NOTHING_TO_PLAN, lastResortFlag, roomsWord, sourceOf } from './plan-summary-text';
 
 /**
  * What the Setup panel of a layered bracket says for this form and head count: the numbers the app worked out, each with
  * who set it and why, the grid of rounds by levels, the flags in words, and whether the form differs from the usual
- * values; or why there is no bracket (the words generation refuses with), or that it waits for a roster. Pure.
+ * values; or why there is no bracket (the words generation refuses with), or that it waits for a head count. Pure.
  */
-
-export const NO_LAYERED_ROSTER_TEXT =
-  'Works out the levels, rooms and rounds from the head count once a roster is loaded.';
 
 /** One number of the plan as the list shows it. */
 export interface SummaryNumber {
@@ -221,7 +218,7 @@ export function layeredSummary(
   firstRoundNumber?: number,
 ): LayeredSummary {
   const format = getGameFormat(form.gameFormat);
-  if (!format || registered === null) return { kind: 'waiting', message: NO_LAYERED_ROSTER_TEXT };
+  if (!format || registered === null) return { kind: 'waiting', message: NOTHING_TO_PLAN };
   const planned = planLayeredFor(form, registered, firstRoundNumber);
   if (!planned.ok) {
     return {
