@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { GenerationForm } from '../../../domain/tournament/generation-plan-types';
 import { typedNonCounting } from '../../../domain/tournament/pooling-rounds';
-import { rosterKeys } from '../../../domain/tournament/roster';
+import { loadedUnitCount } from '../../../domain/tournament/roster';
 import {
   previewRuntime,
   previewSchedule,
@@ -92,7 +92,7 @@ export function useAppPlan(typed: string | null, lbQualifiers: string): AppPlan 
     [players, reserves, confirmedCount],
   );
   const form = useMemo(() => ({ ...setup, lbQualifiers }), [setup, lbQualifiers]);
-  const rosterCount = (confirmedCount ?? null) === null ? null : rosterKeys(players).length;
+  const rosterCount = loadedUnitCount({ players, confirmedCount });
   const count = typedHeadCount(typed) ?? rosterCount;
   const tooMany = count !== null && count > MAX_TYPED_COUNT && count !== rosterCount;
   const preview = useMemo(

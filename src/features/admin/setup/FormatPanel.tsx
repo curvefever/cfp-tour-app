@@ -53,6 +53,7 @@ import { LayeredFields } from './LayeredFields';
 import { MatchSelect } from './MatchSelect';
 import { RoundOverrideList } from './RoundOverrideList';
 import { setupDerived } from './setup-derived';
+import { loadedUnitCount } from '../../../domain/tournament/roster';
 import { writtenBracketCount, type AppPlan } from './useAppPlan';
 import { useMatchSettingsChange } from './useMatchSettingsChange';
 import { useSetupChange, useSetupUpdate } from './useSetupChange';
@@ -147,7 +148,7 @@ export function FormatPanel({
   const registered = state.confirmedCount ?? null;
   const { appValue } = appPlan;
   const planCount = appPlan.count ?? registered;
-  const bracketCount = writtenBracketCount(registered, appPlan);
+  const bracketCount = writtenBracketCount(loadedUnitCount(state), appPlan);
   const format = getGameFormat(setup.gameFormat);
   const shown = visibleFormatFields(setup);
   const layeredOffered = layeredGateRefusal(setup) === null;

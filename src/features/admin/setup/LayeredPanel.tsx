@@ -1,5 +1,6 @@
 import { Alert, Button, ButtonRow, SectionPanel } from '../../../components/ui';
 import { USUAL_FORM_VALUES, layeredByHand } from '../../../domain/tournament/layered-form';
+import { loadedUnitCount } from '../../../domain/tournament/roster';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
 import { LayeredGrids } from './LayeredGrid';
 import { layeredSummary } from './layered-summary';
@@ -17,7 +18,7 @@ export function LayeredPanel({ appPlan = NO_TYPED_COUNT }: { appPlan?: Pick<AppP
   const { state, setup } = useTournamentApp();
   const updateSetup = useSetupUpdate();
   if (setup.scheduleLogic !== 'layered') return null;
-  const roster = state.confirmedCount || null;
+  const roster = loadedUnitCount(state) || null;
   const summary = layeredSummary(setup, writtenBracketCount(roster, appPlan));
 
   function adjustByHand() {

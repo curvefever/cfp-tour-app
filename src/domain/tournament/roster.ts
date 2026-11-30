@@ -15,6 +15,15 @@ export function rosterKeys(players: TournamentRoster): string[] {
 }
 
 /**
+ * How many units a loaded roster has, as generation counts them; null before a roster is loaded. `confirmedCount` says
+ * only that one was loaded: its number stays behind when the roster changes during play and the tournament goes back to
+ * draft.
+ */
+export function loadedUnitCount(state: Pick<TournamentState, 'players' | 'confirmedCount'>): number | null {
+  return (state.confirmedCount ?? null) === null ? null : rosterKeys(state.players).length;
+}
+
+/**
  * A roster is a list of names in a players' format and a list of teams in a team format; the three functions below
  * hide which. A unit's key is its name or its team's id, read from the entries themselves (an empty list has no
  * shape, and needs none). Each answer is a new list, never the one given.

@@ -2,6 +2,7 @@ import { Alert, Button, ButtonRow, SectionPanel } from '../../../components/ui';
 import { withTypedLine } from '../../../domain/tournament/app-plan-form';
 import { ladderByHand } from '../../../domain/tournament/ladder-form';
 import { USUAL_FORM_VALUES } from '../../../domain/tournament/layered-form';
+import { loadedUnitCount } from '../../../domain/tournament/roster';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
 import { ladderSummary } from './ladder-summary';
 import { LadderGrids } from './LadderGrid';
@@ -20,7 +21,7 @@ export function LadderPanel({ appPlan = NO_TYPED_COUNT }: { appPlan?: Pick<AppPl
   const { state, setup } = useTournamentApp();
   const updateSetup = useSetupUpdate();
   if (setup.scheduleLogic !== 'ladder') return null;
-  const roster = state.confirmedCount || null;
+  const roster = loadedUnitCount(state) || null;
   const summary = ladderSummary(setup, writtenBracketCount(roster, appPlan));
 
   function adjustByHand() {

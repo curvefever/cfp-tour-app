@@ -261,3 +261,15 @@ describe('a head count typed for the app’s plan', () => {
     expect(placeholder('In the ladder (optional)')).toBe('automatic');
   });
 });
+
+describe('a stored count that stayed behind a roster changed during play', () => {
+  it('does not reach the panel or its fields: they count the roster’s 31', () => {
+    atCount(31);
+    current = { ...current, state: { ...current.state, confirmedCount: 43 } };
+    const { unmount } = formatPanel();
+    expect(screen.getByLabelText<HTMLInputElement>('In the ladder (optional)').placeholder).toBe('23');
+    unmount();
+    render(<LadderPanel />);
+    expect(screen.getByText(/^31 registered · 28 expected to play · 23 in the ladder/)).toBeTruthy();
+  });
+});
