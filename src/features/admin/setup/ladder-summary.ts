@@ -68,9 +68,9 @@ export type LadderSummary =
       differsFromUsual: boolean;
     };
 
-/** The one line over a plan: the players, the ladder, who is out at the table, and the games. */
-export function ladderHeading(plan: LadderPlan, registered: number): string {
-  return `${registered} registered · ${plan.play.value} expected to play · ${plan.inLadder.value} in the ladder · ${plan.outAtTable} out at the table · ${plan.games} games`;
+/** The one line over a plan: who plays, the ladder, who is out at the table, and the games. Setup puts the registered before it. */
+export function ladderHeading(plan: LadderPlan): string {
+  return `${plan.play.value} expected to play · ${plan.inLadder.value} in the ladder · ${plan.outAtTable} out at the table · ${plan.games} games`;
 }
 
 function numbersOf(plan: LadderPlan): LadderNumber[] {
@@ -221,7 +221,7 @@ export function ladderSummary(
     .map((entry) => ({ name: roundName(firstRound, entry.round), value: `${entry.out}` }));
   return {
     kind: 'ready',
-    heading: ladderHeading(plan, registered),
+    heading: `${registered} registered · ${ladderHeading(plan)}`,
     numbers: numbersOf(plan),
     flags: ladderFlags(plan, roomSize),
     grid: ladderGridOf(plan, firstRound, form.ladderOutCounts),

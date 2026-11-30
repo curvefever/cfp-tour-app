@@ -100,7 +100,7 @@ export function LadderPlanCard({ state }: { state: TournamentState }) {
           <LadderPlanSummary
             flags={ladderFlags(inUse, roomSize)}
             grid={ladderGridOf(inUse, firstRound)}
-            heading={ladderHeading(inUse, Math.max(registered, inUse.play.value))}
+            heading={ladderHeading(inUse)}
           />
         ) : null
       }
@@ -111,7 +111,7 @@ export function LadderPlanCard({ state }: { state: TournamentState }) {
             <LadderPlanSummary
               flags={summary.flags}
               grid={summary.grid}
-              heading={summary.heading}
+              heading={ladderHeading(proposal.next)}
               onOutCount={setOutCount}
             />
             {summary.noLongerApply.length > 0 ? (

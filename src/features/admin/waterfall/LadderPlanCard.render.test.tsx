@@ -51,11 +51,12 @@ describe('the card for a new plan of a ladder', () => {
     expect(card()?.textContent).toContain('27 play now, and the plan in use was made for 28 who play');
     const inUse = element('ladder-plan-in-use');
     const next = element('ladder-plan-new');
-    expect(inUse.textContent).toContain(
-      '31 registered · 28 expected to play · 23 in the ladder · 5 out at the table · 13 games',
+    // No "registered" here: while the tournament runs the roster and the number a plan was made for differ.
+    expect(inUse.querySelector('p')?.textContent).toBe(
+      '28 expected to play · 23 in the ladder · 5 out at the table · 13 games',
     );
-    expect(next.textContent).toContain(
-      '31 registered · 27 expected to play · 22 in the ladder · 5 out at the table',
+    expect(next.querySelector('p')?.textContent).toBe(
+      '27 expected to play · 22 in the ladder · 5 out at the table · 13 games',
     );
     expect(inUse.querySelectorAll('input')).toHaveLength(0);
     expect(next.querySelectorAll('input')).toHaveLength(3);

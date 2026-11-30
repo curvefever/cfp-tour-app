@@ -205,9 +205,9 @@ function noLongerApplyOf(plan: LayeredPlan, firstRound: number, orphans: TopCoun
   return [...orphans, ...unused];
 }
 
-/** The one line over a plan: the players, the bracket, who is out at the table, and the games. */
-export function planHeading(plan: LayeredPlan, registered: number): string {
-  return `${registered} registered · ${plan.play.value} expected to play · ${plan.inBracket.value} in the bracket · ${plan.outAtTable} out at the table · ${plan.games} games`;
+/** The one line over a plan: who plays, the bracket, who is out at the table, and the games. Setup puts the registered before it. */
+export function planHeading(plan: LayeredPlan): string {
+  return `${plan.play.value} expected to play · ${plan.inBracket.value} in the bracket · ${plan.outAtTable} out at the table · ${plan.games} games`;
 }
 
 /** The summary of the layered bracket for this form and head count (null before a roster is loaded). */
@@ -230,7 +230,7 @@ export function layeredSummary(
   const { plan, roomSize, firstRound } = planned;
   return {
     kind: 'ready',
-    heading: planHeading(plan, registered),
+    heading: `${registered} registered · ${planHeading(plan)}`,
     numbers: numbersOf(plan),
     flags: flagsOf(plan, roomSize),
     grid: gridOf(plan, firstRound),

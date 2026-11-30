@@ -22,18 +22,10 @@ const LAYERED_ACTIONS: AppPlanActions<LayeredPlan, LayeredOverrides> = {
 };
 
 /** One plan: the line over it and the rounds by levels. */
-function LayeredPlanSummary({
-  plan,
-  registered,
-  firstRound,
-}: {
-  plan: LayeredPlan;
-  registered: number;
-  firstRound: number;
-}) {
+function LayeredPlanSummary({ plan, firstRound }: { plan: LayeredPlan; firstRound: number }) {
   return (
     <>
-      <p className='mb-2 text-sm font-semibold'>{planHeading(plan, registered)}</p>
+      <p className='mb-2 text-sm font-semibold'>{planHeading(plan)}</p>
       <LayeredGrids grid={gridOf(plan, firstRound)} />
     </>
   );
@@ -86,18 +78,12 @@ export function LayeredPlanCard({ state }: { state: TournamentState }) {
       }
       id='layered-plan'
       inUse={
-        waiting.inUse ? (
-          <LayeredPlanSummary
-            firstRound={waiting.firstRound}
-            plan={waiting.inUse}
-            registered={Math.max(registered, waiting.inUse.play.value)}
-          />
-        ) : null
+        waiting.inUse ? <LayeredPlanSummary firstRound={waiting.firstRound} plan={waiting.inUse} /> : null
       }
       madeFor={waiting.inUse?.play.value ?? null}
       next={
         proposal.kind === 'new' ? (
-          <LayeredPlanSummary firstRound={proposal.firstRound} plan={proposal.next} registered={registered} />
+          <LayeredPlanSummary firstRound={proposal.firstRound} plan={proposal.next} />
         ) : null
       }
       onAccept={card.acceptPlan}

@@ -62,8 +62,10 @@ describe('the card for a new plan', () => {
     expect(card()?.textContent).toContain('the plan in use was made for 28 who play');
     const inUse = within(document.getElementById('layered-plan-in-use') as HTMLElement);
     const next = within(document.getElementById('layered-plan-new') as HTMLElement);
-    expect(inUse.getByText(/28 expected to play · 23 in the bracket/)).toBeTruthy();
-    expect(next.getByText(/35 expected to play · 29 in the bracket/)).toBeTruthy();
+    // The headings start at the number who play: no "registered" while the tournament runs.
+    expect(inUse.getByText(/^28 expected to play · 23 in the bracket/)).toBeTruthy();
+    expect(next.getByText(/^35 expected to play · 29 in the bracket/)).toBeTruthy();
+    expect(card()?.textContent).not.toContain('registered');
     expect(inUse.getByText('The plan in use')).toBeTruthy();
     expect(next.getByText('The new plan')).toBeTruthy();
     // One grid and one set of phone blocks per plan: the plans sit beside each other on a wide screen, one above the other on a phone.
