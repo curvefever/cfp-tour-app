@@ -1,4 +1,4 @@
-import { markAppWrittenStages } from './app-written-bracket';
+import { markAppWrittenStages, sameStoredValue } from './app-written-bracket';
 import { expectedToPlay } from './bracket-entry-default';
 import { generatedConfig } from './generated-config';
 import { likelyAbsentees } from './likely-absentees';
@@ -76,23 +76,17 @@ export function appPlanPlayNow<Plan>(kind: AppPlanKind<Plan>, state: TournamentS
   return roster.length - absent.length;
 }
 
-/**
- * Lists every object's keys in one order, for a text that says what a value holds: the database gives a tournament back
- * with its keys sorted, so a stored bracket and the same bracket just built do not list them alike.
- */
-const withKeysInOrder = (_key: string, value: unknown): unknown =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value).sort(([first], [second]) => first.localeCompare(second)))
-    : value;
-
 function sameBracket<Plan>(
   kind: AppPlanKind<Plan>,
   before: TournamentState,
   after: TournamentState,
 ): boolean {
-  const bracketOf = (state: TournamentState): string =>
-    JSON.stringify([state.rounds, state.cfg, kind.withoutPlayNumbers(state.gamemodeConfig)], withKeysInOrder);
-  return bracketOf(before) === bracketOf(after);
+  const bracketOf = (state: TournamentState) => [
+    state.rounds,
+    state.cfg,
+    kind.withoutPlayNumbers(state.gamemodeConfig),
+  ];
+  return sameStoredValue(bracketOf(before), bracketOf(after));
 }
 
 type Planned<Plan> =

@@ -1,4 +1,4 @@
-import { markAppWrittenStages, replannable } from './app-written-bracket';
+import { markAppWrittenStages, replannable, sameStoredValue } from './app-written-bracket';
 import { unitLabelPluralLower } from './formats';
 import { groupSettingsOf, groupSizesOf } from './group-settings';
 import { applyMatchFormats } from './round-match-formats';
@@ -9,8 +9,10 @@ import { upperLowerFinalWins } from './upper-lower-wins';
 import { applyWaterfallGraphEdit } from './waterfall-live-edit';
 
 const sameOf = (before: TournamentState, after: TournamentState): boolean =>
-  JSON.stringify([before.rounds, before.cfg, before.gamemodeConfig]) ===
-  JSON.stringify([after.rounds, after.cfg, after.gamemodeConfig]);
+  sameStoredValue(
+    [before.rounds, before.cfg, before.gamemodeConfig],
+    [after.rounds, after.cfg, after.gamemodeConfig],
+  );
 
 export type UpperLowerReplan = { ok: true; state: TournamentState } | { ok: false; message: string };
 

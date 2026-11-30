@@ -22,6 +22,7 @@ import {
   scoreTied,
 } from './dependency-play-fixtures';
 import { rosterFor, startedState, testRuntime } from './test-fixtures';
+import { throughTheDatabase } from './through-the-database';
 
 /**
  * The head count changes during pooling: the built-in upper and lower bracket works its rooms out again from the units
@@ -135,6 +136,14 @@ describe('a withdrawal during qualification works the rooms out again', () => {
     expect(shapeOf(without(sixteen))).toEqual(shapeOf(sixteen));
     const thirtySeven = built(37, QUAL);
     expect(shapeOf(without(thirtySeven))).toEqual(shapeOf(thirtySeven));
+  });
+
+  it('re-saves nothing for a tournament read back from the database, whose rounds list their keys in another order', () => {
+    const stored = throughTheDatabase(built(37, QUAL));
+    const removed = without(stored);
+    // As text, key order included: a bracket saved again would list them as the app builds them.
+    expect(JSON.stringify(bracketOf(removed))).toBe(JSON.stringify(bracketOf(stored)));
+    expect(replanUpperLower(removed)).toBe(removed);
   });
 
   it('two removals in a row work out the second count from the first', () => {

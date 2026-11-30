@@ -45,6 +45,19 @@ export function nearestText(
   return [below, above].filter((value) => value !== undefined).join(' or ');
 }
 
+/** Lists every object's keys in one order. */
+const withKeysInOrder = (_key: string, value: unknown): unknown =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).sort(([first], [second]) => first.localeCompare(second)))
+    : value;
+
+/**
+ * Whether two stored values hold the same, whatever order their objects list their keys in: the database gives a
+ * tournament back with its keys sorted, so a stored bracket and the same bracket just built do not list them alike.
+ */
+export const sameStoredValue = (first: unknown, second: unknown): boolean =>
+  JSON.stringify(first, withKeysInOrder) === JSON.stringify(second, withKeysInOrder);
+
 /** What reads the logic of a tournament: the schedule logic, or one of `APP_WRITTEN_LOGICS` for a Custom bracket the app works out itself. */
 export type BracketLogic = ScheduleLogicKey;
 
