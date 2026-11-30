@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { marshalForFirebase, unmarshalFromFirebase } from '../../../features/sync/firebase-marshal';
+import { simulateFirebaseStorage } from '../../../features/sync/firebase-storage-simulation';
+import { normalizeLiveTournamentState } from '../../../lib/persistence/live-state';
 import { bracketLogicOf } from '../app-written-bracket';
 import { acceptLadderPlan, checkLadderPlan, keepLadderPlan, ladderPlayNow } from '../ladder-replan';
 import { checkLayeredPlan } from '../layered-replan';
@@ -11,6 +14,7 @@ import { applyHandGraphEdit } from '../waterfall-live-edit';
 import { expectPlaysToTheFinal, indexOf, playToBracketEntry } from './dependency-play-fixtures';
 import { ladderAt } from './ladder-test-support';
 import { built, playRound, players } from './layered-test-support';
+import { testRuntime } from './test-fixtures';
 
 /** A ladder planned again while the table runs (`plans/2026-11-29-ladder.md`, stage 5): 31 registered, planned for 28. */
 
@@ -25,6 +29,21 @@ function accepted(state: TournamentState, overrides: Parameters<typeof acceptLad
   if (!result.ok) throw new Error(result.message);
   return result.state;
 }
+
+/** Object keys in the order the database gives them back. */
+function withSortedKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withSortedKeys);
+  if (!value || typeof value !== 'object') return value;
+  const entries = Object.entries(value).sort(([first], [second]) => first.localeCompare(second));
+  return Object.fromEntries(entries.map(([key, child]) => [key, withSortedKeys(child)]));
+}
+
+/** The state as a tab reads it back once it has been through the database. */
+const throughTheDatabase = (state: TournamentState): TournamentState =>
+  normalizeLiveTournamentState(
+    unmarshalFromFirebase(withSortedKeys(simulateFirebaseStorage(marshalForFirebase(state)))),
+    testRuntime().ids,
+  );
 
 const firstRoundRooms = (state: TournamentState) =>
   [1, 2, 3].map((room) => state.rounds[indexOf(state, `Round 5 - Room ${room}`)].rooms[0]);
@@ -71,6 +90,13 @@ describe('whether a new plan is offered', () => {
   it('is none where the number who play moves and the bracket stays: 30 play after the plan for 29', () => {
     const at29 = accepted(ladderAt(2));
     const at30 = playRound(at29, players(at29).slice(0, 1));
+    expect(ladderPlayNow(at30)).toBe(30);
+    expect(checkLadderPlan(at30)).toEqual({ kind: 'current', playNow: 30 });
+  });
+
+  it('is none for the same bracket read back from the database, whose rounds list their keys in another order', () => {
+    const at29 = accepted(ladderAt(2));
+    const at30 = throughTheDatabase(playRound(at29, players(at29).slice(0, 1)));
     expect(ladderPlayNow(at30)).toBe(30);
     expect(checkLadderPlan(at30)).toEqual({ kind: 'current', playNow: 30 });
   });
