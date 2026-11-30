@@ -6,6 +6,47 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## Versions side by side, a games condition, and upper and lower asking first (2026-11-30, committed on `test`; not pushed, test-site live check outstanding)
+
+**Context.** Step 8 of the rigidity audit, "versions side by side, and planning again when registrations move". Plan `plans/2026-11-30-versions-side-by-side.md`, built by an implementer session and reviewed stage by stage by a planner/reviewer session.
+
+**The organiser's decisions** (2026-11-30).
+1. Setup compares the app-written brackets only: ladder, layered, upper and lower.
+2. Layout A of the mockup: one line per version; the full grid stays in the chosen bracket's own panel below.
+3. A games condition, "Games in all", planned to by the brackets that can change their length; upper and lower shows its games against it; re-planning keeps it.
+4. Upper and lower asks first, with a card like the ladder's, for new tournaments only.
+5. The card re-plans the chosen version only.
+
+**The planner's calls**, open to correction.
+- From the plan: the panel shows only where two or more app-written brackets are allowed, and also under another schedule logic; "Games in all" lives in its header; the condition applies only while "Bracket rounds" is empty, and among the numbers of rounds takes the games met, else the closest, then the fewer games, then the app's own plan; upper and lower counts the units in the roster for its card; lines in the select's order.
+- Stage 1 review: a candidate must keep every number typed per round that the app's own plan keeps (the rule that such a number is never dropped by playing fewer rounds).
+- "Out at the table" in the versions panel is counted from those expected to play on every line, never below 0.
+- The upper and lower panel's heading took the layered and ladder form ("31 registered · 28 expected to play · 24 in the bracket · 4 out at the table", rooms on their own line), so that it agrees with its line and no longer says "enter"; its waiting text became the shared one; it plans for THE APP'S PLAN's typed count, with "Adjust rounds by hand" hidden without a roster.
+- A plan in use that cannot start the bracket (fewer units left than it takes) is never kept: the card stays, "Keep the current plan" is replaced by a line saying why, and the Next Round warning says so. Without this, "Keep" hid the card while Next Round stayed refused.
+- "Use the new plan" takes the even split the card shows when "Upper rooms" no longer seats (strict only for a count with no bracket and a refused save), and clears the typed number; the note above the live fields says the new plan splits the rooms.
+- "N play now" in the Next Round warning counts the units in the roster for upper and lower.
+- The card's headings are counted from the units in the roster ("31 players · 31 in the bracket · 0 out at the table"), not from those expected to play: seen on the rehearsal's screenshot, "28 expected to play · 31 in the bracket" contradicted itself while the table ran. Setup's panel keeps its heading.
+
+**What was built** (current state: `docs/rules.md`, "Layered bracket", "Ladder", "Upper and lower bracket"; `docs/views.md`). Each part is testable on its own.
+- *Stage 1, "Games in all".* The setting `gamesTarget`; `gamesTargetOf` and `planToGames` (`app-plan-form.ts`), used by `ladder-form.ts` and `layered-form.ts`; the two-level reason and the ladder's "numbers you typed" no longer treat the rounds being tried as typed; the games' source in both panels; the recap. The search stops at a plan that meets the number, since no later one can beat it. **Caught before the commit:** `state.settings` is not normalised on load and both re-planning and the plan cards read it raw, so a ladder or layered tournament generated before the field would have crashed the running Admin; a missing value now reads as none.
+- *Stage 2, the versions panel.* `bracket-versions.ts` over each bracket's own plan functions (the same cached calls as the panel below, so nothing is planned twice), `upperLowerGames` (new), `BracketVersionsPanel.tsx`.
+- *Stage 3, upper and lower asks first.* `upperLowerVersion` 2 with `upperLowerPlay` and `upperLowerKeptPlay`; `checkUpperLowerPlan`, `acceptUpperLowerPlan`, `keepUpperLowerPlan`, `upperLowerShortfall`; `UpperLowerPlanCard.tsx` on the shared shell (its typed numbers now optional); the Next Round warning.
+
+**Planning time at 120 registered** (Node/Vitest on the organiser's PC, not measured in a browser; accepted by the planner, nothing optimised). Layered with no typed numbers: no condition 0.14 s, a condition that is met 0.12 to 0.33 s, one no rounds can meet 0.9 s. Layered with typed numbers as well goes over 1 s: top places "Round 9 - Middle: 4" with 60 games 1.5 to 1.6 s (0.43 s without a condition), a refused "Round 5 - Upper: 7" 1.3 to 1.4 s (0.3 s without), 119 typed in the bracket up to 1.13 s. Ladder under 0.1 s. A re-plan at a new head count plans twice.
+
+**Testing.**
+- Awkward counts: FFA 31, 37, 43 and 53 registered with the condition at 12, 13, 14 and empty, for both brackets; the versions lines against each panel at the same four; upper and lower at 31 (five bracket rounds, 12 games) and 13; the new plan at 32 to 31, 31 to 32, and the unchanged 17, 37 and 16; a 2v2 group stage 9 to 7; re-planning with the condition at 43 expected, 40 playing.
+- The tests of the automatic re-work now build a version 1 tournament (`__tests__/upper-lower-stored.ts`), their assertions unchanged; the Expected draw has version 2 twins at 29 and 31 (none until the new plan is used).
+- Stage checks (eslint, prettier, typecheck, `vitest related`) passed at each stage; at stage 3 8023 of 8023. One earlier run had the known slow `layered-plan.test.ts` test over its 5 s limit.
+- Reviews: each stage reviewed by the planner with mutation checks; the three that survived at stage 1 are pinned by tests.
+- Live check, stage 2 (localhost, organiser signed in): "New tournament" stores a record before Setup opens, so it was not pressed; the page's writes were blocked, a made-up id (1000000000000) was loaded through the app's own loader with in-page stand-ins for both database links, and all five of its database nodes read empty afterwards. 43 and 31 typed, "Use this", games in all 14, 12 and 99, at 1280 and 390 px: no fault.
+- Live check, stage 3: **the planned check on the test site has not run.** It needs `test` pushed (the plan's "no push" clashed with a test-site check; the planner holds that pushing for it is right), and the implementer session's push was denied by its permission system, so it waits for the organiser. As a rehearsal only, on localhost with the same stand-ins: FFA 31 with an upper and lower bracket, one player removed, the card, the Next Round warning on the last table round, "Use the new plan", then Next Round into the bracket; 390 px without sideways scroll.
+- Full suite: (the reviewer fills this in at the final review).
+
+**Out of scope.** Built-in formats or the hand-made Custom bracket in the list; switching version on the card; changing match formats to meet the games condition, or a games condition for upper and lower; the panel for forms with one app-written bracket (now an Idea in `docs/open-items.md`); conditions other than games; the FFA Setup lock and "Which pooling system ranks best"; upper and lower counting absentees as the ladder does.
+
+---
+
 ## The ladder (the app writes it), FFA after a table (done — 2026-11-30, on `test`, not `main`)
 
 **Context.** The second of the two bracket recipes from the rigidity audit: after the layered bracket, the ladder (rooms ordered top to bottom, places move players up, keep them, move them down or put them out). Plan `plans/2026-11-29-ladder.md` (reference model `plans/2026-11-29-ladder-model.mjs`, recipe `plans/2026-11-16-ladder-recipe.md`), built in a split session. Commits: `9789aec` (stage 1), `c0f9a73` + `5176337` (stage 2), `35d7017` (stage 3), `27eda11` (stage 4), `c5cbe3e`, `b69dac4`, `ef51c57` (Setup follow-ups), `49f89c6` (stage 5), `8e7da0b`, `7c5028b`, `b07f010` (fixes), `c0340d1`, `713f674` (two screen changes asked after the live check), then the docs.
