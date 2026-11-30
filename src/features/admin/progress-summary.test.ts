@@ -163,9 +163,8 @@ describe('progressSummary in dependency play', () => {
   it('names every round in play, whichever column it is in, and lists their rooms under their rounds', () => {
     const summary = progressSummary(fixture());
     expect(summary.roundName).toBe('SemiA + R6R + R6L');
-    expect(summary.rooms.map((room) => room.name)).toEqual(
-      expect.arrayContaining(['SemiA · Room A', 'R6R · Room A', 'R6L · Room A']),
-    );
+    // Each of these rounds has one room, so its row carries the round's name alone.
+    expect(summary.rooms.map((room) => room.name)).toEqual(expect.arrayContaining(['SemiA', 'R6R', 'R6L']));
     expect(summary.rooms.some((room) => room.name.startsWith('R5L'))).toBe(false);
   });
 

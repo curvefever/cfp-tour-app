@@ -1,5 +1,6 @@
 import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
 import { checkLadderPlan } from '../../domain/tournament/ladder-replan';
+import { namesItsRooms, withRoomName } from '../tournament/components/room-title';
 import { checkLayeredPlan } from '../../domain/tournament/layered-replan';
 import { roundsInPlay } from '../../domain/tournament/round-columns';
 import type { UnscoredRoom } from '../../domain/tournament/scoring';
@@ -14,8 +15,11 @@ export function unscoredRoomsMessage(state: TournamentState, rooms: UnscoredRoom
   const several = roundsInPlay(state).length > 1;
   const labels = bracketRoundLabels(state);
   const names = rooms.map(({ roundIndex, room }) => {
+    const round = state.rounds[roundIndex];
+    const roundName = labels[roundIndex]?.label ?? '';
     const roomName = `Room ${roomLetter(room)}`;
-    return several ? `${labels[roundIndex]?.label ?? ''} · ${roomName}` : roomName;
+    if (!namesItsRooms(round)) return roundName;
+    return several ? `${roundName} · ${roomName}` : roomName;
   });
   return `No score yet in ${names.join(', ')}. Go to the next round anyway?`;
 }
@@ -26,8 +30,8 @@ export function incompleteRoomsMessage(
   rooms: Array<{ roundIndex: number; room: number }>,
 ): string {
   const labels = bracketRoundLabels(state);
-  const names = rooms.map(
-    ({ roundIndex, room }) => `${labels[roundIndex]?.label ?? ''} · Room ${roomLetter(room)}`,
+  const names = rooms.map(({ roundIndex, room }) =>
+    withRoomName(labels[roundIndex]?.label ?? '', state.rounds[roundIndex], `Room ${roomLetter(room)}`),
   );
   return `Not all scores in: ${names.join(', ')}. Go on anyway?`;
 }

@@ -7,7 +7,7 @@ import { ordinal, placeOrdinal } from '../../lib/ordinal';
 import { standingsNames } from '../tournament/components/standings-names';
 import { destinationLabel } from '../tournament/components/exit-text';
 import { placeInRoom } from '../tournament/components/folded-round';
-import { roomTitle } from '../tournament/components/room-title';
+import { roomTitle, withRoomName } from '../tournament/components/room-title';
 
 type Labels = ReturnType<typeof bracketRoundLabels>;
 
@@ -27,8 +27,9 @@ export function roundAndRoom(
   labels: Labels,
 ): string {
   const roundName = destinationLabel(roundIndex, labels);
-  const title = roomTitle(state.rounds[roundIndex], room - 1);
-  return title === roundName ? roundName : `${roundName} · ${title}`;
+  const round = state.rounds[roundIndex];
+  const title = roomTitle(round, room - 1);
+  return title === roundName ? roundName : withRoomName(roundName, round, title);
 }
 
 /**

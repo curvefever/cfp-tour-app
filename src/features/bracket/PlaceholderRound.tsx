@@ -15,7 +15,7 @@ import { ByeCard } from './ByeCard';
 import { RoomFrame } from './RoomCard';
 import { type ExitLine, poolingExitLines, roomExitLines } from '../tournament/components/exit-lines';
 import { roundMatchTag } from '../tournament/components/match-format-tag';
-import { roomTitle } from '../tournament/components/room-title';
+import { namesItsRooms, roomTitle } from '../tournament/components/room-title';
 
 /** One slot of a room that is not drawn yet: an empty dashed stripe, and what will fill it (or the unit already known). */
 function SlotRow({ index, known, label }: { index: number; known: boolean; label: string }) {
@@ -53,7 +53,12 @@ function FutureRoom({
   roomIndex: number;
 }) {
   return (
-    <RoomFrame future lines={lines} matchTag={matchTag} title={roomTitle(round, roomIndex)}>
+    <RoomFrame
+      future
+      lines={lines}
+      matchTag={matchTag}
+      title={namesItsRooms(round) ? roomTitle(round, roomIndex) : null}
+    >
       {children}
     </RoomFrame>
   );

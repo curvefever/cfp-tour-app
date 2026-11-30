@@ -1,4 +1,4 @@
-/** The rows of every room the Bracket draws for the three old tournaments, as `roomRowsOnPage` reads them: one entry per room card (a bye's card has no title), a line per row: place | stripe | unit | the rest of the row. Recorded from the code of 2026-11-18. */
+/** The rows of every room the Bracket draws for the three old tournaments, as `roomRowsOnPage` reads them: one entry per room card (a bye's card has no title, nor has the one room of a Custom bracket round), a line per row: place | stripe | unit | the rest of the row. Recorded from the code of 2026-11-18. */
 export const OLD_TOURNAMENT_ROWS: Record<string, string[]> = {
   '1792339397443': [
     'Room A\n1 | - | T03 | P31 · P0130\n2 | - | T12 | P03 · P7028\n3 | - | T11 | P07 · P1525\n4 | - | T07 | P28 · P1013',
@@ -32,12 +32,12 @@ export const OLD_TOURNAMENT_ROWS: Record<string, string[]> = {
     'Room B\n1 | green | T12 | P03 · P7019\n2 | green | T13 | P18 · P1417\n3 | yellow | T31 | P27 · P6515\n4 | yellow | T35 | P67 · P063',
     'Room A\n1 | yellow | T30 | P12 · P7127\n2 | yellow | T37 | P32 · P3024\n3 | red | T38 | P16 · P0422\n4 | red | T06 | P64 · P7511',
     'Room B\n1 | yellow | T09 | P02 · P2029\n2 | yellow | T32 | P13 · P6324\n3 | red | T34 | P25 · P1722\n4 | red | T39 | P79 · P0915',
-    'Room A\n1 | green | T03 | P31 · P0129\n2 | green | T12 | P03 · P7026\n3 | yellow | T01 | P08 · P1922\n4 | yellow | T13 | P18 · P1419',
+    '(no title)\n1 | green | T03 | P31 · P0129\n2 | green | T12 | P03 · P7026\n3 | yellow | T01 | P08 · P1922\n4 | yellow | T13 | P18 · P1419',
     'Room A\n1 | purple | T08 | P68 · P7428\n2 | purple | T11 | P07 · P1525\n3 | red | T09 | P02 · P2024\n4 | red | T37 | P32 · P3018',
     'Room B\n1 | purple | T30 | P12 · P7128\n2 | purple | T32 | P13 · P6321\n3 | red | T35 | P67 · P0615\n4 | red | T31 | P27 · P6514',
-    'Room A\n1 | green | T30 | P12 · P7127\n2 | green | T08 | P68 · P7425\n3 | red | T11 | P07 · P1523\n4 | red | T32 | P13 · P6321',
-    'Room A\n1 | green | T13 | P18 · P1428\n2 | green | T01 | P08 · P1926\n3 | red | T30 | P12 · P7121\n4 | red | T08 | P68 · P7415',
-    'Final\n1 | - | T12 | P03 · P702727\n2 | - | T01 | P08 · P192525\n3 | - | T03 | P31 · P012020\n4 | - | T13 | P18 · P1466',
+    '(no title)\n1 | green | T30 | P12 · P7127\n2 | green | T08 | P68 · P7425\n3 | red | T11 | P07 · P1523\n4 | red | T32 | P13 · P6321',
+    '(no title)\n1 | green | T13 | P18 · P1428\n2 | green | T01 | P08 · P1926\n3 | red | T30 | P12 · P7121\n4 | red | T08 | P68 · P7415',
+    '(no title)\n1 | - | T12 | P03 · P702727\n2 | - | T01 | P08 · P192525\n3 | - | T03 | P31 · P012020\n4 | - | T13 | P18 · P1466',
   ],
   '1792489989400': [
     'Room A\n1 | - | P10 | 328+8\n2 | - | P05 | ✋321+7\n3 | - | P14 | 260+6\n4 | - | P04 | 221+5\n5 | - | P13 | 179+4\n6 | - | P16 | ✋164+3\n7 | - | P03 | 2+2\n8 | - | P01 | ✋1+1',
@@ -48,7 +48,7 @@ export const OLD_TOURNAMENT_ROWS: Record<string, string[]> = {
     'Room B\n1 | green | P15 | 367\n2 | green | P08 | 313\n3 | green | P14 | 219\n4 | green | P16 | 193\n5 | green | P07 | 184\n6 | green | P13 | 154\n7 | red | P12 | 97',
     'Room A\n1 | green | P15 | 325\n2 | green | P10 | 295\n3 | green | P05 | 250\n4 | green | P02 | 247\n5 | red | P07 | 180\n6 | red | P04 | 155',
     'Room B\n1 | green | P06 | 309\n2 | green | P16 | 269\n3 | green | P08 | 257\n4 | green | P14 | 217\n5 | red | P13 | 113\n6 | red | P11 | 101',
-    'Final\n1 | - | P15 | 355405760\n2 | - | P10 | 436314750\n3 | - | P14 | 339386725\n4 | - | P05 | 326371697\n5 | - | P02 | 303272575\n6 | - | P16 | 303223526\n7 | - | P08 | 316185501\n8 | - | P06 | 297202499',
+    '(no title)\n1 | - | P15 | 355405760\n2 | - | P10 | 436314750\n3 | - | P14 | 339386725\n4 | - | P05 | 326371697\n5 | - | P02 | 303272575\n6 | - | P16 | 303223526\n7 | - | P08 | 316185501\n8 | - | P06 | 297202499',
   ],
   '1793555835749': [
     'Group A · Room A\n1 | - | T05 | P09 · P16 · P03 · P361477W+3\n2 | - | T10 | P21 · P26 · P35 · P28803L+0',
@@ -73,13 +73,13 @@ export const OLD_TOURNAMENT_ROWS: Record<string, string[]> = {
     'Room B\n1 | green | T05 | P09 · P16 · P03 · P361478\n2 | yellow | T07 | P34 · P29 · P24 · P311440',
     'Room A\n1 | yellow | T01 | P33 · P19 · P40 · P081455\n2 | neutral | T02 | P27 · P30 · P15 · P391188',
     'Room B\n1 | yellow | T03 | P14 · P37 · P23 · P021508\n2 | neutral | T06 | P10 · P38 · P25 · P321477',
-    'Room A\n1 | green | T05 | P09 · P16 · P03 · P3614841544–2\n2 | yellow | T08 | P41 · P04 · P20 · P0114741381–0',
+    '(no title)\n1 | green | T05 | P09 · P16 · P03 · P3614841544–2\n2 | yellow | T08 | P41 · P04 · P20 · P0114741381–0',
     'Room A\n1 | purple | T07 | P34 · P29 · P24 · P311429\n2 | neutral | T01 | P33 · P19 · P40 · P08882',
     'Room B\n1 | purple | T11 | P11 · P05 · P43 · P221552\n2 | neutral | T03 | P14 · P37 · P23 · P02824',
-    'Room A\n1 | neutral | T06 | 7thP10 · P38 · P25 · P321522\n2 | neutral | T02 | 8thP27 · P30 · P15 · P391460',
-    'Room A\n1 | green | T07 | P34 · P29 · P24 · P311430\n2 | red | T11 | P11 · P05 · P43 · P221201',
-    'Room A\n1 | neutral | T01 | 5thP33 · P19 · P40 · P081548\n2 | neutral | T03 | 6thP14 · P37 · P23 · P021083',
-    'Room A\n1 | green | T07 | P34 · P29 · P24 · P311421145315052\n2 | red | T08 | P41 · P04 · P20 · P011557118614381',
-    'Final\n1 | - | T05 | P09 · P16 · P03 · P3615451477–2\n2 | - | T07 | P34 · P29 · P24 · P3113391411–0',
+    '(no title)\n1 | neutral | T06 | 7thP10 · P38 · P25 · P321522\n2 | neutral | T02 | 8thP27 · P30 · P15 · P391460',
+    '(no title)\n1 | green | T07 | P34 · P29 · P24 · P311430\n2 | red | T11 | P11 · P05 · P43 · P221201',
+    '(no title)\n1 | neutral | T01 | 5thP33 · P19 · P40 · P081548\n2 | neutral | T03 | 6thP14 · P37 · P23 · P021083',
+    '(no title)\n1 | green | T07 | P34 · P29 · P24 · P311421145315052\n2 | red | T08 | P41 · P04 · P20 · P011557118614381',
+    '(no title)\n1 | - | T05 | P09 · P16 · P03 · P3615451477–2\n2 | - | T07 | P34 · P29 · P24 · P3113391411–0',
   ],
 };

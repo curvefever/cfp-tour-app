@@ -15,7 +15,15 @@ import { chanceSpots } from './group-exit-text';
 import { standingsNames } from './standings-names';
 import { standingsRowResult, stripeTone, type StripeTone } from './result-row';
 import { destinationLabel } from './exit-text';
+import { namesItsRooms } from './room-title';
 import { advanceResult } from '../../../domain/tournament/room-row-result';
+
+/** The exit lines a round's title bar shows: those of a one room that has no header to carry them; none otherwise. */
+export function titleBarExitLines(state: TournamentState, roundIndex: number, labels: Labels): ExitLine[] {
+  if (namesItsRooms(state.rounds[roundIndex])) return [];
+  const rule = roundExitRule(state, roundIndex);
+  return rule.kind === 'per-room' ? roomExitLines(rule.rooms[0] ?? [], labels) : [];
+}
 
 /** One line of an exit pop-up: a stripe colour (none for pooling rooms), the places it covers and where they go. */
 export interface ExitLine {

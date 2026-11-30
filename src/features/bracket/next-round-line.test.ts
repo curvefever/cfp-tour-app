@@ -58,12 +58,11 @@ describe('the note about a reopened press', () => {
 });
 
 describe('the confirmation in dependency play', () => {
-  it('names each room with its round', () => {
+  it('names each room by its round, which has one room here', () => {
     const state = fixture('dependency-play-nothing-finished');
     const plan = nextRoundPlan(state);
     expect(plan.confirm).toBe(true);
     const message = incompleteRoomsMessage(state, plan.roomsToConfirm);
-    expect(message).toMatch(/^Not all scores in: .*SemiA · Room A.*\. Go on anyway\?$/);
-    expect(message).toContain('R6R · Room A');
+    expect(message).toBe('Not all scores in: SemiA, R6R, R6L. Go on anyway?');
   });
 });

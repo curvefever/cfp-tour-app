@@ -131,12 +131,11 @@ describe('the rooms with no score yet', () => {
 });
 
 describe('the lists the features read', () => {
-  it('the confirmation names each room with its round when several rounds are in play', () => {
+  it('the confirmation names each room by its round when several rounds are in play', () => {
     const state = scoreRound(besideSemiA, at('R6L'));
     const rooms = unscoredRooms(state);
     const message = unscoredRoomsMessage(state, rooms);
-    expect(message).toContain('SemiA · Room A');
-    expect(message).toContain('R6R · Room A');
+    expect(message).toBe('No score yet in SemiA, R6R. Go to the next round anyway?');
   });
 
   it('the Absent panel lists an absentee of a round outside the column of curRound, and lets it be marked played', () => {
@@ -180,19 +179,20 @@ describe('the follow box in dependency play', () => {
   const textFor = (state: TournamentState, name: string) =>
     followBannerText(state, bracketFollowStatus(state, name), describeStandings(state), name).detail;
 
-  it('names the room of a unit in a round in play and never says Out for it', () => {
+  it('names the round of a unit in a round in play and never says Out for it', () => {
     for (const label of ['SemiA', 'R6L', 'R6R']) {
       for (const unit of besideSemiA.assignments[at(label)]) {
-        expect(textFor(besideSemiA, unit.name), `${unit.name} in ${label}`).toMatch(
-          new RegExp(`^${label} · Room `),
-        );
+        // Each is one room: the round alone, with no room name after it.
+        const detail = textFor(besideSemiA, unit.name);
+        expect(detail, `${unit.name} in ${label}`).toMatch(new RegExp(`^${label}( · |$)`));
+        expect(detail).not.toContain('Room');
       }
     }
   });
 
   it('says Out for a unit R5R sent home, and names the place it had', () => {
     const name = besideSemiA.assignments[at('R5R')][0].name;
-    expect(textFor(besideSemiA, name)).toMatch(/^Out in R5R · Room [A-Z] · [0-9]+(st|nd|rd|th)$/);
+    expect(textFor(besideSemiA, name)).toMatch(/^Out in R5R · [0-9]+(st|nd|rd|th)$/);
   });
 });
 

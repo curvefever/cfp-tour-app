@@ -13,7 +13,7 @@ import { FinalRow } from './FinalRow';
 import { RoomFrame } from './RoomCard';
 import { scrollableCardClass, scrollableRowsClass } from './game-columns';
 import { roundMatchTag } from '../tournament/components/match-format-tag';
-import { roomTitle } from '../tournament/components/room-title';
+import { namesItsRooms, roomTitle } from '../tournament/components/room-title';
 
 /** The Grand Final race: who is ahead of whom, and who has won. */
 function RaceLine({
@@ -162,7 +162,10 @@ export function FinalColumn({
           ) : null}
         </div>
       ) : null}
-      <RoomFrame matchTag={roundMatchTag(state, roundIndex)} title={roomTitle(round, 0)}>
+      <RoomFrame
+        matchTag={roundMatchTag(state, roundIndex)}
+        title={namesItsRooms(round) ? roomTitle(round, 0) : null}
+      >
         <div className={scrollableCardClass}>
           <div className={scrollableRowsClass}>
             <GamesHeader columns={columns} label={showsWins ? 'WINS' : 'TOTAL'} points={false} />

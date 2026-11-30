@@ -323,6 +323,6 @@ describe('followBannerText: a Custom bracket column and the units waiting after 
     for (const name of waiting) expect(textFor(state, name).detail).not.toMatch(/^Out in/);
     const r5r = state.rounds.findIndex((round) => round.customLabel === 'R5R');
     const home = state.assignments[r5r][0].name;
-    expect(textFor(state, home).detail).toMatch(/^Out in R5R · Room /);
+    expect(textFor(state, home).detail).toMatch(/^Out in R5R · [0-9]+(st|nd|rd|th)$/);
   });
 });

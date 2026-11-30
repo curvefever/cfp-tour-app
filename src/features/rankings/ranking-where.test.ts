@@ -322,9 +322,8 @@ describe('the where line for a column of several rounds', () => {
       ri: entry.ri,
       where: stillInWhere(entered, rankings.lastRi, entry, labels),
     }));
-    expect(lines.filter((line) => line.ri === r1c).every((line) => line.where.startsWith('R1C · Room'))).toBe(
-      true,
-    );
+    // R1C is one room, so its lines stop at the round; R1 has several rooms and still names one.
+    expect(lines.filter((line) => line.ri === r1c).every((line) => line.where === 'R1C')).toBe(true);
     expect(lines.filter((line) => line.ri !== r1c).every((line) => line.where.startsWith('R1 · Room'))).toBe(
       true,
     );

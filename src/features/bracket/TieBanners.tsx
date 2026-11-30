@@ -9,6 +9,7 @@ import { formatStandingValue, tieResolutionList } from '../../domain/tournament/
 import type { TournamentState } from '../../domain/tournament/types';
 import { Button, ButtonRow, cn } from '../../components/ui';
 import { useTournamentApp } from '../tournament/TournamentProvider';
+import { namesItsRooms } from '../tournament/components/room-title';
 import { bestPlaceHeading } from './best-place-heading';
 import { cutoffTieHeading } from './cutoff-tie-heading';
 
@@ -26,9 +27,16 @@ export function TieBanners({ state }: { state: TournamentState }) {
   const round = state.rounds[state.curRound];
   const several = roundsInPlay(state).length > 1;
   const labels = bracketRoundLabels(state);
-  // Several rounds in play name the round a room tie belongs to (the key starts "r<round index>-").
-  const roundLabelOf = (key: string): string =>
-    several ? (labels[Number(/^r(\d+)-/.exec(key)?.[1])]?.label ?? '') : '';
+  // Several rounds in play name the round a room tie belongs to (the key starts "r<round index>-"); the one room of a
+  // Custom bracket round is named by its round alone.
+  const tiedRoomName = (key: string, room: number): string => {
+    const roundIndex = Number(/^r(\d+)-/.exec(key)?.[1]);
+    const roundName = labels[roundIndex]?.label ?? '';
+    const tiedRound = state.rounds[roundIndex];
+    if (tiedRound && !namesItsRooms(tiedRound)) return roundName;
+    const roomName = `Room ${roomLetter(room)}`;
+    return several && roundName ? `${roundName} · ${roomName}` : roomName;
+  };
   const poolingRound = round ? isPoolingRound(round) : false;
   // A Swiss whose graph has a Qual line routes its standings like a qualification table.
   const afterSwiss = swissRoutesItsStandings(state);
@@ -50,8 +58,7 @@ export function TieBanners({ state }: { state: TournamentState }) {
       const tieHeading = (entry: typeof tie): string => {
         if ('spots' in entry) return bestPlaceHeading(entry, labels);
         if ('score' in entry) {
-          const round = roundLabelOf(key);
-          return `⚠ Tie-break required — ${round ? `${round} · ` : ''}Room ${roomLetter(entry.rm)} (score ${entry.score})`;
+          return `⚠ Tie-break required — ${tiedRoomName(key, entry.rm)} (score ${entry.score})`;
         }
         return cutoffTieHeading(key, entry, boundaryText, cutoffValue, afterSwiss);
       };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildRound } from '../../../domain/tournament/__tests__/test-fixtures';
-import { roomTitle } from './room-title';
+import { namesItsRooms, roomTitle, withRoomName } from './room-title';
 
 describe('roomTitle', () => {
   it('names an ordinary room "Room A", "Room B", ...', () => {
@@ -59,5 +59,20 @@ describe('roomTitle', () => {
     const round = buildRound({ roundNum: 1, rooms: Array.from({ length: 27 }, () => 2) });
     expect(roomTitle(round, 25)).toBe('Room Z');
     expect(roomTitle(round, 26)).toBe('Room AA');
+  });
+});
+
+describe('namesItsRooms', () => {
+  const roundOf = (rooms: number[], isWaterfall = true) => buildRound({ roundNum: 5, rooms, isWaterfall });
+
+  it('names no room in a Custom bracket round of one room, whose name then stands alone', () => {
+    expect(namesItsRooms(roundOf([8]))).toBe(false);
+    expect(withRoomName('Semi-Final A', roundOf([8]), 'Room A')).toBe('Semi-Final A');
+  });
+
+  it('names the rooms of a Custom bracket round of two or more, and the one room of a built-in format', () => {
+    expect(namesItsRooms(roundOf([8, 7]))).toBe(true);
+    expect(namesItsRooms(roundOf([8], false))).toBe(true);
+    expect(withRoomName('Round 3', roundOf([8, 7]), 'Room B')).toBe('Round 3 · Room B');
   });
 });

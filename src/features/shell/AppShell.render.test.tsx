@@ -345,9 +345,7 @@ describe('Bracket, dependency play', () => {
       });
       fireEvent.click(nothing.getByRole('button', { name: /Next Round/ }));
       expect(confirm).toHaveBeenCalledTimes(1);
-      expect(String(confirm.mock.calls[0][0])).toMatch(
-        /^Not all scores in: .*SemiA · Room A.*Go on anyway[?]$/,
-      );
+      expect(String(confirm.mock.calls[0][0])).toBe('Not all scores in: SemiA, R6R, R6L. Go on anyway?');
       cleanup();
       confirm.mockClear();
       const finished = renderApp(dependency('dependency-play-in-play'), { role: 'admin', tab: 'bracket' });

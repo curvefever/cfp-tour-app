@@ -28,6 +28,8 @@ import {
 } from './round-strip';
 import { AnonymousFinalCard } from './AnonymousFinalCard';
 import { ColumnTitleBar } from '../tournament/components/ColumnTitleBar';
+import { ExitIcon } from '../tournament/components/ExitIcon';
+import { titleBarExitLines } from '../tournament/components/exit-lines';
 import { FoldedBox, FoldedRoundBody } from './FoldedBox';
 import {
   type FoldedRoundSummary,
@@ -50,6 +52,7 @@ function roundColumnWidthClass() {
 /** One round (or one double-elimination wave) as a column: a title bar, then its room cards. */
 function RoundColumn({
   banded = false,
+  barExit,
   children,
   collapsed = false,
   current = false,
@@ -66,6 +69,8 @@ function RoundColumn({
   tournamentId = '',
   width = ROUND_COLUMN_WIDTH,
 }: {
+  /** The arrow of a round whose one room has no header, on the title bar. */
+  barExit?: ReactNode;
   children: ReactNode;
   collapsed?: boolean;
   current?: boolean;
@@ -99,7 +104,7 @@ function RoundColumn({
       style={{ '--round-w': `${width}px` } as CSSProperties}
       className={cn(
         roundColumnWidthClass(),
-        'flex flex-col',
+        'relative flex flex-col',
         collapsed ? 'hidden max-[700px]:flex' : phoneHiddenClass(phoneShown),
       )}
     >
@@ -107,6 +112,7 @@ function RoundColumn({
         attached={banded}
         done={titleDone ?? folded.done}
         expected={expected}
+        extra={barExit}
         gameCount={gameCount}
         notCounted={folded.notCounted}
         now={current}
@@ -233,10 +239,19 @@ export function BracketRounds({
   /** The settings a round title bar button opens: only while the bands are hidden. */
   const popupSettingsOf = (roundIndex: number) =>
     hasSettings && !showSettings ? settingsOf(roundIndex) : null;
+  /** "Where players go" on the title bar of a round whose one room has no header; nothing for any other round. */
+  const barExitOf = (roundIndex: number) => (
+    <ExitIcon
+      label={`Where players go from ${labels[roundIndex]?.label ?? ''}`}
+      lines={titleBarExitLines(state, roundIndex, labels)}
+      popupClassName='top-12.5 right-0'
+    />
+  );
   function renderSingle(roundIndex: number, shown: boolean) {
     const collapsed = collapse?.[roundIndex] ?? bracketRoundDefaultCollapsed(state, roundIndex);
     const column = (
       <RoundColumn
+        barExit={barExitOf(roundIndex)}
         collapsed={collapsed}
         current={isNow(roundIndex)}
         expected={expectedDraw?.has(roundIndex) ?? false}
@@ -301,11 +316,12 @@ export function BracketRounds({
   /** A further round stacked in a column, under a title bar of its own (name and games, no NOW pill, no fold). */
   function renderStacked(roundIndex: number, title: string) {
     return (
-      <div className='flex flex-col' key={roundIndex}>
+      <div className='relative flex flex-col' key={roundIndex}>
         <ColumnTitleBar
           attached={banded}
           done={isRoundDone(state, roundIndex)}
           expected={expectedDraw?.has(roundIndex) ?? false}
+          extra={barExitOf(roundIndex)}
           gameCount={roundGameCount(state, roundIndex)}
           notCounted={isNotCountedRound(state, roundIndex)}
           now={usesDependencyPlay(state) && isNow(roundIndex)}
@@ -326,6 +342,7 @@ export function BracketRounds({
     const collapsed = collapse?.[first] ?? bracketRoundDefaultCollapsed(state, first);
     return (
       <RoundColumn
+        barExit={barExitOf(first)}
         collapsed={collapsed}
         current={isNow(first)}
         expected={expectedDraw?.has(first) ?? false}

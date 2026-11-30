@@ -1,4 +1,5 @@
 import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
+import { namesItsRooms } from '../tournament/components/room-title';
 import { roomMatch, scoredUnitCount } from '../../domain/tournament/match-format';
 import { computeRankings } from '../../domain/tournament/rankings';
 import {
@@ -102,11 +103,13 @@ export function progressSummary(state: TournamentState): ProgressSummary {
   const labels = bracketRoundLabels(state).map((entry) => entry.label);
   const finished = computeRankings(state)?.finalComplete ?? false;
   const columnRounds = roundsInPlay(state);
-  // A column of several rounds lists every room under its round's name; the line names the column by its rounds.
+  // A column of several rounds lists every room under its round's name; the line names the column by its rounds. The one
+  // room of a Custom bracket round goes by its round's name alone.
   const rooms = columnRounds.flatMap((index) =>
-    roomsOf(state, index).map((room) =>
-      columnRounds.length > 1 ? { ...room, name: `${labels[index]} · ${room.name}` } : room,
-    ),
+    roomsOf(state, index).map((room) => {
+      if (!namesItsRooms(state.rounds[index])) return { ...room, name: labels[index] };
+      return columnRounds.length > 1 ? { ...room, name: `${labels[index]} · ${room.name}` } : room;
+    }),
   );
   const stages = labels.map((name, index): ProgressStage => {
     if (isRoundDone(state, index)) return { name, state: 'done' };

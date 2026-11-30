@@ -120,9 +120,9 @@ function bracketOf(state: TournamentState, role: AppRole) {
 }
 
 describe('an uneven-wins Final in the Bracket', () => {
-  it('names the match format in the Final column and the Final room, in the title bar and the header', () => {
+  it('names the match format once, in the Final column’s title bar: its one room has no header', () => {
     const view = bracketOf(finalInPlay(), 'viewer');
-    expect(view.queryAllByText('UNEVEN WINS 1 · 2').length).toBeGreaterThanOrEqual(2);
+    expect(view.queryAllByText('UNEVEN WINS 1 · 2')).toHaveLength(1);
   });
 
   it('opens with "0/1" and "0/2" and says what they mean', () => {

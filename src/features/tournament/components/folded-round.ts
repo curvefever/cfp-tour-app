@@ -1,5 +1,6 @@
 import { absentInRoom } from '../../../domain/tournament/absences';
 import { bracketRoundLabels, roomLetter } from '../../../domain/tournament/bracket';
+import { namesItsRooms } from './room-title';
 import { unitDisplay } from '../../../domain/tournament/roster';
 import { roomRows } from '../../../domain/tournament/room-rows';
 import type { TournamentState } from '../../../domain/tournament/types';
@@ -66,10 +67,13 @@ export function foldedColumnSummary(
     notCounted: parts.every((part) => part.notCounted),
     followed:
       followed && roundIndices.length > 1 && label
-        ? { ...followed, detail: `${label} · ${followed.detail}` }
+        ? { ...followed, detail: joined(label, followed.detail) }
         : followed,
   };
 }
+
+/** The words that are there, in one line: "Room B · 3rd", "3rd", "". */
+const joined = (...words: string[]): string => words.filter(Boolean).join(' · ');
 
 /** What a folded round shows: how many rooms it had, whether it is done or not counted, and where the followed unit stood. */
 export function foldedRoundSummary(
@@ -95,9 +99,9 @@ export function foldedRoundSummary(
   if (seat.room === null) return { ...marks, followed: { label, room: null, place: null, detail: 'Bye' } };
   const roomPlace = placeInRoom(state, roundIndex, seat.room, followKey);
   const place = roomPlace?.place ?? null;
-  const room = `Room ${roomLetter(seat.room)}`;
+  const room = namesItsRooms(state.rounds[roundIndex]) ? `Room ${roomLetter(seat.room)}` : '';
   if (absentInRoom(state, roundIndex, seat.room).includes(followKey)) {
-    return { ...marks, followed: { label, room: seat.room, place: null, detail: `${room} · absent` } };
+    return { ...marks, followed: { label, room: seat.room, place: null, detail: joined(room, 'absent') } };
   }
   return {
     ...marks,
@@ -105,7 +109,7 @@ export function foldedRoundSummary(
       label,
       room: seat.room,
       place,
-      detail: roomPlace === null ? room : `${room} · ${placeOrdinal(roomPlace)}`,
+      detail: joined(room, roomPlace === null ? '' : placeOrdinal(roomPlace)),
     },
   };
 }

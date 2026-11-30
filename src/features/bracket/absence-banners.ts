@@ -1,5 +1,6 @@
 import { type AbsenceQuestion, zeroScoresInPlay } from '../../domain/tournament/absences';
 import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
+import { withRoomName } from '../tournament/components/room-title';
 import { isOneScorePerTeam } from '../../domain/tournament/formats';
 import { buildTeamMap, unitDisplay } from '../../domain/tournament/roster';
 import type { AbsenceAnswer, TournamentState } from '../../domain/tournament/types';
@@ -79,7 +80,11 @@ export function absenceBannerRows(state: TournamentState): AbsenceBannerRow[] {
     }));
     const pending = named.filter((question) => !question.answer);
     if (!pending.length) return [];
-    const roundName = `${labels[roomQuestions.roundIndex]?.label ?? ''} · `;
+    const roomName = withRoomName(
+      labels[roomQuestions.roundIndex]?.label ?? '',
+      state.rounds[roomQuestions.roundIndex],
+      `Room ${roomLetter(roomQuestions.room)}`,
+    );
     const answered = named.length > pending.length;
     const given = (answer: AbsenceAnswer, title: string) => {
       const list = named.filter((question) => question.answer === answer);
@@ -96,7 +101,7 @@ export function absenceBannerRows(state: TournamentState): AbsenceBannerRow[] {
       {
         key: `${roomQuestions.roundIndex}-${roomQuestions.room}`,
         tone: oneScorePerTeam ? 'warning' : 'danger',
-        heading: `⚠ Score of 0 — ${roundName}Room ${roomLetter(roomQuestions.room)} (${pending.length} ${answered ? 'left' : 'at 0'})`,
+        heading: `⚠ Score of 0 — ${roomName} (${pending.length} ${answered ? 'left' : 'at 0'})`,
         detail: oneScorePerTeam ? `${detail} — ${ONE_SCORE_NOTE}` : detail,
         buttons: buttonsOf(pending),
       },

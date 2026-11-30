@@ -21,7 +21,7 @@ import { placesLine, type RankingRoomPlaces } from '../../domain/tournament/rank
 import { roomShowsGameColumns, scrollableCardClass, scrollableRowsClass } from './game-columns';
 import { LoneUnitRow, RoomRow } from './RoomRow';
 import { roomRowResult } from '../../domain/tournament/room-row-result';
-import { roomTitle } from '../tournament/components/room-title';
+import { namesItsRooms, roomTitle } from '../tournament/components/room-title';
 import { destinationLabel } from '../tournament/components/exit-text';
 import { isRoundDone, isRoundReached } from '../../domain/tournament/round-columns';
 
@@ -93,30 +93,33 @@ export function RoomFrame({
   scrolls?: boolean;
   /** Where the room's places go: shown by the arrow icon at the right of the header (no icon without lines). */
   lines?: ExitLine[];
-  title: string;
+  /** Null for the one room of a Custom bracket round: no header, the round's title bar carries its name and its arrow. */
+  title: string | null;
 }) {
   return (
     <div className='relative rounded-xs bg-surface outline-2 outline-cfp-game-frame'>
-      <div
-        className={cn(
-          'flex h-8.5 items-center pr-1.5 pl-3',
-          future ? 'bg-cfp-game-fold text-foreground' : 'bg-primary text-on-primary',
-        )}
-      >
-        <h3 className={roomHeaderClassName}>{title}</h3>
-        {matchTag ? (
-          <span
-            className={cn(
-              'ml-2 rounded-xs px-1.5 py-0.5 text-[10px] leading-none font-extrabold whitespace-nowrap',
-              future ? 'bg-foreground/10 text-cfp-text-soft' : 'bg-on-primary/20 text-on-primary',
-            )}
-          >
-            {matchTag}
-          </span>
-        ) : null}
-        <span className='flex-1' />
-        <ExitIcon label={`Where players go from ${title}`} lines={lines} />
-      </div>
+      {title === null ? null : (
+        <div
+          className={cn(
+            'flex h-8.5 items-center pr-1.5 pl-3',
+            future ? 'bg-cfp-game-fold text-foreground' : 'bg-primary text-on-primary',
+          )}
+        >
+          <h3 className={roomHeaderClassName}>{title}</h3>
+          {matchTag ? (
+            <span
+              className={cn(
+                'ml-2 rounded-xs px-1.5 py-0.5 text-[10px] leading-none font-extrabold whitespace-nowrap',
+                future ? 'bg-foreground/10 text-cfp-text-soft' : 'bg-on-primary/20 text-on-primary',
+              )}
+            >
+              {matchTag}
+            </span>
+          ) : null}
+          <span className='flex-1' />
+          <ExitIcon label={`Where players go from ${title}`} lines={lines} />
+        </div>
+      )}
       {note ? <div className='px-3 pt-1.5 pb-0.5 text-xs font-bold text-muted'>{note}</div> : null}
       {scrolls ? (
         <div className={scrollableCardClass}>
@@ -209,7 +212,7 @@ export function RoomCard({
       matchTag={roundMatchTag(state, roundIndex)}
       note={placesNote}
       scrolls={gameColumns}
-      title={title}
+      title={namesItsRooms(round) ? title : null}
     >
       {gameColumns ? (
         <GamesHeader

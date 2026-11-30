@@ -12,7 +12,7 @@ import { ordinal, placeOrdinal } from '../../../lib/ordinal';
 import { standingsNames } from './standings-names';
 import { destinationLabel } from './exit-text';
 import { placeInRoom } from './folded-round';
-import { roomTitle } from './room-title';
+import { namesItsRooms, roomTitle, withRoomName } from './room-title';
 import { isRoundDone, isRoundReached } from '../../../domain/tournament/round-columns';
 
 type Labels = ReturnType<typeof bracketRoundLabels>;
@@ -99,6 +99,12 @@ function bestPlaceDestination(
   return band.otherwise === 'eliminate' ? 'out' : `→ ${destinationLabel(band.otherwise.advance, labels)}`;
 }
 
+/** The room a unit is drawn into next: its title, or the round where that is the round's one room without a name. */
+function drawnRoomName(state: TournamentState, roundIndex: number, room: number, labels: Labels): string {
+  const round = state.rounds[roundIndex];
+  return namesItsRooms(round) ? roomTitle(round, room - 1) : destinationLabel(roundIndex, labels);
+}
+
 /**
  * What the follow banner says about a followed unit, from the round it last played: its room; once the room is
  * complete, its place and where that place goes (the room it was drawn into when the next round is already
@@ -127,7 +133,7 @@ export function followBannerText(
   if (!entry || entry.isBye || entry.room === null) {
     return { name, detail: follow.eliminated && !drawnAhead ? `Out in ${roundName}` : `${roundName} · Bye` };
   }
-  const where = `${roundName} · ${roomTitle(round, entry.room - 1)}`;
+  const where = withRoomName(roundName, round, roomTitle(round, entry.room - 1));
   if (isPooling(round)) {
     if (follow.eliminated && !drawnAhead) {
       return { name, detail: `Out in ${outAtStandings(standings, key) ?? where}` };
@@ -142,7 +148,7 @@ export function followBannerText(
   const nextRoom = drawnAhead ? follow.rounds[follow.lastRi]?.room : null;
   const next =
     nextRoom !== null && nextRoom !== undefined
-      ? `→ ${roomTitle(state.rounds[follow.lastRi], nextRoom - 1)}`
+      ? `→ ${drawnRoomName(state, follow.lastRi, nextRoom, labels)}`
       : placeDestination(state, roundIndex, entry.room, place, labels, key);
   return { name, detail: `${where}${placeText}${next ? ` ${next}` : ''}` };
 }
