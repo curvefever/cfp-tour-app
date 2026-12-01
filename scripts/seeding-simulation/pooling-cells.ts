@@ -135,10 +135,17 @@ export const meanOf = (cell: PlayedCell, measure: keyof RunMeasures) => estimate
 export const sumOf = (cell: PlayedCell, measure: keyof RunMeasures) =>
   cell.columns[measure].reduce((sum, value) => sum + value, 0);
 
-/** Of the late arrivals among the true top k, the share that reaches the bracket, over all runs; null when there are none. */
-export function lateShare(cell: PlayedCell): number | null {
+/**
+ * Of the late arrivals among the true top k, the share that reaches the bracket, over all runs; null when there are
+ * none. The runs differ in how many they have, so the error is that of a ratio of two totals.
+ */
+export function lateShare(cell: PlayedCell): Estimate | null {
   const among = sumOf(cell, 'lateTop');
-  return among === 0 ? null : sumOf(cell, 'lateReached') / among;
+  if (among === 0) return null;
+  const share = sumOf(cell, 'lateReached') / among;
+  const { lateTop, lateReached } = cell.columns;
+  const left = estimate(lateReached.map((reached, run) => reached - share * lateTop[run]));
+  return { mean: share, se: left.se / (among / cell.runs) };
 }
 
 /** The share of runs in which two cells send the same units to the bracket. */

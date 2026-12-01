@@ -1,5 +1,6 @@
 import { isPlayed, type CellResult, type Estimate, type PlayedCell } from './pooling-cells';
-import { jobKey, type PoolingJob } from './pooling-jobs';
+import { jobKey, type PoolingJob, type Scenario } from './pooling-jobs';
+import type { PoolingPhaseKey } from '../../src/domain/tournament/types';
 import type { PoolingKind } from './kinds';
 import type { PoolingLevel } from './score-model';
 
@@ -17,6 +18,23 @@ export const LEVEL_NAME: Record<PoolingLevel, string> = {
   'team-like': 'team-like predictability',
   'h2h-1v1': '1v1 predictability',
   'h2h-team': 'head-to-head team predictability',
+};
+
+export const SCENARIO_NAME: Record<Scenario, string> = {
+  main: '10% miss round 1',
+  absent0: 'nobody absent',
+  absent20: '20% miss round 1',
+  removed: '10%, the no-shows removed before round 2',
+  streams: 'the reference again, other random streams',
+  repro: "October's setting, today's points",
+  october: "October's setting and points",
+};
+
+export const PHASE_NAME: Record<PoolingPhaseKey, string> = {
+  'qual-table': 'qualification table',
+  swiss: 'Swiss',
+  'group-stage': 'group stage',
+  none: 'no pooling',
 };
 
 export type Cells = Map<string, CellResult>;

@@ -14,15 +14,14 @@ The organiser's order for what is built next, by chunk of the build bundles belo
 
 **In this order** (organiser, 2026-12-01, from the planner's suggestion of the same day). One implementer builds at a time: every build lands on `test` in the same checkout. Planning and the organiser's answers run alongside. A finished chunk leaves this list; its record is its `HANDOFF_LOG.md` entry. The chunks are in "Build bundles" below.
 
-1. **A1**, "Which pooling system ranks best": a simulation, report only. It touches only `scripts/seeding-simulation/`, so it can run beside any build.
-2. **J1, J2, H2**: unsteady tests and lint, finishing the cleanup audit, the start-over decision. Small; later reviews run faster and tournament days are safer for them.
-3. **D1**: three small decisions on points.
-4. **C1**, then **C2** and **C3**: the consistency audit (read-only) first, so that how rooms and groups of different sizes compare is settled before bundle B writes it into the team and head-to-head brackets.
-5. **E1**, **E2**: Swiss pairing and tie-break, which B3 needs (how a Swiss ranks the units it sends on).
-6. **B1**, **B2**, **B3**, **B4**, then **B5**: app-written brackets for every format; B4 retires Kings Valley and upper and lower once the recipes cover their formats.
-7. **A2**: the app recommends a setup, from A1's evidence and bundle B's brackets.
-8. **F1**, **F2**, **F3**, **F4**, then **F5**: the roster and the organiser's decisions, after B4 leaves fewer formats to correct; F3 also follows B1.
-9. **I3**, then **I4**: the Setup rework once B and A2 have added to Setup, then the texts last.
+1. **J1, J2, H2**: unsteady tests and lint, finishing the cleanup audit, the start-over decision. Small; later reviews run faster and tournament days are safer for them.
+2. **D1**: three small decisions on points.
+3. **C1**, then **C2** and **C3**: the consistency audit (read-only) first, so that how rooms and groups of different sizes compare is settled before bundle B writes it into the team and head-to-head brackets.
+4. **E1**, **E2**: Swiss pairing and tie-break, which B3 needs (how a Swiss ranks the units it sends on).
+5. **B1**, **B2**, **B3**, **B4**, then **B5**: app-written brackets for every format; B4 retires Kings Valley and upper and lower once the recipes cover their formats.
+6. **A2**: the app recommends a setup, from the pooling comparison's evidence (`HANDOFF_LOG.md`) and bundle B's brackets.
+7. **F1**, **F2**, **F3**, **F4**, then **F5**: the roster and the organiser's decisions, after B4 leaves fewer formats to correct; F3 also follows B1.
+8. **I3**, then **I4**: the Setup rework once B and A2 have added to Setup, then the texts last.
 
 **When an event needs them**, out of order: **I1** and **I2** as one polish pass.
 
@@ -34,8 +33,7 @@ The organiser's order for what is built next, by chunk of the build bundles belo
 Every To do, Decision pending and Gap of this file and every entry of `docs/roadmap.md` sits in one bundle: entries that touch the same files or answer the same question, so that one plan can settle several at once. Each bundle is cut into **chunks**, each a plan of its own sized to be chosen on its own; inside a bundle the chunks are listed in the order that saves rework. Entries are named by their title; those of `docs/roadmap.md` are marked (roadmap). Limitations and Ideas are named where a chunk would lift them. Outside every bundle: "Waiting for rooms between rounds" (roadmap), which is CFP's side. A suggestion for the queue, not a decision: the organiser places the chunks.
 
 - **A. Evidence, then the app's recommendation** (`scripts/seeding-simulation/`, then the app's plan in Setup).
-  - A1. "Which pooling system ranks best" (roadmap): a simulation, report only, no app change.
-  - A2. "Letting the app choose the best setup" (roadmap): needs A1, and bundle B for the brackets it chooses between.
+  - A2. "Letting the app choose the best setup" (roadmap): its evidence on the pooling is in (`HANDOFF_LOG.md`, "Which pooling system ranks best"); needs bundle B for the brackets it chooses between.
 - **B. App-written brackets for every format** (what is left of the rigidity audit's direction: `layered-*.ts`, `ladder-*.ts`, `upper-lower*.ts`, `kings-valley.ts`, `bracket-versions.ts`). The project is "App-written brackets for every format" (roadmap).
   - B1. No pooling phase: the layered bracket and the ladder starting with everyone in one level, with "A Custom bracket with no pooling phase has no source line for its first round" (the same question: what feeds the first bracket round without a table). Its live check also tries the ladder's Next Round warning ("The Next Round warning for a ladder's waiting plan was not tried on a deployed site").
   - B2. Team formats: the layered and ladder recipes for teams of 3 or 4 a room, with "The versions panel for formats with one app-written bracket" and the Limitations "A Kings Valley team ladder has short rooms" and "A team format's shared-Final double elimination plans short rooms".

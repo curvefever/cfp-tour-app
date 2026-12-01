@@ -80,21 +80,23 @@ const seatedIn = (state: TournamentState, roundIndex: number) => [
   ]),
 ];
 
-/** The organiser without information: each tie the engine asks about is decided by a random order through its own path. */
+/**
+ * The organiser without information: each tie the engine asks about is decided by a random order through its own path.
+ * One at a time, read again after each: a room tie can change who is tied at a cut.
+ */
 function decideTies(state: TournamentState, random: () => number): { state: TournamentState; count: number } {
   let next = state;
-  let count = 0;
-  for (const [key, tie] of Object.entries(getAllColumnTies(state))) {
-    if (isTieResolved(key, tie, next)) continue;
+  for (let count = 0; ; count += 1) {
+    const open = Object.entries(getAllColumnTies(next)).find(([key, tie]) => !isTieResolved(key, tie, next));
+    if (!open) return { state: next, count };
+    const [key, tie] = open;
     const names = shuffled(
       tie.players.map((player) => player.name),
       random,
     );
     const needed = 'spots' in tie ? tie.spots : names.length - 1;
     for (const name of names.slice(0, needed)) next = resolveTournamentTie(next, key, name);
-    count += 1;
   }
-  return { state: next, count };
 }
 
 /** Next Round, deciding whatever ties it asks about first. `from` is the state the press went through on. */

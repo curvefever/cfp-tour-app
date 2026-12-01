@@ -7,12 +7,15 @@ import {
   sumOf,
   type PlayedCell,
 } from './pooling-cells';
-import { countsOf, jobKey, levelsOf, REPRODUCTION, type PoolingJob, type Scenario } from './pooling-jobs';
+import { countsOf, levelsOf, REPRODUCTION, type PoolingJob, type Scenario } from './pooling-jobs';
 import type { RunMeasures } from './pooling-measures';
 import { MODES, REFERENCE, SYSTEMS, systemGroupOf, systemOf } from './pooling-systems';
 import type { PoolingKind } from './kinds';
 import {
+  LEVEL_NAME,
   MODE_NAME,
+  PHASE_NAME,
+  SCENARIO_NAME,
   percent,
   played,
   roomsText,
@@ -41,6 +44,10 @@ const UNEXPLAINED = 0.3;
 const MIN_REAL_ROOMS = 5;
 
 const playedCells = (cells: Cells): PlayedCell[] => [...cells.values()].filter(isPlayed);
+
+/** A cell in plain words. */
+const cellName = (job: PoolingJob) =>
+  `${MODE_NAME[job.mode]} ${job.count}, ${LEVEL_NAME[job.level]}, ${SCENARIO_NAME[job.scenario]}, ${systemOf(job.mode, job.system).name}`;
 
 function verdict(gap: number, twoSe: number): string {
   if (Math.abs(gap) <= twoSe) return 'within 2 SE';
@@ -89,6 +96,32 @@ function exitAgainstStandings(cells: Cells): string {
   ].join('\n\n');
 }
 
+const REPEATED: Array<[keyof RunMeasures, string]> = [
+  ['kept', 'true top k kept'],
+  ['top8', 'true top 8'],
+  ['top16', 'true top 16'],
+];
+
+/** One measure of the repeat runs: how many cells differ by chance only, and how the differences in standard errors spread. */
+function repeatRow(
+  pairs: Array<{ again: PlayedCell; first: PlayedCell }>,
+  [measure, name]: [keyof RunMeasures, string],
+) {
+  const found = pairs
+    .filter(({ first }) => first.columns[measure][0] >= 0)
+    .map(({ again, first }) => difference(again, first, measure));
+  const inside = found.filter(({ mean, se }) => Math.abs(mean) <= 2 * se).length;
+  const scores = found.map(({ mean, se }) => (se === 0 ? 0 : mean / se));
+  const spread = estimate(scores);
+  return [
+    name,
+    `${inside} of ${found.length} (${percent(inside / Math.max(1, found.length))})`,
+    two(spread.mean),
+    two(spread.se * Math.sqrt(scores.length)),
+    two(Math.max(0, ...found.map(({ mean }) => Math.abs(mean)))),
+  ];
+}
+
 function standardErrors(cells: Cells): string {
   const pairs = playedCells(cells)
     .filter((cell) => cell.job.scenario === 'streams')
@@ -96,17 +129,19 @@ function standardErrors(cells: Cells): string {
       const first = played(cells, { ...again.job, scenario: 'main' });
       return first ? [{ again, first }] : [];
     });
-  const within = (measure: keyof RunMeasures) => {
-    const applicable = pairs.filter(({ first }) => first.columns[measure][0] >= 0);
-    const inside = applicable.filter(({ again, first }) => {
-      const { mean, se } = difference(again, first, measure);
-      return Math.abs(mean) <= 2 * se;
-    });
-    return `${inside.length} of ${applicable.length} (${percent(inside.length / Math.max(1, applicable.length))})`;
-  };
   return [
     '### 3. The reference against itself with other streams',
-    `Same strengths and absentees; other engine, score-model and tie streams. Cells whose paired difference is within ± 2 SE (95% expected): true top k kept ${within('kept')}; true top 8 ${within('top8')}; true top 16 ${within('top16')}.`,
+    'Same strengths; other engine, score-model and tie streams. By chance alone, 95% of the cells differ by no more than 2 standard errors, and the differences in standard errors have a mean near 0 and a standard deviation near 1.',
+    table(
+      [
+        'measure',
+        'cells within ± 2 SE',
+        'mean, in SE',
+        'standard deviation, in SE',
+        'largest difference, in units',
+      ],
+      REPEATED.map((measure) => repeatRow(pairs, measure)),
+    ),
   ].join('\n\n');
 }
 
@@ -116,7 +151,7 @@ function byes(cells: Cells): string {
   );
   const groups = new Map<string, { breaches: number; runs: number }>();
   for (const cell of odd) {
-    const key = `${cell.job.scenario} | ${systemOf(cell.job.mode, cell.job.system).phase}`;
+    const key = `${SCENARIO_NAME[cell.job.scenario]} | ${PHASE_NAME[systemOf(cell.job.mode, cell.job.system).phase]}`;
     const found = groups.get(key) ?? { breaches: 0, runs: 0 };
     groups.set(key, {
       breaches: found.breaches + sumOf(cell, 'byeBreach'),
@@ -143,7 +178,7 @@ function absenteesPerRound(cells: Cells): string {
         const cell = played(cells, job);
         if (!cell) return [];
         const perRound = cell.totals.absentPerRound.map((absent) => two(absent / cell.runs)).join(', ');
-        return [[MODE_NAME[mode], String(count), scenario, perRound]];
+        return [[MODE_NAME[mode], String(count), SCENARIO_NAME[scenario], perRound]];
       }),
     ),
   );
@@ -222,11 +257,32 @@ function absenteeSpread(cells: Cells): string {
   );
 }
 
+/**
+ * The cells in which some run's absentees are not those of the reference system at the same field and rate. Nothing for
+ * saved runs that don't record who was absent.
+ */
+function sameAbsentees(cells: Cells): string[] {
+  if (playedCells(cells).some((cell) => !cell.columns.absentees)) return [];
+  const compared = playedCells(cells).flatMap((cell) => {
+    const { job } = cell;
+    const scenario = job.scenario === 'streams' || job.scenario === 'removed' ? 'main' : job.scenario;
+    const reference = played(cells, { ...job, scenario, system: REFERENCE[systemGroupOf(job.mode)] });
+    return reference && reference !== cell ? [{ cell, reference }] : [];
+  });
+  const differing = compared.filter(({ cell, reference }) => {
+    const runs = Math.min(cell.runs, reference.runs);
+    return cell.columns.absentees.slice(0, runs).some((who, run) => who !== reference.columns.absentees[run]);
+  });
+  const head = `Cells in which some run’s round-1 absentees or late arrivals are not those of the reference system at the same field and rate: **${differing.length}** of ${compared.length}.`;
+  return [[head, ...differing.slice(0, 20).map(({ cell }) => `- ${cellName(cell.job)}`)].join('\n')];
+}
+
 function absentees(cells: Cells): string {
   const playedZeros = playedCells(cells).reduce((sum, cell) => sum + cell.totals.playedZeros, 0);
   return [
     '### 6. Absentees as the engine sees them',
     'Every round is checked as it is played: the units the engine reads as absent from each room are exactly the ones meant (a run stops otherwise).',
+    ...sameAbsentees(cells),
     absenteesPerRound(cells),
     presentSizes(cells),
     'From round 2, rooms of 3 or more: no room takes a second likely absentee while another has none. Rooms of 2: at most one likely absentee is left alone (a group stage places nobody).',
@@ -277,7 +333,7 @@ function otherEntries(cells: Cells): string {
       scenario: cell.job.scenario === 'streams' ? 'main' : cell.job.scenario,
     });
     return reference && Math.abs(meanOf(cell, 'k') - meanOf(reference, 'k')) > 1e-9
-      ? [`${jobKey(cell.job)}: ${two(meanOf(cell, 'k'))} against ${two(meanOf(reference, 'k'))}`]
+      ? [`${cellName(cell.job)}: ${two(meanOf(cell, 'k'))} against ${two(meanOf(reference, 'k'))}`]
       : [];
   });
   const head = `Cells whose k differs from the reference’s: **${found.length}**.`;
@@ -312,7 +368,7 @@ function tiesAsked(cells: Cells): string {
 
 function refusals(cells: Cells): string {
   const refused = [...cells.values()].flatMap((cell) =>
-    'refused' in cell ? [`- ${jobKey(cell.job as PoolingJob)}: ${cell.refused}`] : [],
+    'refused' in cell ? [`- ${cellName(cell.job)}: ${cell.refused}`] : [],
   );
   return ['### Cells the engine refuses', refused.join('\n') || 'None.'].join('\n\n');
 }
@@ -321,7 +377,12 @@ function floor(): string {
   return [
     '### 4. The floor',
     'Beside each table above: the share of the true top k a random ranking would keep (k ÷ count), so a figure can be read against chance.',
-    `Levels run: ${MODES.map((mode) => `${MODE_NAME[mode]} ${levelsOf(mode).join(' and ')}`).join('; ')}.`,
+    `Levels run: ${MODES.map(
+      (mode) =>
+        `${MODE_NAME[mode]} at ${levelsOf(mode)
+          .map((level) => LEVEL_NAME[level])
+          .join(' and ')}`,
+    ).join('; ')}.`,
   ].join('\n\n');
 }
 

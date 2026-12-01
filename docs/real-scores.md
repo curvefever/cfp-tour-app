@@ -14,14 +14,14 @@ What room scores in real Curve Fever Pro tournaments look like, per game mode. R
 | Classic Teams | 2v2v2v2 | organiser spreadsheet, Jun. 13 | 12 (3 qualification rounds × 4) | team score = both members; an "-empty-" team in some rooms |
 | Save Your Buddy | 2v2v2v2 | organiser spreadsheet, Feb. 18 | 34 (4 qualification rounds × 4, then bracket) | score = the defender's |
 | Teams survival | 2v2v2v2 | app tournament `1792339397443` (production) | 36 | the exception below |
-| 1v1 | individual-1v1 | organiser spreadsheet, May 17 | 72 | rooms of 2 only |
+| 1v1 | individual-1v1 | organiser spreadsheet, May 17 | 78 (6 rounds × 13, one unplayed) | rooms of 2 only; a table: rooms don't follow the results (five of 26 end with six wins) |
 | FFA Anniversary | ffa | organiser spreadsheet, 10/2025 | 27 (4 qualification rounds × 4, then bracket) | a set of powers per round; drawn as rooms of 8; 14 absentee entries |
 | FFA Grand Resurrection | ffa | organiser spreadsheet, May 2023 | 99 (10 rounds, 16 rooms down to 2) | 128 players; rooms drawn by results after the first two rounds; two late rounds mix rooms of 8 and 6; 23 absentee entries |
 | FFA Shopping | ffa | organiser spreadsheet, 11/2025 | 18 (4 qualification rounds × 3, then bracket) | powers bought with coins earned by place; 23 players drawn in 3 rooms of 8 (empty seats); 6 absentee entries |
 | FFA Winner Picks | ffa | organiser spreadsheet, 8/2025 | 17 (4 qualification rounds × 3, then bracket) | each room's previous winner picks the powers; 1 absentee entry |
-| 3v3 Teams | 3v3 | organiser spreadsheet, 5/2025 | 40 (4 qualification rounds × 6, then a ladder and bracket) | head-to-head, 12 teams; team score = the three members |
+| 3v3 Teams | 3v3 | organiser spreadsheet, 5/2025 | 40 (4 qualification rounds × 6, then a ladder and quarterfinals; the Best of 3 semifinals and Final left out) | head-to-head, 12 teams; team score = the three members. Rounds 1–2 were drawn as a Swiss; in round 3 every room matched different records |
 
-The spreadsheets are the organiser's local files (not tracked). An anonymised extract of the rooms of the first seven (names replaced by ids, absentees flagged) is tracked in `scripts/seeding-simulation/real-rooms.json`; the simulation reads it. The last five were checked against the simulation afterwards and fell inside its range (below), so they are described here but not in the extract. FFA Random Powers was looked at and left out: its results are close to random by design.
+The spreadsheets are the organiser's local files (not tracked). An anonymised extract of the rooms of the first seven and of 3v3 Teams (names replaced by ids, absentees flagged) is tracked in `scripts/seeding-simulation/real-rooms.json`; the simulation reads it. The other four were checked against the simulation afterwards and fell inside its range (below), so they are described here but not in the extract. FFA Random Powers was looked at and left out: its results are close to random by design.
 
 ## Score scale grows with the room
 
@@ -33,7 +33,7 @@ A game runs to a target that grows with the number of opponents, so raw scores c
 | FFA Colosseum | 8 / 7 / 6 | 375 / 323 / 280 | 1985 / 1526 / 1209 |
 | Classic Teams | 4 / 3 | 726 / 501 | 2339 / 1393 |
 | Save Your Buddy | 4 / 3 | 368 / 280 | 1166 / 607 |
-| 1v1 | 2 | 156 | 261 |
+| 1v1 | 2 | 156 | 260 |
 | Four other FFA events (pooled) | 8 / 7 / 6 | 381 / 322 / 272 | 2006 / 1548 / 1200 |
 | 3v3 Teams | 2 | 683 | 1156 |
 
@@ -80,6 +80,7 @@ Correlation of a unit's result between consecutive qualification rounds (absente
 | FFA Grand Resurrection (first two rounds only) | 0.62 | 0.51 | 121 |
 | FFA Shopping | 0.62 | 0.46 | 63 |
 | FFA Winner Picks | 0.44 | 0.40 | 71 |
+| 1v1 (head-to-head) | 0.40 | 0.41 | 128 |
 | 3v3 Teams (head-to-head) | 0.25 | 0.22 | 36 |
 | **Pooled FFA** (Classic, Colosseum) | 0.60 | 0.57 | 220 |
 | **Pooled four other FFA events** | 0.56 | 0.45 | 340 |
@@ -88,7 +89,11 @@ Correlation of a unit's result between consecutive qualification rounds (absente
 
 FFA results are clearly more predictable than team results, though less in the four other FFA events (powers change every round) than in Classic FFA and Colosseum. In Classic FFA and Colosseum the relative score is about as consistent as the place; in the four other FFA events it is clearly more consistent (0.56 against 0.45), so margins do carry some information beyond the place. The team samples are small.
 
-The room-size fairness simulation (`run-study.ts`) used two predictability levels, about 0.57 and 0.32 by share beaten: every event above falls between them or close to one of them. Its margin models carry less information than the four other FFA events show, so its results for rules based on relative scores are on the cautious side. Draws based on results lower these figures (strong units meet strong units), so compare them only with figures computed under a similar draw.
+Head to head, with 90% intervals (bootstrap over units): 1v1 relative 0.40 [0.14, 0.61], result 0.41 [0.23, 0.56]; 3v3 relative 0.25 [-0.14, 0.53], result 0.22 [-0.10, 0.50]. By pair of rounds, 3v3's result correlation is 0.00, 0.00 and 0.67 (relative 0.06, 0.24, 0.51): the first two pairs follow a Swiss draw, and all of the 0.22 comes from the last. Inside a Swiss score group half the units win whatever their strength, so under a Swiss one result says nothing about the next: the figure can't be compared across a Swiss, or fitted on one.
+
+The room-size fairness simulation (`run-study.ts`) used two predictability levels, about 0.57 and 0.32 by share beaten: every event of rooms of 3 or more above falls between them or close to one of them. Its margin models carry less information than the four other FFA events show, so its results for rules based on relative scores are on the cautious side. Draws based on results lower these figures (strong units meet strong units), so compare them only with figures computed under a similar draw.
+
+The pooling comparison (`run-pooling.ts`) adds two head-to-head levels, each fitted on its event's field under the app's table of rooms of 2: **1v1** (result correlation 0.41) and **head-to-head team** (0.22). The second is weakly supported (36 pairs, and its interval includes 0; its one table-like pair would point to a more predictable level), so it is the less predictable end of the head-to-head range. Rooms of 2 take their scores from the 117 rooms of both events.
 
 ## Absentees
 
@@ -99,6 +104,6 @@ Registered units that don't show up are common. In Classic FFA the 5 absentees s
 - FFA (Classic, Colosseum, Anniversary, Winner Picks): points table 10, 8, 6, 5, 4, 3, 2, 1 (Winner Picks splits a tie: two 3rd places earn 5.5 each), an absentee earns 0, so a room with one absentee awards 10 down to 2 (last place dropped, like the app's Standard points). Tie-break: score ÷ the room's highest score (Classic FFA), total raw score (Colosseum). The app's Standard points award 8 down to 1 instead (`docs/open-items.md`).
 - Classic Teams: 6, 4, 2, 0; a room of 3 awards 6, 4, 2. Same order as the app's Standard points.
 - Save Your Buddy: 4, 3, 2, 1.
-- 1v1 (Swiss): a win earns 4 and a loss 0, but a close game earns 2.5 and 1.5: the margin counts.
-- 3v3 Teams: a win earns 6 and a loss 0, but a very close game (the loser within about 5%) earns 4 and 2.
+- 1v1: a win earns 4 and a loss 0, but a win by 10 points or less earns 2.5 and the loser 1.5: the margin counts (5 of 77 games).
+- 3v3 Teams: a win by more than 50 points earns 6 and a loss 0; closer wins are graded, for example a win by 31–40 earns 4 and the loser 2 (4 of 40 games were won by 50 or less).
 - FFA Grand Resurrection: tie-break by the most points scored in the round, then a coin toss.

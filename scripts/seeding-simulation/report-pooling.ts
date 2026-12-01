@@ -1,5 +1,13 @@
 import { writeFileSync } from 'node:fs';
-import { difference, estimate, lateShare, loadCells, meanOf, type PlayedCell } from './pooling-cells';
+import {
+  difference,
+  estimate,
+  lateShare,
+  loadCells,
+  meanOf,
+  type Estimate,
+  type PlayedCell,
+} from './pooling-cells';
 import {
   COUNTS,
   countsOf,
@@ -13,6 +21,8 @@ import type { RunMeasures } from './pooling-measures';
 import { MODES, REFERENCE, SYSTEMS, systemGroupOf, systemOf } from './pooling-systems';
 import type { PoolingKind } from './kinds';
 import { checksAppendix } from './report-pooling-checks';
+import { effectsSection } from './report-pooling-effects';
+import { APPENDIX_NOTES, SUMMARY } from './report-pooling-prose';
 import {
   LEVEL_NAME,
   MODE_NAME,
@@ -47,8 +57,7 @@ function shareAgainst(cell: PlayedCell, reference: PlayedCell, measure: keyof Ru
   if (cell.columns[measure][0] < 0) return '–';
   const absolute = percent(meanOf(cell, measure));
   if (cell === reference || reference.columns[measure][0] < 0) return absolute;
-  const { mean, se } = difference(cell, reference, measure);
-  return `${absolute} (${mean < 0 ? '' : '+'}${Math.round(100 * mean)} ± ${Math.round(200 * se)})`;
+  return `${absolute} (${inPoints(difference(cell, reference, measure))})`;
 }
 
 const bestColumn = (cell: PlayedCell, reference: PlayedCell) =>
@@ -56,10 +65,15 @@ const bestColumn = (cell: PlayedCell, reference: PlayedCell) =>
     ? `wins its group ${percent(meanOf(cell, 'groupBest'))}`
     : shareAgainst(cell, reference, 'bestTop2');
 
+const inPoints = ({ mean, se }: Estimate) =>
+  `${mean < 0 ? '' : '+'}${Math.round(100 * mean)} ± ${Math.round(200 * se)}`;
+
+/** The share of the late arrivals among the true top k that reaches the bracket (± 2 SE), beside that of the whole true top k. */
 function lateColumn(cell: PlayedCell): string {
   const late = lateShare(cell);
+  if (late === null) return '–';
   const all = meanOf(cell, 'kept') / meanOf(cell, 'k');
-  return late === null ? '–' : `${percent(late)} (all ${percent(all)})`;
+  return `${percent(late.mean)} ± ${Math.round(200 * late.se)}; all ${percent(all)}`;
 }
 
 function systemRow(cell: PlayedCell, reference: PlayedCell): string[] {
@@ -72,7 +86,7 @@ function systemRow(cell: PlayedCell, reference: PlayedCell): string[] {
     against(cell, reference, 'top8'),
     against(cell, reference, 'top16'),
     bestColumn(cell, reference),
-    percent(meanOf(cell, 'tieDecided')),
+    shareAgainst(cell, reference, 'tieDecided'),
     lateColumn(cell),
   ];
 }
@@ -119,15 +133,27 @@ const modeTables = (cells: Cells, mode: PoolingKind) =>
     .filter(Boolean)
     .join('\n\n');
 
-/** For each number of pooling rounds, the system that keeps most of the true top k, at each awkward count. */
+/** Whether a system's rounds are longer than one game: it is only compared with others that are. */
+const longer = (cell: PlayedCell) => /-(2g|bo3)$/.test(cell.job.system);
+
+const lengthOf = (cell: PlayedCell) =>
+  `${cell.shape.poolingRounds}${longer(cell) ? ', 2 games or a Best of 3 each' : ''}`;
+
+/** For each length of the pooling phase, the system that keeps most of the true top k, at each awkward count. */
 function roundsLine(cells: Cells, mode: PoolingKind, level: PoolingLevel): string {
   const counts = COUNTS[mode].awkward;
   const ranked = counts.map((count) => rankedCells(cells, { mode, level, count }, 'main'));
-  const rounds = [...new Set(ranked.flat().map((cell) => cell.shape.poolingRounds))].sort((a, b) => a - b);
-  const rows = rounds.map((length) => [
-    String(length),
+  const byLength = [...ranked.flat()].sort(
+    (first, second) =>
+      Number(longer(first)) - Number(longer(second)) ||
+      first.shape.poolingRounds - second.shape.poolingRounds,
+  );
+  const rows = [...new Set(byLength.map(lengthOf))].map((length) => [
+    length,
     ...ranked.map((list) => {
-      const best = list.find((cell) => cell.shape.poolingRounds === length);
+      const best = list
+        .filter((cell) => lengthOf(cell) === length)
+        .sort((first, second) => meanOf(second, 'kept') - meanOf(first, 'kept'))[0];
       if (!best) return '–';
       const share = meanOf(best, 'kept') / meanOf(best, 'k');
       return `${percent(share)}: ${systemOf(mode, best.job.system).name}`;
@@ -186,17 +212,20 @@ function removalTable(cells: Cells, mode: PoolingKind): string {
 function reportText(cells: Cells): string {
   return [
     '# Which pooling system ranks best: results',
-    '## Summary\n\n_To be written in stage 3._',
+    SUMMARY,
     '## Accuracy against pooling rounds (awkward counts)',
+    'The share of the true top k that reaches the bracket, and the system that has the most of it at that length. Systems with one game a round come first; those with 2 games or a Best of 3 play more games in as many rounds. A shown winner may lead the next system by less than chance: the paired differences are below.',
     ...MODES.flatMap((mode) => levelsOf(mode).map((level) => roundsLine(cells, mode, level))),
+    effectsSection(cells),
     '## Every system, by mode and count',
-    'A figure in brackets is the paired difference to the reference ± 2 standard errors (the same strengths and absentees, run by run).',
+    'A figure in brackets is the paired difference to the reference ± 2 standard errors (the same strengths, run by run); for a share it is in points of share. The late arrivals column is each system’s own share ± 2 standard errors, beside the share of its whole true top k.',
     ...MODES.map((mode) => modeTables(cells, mode)),
     '## Absence scenarios (true top k that reach the bracket)',
     ...MODES.map((mode) => sensitivityTable(cells, mode)),
     '## No-shows removed before round 2',
     ...(['ffa', '2v2v2v2'] as const).map((mode) => removalTable(cells, mode)),
     checksAppendix(cells),
+    ...APPENDIX_NOTES,
   ].join('\n\n');
 }
 
