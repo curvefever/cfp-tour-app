@@ -5,6 +5,7 @@ import { createTournamentRuntime } from '../../src/domain/tournament/runtime';
 import { scoredTeamSize, scoreKeysForPosition } from '../../src/domain/tournament/scoring';
 import { createDefaultSetup, createDefaultTournamentState } from '../../src/domain/tournament/state-defaults';
 import { advanceTournamentRound } from '../../src/domain/tournament/transitions';
+import { isBestOfRound, winsNeeded } from '../../src/domain/tournament/match-format';
 import type {
   GameFormatKey,
   PersistedSetup,
@@ -75,6 +76,9 @@ export interface RunResult {
   beforeLast: { order: string[]; points: Map<string, number> };
 }
 
+/** The engine's own refusal to generate a field with the given settings. */
+export class GenerationRefused extends Error {}
+
 /** A started tournament of `count` units of a kind, drawn with the given Setup settings on top of single elimination. */
 export function startTournament(
   field: { kind: PoolingKind; count: number },
@@ -102,8 +106,9 @@ export function startTournament(
     setup,
     createTournamentRuntime({ random: { next: random } }),
   );
-  if (result.status !== 'generated')
-    throw new Error(`generation refused: ${config.kind}-${config.count}: ${result.message}`);
+  if (result.status !== 'generated') {
+    throw new GenerationRefused(`generation refused: ${config.kind}-${config.count}: ${result.message}`);
+  }
   return { ...result.state, started: true };
 }
 
@@ -120,47 +125,117 @@ function buildTournament(config: Config, random: () => number): TournamentState 
   );
 }
 
-/** Scores the current round: each seated unit performs at its strength plus noise, and the model hands a room's distinct integer scores out in that order. */
-export function scoreRound(
-  state: TournamentState,
-  strengths: Map<string, number>,
-  noise: number,
-  random: () => number,
-  model: ScoreModel,
-  modelRandom: () => number,
-): {
+/** What scores a round: each unit's strength, the noise of a performance and the score model, each with its stream. */
+export interface Scorer {
+  strengths: Map<string, number>;
+  noise: number;
+  random: () => number;
+  model: ScoreModel;
+  modelRandom: () => number;
+}
+
+export interface ScoredRound {
   state: TournamentState;
+  /** Each unit's place (0 = best) among the units present, and how many were present, in its room's last game. */
   places: Map<string, { place: number; roomSize: number }>;
+  /** Every game played: the units present and their scores, best first. */
   rooms: Array<RoomObservation & { room: number }>;
-} {
-  const roundIndex = state.curRound;
-  const scores = { ...state.scores };
-  const places = new Map<string, { place: number; roomSize: number }>();
-  const rooms: Array<RoomObservation & { room: number }> = [];
+}
+
+/** One room of the round in play: its units in seat order. */
+interface SeatedRoom {
+  roundIndex: number;
+  room: number;
+  names: string[];
+}
+
+function seatedRooms(state: TournamentState, roundIndex: number): SeatedRoom[] {
   const byRoom = new Map<number, string[]>();
   for (const { name, room } of state.assignments[roundIndex]) {
     if (room !== null) byRoom.set(room, [...(byRoom.get(room) ?? []), name]);
   }
-  for (const [room, names] of byRoom) {
-    const performance = new Map(
-      names.map((name) => [name, (strengths.get(name) as number) + noise * gaussian(random)]),
-    );
-    const ranked = [...names].sort((a, b) => (performance.get(b) as number) - (performance.get(a) as number));
-    ranked.forEach((name, place) => places.set(name, { place, roomSize: names.length }));
-    const roomScores = model.roomScores(
-      ranked.map((name) => performance.get(name) as number),
-      modelRandom,
-    );
-    const value = new Map(ranked.map((name, place) => [name, roomScores[place]] as const));
-    rooms.push({ round: roundIndex, qualification: true, units: ranked, scores: roomScores, room });
-    names.forEach((name, position) => {
-      const keys = scoreKeysForPosition({ roundIndex, room, position, teamSize: scoredTeamSize(state) });
-      keys.forEach((key, index) => {
-        scores[key] = index === 0 ? (value.get(name) as number) : 1;
-      });
-    });
+  return [...byRoom].map(([room, names]) => ({ roundIndex, room, names }));
+}
+
+/** Types one seat's score of one game: the first key the score, a team's other members 1. A score of 0 goes to every key. */
+function typeScore(
+  state: TournamentState,
+  scores: TournamentState['scores'],
+  seat: { roundIndex: number; room: number; position: number; game: number },
+  score: number,
+): void {
+  const numGames = state.rounds[seat.roundIndex].numGames ?? 1;
+  const keys = scoreKeysForPosition({ ...seat, numGames, teamSize: scoredTeamSize(state) });
+  const perGame = keys.length / Math.max(numGames, 1);
+  keys.slice(seat.game * perGame, (seat.game + 1) * perGame).forEach((key, index) => {
+    scores[key] = score === 0 ? 0 : index === 0 ? score : 1;
+  });
+}
+
+/** One game among the units present: each performs at its strength plus noise, and the model hands distinct integer scores out in that order. */
+function playGame(present: string[], scorer: Scorer): { ranked: string[]; scores: number[] } {
+  const performance = new Map(
+    present.map((name) => [
+      name,
+      (scorer.strengths.get(name) as number) + scorer.noise * gaussian(scorer.random),
+    ]),
+  );
+  const ranked = [...present].sort((a, b) => (performance.get(b) as number) - (performance.get(a) as number));
+  const scores = scorer.model.roomScores(
+    ranked.map((name) => performance.get(name) as number),
+    scorer.modelRandom,
+  );
+  return { ranked, scores };
+}
+
+/**
+ * Plays every game of one room and types its scores; absent seats read 0 in every game. A Best of N stops at the game
+ * that gives a unit its last needed win. A room with fewer than two units present is not played, and a unit alone in
+ * it types nothing: the engine gives it the walkover.
+ */
+function playRoom(
+  state: TournamentState,
+  seated: SeatedRoom,
+  scorer: Scorer,
+  absent: ReadonlySet<string>,
+  out: { scores: TournamentState['scores']; round: ScoredRound },
+): void {
+  const { roundIndex, room, names } = seated;
+  const round = state.rounds[roundIndex];
+  const games = Math.max(round.numGames ?? 1, 1);
+  const type = (name: string, game: number, score: number) =>
+    typeScore(state, out.scores, { roundIndex, room, position: names.indexOf(name), game }, score);
+  for (const name of names.filter((candidate) => absent.has(candidate))) {
+    for (let game = 0; game < games; game += 1) type(name, game, 0);
   }
-  return { state: { ...state, scores }, places, rooms };
+  const present = names.filter((name) => !absent.has(name));
+  if (present.length < 2) return;
+  const needed = isBestOfRound(round) ? winsNeeded(round.bestOf as number) : null;
+  const wins = new Map<string, number>();
+  for (let game = 0; game < games; game += 1) {
+    const { ranked, scores } = playGame(present, scorer);
+    ranked.forEach((name, place) => {
+      type(name, game, scores[place]);
+      out.round.places.set(name, { place, roomSize: present.length });
+    });
+    out.round.rooms.push({ round: roundIndex, qualification: true, units: ranked, scores, room });
+    wins.set(ranked[0], (wins.get(ranked[0]) ?? 0) + 1);
+    if (needed !== null && wins.get(ranked[0]) === needed) break;
+  }
+}
+
+/** Scores the current round, every game of it, with the units in `absent` not showing up. */
+export function scoreRound(
+  state: TournamentState,
+  scorer: Scorer,
+  absent: ReadonlySet<string> = new Set(),
+): ScoredRound {
+  const out = {
+    scores: { ...state.scores },
+    round: { state, places: new Map(), rooms: [] } as ScoredRound,
+  };
+  for (const seated of seatedRooms(state, state.curRound)) playRoom(state, seated, scorer, absent, out);
+  return { ...out.round, state: { ...state, scores: out.scores } };
 }
 
 function standingsBefore(state: TournamentState): RunResult['beforeLast'] {
@@ -190,7 +265,7 @@ export function simulate(
   let beforeLast = { order: [] as string[], points: new Map<string, number>() };
   for (let round = 0; round < qualRounds; round += 1) {
     if (round === qualRounds - 1) beforeLast = standingsBefore(state);
-    const scored = scoreRound(state, strengths, noise, random, model, modelRandom);
+    const scored = scoreRound(state, { strengths, noise, random, model, modelRandom });
     rooms.push(...scored.rooms);
     if (round === 0) roundOnePlaces = scored.places;
     if (round === qualRounds - 1) {

@@ -119,7 +119,7 @@ export function simulateElimination(
   while (measured.length < run.rounds) {
     const round = state.rounds[state.curRound];
     if (round.isSemis || round.isFinal) break;
-    const scored = scoreRound(state, strengths, noise, random, model, modelRandom);
+    const scored = scoreRound(state, { strengths, noise, random, model, modelRandom });
     addToPools(pools, scored);
     const worth = !round.isNoElim && (run.control || hasMixedRooms(round.rooms));
     if (worth) measured.push(recordRound(state, scored, strengths, measured.length, pools));

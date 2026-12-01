@@ -61,7 +61,7 @@ export function simulateHeadToHead(
   const strengths = new Map(state.assignments[0].map((entry) => [entry.name, gaussian(random)] as const));
   const rooms: RoomObservation[] = [];
   for (let round = 0; round < field.rounds; round += 1) {
-    const scored = scoreRound(state, strengths, noise, random, model, modelRandom);
+    const scored = scoreRound(state, { strengths, noise, random, model, modelRandom });
     rooms.push(...scored.rooms);
     if (round === field.rounds - 1) break;
     const advanced = advanceTournamentRound(scored.state);

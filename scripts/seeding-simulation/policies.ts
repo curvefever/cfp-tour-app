@@ -167,9 +167,13 @@ export function applyPolicy(
   options: { firstCounted: number; lastRound: number; random: () => number; kind: Kind },
 ): TournamentState {
   const own = draw(policy, { state, next, ...options });
-  if (!own) return state;
+  return own ? withLineUp(state, next, own) : state;
+}
+
+/** The state with `lineUp` as the draw of round `next`, in place of the engine's. */
+export function withLineUp(state: TournamentState, next: number, lineUp: RoundAssignment[]): TournamentState {
   const rewound = rewindRoomHistory(state.roomHistory, state.assignments, next);
   const assignments = [...state.assignments];
-  assignments[next] = own;
-  return { ...state, assignments, roomHistory: recordRoomHistory(rewound, own, next) };
+  assignments[next] = lineUp;
+  return { ...state, assignments, roomHistory: recordRoomHistory(rewound, lineUp, next) };
 }
