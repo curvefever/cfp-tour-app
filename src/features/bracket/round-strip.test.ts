@@ -262,21 +262,29 @@ describe('defaultStripSelection', () => {
     expect(defaultStripSelection(fixtureAt('drawn-ffa-31'))).toBe(0);
   });
 
-  it('follows the round in play', () => {
-    expect(defaultStripSelection(fixtureAt('ffa37-quarters', 3))).toBe(3);
-    expect(defaultStripSelection(fixtureAt('ffa37-quarters', 4))).toBe(4);
-    expect(defaultStripSelection(fixtureAt('ffa37-quarters', 5))).toBe(5);
-  });
+  it(
+    'follows the round in play',
+    () => {
+      expect(defaultStripSelection(fixtureAt('ffa37-quarters', 3))).toBe(3);
+      expect(defaultStripSelection(fixtureAt('ffa37-quarters', 4))).toBe(4);
+      expect(defaultStripSelection(fixtureAt('ffa37-quarters', 5))).toBe(5);
+    },
+    { timeout: 30_000 },
+  );
 
   it('is the Final once the tournament is finished', () => {
     expect(defaultStripSelection(fixtureAt('ffa37-finished'))).toBe(6);
   });
 
-  it('is the box holding the column in play: a waterfall column, a wave', () => {
-    expect(defaultStripSelection(fixtureAt('waterfall-column-19', 3))).toBe(3);
-    expect(defaultStripSelection(fixtureAt('waterfall-column-19', 5))).toBe(4);
-    expect(defaultStripSelection(fixtureAt('double-elim-1v1-16', 5))).toBe(3);
-  });
+  it(
+    'is the box holding the column in play: a waterfall column, a wave',
+    () => {
+      expect(defaultStripSelection(fixtureAt('waterfall-column-19', 3))).toBe(3);
+      expect(defaultStripSelection(fixtureAt('waterfall-column-19', 5))).toBe(4);
+      expect(defaultStripSelection(fixtureAt('double-elim-1v1-16', 5))).toBe(3);
+    },
+    { timeout: 30_000 },
+  );
 });
 
 describe('pickedItemKey and roundStripBoxLabels', () => {

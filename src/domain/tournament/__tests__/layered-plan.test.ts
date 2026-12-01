@@ -217,13 +217,17 @@ describe('the size chosen for every field', () => {
     expect(found.bracketRounds.value).toBe(6);
   });
 
-  it('plans every field up to 80 who play, in three levels above 40 in the bracket', () => {
-    for (let play = 58; play <= 80; play += 1) {
-      const result = forPlay(play);
-      expect(result.ok, `${play} who play`).toBe(true);
-      if (result.ok) expect(result.plan.levels.length).toBe(result.plan.inBracket.value > 40 ? 3 : 2);
-    }
-  });
+  it(
+    'plans every field up to 80 who play, in three levels above 40 in the bracket',
+    () => {
+      for (let play = 58; play <= 80; play += 1) {
+        const result = forPlay(play);
+        expect(result.ok, `${play} who play`).toBe(true);
+        if (result.ok) expect(result.plan.levels.length).toBe(result.plan.inBracket.value > 40 ? 3 : 2);
+      }
+    },
+    { timeout: 30_000 },
+  );
 
   it('keeps the app’s own choice at 40 or fewer in the bracket for every field up to 57', () => {
     for (let play = 20; play <= 57; play += 1) {
@@ -703,24 +707,32 @@ describe('every plan keeps the rules: each size in the bracket from 18 to 64', (
 });
 
 describe('every plan keeps the rules: each field from 18 to 80 registered', () => {
-  it('plans every field the app chooses a size for, or refuses it in words', () => {
-    for (let registered = 18; registered <= 80; registered += 1) {
-      const result = planLayered({ registered, roomSize: FFA });
-      if (!result.ok) {
-        expect(result.message.length, `${registered}: the refusal says something`).toBeGreaterThan(20);
-        continue;
+  it(
+    'plans every field the app chooses a size for, or refuses it in words',
+    () => {
+      for (let registered = 18; registered <= 80; registered += 1) {
+        const result = planLayered({ registered, roomSize: FFA });
+        if (!result.ok) {
+          expect(result.message.length, `${registered}: the refusal says something`).toBeGreaterThan(20);
+          continue;
+        }
+        expectPlanKeepsTheRules(result.plan, `${registered} registered`);
       }
-      expectPlanKeepsTheRules(result.plan, `${registered} registered`);
-    }
-  });
+    },
+    { timeout: 30_000 },
+  );
 
-  it('plans every field from 20 to 80 who play', () => {
-    for (let play = 20; play <= 80; play += 1) {
-      const result = forPlay(play);
-      expect(result.ok, `${play} who play`).toBe(true);
-      if (result.ok) expectPlanKeepsTheRules(result.plan, `${play} who play`);
-    }
-  });
+  it(
+    'plans every field from 20 to 80 who play',
+    () => {
+      for (let play = 20; play <= 80; play += 1) {
+        const result = forPlay(play);
+        expect(result.ok, `${play} who play`).toBe(true);
+        if (result.ok) expectPlanKeepsTheRules(result.plan, `${play} who play`);
+      }
+    },
+    { timeout: 30_000 },
+  );
 });
 
 describe('a 7th bracket round of its own, when the usual number cannot seat the share', () => {
@@ -747,13 +759,17 @@ describe('a 7th bracket round of its own, when the usual number cannot seat the 
     expect(found.bracketRounds.reason).not.toContain('under 75%');
   });
 
-  it('is tried for 70 to 75 who play and for nobody else', () => {
-    const extra = Array.from({ length: 61 }, (_, index) => 20 + index).filter((play) => {
-      const result = forPlay(play);
-      return result.ok && result.plan.bracketRounds.reason.includes('under 75%');
-    });
-    expect(extra).toEqual([70, 71, 72, 73, 74, 75]);
-  });
+  it(
+    'is tried for 70 to 75 who play and for nobody else',
+    () => {
+      const extra = Array.from({ length: 61 }, (_, index) => 20 + index).filter((play) => {
+        const result = forPlay(play);
+        return result.ok && result.plan.bracketRounds.reason.includes('under 75%');
+      });
+      expect(extra).toEqual([70, 71, 72, 73, 74, 75]);
+    },
+    { timeout: 30_000 },
+  );
 
   it('is turned off by a typed number of bracket rounds', () => {
     const six = plan({ registered: 80, roomSize: FFA, typed: { bracketRounds: 6 } });

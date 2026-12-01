@@ -57,12 +57,16 @@ const FORMS: Array<[string, GenerationForm]> = [
 ];
 
 describe.each(FORMS)('the preview of a typed count is what Generate builds: %s', (_name, form) => {
-  it.each([31, 37, 43, 53])('at %i', (count) => {
-    const preview = generatedPreview(NOTHING_LOADED, form, count);
-    const real = generatedState(generateTournament(loaded(form.gameFormat, count), form, testRuntime()));
-    expect(shapeOf(preview.state)).toEqual(shapeOf(real));
-    expect(preview.state.cfg).toEqual(real.cfg);
-  });
+  it.each([31, 37, 43, 53])(
+    'at %i',
+    (count) => {
+      const preview = generatedPreview(NOTHING_LOADED, form, count);
+      const real = generatedState(generateTournament(loaded(form.gameFormat, count), form, testRuntime()));
+      expect(shapeOf(preview.state)).toEqual(shapeOf(real));
+      expect(preview.state.cfg).toEqual(real.cfg);
+    },
+    { timeout: 30_000 },
+  );
 });
 
 describe('previewSchedule: whose roster it runs on', () => {

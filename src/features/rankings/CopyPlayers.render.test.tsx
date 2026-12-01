@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixtureTournaments, type FixtureTournament } from '../../../e2e/screens/fixtures';
 import { playersWhoPlayed } from '../../domain/tournament/players-who-played';
-import { renderApp } from '../../test-support/test-app';
+import { renderApp, settle } from '../../test-support/test-app';
 
 vi.mock('../sync/firebase-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../sync/firebase-client')>()),
@@ -68,7 +68,8 @@ describe('Copy players on the Rankings tab', () => {
     const view = renderApp(fixture('ffa37-pooling'), { role: 'admin', tab: 'rankings' });
     fireEvent.click(view.getByRole('button', COPY));
 
-    await waitFor(() => expect(view.queryByText(`Copied ${expected.length} players`)).not.toBeNull());
+    await settle();
+    expect(view.queryByText(`Copied ${expected.length} players`)).not.toBeNull();
     expect(writeText).toHaveBeenCalledWith(expected.join('\n'));
   });
 
@@ -79,7 +80,8 @@ describe('Copy players on the Rankings tab', () => {
 
     fireEvent.click(view.getByRole('button', COPY));
 
-    const box = (await view.findByLabelText('Players to copy')) as HTMLTextAreaElement;
+    await settle();
+    const box = view.getByLabelText('Players to copy') as HTMLTextAreaElement;
     expect(box.readOnly).toBe(true);
     expect(box.value).toBe(playersWhoPlayed(state).join('\n'));
   });
