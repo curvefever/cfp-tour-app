@@ -55,6 +55,16 @@ function normalCdf(x: number): number {
   return x >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
 }
 
+/**
+ * The quantile of a room of 2's performance spread. The spread is half the gap between two performances, so it is
+ * never below 0 and has a half-normal's shape: a normal quantile could not go below about 0.09 and the closest real
+ * rooms would never be picked. The half-normal's scale is read from the moments: s² = sd² + mean².
+ */
+function halfNormalQuantile(spread: number, { mean, sd }: Moments): number {
+  return 2 * normalCdf(spread / Math.sqrt(sd * sd + mean * mean)) - 1;
+}
+
+/** Rooms of 2 are matched at their own quantile, whatever `rho`. */
 export function matchedModel(
   kind: PoolingKind,
   level: PoolingLevel,
@@ -77,8 +87,12 @@ export function matchedModel(
       const ranked = bySize.get(size) as number[][];
       const found = moments[momentsKey(kind, level, size)];
       if (!found) throw new Error(`no performance moments for ${momentsKey(kind, level, size)}`);
-      const z = (spreadOf(performances) - found.mean) / found.sd;
-      const u = normalCdf(rho * z + Math.sqrt(1 - rho * rho) * gaussian(random));
+      const spread = spreadOf(performances);
+      const z = (spread - found.mean) / found.sd;
+      const u =
+        size === 2
+          ? halfNormalQuantile(spread, found)
+          : normalCdf(rho * z + Math.sqrt(1 - rho * rho) * gaussian(random));
       const picked = ranked[Math.min(ranked.length - 1, Math.floor(u * ranked.length))];
       return distinctDownwards(picked.map((value) => 1000 * value));
     },

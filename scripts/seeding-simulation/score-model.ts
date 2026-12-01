@@ -112,15 +112,18 @@ export type PoolingLevel = Level | HeadLevel;
 
 /**
  * The noise of `strength + noise × N(0,1)`. The first two: `fit.ts --noise` (FFA 37 and 2v2v2v2 37, shape Q, the
- * app's draw, 1000 runs). `h2h-1v1`: `fit-h2h.ts --noise` (the 1v1 event's field and draw, 4000 runs).
- * `h2h-team` is not fitted (NaN): its event is read as a Swiss, and inside a Swiss score group half the units win
- * whatever their strength, so the result correlation is about 0 at every noise and the real 0.22 can't be reached.
+ * app's draw, 1000 runs). Head to head: `fit-h2h.ts --noise` (each event's field under the app's table of rooms of 2,
+ * 4000 runs). Not under a Swiss: inside a score group half the units win whatever their strength, so the result
+ * correlation is about 0 at every noise.
+ * `h2h-team` is weakly supported: its event is small (36 pairs) and the real 90% interval includes 0. Its rounds 1-2
+ * were drawn as a Swiss and carry no information; its one table-like pair (0.67) would point to a more predictable
+ * level. So it is the less predictable end of the head-to-head range, beside `h2h-1v1`.
  */
 export const NOISE: Record<PoolingLevel, number> = {
   'ffa-like': 0.746,
   'team-like': 1.189,
   'h2h-1v1': 0.882,
-  'h2h-team': Number.NaN,
+  'h2h-team': 1.419,
 };
 
 /** The level each kind's own events sit at: where it was fitted. */

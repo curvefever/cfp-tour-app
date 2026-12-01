@@ -12,7 +12,7 @@ import type {
   TournamentTeam,
 } from '../../src/domain/tournament/types';
 import { CUT, type Kind } from './cuts';
-import type { PoolingKind } from './kinds';
+import type { HeadKind, PoolingKind } from './kinds';
 import { applyPolicy, type Policy } from './policies';
 import type { RoomObservation } from './real-rooms';
 import { gaussian, seededRandom } from './random';
@@ -41,15 +41,24 @@ const GAME_FORMAT: Record<PoolingKind, GameFormatKey> = {
   '3v3': 'team-3v3',
 };
 
-/** Match results needs a tie margin and neither head-to-head format has one by default: 0, so a game is a win or a loss. */
-const HEAD_SCORING: Partial<PersistedSetup> = { scoring: 'match-results', tieMargin: '0' };
+/**
+ * Each community's close-game rule as a tie margin on the score model's scale, where a room averages 1000. The 1v1
+ * sheet scores a win by 10 points or less as close (median room total 260: 10 × 2000 / 260 = 77); the 3v3 sheet gives
+ * a full win only above 50 (median total 1156: 87). `fit-h2h.ts --real` prints both.
+ */
+export const HEAD_TIE_MARGIN: Record<HeadKind, number> = { '1v1': 77, '3v3': 87 };
+
+/** Head to head is scored by match results, which need a tie margin; neither format has one by default. */
+function headScoring(kind: HeadKind): Partial<PersistedSetup> {
+  return { scoring: 'match-results', tieMargin: String(HEAD_TIE_MARGIN[kind]) };
+}
 
 /** What a kind's Setup form holds beside its game format: the team scoring rule, and head to head the match results. */
 const KIND_SETUP: Record<PoolingKind, Partial<PersistedSetup>> = {
   '2v2v2v2': { teamScoringRule: 'survival-teams' },
   ffa: {},
-  '1v1': HEAD_SCORING,
-  '3v3': { teamScoringRule: 'sum-members', ...HEAD_SCORING },
+  '1v1': headScoring('1v1'),
+  '3v3': { teamScoringRule: 'sum-members', ...headScoring('3v3') },
 };
 
 export interface RunResult {

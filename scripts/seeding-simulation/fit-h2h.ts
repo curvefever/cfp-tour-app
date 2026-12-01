@@ -7,11 +7,12 @@ import {
   correlationInterval,
   median,
   placeProfiles,
+  relativeScores,
   withinRoomSpread,
   type Correlation,
   type UnitPair,
 } from './calibrate';
-import { SOURCE_FIELDS, simulateHeadToHead, type HeadDraw, type HeadField } from './h2h-qualification';
+import { SOURCE_FIELDS, simulateHeadToHead, type HeadField } from './h2h-qualification';
 import {
   loadMoments,
   momentsKey,
@@ -24,6 +25,7 @@ import { scenarioSeed, seededRandom } from './random';
 import { loadSources, observations, poolObservations, POOLS, type RoomObservation } from './real-rooms';
 import { LEGACY_MODEL, NOISE, type HeadLevel, type ScoreModel } from './score-model';
 import type { HeadKind } from './kinds';
+import { HEAD_TIE_MARGIN } from './simulate';
 
 /**
  * Calibration of the head-to-head score model (rooms of 2) against the 1v1 and 3v3 events (`docs/real-scores.md`).
@@ -35,8 +37,6 @@ import type { HeadKind } from './kinds';
  */
 
 const LEVELS = Object.keys(SOURCE_FIELDS) as HeadLevel[];
-/** The levels that have a noise; the moments and the acceptance need one. */
-const FITTED_LEVELS = LEVELS.filter((level) => Number.isFinite(NOISE[level]));
 const KINDS: HeadKind[] = ['1v1', '3v3'];
 const MOMENT_COUNTS = [12, 23, 26, 31, 37];
 const OTHER_COUNTS = [12, 23, 37];
@@ -87,11 +87,27 @@ function describeRooms(label: string, rooms: RoomObservation[]): void {
   );
 }
 
+/** The share of rooms the winner takes by `gap` or less. */
+function closeShare(rooms: RoomObservation[], gap: number): number {
+  return rooms.filter((room) => room.scores[0] - room.scores[1] <= gap).length / rooms.length;
+}
+
+/** The sheet's close-game rule, and the same rule on the model's scale, where a room totals 2000. */
+function describeCloseRule(level: HeadLevel): void {
+  const { source, closeGap, kind } = SOURCE_FIELDS[level];
+  const rooms = sourceRooms(source);
+  const total = median(rooms.map((room) => room.scores[0] + room.scores[1]));
+  console.log(
+    `  close games (the sheet's rule, a win by ${closeGap} or less): ${three(closeShare(rooms, closeGap))} of the rooms; on the model's scale ${Math.round((2000 * closeGap) / total)} (tie margin used: ${HEAD_TIE_MARGIN[kind]})`,
+  );
+}
+
 function printReal(samples: number): void {
   for (const level of LEVELS) {
     const { source } = SOURCE_FIELDS[level];
     console.log(`== ${source}`);
     describeRooms('every room', sourceRooms(source));
+    describeCloseRule(level);
     const pairs = realPairs(level);
     const found = correlation(pairs);
     const interval = correlationInterval(pairs, seededRandom(1), samples);
@@ -113,19 +129,14 @@ function fitNoise(field: HeadField, target: number, runs: number): number {
   );
 }
 
-/** The fit under the source's own draw, and for scale under the app's other draw. */
 function printNoise(runs: number): void {
   for (const level of LEVELS) {
     const field = SOURCE_FIELDS[level];
     const target = correlation(realPairs(level)).share;
-    const other: HeadDraw = field.draw === 'swiss' ? 'qual-table' : 'swiss';
-    for (const draw of [field.draw, other]) {
-      const noise = fitNoise({ ...field, draw }, target, runs);
-      const note = draw === field.draw ? "the source's own draw" : 'for scale only';
-      console.log(
-        `${level}: ${field.count} units, ${field.rounds} rounds, ${draw} (${note}): target ${three(target)} -> noise ${three(noise)}`,
-      );
-    }
+    const noise = fitNoise(field, target, runs);
+    console.log(
+      `${level}: ${field.count} units, ${field.rounds} rounds, ${field.draw}: target ${three(target)} -> noise ${three(noise)}`,
+    );
   }
 }
 
@@ -148,11 +159,11 @@ function momentsOf(kind: HeadKind, level: HeadLevel, runs: number): Moments {
 function printMoments(runs: number): void {
   const moments = loadMoments();
   for (const kind of KINDS) {
-    for (const level of FITTED_LEVELS) moments[momentsKey(kind, level, 2)] = momentsOf(kind, level, runs);
+    for (const level of LEVELS) moments[momentsKey(kind, level, 2)] = momentsOf(kind, level, runs);
   }
   const path = fileURLToPath(new URL('./performance-moments.json', import.meta.url));
   writeFileSync(path, JSON.stringify(moments, null, 1));
-  console.log(`wrote ${KINDS.length * FITTED_LEVELS.length} head-to-head entries to ${path}`);
+  console.log(`wrote ${KINDS.length * LEVELS.length} head-to-head entries to ${path}`);
 }
 
 /** One level's fitted model on a field: its correlation against the real one, and its rooms against the pool's. */
@@ -165,7 +176,16 @@ function acceptance(level: HeadLevel, field: HeadField, runs: number): void {
   console.log(
     `  ${field.count} units, ${field.draw}, ${field.rounds} rounds, ${runs} runs: result correlation ${three(found.correlation.share)} (real ${three(real.share)}, off ${three(found.correlation.share - real.share)}), relative ${three(found.correlation.relative)} (real ${three(real.relative)}); place medians off ${gaps.map(three).join(' ')}, spread off ${three(withinRoomSpread(found.rooms) - withinRoomSpread(pool))}`,
   );
-  const own = sourceRooms(SOURCE_FIELDS[level].source);
+  const { source, closeGap } = SOURCE_FIELDS[level];
+  const margin = HEAD_TIE_MARGIN[field.kind];
+  const modelPool = pool.map((room) => ({
+    ...room,
+    scores: relativeScores(room.scores).map((x) => 1000 * x),
+  }));
+  console.log(
+    `    close games (margin ${margin}): ${three(closeShare(found.rooms, margin))}; the pool ${three(closeShare(modelPool, margin))}; the sheet ${three(closeShare(sourceRooms(source), closeGap))}`,
+  );
+  const own = sourceRooms(source);
   const ownGaps = medians(found.rooms).map((value, place) => value - medians(own)[place]);
   console.log(
     `    against its own event alone: place medians off ${ownGaps.map(three).join(' ')}, spread off ${three(withinRoomSpread(found.rooms) - withinRoomSpread(own))}`,
@@ -173,13 +193,14 @@ function acceptance(level: HeadLevel, field: HeadField, runs: number): void {
 }
 
 function printAcceptance(runs: number, otherRuns: number): void {
-  for (const level of FITTED_LEVELS) {
+  for (const level of LEVELS) {
     const field = SOURCE_FIELDS[level];
     console.log(`== ${level} (noise ${three(NOISE[level])})`);
     console.log(' its own field and draw');
     acceptance(level, field, runs);
-    console.log(" other counts, the app's Swiss");
-    for (const count of OTHER_COUNTS) acceptance(level, { ...field, count, draw: 'swiss' }, otherRuns);
+    // Under the table too: a Swiss can't show whether the noise carries across counts.
+    console.log(' other counts, the same draw');
+    for (const count of OTHER_COUNTS) acceptance(level, { ...field, count }, otherRuns);
   }
 }
 
