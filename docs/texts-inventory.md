@@ -1302,10 +1302,10 @@ The Admin tab of a started tournament: status bar, progress, settings recap, lin
 | Text | Kind | Who | Where | Note |
 | --- | --- | --- | --- | --- |
 | `The saved tournament has no current round.` | fixed | admin | [RunningAdmin.tsx:14](src/features/admin/RunningAdmin.tsx:14) |  |
-| `Send this tournament back to draft? Its players and settings stay; every score and round played is cleared.` | fixed | admin | [RunningAdmin.tsx:36](src/features/admin/RunningAdmin.tsx:36) |  |
+| `Send this tournament back to draft? Its players and settings stay; the drawn schedule and every score and round played are cleared, and you generate the schedule again.` | fixed | admin | [RunningAdmin.tsx:36](src/features/admin/RunningAdmin.tsx:36) |  |
 | `Resetting…` | fixed | admin | [RunningAdmin.tsx:43](src/features/admin/RunningAdmin.tsx:43) |  |
 | `Back to draft` | fixed | admin | [RunningAdmin.tsx:43](src/features/admin/RunningAdmin.tsx:43) |  |
-| `Keeps the roster and settings, clears the played rounds.` | fixed | admin | [RunningAdmin.tsx:45](src/features/admin/RunningAdmin.tsx:45) |  |
+| `Keeps the roster and settings, clears the drawn schedule.` | fixed | admin | [RunningAdmin.tsx:45](src/features/admin/RunningAdmin.tsx:45) |  |
 
 ### RunningAdminStatus.tsx — Running Admin: Settings panel frame
 
