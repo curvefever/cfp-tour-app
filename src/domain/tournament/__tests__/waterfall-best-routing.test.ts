@@ -210,6 +210,27 @@ describe('the tie of a best place', () => {
     expect(invalidateStaleTieResolutions(picked, 0, 3)).toBe(picked);
   });
 
+  it('asks again when a room tie changes which units are tied', () => {
+    // Room 3 has B's total with its 5th and 6th level: whichever is 6th shares room 2's 6th's share.
+    const state = threeRooms([A, B, [85, 70, 60, 50, 35, 35, 20, 15]]);
+    const [fifth, last] = [seatName(3, 4), sixth(3)];
+    const picked = resolveTournamentTie(state, bestPlaceTieKey(0), last);
+    expect(hasPendingTies(picked, 0)).toBe(true); // the room tie is still open
+    expect(chosenOf(picked)).toEqual([last]);
+
+    const swapped = resolveTournamentTie(picked, 'r0-rm3-s35', last);
+    const tie = getAllTies(swapped, 0)[bestPlaceTieKey(0)];
+    expect(tie?.players.map((player) => player.name)).toEqual([sixth(2), fifth]);
+    expect(tie && isTieResolved(bestPlaceTieKey(0), tie, swapped)).toBe(false);
+    expect(hasPendingTies(swapped, 0)).toBe(true);
+    expect(chosenOf(swapped)).toEqual([sixth(2)]);
+
+    const again = resolveTournamentTie(swapped, bestPlaceTieKey(0), fifth);
+    expect(again.tieResolutions[bestPlaceTieKey(0)]).toEqual([fifth]);
+    expect(chosenOf(again)).toEqual([fifth]);
+    expect(hasPendingTies(again, 0)).toBe(false);
+  });
+
   it('drops a decision when a room is no longer complete', () => {
     const picked = resolveTournamentTie(tied(), bestPlaceTieKey(0), sixth(3));
     const { 'r0-rm3-p7': _removed, ...scores } = picked.scores;

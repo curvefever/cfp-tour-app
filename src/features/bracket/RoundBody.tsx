@@ -4,7 +4,7 @@ import { type ProjectedSlotLabel, bracketRoundLabels } from '../../domain/tourna
 import type { ExpectedRound } from '../../domain/tournament/expected-draw';
 import { usesGroupAverages } from '../../domain/tournament/rule-versions';
 import { matchResultSettings } from '../../domain/tournament/match-results';
-import { readTieResolution } from '../../domain/tournament/scoring';
+import { heldTieDecision, type TiedUnits } from '../../domain/tournament/scoring';
 import { describeStandings } from '../../domain/tournament/standings-display';
 import { roundExitRule } from '../../domain/tournament/room-exits';
 import { buildTeamMap, unitDisplay } from '../../domain/tournament/roster';
@@ -32,8 +32,8 @@ import {
 } from '../../domain/tournament/round-columns';
 
 /** The organiser decided this tie: picked who ranks next, or shared the points. */
-function hasOrganiserDecision(state: TournamentState, key: string): boolean {
-  const { ranked, shared } = readTieResolution(state, key);
+function hasOrganiserDecision(state: TournamentState, key: string, tie: TiedUnits): boolean {
+  const { ranked, shared } = heldTieDecision(state, key, tie);
   return ranked.length > 0 || shared.length > 0;
 }
 
@@ -111,7 +111,7 @@ export function RoundBody({
   const roomTies = detectTieBreaks(roundIndex, round, state);
   const resolvedTieNames = new Set(
     Object.entries(roomTies)
-      .filter(([key]) => hasOrganiserDecision(state, key))
+      .filter(([key, tie]) => hasOrganiserDecision(state, key, tie))
       .flatMap(([, tie]) => tie.players.map((entry) => entry.name)),
   );
   const pendingTies = pendingTieNames(state, roundIndex);

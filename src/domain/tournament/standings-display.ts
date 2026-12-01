@@ -7,6 +7,7 @@ import {
   computeQualificationStandings,
   getAllTies,
   groupCutoffKey,
+  heldCutoffPicks,
   isGroupBandKey,
   isQualCutoffKey,
   isTieResolved,
@@ -25,7 +26,7 @@ import { usesGroupAverages } from './rule-versions';
 import { exitGroups } from './exit-groups';
 import { GROUP_EXIT_TIE_KEY, groupExitShapeOf, type GroupExitShape } from './group-exit';
 import { plainRoundName } from './round-name';
-import { isRoomScored, tieResolutionList } from './scoring';
+import { heldTieDecision, isRoomScored } from './scoring';
 import type { TournamentRound, TournamentStanding, TournamentState } from './types';
 
 /**
@@ -191,9 +192,7 @@ function qualificationTable(state: TournamentState): StandingsDisplayTable {
   const routes = qualStandingsRoutes(state);
   const cut = routes ? routes.length : state.cfg.qualAdv;
   // Every cut-off tie of the table counts as placing the units it picked (one key, or one per band boundary).
-  const placedNames = Object.keys(state.tieResolutions)
-    .filter(isQualCutoffKey)
-    .flatMap((key) => tieResolutionList(state, key));
+  const placedNames = [...heldCutoffPicks({ ...state, qualTable: computed }).values()].flat();
   return {
     key: 'qual-cutoff',
     label: state.rounds.some((round) => round.isSwiss) ? 'Swiss Standings' : 'Qualification Table',
@@ -213,13 +212,14 @@ function groupTables(state: TournamentState): StandingsDisplayTable[] {
       groupStandings: computed,
     });
     const key = groupCutoffKey(group.label);
+    const picked = heldCutoffPicks({ ...state, groupStandings: computed }, group.label).get(key) ?? [];
     return {
       key,
       label: `Group ${group.label}`,
       groupLabel: group.label,
       entries: withRoundMarks(
         state,
-        rankStandings(ordered, new Set(tieResolutionList(state, key)), sameGroupStanding),
+        rankStandings(ordered, new Set(picked), sameGroupStanding),
         usesGroupAverages(state) ? groupSeats(state) : null,
       ),
       cut: cut && cut < ordered.length ? cut : null,
@@ -302,16 +302,19 @@ export interface CutTieMarks {
   pending: string[];
 }
 
-/** The tie-resolution keys a table's cut-off ties live under: the qualification table has one per band boundary. */
-function tieKeysOf(
+/** The picks that place units at a displayed table's cut-off ties as its rows stand, per tie key. */
+export function tableCutoffPicks(
   state: TournamentState,
-  ties: Record<string, unknown>,
+  tables: StandingsDisplayTable[],
   table: StandingsDisplayTable,
-): string[] {
-  if (table.key !== 'qual-cutoff') return [table.key];
-  return [...new Set([...Object.keys(ties), ...Object.keys(state.tieResolutions), table.key])].filter(
-    isQualCutoffKey,
-  );
+): Map<string, string[]> {
+  const groupStandings = Object.fromEntries(tables.map((entry) => [entry.groupLabel ?? '', entry.entries]));
+  return heldCutoffPicks({ ...state, qualTable: table.entries, groupStandings }, table.groupLabel);
+}
+
+/** The keys of a table's cut-off ties among the round's ties: the qualification table has one per band boundary. */
+function tieKeysOf(ties: Record<string, unknown>, table: StandingsDisplayTable): string[] {
+  return table.key === 'qual-cutoff' ? Object.keys(ties).filter(isQualCutoffKey) : [table.key];
 }
 
 /** Tie marks per table key, for the Standings tab. */
@@ -319,8 +322,8 @@ export function cutTieMarks(state: TournamentState, display: StandingsDisplay): 
   const ties = getAllTies(state, state.curRound);
   return Object.fromEntries(
     display.tables.map((table) => {
-      const keys = tieKeysOf(state, ties, table);
-      const picked = keys.flatMap((key) => tieResolutionList(state, key));
+      const keys = tieKeysOf(ties, table);
+      const picked = [...tableCutoffPicks(state, display.tables, table).values()].flat();
       const pickedEntries = table.entries.filter((entry) => picked.includes(entry.name));
       const unresolved = keys.flatMap((key) => {
         const cluster = ties[key];
@@ -355,9 +358,10 @@ export function cutTieMarks(state: TournamentState, display: StandingsDisplay): 
       // A band tie decided places every unit it holds; one still being decided places only the picks so far.
       const bandPlacedNames = bandKeys.flatMap((key) => {
         const cluster = ties[key];
-        return cluster && isTieResolved(key, cluster, state)
+        if (!cluster) return [];
+        return isTieResolved(key, cluster, state)
           ? cluster.players.map((player) => player.name)
-          : tieResolutionList(state, key);
+          : heldTieDecision(state, key, cluster).ranked;
       });
       const bandPlaced = table.entries.filter(
         (entry) => bandPlacedNames.includes(entry.name) && !bandPending.includes(entry.name),

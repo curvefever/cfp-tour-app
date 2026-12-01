@@ -26,11 +26,10 @@ import { lateJoinersOf } from './late-joiners';
 import {
   comparableRoomTotal,
   comparableScore,
+  heldTieDecision,
   isRoomScored,
   orderRoomByScore,
   orderRoomWithPlaces,
-  readTieResolution,
-  tieResolutionList,
 } from './scoring';
 import { rosterKeys } from './roster';
 import { plainRoundName } from './round-name';
@@ -98,7 +97,7 @@ export function isTieResolved(
     | Pick<BestPlaceTie, 'players' | 'spots'>,
   state: Pick<TournamentState, 'tieResolutions'>,
 ): boolean {
-  const { ranked, shared } = readTieResolution(state, key);
+  const { ranked, shared } = heldTieDecision(state, key, cluster);
   // A best-place tie needs one pick per spot; every other tie ranks all its units but the last.
   const needed = 'spots' in cluster ? cluster.spots : cluster.players.length - 1;
   return ranked.length >= needed || shared.length > 0;
@@ -320,19 +319,24 @@ function applyCutoffOrder(
   same: (first: TournamentStanding, second: TournamentStanding) => boolean = sameStanding,
 ): TournamentStanding[] {
   if (!tie) return table;
-  const resolved = tieResolutionList(state, tie.key);
-  const remaining = tie.players.map((entry) => entry.name).filter((name) => !resolved.includes(name));
-  const byName = new Map(tie.players.map((entry) => [entry.name, entry]));
   const output = [...table];
   const start = output.findIndex((entry) => same(entry, tie.players[0]));
   if (start < 0) return table;
-  for (const [offset, name] of [...resolved, ...remaining].entries()) {
-    const entry = byName.get(name);
-    if (entry && output[start + offset] !== undefined) {
-      output[start + offset] = entry;
-    }
+  // The tie's own units, each once, over the tie's own rows: nothing outside the tie is ever overwritten.
+  const inOrder = picksFirst(tie.players, heldTieDecision(state, tie.key, tie).ranked);
+  for (const [offset, entry] of inOrder.entries()) {
+    if (output[start + offset] !== undefined) output[start + offset] = entry;
   }
   return output;
+}
+
+/** The tied units with the organiser's picks first, in the order they were made, then the others as they were. */
+function picksFirst<T extends { name: string }>(tied: readonly T[], picked: readonly string[]): T[] {
+  const rank = (entry: T) => {
+    const index = picked.indexOf(entry.name);
+    return index < 0 ? picked.length : index;
+  };
+  return [...tied].sort((first, second) => rank(first) - rank(second));
 }
 
 export function applyQualCutoffOrder(
@@ -340,6 +344,24 @@ export function applyQualCutoffOrder(
   state: Pick<TournamentState, 'qualTable' | 'cfg' | 'tieResolutions' | 'rounds'>,
 ): TournamentStanding[] {
   return detectQualCutoffTies(state).reduce((ordered, tie) => applyCutoffOrder(ordered, tie, state), table);
+}
+
+/**
+ * The units the organiser's picks place at the cut-off ties as the standings in `state` have them, per tie key: the
+ * qualification table's, or with `groupLabel` that group's. A pick that no longer holds places nobody.
+ */
+export function heldCutoffPicks(
+  state: Pick<
+    TournamentState,
+    'qualTable' | 'groupStandings' | 'groups' | 'cfg' | 'tieResolutions' | 'rounds'
+  >,
+  groupLabel?: string,
+): Map<string, string[]> {
+  const ties =
+    groupLabel === undefined
+      ? detectQualCutoffTies(state)
+      : [detectGroupCutoffTie(groupLabel, state)].flatMap((tie) => tie ?? []);
+  return new Map(ties.map((tie) => [tie.key, heldTieDecision(state, tie.key, tie).ranked]));
 }
 
 /** The qualification standings with every cut-off tie resolution applied, units with no result yet left out. */
@@ -459,15 +481,8 @@ function rankGroupExit(
         roomShare: players[0].roomShare ?? null,
         rm: null,
       });
-      const resolved = tieResolutionList(state, key);
-      const names = players.map((entry) => entry.name);
-      const inOrder = [
-        ...resolved.filter((name) => names.includes(name)),
-        ...names.filter((name) => !resolved.includes(name)),
-      ];
-      for (const [offset, name] of inOrder.entries()) {
-        ordered[first + offset] = players.find((entry) => entry.name === name) ?? ordered[first + offset];
-      }
+      const inOrder = picksFirst(players, heldTieDecision(state, key, { players }).ranked);
+      for (const [offset, entry] of inOrder.entries()) ordered[first + offset] = entry;
     }
   }
   return { ordered, bandTies };

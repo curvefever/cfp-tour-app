@@ -3,7 +3,7 @@ import { ordinal } from '../../lib/ordinal';
 import { compareStandings, rankingPoints, sameStanding } from './standing-compare';
 import { fairCutShape, type FairCutChancePlace } from './fair-cut';
 import { groupSizesOf } from './group-settings';
-import { tieResolutionList } from './scoring';
+import { heldTieDecision } from './scoring';
 import type { GroupExitMode, TournamentState, TournamentStanding } from './types';
 
 /**
@@ -186,11 +186,29 @@ function lowestPlaceFirst(
  * reachable. A team's 3rd place is therefore never passed over for another group's 4th of the same size. Last, while
  * fewer units go through than the exit's entry count (a group left too short by removals cannot fill its places),
  * the spots it lost go one at a time to the best next in line of every group, whatever its size or class.
+ *
+ * The tie at the last chance spot is the one the standings make by themselves; the organiser's picks then order its
+ * units, while they hold for it.
  */
 export function groupExitSelection(
   state: Pick<TournamentState, 'groups' | 'cfg' | 'tieResolutions'>,
   tables: ReadonlyArray<readonly TournamentStanding[]>,
   shape: GroupExitShape = groupExitShapeOf(state),
+): GroupExitSelection {
+  const undecided = selectionInOrder(state, tables, shape, []);
+  const { tie } = undecided;
+  if (!tie) return undecided;
+  const tied = { players: tie.players.map((player) => player.entry) };
+  const { ranked } = heldTieDecision(state, GROUP_EXIT_TIE_KEY, tied);
+  return ranked.length === 0 ? undecided : { ...selectionInOrder(state, tables, shape, ranked), tie };
+}
+
+/** The selection with level units taken in the order of `picked`, those not in it last. */
+function selectionInOrder(
+  state: Pick<TournamentState, 'groups' | 'cfg'>,
+  tables: ReadonlyArray<readonly TournamentStanding[]>,
+  shape: GroupExitShape,
+  picked: readonly string[],
 ): GroupExitSelection {
   const direct = groupDirectCounts(shape, state.groups.length);
   const advancing: string[] = [];
@@ -201,7 +219,7 @@ export function groupExitSelection(
     advancing.push(...finishers.map((finisher) => finisher.name));
   }
 
-  const better = orderCandidates(tieResolutionList(state, GROUP_EXIT_TIE_KEY));
+  const better = orderCandidates(picked);
   const nextPlace = direct.map((count) => count + 1);
   const taken = shape.classes.map(() => 0);
   const picks: Candidate[] = [];

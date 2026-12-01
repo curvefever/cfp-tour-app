@@ -3,14 +3,19 @@ import { pendingTieNames } from './advancement';
 import { isUncontestedRoom, isWalkoverRoom, relativeRoomShare, scoreRoom } from './room-results';
 import { isStandingsCutoffRound } from './cutoff-rounds';
 import { compareStandings, sameRoomShare, sameStanding } from './standing-compare';
-import { describeStandings, isStandingsRowOut, type StandingsDisplay } from './standings-display';
+import {
+  describeStandings,
+  isStandingsRowOut,
+  type StandingsDisplay,
+  tableCutoffPicks,
+} from './standings-display';
 import { type RoomExitBand, roundExitRule } from './room-exits';
 import { roomRowResult } from './room-row-result';
 import { roomRows } from './room-rows';
 import { computeGrandFinalRaceState, type GrandFinalRaceState } from './finals';
 import { lateJoinersOf } from './late-joiners';
 import { isMatchRound, isWinsRound, roomMatch } from './match-format';
-import { compareRankScores, getFinalUnitScore, isRoomScored, tieResolutionList } from './scoring';
+import { compareRankScores, getFinalUnitScore, isRoomScored } from './scoring';
 import { rosterKeys, unitDisplay } from './roster';
 import { roundDestinations } from './waterfall-best';
 import type {
@@ -141,8 +146,9 @@ interface CutPlacement {
 /** Each unit's placement in the standings tables, for ordering the units a standings cut eliminates. */
 function cutPlacements(state: TournamentState, display: StandingsDisplay | null): Map<string, CutPlacement> {
   const placements = new Map<string, CutPlacement>();
-  for (const table of display?.tables ?? []) {
-    const resolved = tieResolutionList(state, table.key);
+  const tables = display?.tables ?? [];
+  for (const table of tables) {
+    const resolved = tableCutoffPicks(state, tables, table).get(table.key) ?? [];
     for (const [place, standing] of table.entries.entries()) {
       placements.set(standing.name, { place, standing, resolved: resolved.includes(standing.name) });
     }

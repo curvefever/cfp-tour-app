@@ -6,6 +6,28 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## A tie decision that no longer names the tied units is void (done — 2026-12-01, on `test`, not `main`)
+
+Planner/reviewer and implementer sessions, one stage (`plans/2026-12-01-stale-tie-picks.md`), approved by the organiser.
+
+**The bug.** `isTieResolved` counted the picks stored under a tie's key without checking that they named the units now tied. In the last counted round the screen shows every open tie at once, so the bracket-entry tie could be decided first and a room tie after it. The room tie changed who was tied at the entry line; the key stayed the same and the old pick with it, so the tie still read as decided. `applyCutoffOrder` then placed the units by their offset from the tie's first row: the stale name took an offset and was skipped, the last tied unit landed one row past the tie and overwrote a unit there, and Next Round went ahead with 27 of the planned 28 teams.
+
+**How it was found.** The pooling comparison's runner (the entry below) read all open ties before deciding any; 7 of its runs got a bracket one team short. Replayed on the engine's own functions, the same order of decisions did it, and the planner confirmed the screen allows that order.
+
+**The rule** (the one room ties already followed when a score was edited). A stored decision holds only while every unit it names is still in the tie, and a shared place only while it covers the whole tie. Otherwise it is no decision. It is applied where a decision is read, so every way the standings can change is covered: another tie decided, a score edit, an absence answer, a removal, a swap. A partly stale decision is dropped whole (planner): a pick made among other units is no decision about the new tie. Stored data is not rewritten.
+
+**Built.** `heldTieDecision` in `scoring.ts` (`decisionHolds` and `coversCluster` moved there from `room-ties.ts`), used by every reader: `isTieResolved`, the qualification and group cut-off orders, the Groups line's band ties, the group exit, the best place, the room order, Rankings, the standings displays and tie marks, the tie banners and the room cards. `resolveTournamentTie` and `shareTiedPoints` start from the held decision, so a pick replaces a void one. `applyCutoffOrder` now reorders the tie's own units over the tie's own rows, so it can't write outside them. `tieResolutionList` is gone.
+- **The standings tables and Rankings** had only keys. `heldCutoffPicks` finds a table's cut-off ties again from its rows, so a pick whose tie is no longer there places nobody. Seen after the pooling phase: removing two units ranked above a decided entry tie leaves the tied units inside the count, and Standings then shows them level (before, the stored picks still gave them separate ranks).
+- **The group exit** works out its tie and applies the picks in one pass. It now runs without picks first, takes that tie, and runs again with the picks only if they hold for it, so the tie shown no longer depends on what has been picked.
+
+**Tests.** `stale-tie-decisions.test.ts`, at FFA 31 and 2v2v2v2 29 teams with 2 games a round: a room tie decided after the entry tie asks it again with nothing ranked (and the Standings marks follow); the fresh pick replaces the old one and exactly "Advance to bracket" units go through, none twice; the room tie decided first asks nothing again; a score edit voids the decision and undoing it brings it back; sharing a room tie's points is not stopped by a stored name outside it. A group exit tie that loses one picked unit drops the whole decision and takes it back when the unit returns. `waterfall-best-routing.test.ts`: a room tie that changes who is tied for a best place asks again. With the helper made to trust the stored list, 10 of the 13 new tests fail; the other 3 are the cases where the decision should stand. `scoring.test.ts` lost the `tieResolutionList` cases (`readTieResolution`'s cover the same forms). The related tests and the old-tournament fixtures pass with no expected value changed. No live check.
+
+**Out of scope.** Rewriting or cleaning stale entries in stored data; pruning standings ties when something is saved; a set order for the tie banners (the rule makes any order safe); the group-swap and live-edit paths that already clear decisions.
+
+Full suite: to be run at review (touches `src/domain/`).
+
+---
+
 ## Which pooling system ranks best (simulation, report only) (done — 2026-12-01)
 
 Planner/reviewer and implementer sessions; three stages on `test`: stage 1 `7edcdf9` (head-to-head real data and calibration), stage 2 `dc69e89` (head-to-head scores) and `ca842d5` (the runner, its checks, the trial), the absentee fix `ae9e38c`, and stage 3 the commit after it (report code, a tie fix in the runner, this entry); nothing pushed. Dev tool only: nothing in `src/` changed. The results file is `2026-12-01-pooling-systems-results.md` (local, not tracked), made from the full run on `ca842d5`.

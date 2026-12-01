@@ -416,11 +416,14 @@ export function groupByScore<T extends RankScore>(scoredDescending: T[]): T[][] 
 /** Stored in a tie's list between the ranked picks and the units that share the next place ("#" can't occur in a unit name). */
 export const SHARED_TIE_MARK = '#shared';
 
-/** A tie's stored decision: the units picked to rank next, in order, and the units that share the next place (empty unless shared). */
-export function readTieResolution(
-  state: Pick<TournamentState, 'tieResolutions'>,
-  key: string,
-): { ranked: string[]; shared: string[] } {
+/** A tie's decision: the units picked to rank next, in order, and the units that share the next place (empty unless shared). */
+export interface TieDecision {
+  ranked: string[];
+  shared: string[];
+}
+
+/** A tie's decision as stored, whether or not it still holds: every reader that has the tie uses `heldTieDecision`. */
+export function readTieResolution(state: Pick<TournamentState, 'tieResolutions'>, key: string): TieDecision {
   const value = state.tieResolutions[key];
   if (!value) return { ranked: [], shared: [] };
   const list = Array.isArray(value) ? value : [value];
@@ -429,9 +432,41 @@ export function readTieResolution(
   return { ranked: list.slice(0, markAt), shared: list.slice(markAt + 1) };
 }
 
-/** The units picked to rank next, in order (a shared group is not part of it). */
-export function tieResolutionList(state: Pick<TournamentState, 'tieResolutions'>, key: string): string[] {
-  return readTieResolution(state, key).ranked;
+/** What a stored tie decision is checked against: the units that are tied now. */
+export interface TiedUnits {
+  players: ReadonlyArray<{ name: string }>;
+}
+
+/** A shared place holds only while the recorded names are exactly the tied units. */
+function coversCluster(recorded: string[], cluster: TiedUnits): boolean {
+  const names = new Set(recorded);
+  return names.size === cluster.players.length && cluster.players.every((player) => names.has(player.name));
+}
+
+/** Whether a stored decision still names only units of the cluster, and a shared place still covers all of it. */
+export function decisionHolds(
+  state: Pick<TournamentState, 'tieResolutions'>,
+  key: string,
+  cluster: TiedUnits | undefined,
+): boolean {
+  if (!cluster) return false;
+  const { ranked, shared } = readTieResolution(state, key);
+  const named = [...ranked, ...shared];
+  const inCluster = named.every((name) => cluster.players.some((player) => player.name === name));
+  return inCluster && (shared.length === 0 || coversCluster(named, cluster));
+}
+
+/**
+ * The one reader of a tie's decision: the stored one while it holds for the units tied now, else no decision. The
+ * standings can change under a stored decision (another tie decided, a score edit, a removal); it stays stored and
+ * counts again if the tie returns to units it holds for.
+ */
+export function heldTieDecision(
+  state: Pick<TournamentState, 'tieResolutions'>,
+  key: string,
+  tie: TiedUnits,
+): TieDecision {
+  return decisionHolds(state, key, tie) ? readTieResolution(state, key) : { ranked: [], shared: [] };
 }
 
 /** One unit of a room with the place it holds; `sharedBy` is 1 when alone, else how many units share `place`. */
@@ -456,10 +491,9 @@ export function orderRoomWithPlaces<T extends RankScore & { name: string }>(
       continue;
     }
     const key = roomTieKey(roundIndex, room, cluster[0]);
-    const { ranked, shared } = readTieResolution(state, key);
+    const { ranked: rankedNames, shared } = heldTieDecision(state, key, { players: cluster });
     const byName = new Map(cluster.map((entry) => [entry.name, entry]));
-    const rankedNames = ranked.filter((name) => byName.has(name));
-    const sharedNames = shared.filter((name) => byName.has(name) && !rankedNames.includes(name));
+    const sharedNames = shared.filter((name) => !rankedNames.includes(name));
     const sharingNames = sharedNames.length >= 2 ? sharedNames : [];
     const taken = new Set([...rankedNames, ...sharingNames]);
     const remaining = cluster.map((entry) => entry.name).filter((name) => !taken.has(name));

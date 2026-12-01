@@ -5,7 +5,7 @@ import { GROUP_EXIT_TIE_KEY } from '../../domain/tournament/group-exit';
 import { isPoolingRound, swissRoutesItsStandings } from '../../domain/tournament/pooling';
 import { unitDisplay } from '../../domain/tournament/roster';
 import { roundsInPlay } from '../../domain/tournament/round-columns';
-import { formatStandingValue, tieResolutionList } from '../../domain/tournament/scoring';
+import { formatStandingValue, heldTieDecision } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
 import { Button, ButtonRow, cn } from '../../components/ui';
 import { useTournamentApp } from '../tournament/TournamentProvider';
@@ -47,7 +47,7 @@ export function TieBanners({ state }: { state: TournamentState }) {
   return Object.entries(ties)
     .filter(([key, tie]) => !isTieResolved(key, tie, state))
     .map(([key, tie]) => {
-      const resolved = tieResolutionList(state, key);
+      const resolved = heldTieDecision(state, key, tie).ranked;
       const remaining = tie.players.filter((player) => !resolved.includes(player.name));
       const isBest = 'spots' in tie;
       const isCutoff = !isBest && !('score' in tie);

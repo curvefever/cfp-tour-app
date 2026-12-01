@@ -22,7 +22,6 @@ import {
   scoreKeysForPosition,
   standardPoints,
   standardPointsTable,
-  tieResolutionList,
 } from '../scoring';
 import { createDefaultTournamentState } from '../state-defaults';
 import { buildRound } from './test-fixtures';
@@ -370,20 +369,6 @@ describe('groupByScore', () => {
   });
 });
 
-describe('tieResolutionList', () => {
-  it('normalizes a string entry to a single-element array', () => {
-    expect(tieResolutionList({ tieResolutions: { key1: 'P1' } }, 'key1')).toEqual(['P1']);
-  });
-
-  it('returns an array entry unchanged', () => {
-    expect(tieResolutionList({ tieResolutions: { key1: ['P1', 'P2'] } }, 'key1')).toEqual(['P1', 'P2']);
-  });
-
-  it('returns [] when the key is absent', () => {
-    expect(tieResolutionList({ tieResolutions: {} }, 'missing')).toEqual([]);
-  });
-});
-
 describe('orderRoomByScore', () => {
   const noResolutions = { tieResolutions: {} };
 
@@ -396,7 +381,7 @@ describe('orderRoomByScore', () => {
     expect(orderRoomByScore(scored, 0, 1, noResolutions).map((entry) => entry.name)).toEqual(['B', 'A', 'C']);
   });
 
-  it('orders a tied cluster by tieResolutionList, resolved names first in resolution order', () => {
+  it('orders a tied cluster by the picks, resolved names first in resolution order', () => {
     const scored = [
       { name: 'A', score: 10 },
       { name: 'B', score: 10 },
@@ -431,12 +416,6 @@ describe('readTieResolution', () => {
   it('splits a shared list at the mark, with or without ranked picks before it', () => {
     expect(read([SHARED_TIE_MARK, 'A', 'B'])).toEqual({ ranked: [], shared: ['A', 'B'] });
     expect(read(['A', SHARED_TIE_MARK, 'B', 'C'])).toEqual({ ranked: ['A'], shared: ['B', 'C'] });
-  });
-
-  it('tieResolutionList returns the ranked part only', () => {
-    expect(tieResolutionList({ tieResolutions: { k: ['A', SHARED_TIE_MARK, 'B', 'C'] } }, 'k')).toEqual([
-      'A',
-    ]);
   });
 });
 

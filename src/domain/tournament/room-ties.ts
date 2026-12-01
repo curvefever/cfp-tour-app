@@ -2,10 +2,17 @@ import { unitsAwaitingAnswer } from './absences';
 import { bestPlaceTie, bestPlaceTieKey } from './best-place';
 import { matchResultSettings } from './match-results';
 import { type ScoredUnit, scoreRoom } from './room-results';
-import { compareRankScores, groupByScore, readTieResolution, roomKeyPrefix, roomTieKey } from './scoring';
+import {
+  compareRankScores,
+  decisionHolds,
+  groupByScore,
+  roomKeyPrefix,
+  roomTieKey,
+  type TiedUnits,
+} from './scoring';
 import type { TournamentRound, TournamentState } from './types';
 
-/** The ties inside a room (and the best-place race): which scores are level, and which stored tie decisions still hold. */
+/** The ties inside a room (and the best-place race): which scores are level, and the dropping of decisions a score edit breaks. */
 
 export interface RoomTieCluster {
   players: ScoredUnit[];
@@ -36,17 +43,6 @@ export function detectTieBreaks(
   return ties;
 }
 
-/** What a stored tie decision is checked against: the units that are tied now. */
-interface TiedUnits {
-  players: ReadonlyArray<{ name: string }>;
-}
-
-/** A shared place holds only while the recorded names are exactly the tied units. */
-function coversCluster(recorded: string[], cluster: TiedUnits): boolean {
-  const names = new Set(recorded);
-  return names.size === cluster.players.length && cluster.players.every((player) => names.has(player.name));
-}
-
 /**
  * Drop room tie decisions whose recorded names no longer belong to the same
  * score cluster.
@@ -73,13 +69,4 @@ export function invalidateStaleTieResolutions(
     }
   }
   return changed ? { ...state, tieResolutions } : state;
-}
-
-/** Whether a stored decision still names only units of the cluster, and a shared place still covers all of it. */
-function decisionHolds(state: TournamentState, key: string, cluster: TiedUnits | undefined): boolean {
-  if (!cluster) return false;
-  const { ranked, shared } = readTieResolution(state, key);
-  const named = [...ranked, ...shared];
-  const inCluster = named.every((name) => cluster.players.some((player) => player.name === name));
-  return inCluster && (shared.length === 0 || coversCluster(named, cluster));
 }

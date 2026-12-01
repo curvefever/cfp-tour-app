@@ -1,12 +1,12 @@
 import { withoutAbsenceAnswer } from './absences';
-import { isTieResolved } from './advancement';
+import { getAllColumnTies, isTieResolved } from './advancement';
 import { MAX_ANONYMOUS_FINALISTS, withFinalistAliasesForLineup } from './anonymous-finalists';
 import { isPlainFinalFullyScored, progressGrandFinalRace } from './finals';
 import { getGameFormat } from './formats';
 import { isMatchRound } from './match-format';
 import { isPoolingRound } from './pooling';
 import { detectTieBreaks, invalidateStaleTieResolutions } from './room-ties';
-import { getFinalUnitScore, readTieResolution, SHARED_TIE_MARK } from './scoring';
+import { getFinalUnitScore, heldTieDecision, SHARED_TIE_MARK } from './scoring';
 import type { TournamentState } from './types';
 
 /** What the organiser enters while a round is played: a room or Final score, the anonymous Final's games and the picks on a tie. */
@@ -129,7 +129,9 @@ export function connectAnonymousFinalist(state: TournamentState, alias: string):
 }
 
 export function resolveTournamentTie(state: TournamentState, key: string, name: string): TournamentState {
-  const { ranked, shared } = readTieResolution(state, key);
+  // A stored decision that no longer holds for the tie is replaced, not added to.
+  const tie = getAllColumnTies(state)[key];
+  const { ranked, shared } = tie ? heldTieDecision(state, key, tie) : { ranked: [], shared: [] };
   if (shared.length > 0) return state;
   const list = [...ranked];
   if (!list.includes(name)) list.push(name);
@@ -154,7 +156,7 @@ function poolingRoomTie(state: TournamentState, key: string) {
 export function shareTiedPoints(state: TournamentState, key: string, names: string[]): TournamentState {
   const tie = poolingRoomTie(state, key);
   if (!tie || isTieResolved(key, tie, state)) return state;
-  const { ranked } = readTieResolution(state, key);
+  const { ranked } = heldTieDecision(state, key, tie);
   const unranked = tie.players.map((player) => player.name).filter((name) => !ranked.includes(name));
   const exact = names.length === unranked.length && unranked.every((name) => names.includes(name));
   if (names.length < 2 || !exact) return state;

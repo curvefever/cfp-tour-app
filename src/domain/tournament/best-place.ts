@@ -3,7 +3,7 @@ import { unitsAwaitingAnswer } from './absences';
 // two shares.
 import { relativeRoomShare, scoreRoom } from './room-results';
 import { sameRoomShare } from './standing-compare';
-import { comparableRoomTotal, isRoomScored, orderRoomWithPlaces, readTieResolution } from './scoring';
+import { comparableRoomTotal, heldTieDecision, isRoomScored, orderRoomWithPlaces } from './scoring';
 import type { TournamentRound, TournamentState } from './types';
 
 /**
@@ -113,10 +113,11 @@ export function bestPlaceChoice(
   const sorted = candidatesAt(state, roundIndex, round, best.place).sort(compareCandidates);
   const key = bestPlaceTieKey(roundIndex);
   const run = straddlingRun(sorted, best.count);
+  const tied = run ? sorted.slice(run.start, run.end) : [];
   const ordered = run
     ? [
         ...sorted.slice(0, run.start),
-        ...withPicksFirst(sorted.slice(run.start, run.end), readTieResolution(state, key).ranked),
+        ...withPicksFirst(tied, heldTieDecision(state, key, { players: tied }).ranked),
         ...sorted.slice(run.end),
       ]
     : sorted;
@@ -125,7 +126,7 @@ export function bestPlaceChoice(
       ? {
           key,
           roundIndex,
-          players: sorted.slice(run.start, run.end),
+          players: tied,
           rm: null,
           place: best.place,
           spots: best.count - run.start,
