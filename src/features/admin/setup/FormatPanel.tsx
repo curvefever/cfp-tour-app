@@ -182,7 +182,7 @@ export function FormatPanel({
   );
 
   function changeOddCountStrategy(value: string) {
-    updateSetup((current) => setupAfterOddCountChange(current, value, isHeadToHead(format)));
+    updateSetup((current) => setupAfterOddCountChange(current, value));
   }
 
   /** A stage's format select writes both of its settings: the summed games and the Best of N. */
@@ -239,7 +239,7 @@ export function FormatPanel({
   }
 
   function changeFormat(value: PersistedSetup['gameFormat']) {
-    updateSetup((current) => setupAfterFormatChange(current, value, setup.poolingPhase));
+    updateSetup((current) => setupAfterFormatChange(current, value));
   }
 
   const {

@@ -285,22 +285,11 @@ export function swapTeamUnit(state: TournamentState, team: TournamentTeam, teamS
   );
 }
 
-/** Removes a team after the checks a removal needs (the strict odd-count strategy) and a confirmation. */
+/**
+ * Removes a team after a confirmation. It is never refused: the strict odd-count setting governs generation only, so
+ * a room of the round in play that loses a team plays short, as it does for a player.
+ */
 export function removeTeamUnit(state: TournamentState, team: TournamentTeam, app: RosterApp) {
-  if (
-    state.started &&
-    state.gamemodeConfig.oddCountStrategy === 'none' &&
-    (state.assignments[state.curRound] ?? []).some((entry) => entry.name === team.teamId)
-  ) {
-    const ideal = state.gamemodeConfig.roomSize?.ideal ?? 1;
-    const remaining = (state.assignments[state.curRound] ?? []).length - 1;
-    if (remaining % ideal !== 0) {
-      window.alert(
-        `Can't remove "${team.teamName}" — the strict odd-count strategy requires rooms of ${ideal} teams.`,
-      );
-      return;
-    }
-  }
   if (window.confirm(`Remove team "${team.teamName}" from the tournament? This cannot be undone.`))
     removeUnit(state, team.teamId, team.teamName, app);
 }

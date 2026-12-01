@@ -23,9 +23,7 @@ const TWO_TEAMS = {
   teamScoringRule: 'sum-members',
 } as const;
 
-/** The format change as the panel makes it when nothing moved between the render and the click. */
-const toFormat = (start: PersistedSetup, value: PersistedSetup['gameFormat']) =>
-  setupAfterFormatChange(start, value, start.poolingPhase);
+const toFormat = setupAfterFormatChange;
 
 const FFA = getGameFormat('ffa-individual');
 const HEAD_TO_HEAD = getGameFormat('individual-1v1');
@@ -122,18 +120,20 @@ describe('setupAfterFormatChange', () => {
     expect(toFormat(start, 'team-4v4')).toEqual({ ...start, gameFormat: 'team-4v4', tieMargin: expected });
   });
 
-  it('decides the scoring by the rendered pooling phase and writes the pooling phase from the form', () => {
+  it('decides the scoring by the pooling phase after the change, read from the form being changed', () => {
     const start = form({ ...ONE_V_ONE, poolingPhase: 'group-stage', scoring: 'match-results' });
-    // The panel still showed the qualification table: the scoring is judged against the form's group stage.
-    expect(setupAfterFormatChange(start, 'ffa-individual', 'qual-table')).toEqual({
+    // A group stage cannot go to FFA: the form's pooling phase becomes a table, and Match results has no table to score.
+    expect(setupAfterFormatChange(start, 'ffa-individual')).toEqual({
       ...start,
       gameFormat: 'ffa-individual',
       oddCountStrategy: '',
       poolingPhase: 'qual-table',
       qualRoundsOverride: '4',
       nonCountingRounds: '1',
-      scoring: 'match-results',
+      scoring: 'fairpoints',
     });
+    // The same form changing to another head-to-head format stays in its group stage, which keeps Match results.
+    expect(setupAfterFormatChange(start, 'team-2v2').scoring).toBe('match-results');
   });
 });
 
@@ -254,7 +254,7 @@ describe('setupAfterPoolingChange', () => {
 describe('setupAfterOddCountChange', () => {
   it('Flex takes the race double elimination back to single elimination', () => {
     const start = form({ ...TWO_TEAMS, scheduleLogic: 'double-elimination' });
-    expect(setupAfterOddCountChange(start, 'flex', true)).toEqual({
+    expect(setupAfterOddCountChange(start, 'flex')).toEqual({
       ...start,
       oddCountStrategy: 'flex',
       scheduleLogic: 'single-elimination',
@@ -263,36 +263,39 @@ describe('setupAfterOddCountChange', () => {
 
   it('Bye keeps the race double elimination', () => {
     const start = form({ ...ONE_V_ONE, oddCountStrategy: 'none', scheduleLogic: 'double-elimination' });
-    expect(setupAfterOddCountChange(start, 'bye', true)).toEqual({ ...start, oddCountStrategy: 'bye' });
+    expect(setupAfterOddCountChange(start, 'bye')).toEqual({ ...start, oddCountStrategy: 'bye' });
   });
 
   it('Flex keeps the shared-Final double elimination of an FFA', () => {
     const start = form({ scheduleLogic: 'double-elimination-shared-final' });
-    expect(setupAfterOddCountChange(start, 'flex', false)).toEqual({ ...start, oddCountStrategy: 'flex' });
+    expect(setupAfterOddCountChange(start, 'flex')).toEqual({ ...start, oddCountStrategy: 'flex' });
   });
 
   it('Flex ends Match results after a qualification table', () => {
     const start = form({ ...TWO_TEAMS, poolingPhase: 'qual-table', scoring: 'match-results' });
-    expect(setupAfterOddCountChange(start, 'flex', true)).toEqual({
+    expect(setupAfterOddCountChange(start, 'flex')).toEqual({
       ...start,
       oddCountStrategy: 'flex',
       scoring: 'fairpoints',
     });
   });
 
-  it('reconciles the schedule by the rendered format and judges the scoring by the form’s', () => {
-    const start = form({
+  it('reconciles the schedule by the format of the form being changed, not by one a render showed', () => {
+    const headToHead = form({
+      ...ONE_V_ONE,
       scheduleLogic: 'kings-valley',
       poolingPhase: 'qual-table',
       scoring: 'match-results',
     });
-    // The panel still showed a head-to-head format while the form already holds FFA.
-    expect(setupAfterOddCountChange(start, 'bye', true)).toEqual({
-      ...start,
+    // Kings Valley needs more than two units to a room: a head-to-head form leaves it.
+    expect(setupAfterOddCountChange(headToHead, 'bye')).toEqual({
+      ...headToHead,
       oddCountStrategy: 'bye',
       scheduleLogic: 'single-elimination',
-      scoring: 'fairpoints',
     });
+    // An FFA form keeps it.
+    const ffa = form({ scheduleLogic: 'kings-valley', poolingPhase: 'qual-table' });
+    expect(setupAfterOddCountChange(ffa, 'bye').scheduleLogic).toBe('kings-valley');
   });
 });
 

@@ -261,15 +261,20 @@ describe('Manage teams: what a refused change says', () => {
     expect(saved).toHaveLength(0);
   });
 
-  it('refuses to remove a team that would leave a room short under the strict odd-count strategy', () => {
+  it('never refuses a team removal: the strict odd-count setting governs generation only', () => {
     const state = teamState();
-    show({ ...state, gamemodeConfig: { ...state.gamemodeConfig, oddCountStrategy: 'none' } });
+    const strict = {
+      ...state,
+      gamemodeConfig: { ...state.gamemodeConfig, oddCountStrategy: 'none' as const },
+    };
+    expect(strict.assignments[strict.curRound].some((entry) => entry.name === 't1')).toBe(true);
+    show(strict);
     confirms = [true];
     click('Remove team Team 1');
-    expect(alerts).toEqual([
-      `Can't remove "Team 1" — the strict odd-count strategy requires rooms of 2 teams.`,
-    ]);
-    expect(saved).toHaveLength(0);
+    expect(alerts).toEqual([]);
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(saved).toHaveLength(1);
+    expect((saved[0].players as TournamentTeam[]).map((team) => team.teamId)).not.toContain('t1');
   });
 
   it('asks before it removes a team, and removes it once confirmed', () => {

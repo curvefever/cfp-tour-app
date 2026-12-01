@@ -105,20 +105,17 @@ export function reconcileScheduleLogicForFormat(
  * without the game format changing — reconcile scheduleLogic here too,
  * the same way `setupAfterFormatChange` does, so a stale 'double-elimination'
  * selection can never survive its own option disappearing from the list.
- * `renderedHeadToHead` is whether the format shown at the click was head-to-head.
+ * Everything is read from `current`, the form being changed.
  */
-export function setupAfterOddCountChange(
-  current: PersistedSetup,
-  value: string,
-  renderedHeadToHead: boolean,
-): PersistedSetup {
+export function setupAfterOddCountChange(current: PersistedSetup, value: string): PersistedSetup {
   const strategy = value as PersistedSetup['oddCountStrategy'];
-  const compatible = renderedHeadToHead && value !== 'flex';
+  const headToHead = isHeadToHead(getGameFormat(current.gameFormat));
+  const compatible = headToHead && value !== 'flex';
   return {
     ...current,
     oddCountStrategy: strategy,
     scoring: scoringForPooling(current.scoring, current.poolingPhase, current.gameFormat, strategy),
-    scheduleLogic: reconcileScheduleLogicForFormat(current.scheduleLogic, compatible, renderedHeadToHead),
+    scheduleLogic: reconcileScheduleLogicForFormat(current.scheduleLogic, compatible, headToHead),
   };
 }
 
@@ -138,27 +135,24 @@ export function setupAfterScoringChange(
 }
 
 /**
- * `renderedPoolingPhase` is the pooling phase shown at the click: the scoring is decided by it. A pooling phase the
- * change switches has its numbers changed as a chosen one does.
+ * The scoring is decided by the pooling phase after the change. A pooling phase the change switches has its numbers
+ * changed as a chosen one does. Everything is read from `current`, the form being changed.
  */
 export function setupAfterFormatChange(
   current: PersistedSetup,
   value: PersistedSetup['gameFormat'],
-  renderedPoolingPhase: PersistedSetup['poolingPhase'],
 ): PersistedSetup {
   const nextFormat = getGameFormat(value);
   const currentFormat = getGameFormat(current.gameFormat);
   const defaultOdd = (nextFormat && resolveOddCountStrategy(nextFormat, '')) ?? '';
   const compatible = isRaceCompatible(nextFormat, defaultOdd);
   const poolingPhase = poolingAfterFormatChange(current.poolingPhase, currentFormat, nextFormat);
-  const renderedAfter = poolingAfterFormatChange(renderedPoolingPhase, currentFormat, nextFormat);
-  const scoringPhase = renderedAfter === renderedPoolingPhase ? current.poolingPhase : renderedAfter;
   return {
     ...current,
     ...(poolingPhase === current.poolingPhase ? {} : poolingChangeValues(current, poolingPhase)),
     gameFormat: value,
     tieMargin: tieMarginAfterFormatChange(current.tieMargin, current.gameFormat, value),
-    scoring: scoringForPooling(current.scoring, scoringPhase, value, defaultOdd),
+    scoring: scoringForPooling(current.scoring, poolingPhase, value, defaultOdd),
     oddCountStrategy: defaultOdd,
     teamScoringRule: nextTeamScoringRule(current, nextFormat?.teamSize),
     scheduleLogic: reconcileScheduleLogicForFormat(
