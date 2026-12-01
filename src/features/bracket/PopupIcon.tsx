@@ -62,11 +62,15 @@ export function PopupIcon({
   const touch = useTouchOnly();
   const container = useRef<HTMLSpanElement>(null);
   const pinned = pins > 0;
-  const pin = useCallback((on: boolean) => {
-    setPins((count) => count + (on ? 1 : -1));
-    // With a mouse, a pop-up that was kept open only by the pin closes when nothing hovers or holds it any more.
-    if (!on) setOpen((wasOpen) => wasOpen && (container.current?.matches(':hover') ?? false));
-  }, []);
+  const pin = useCallback(
+    (on: boolean) => {
+      setPins((count) => count + (on ? 1 : -1));
+      // With a mouse, a pop-up that was kept open only by the pin closes when nothing hovers or holds it any more.
+      // A tapped pop-up has no hover to lose: it stays until its own close button.
+      if (!on && !touch) setOpen((wasOpen) => wasOpen && (container.current?.matches(':hover') ?? false));
+    },
+    [touch],
+  );
 
   useEffect(() => {
     if (!open || pinned) return;
