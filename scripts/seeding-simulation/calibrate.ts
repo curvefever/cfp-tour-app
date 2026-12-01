@@ -20,6 +20,7 @@ export interface Correlation {
 }
 
 export interface UnitPair {
+  unit: string;
   relative: [number, number];
   share: [number, number];
 }
@@ -86,11 +87,11 @@ export function consecutivePairs(rooms: RoomObservation[]): UnitPair[] {
     });
   }
   const pairs: UnitPair[] = [];
-  for (const rounds of results.values()) {
+  for (const [unit, rounds] of results) {
     for (const [round, first] of rounds) {
       const second = rounds.get(round + 1);
       if (second)
-        pairs.push({ relative: [first.relative, second.relative], share: [first.share, second.share] });
+        pairs.push({ unit, relative: [first.relative, second.relative], share: [first.share, second.share] });
     }
   }
   return pairs;
@@ -118,6 +119,42 @@ export function correlation(pairs: UnitPair[]): Correlation {
     share: pearson(pairs.map((pair) => pair.share)),
     pairs: pairs.length,
   };
+}
+
+/**
+ * A 90% interval of the two correlations by bootstrap over units: whole units are drawn with replacement, since a
+ * unit's pairs are not independent of each other. For the pairs of one event (unit ids are per event).
+ */
+export function correlationInterval(
+  pairs: UnitPair[],
+  random: () => number,
+  samples: number,
+): { relative: [number, number]; share: [number, number] } {
+  const byUnit = [...new Set(pairs.map((pair) => pair.unit))].map((unit) =>
+    pairs.filter((pair) => pair.unit === unit),
+  );
+  const found = Array.from({ length: samples }, () =>
+    correlation(byUnit.flatMap(() => byUnit[Math.floor(random() * byUnit.length)])),
+  );
+  const interval = (values: number[]): [number, number] => {
+    const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+    return [sorted[Math.floor(0.05 * sorted.length)], sorted[Math.ceil(0.95 * sorted.length) - 1]];
+  };
+  return {
+    relative: interval(found.map((value) => value.relative)),
+    share: interval(found.map((value) => value.share)),
+  };
+}
+
+/** The root of a decreasing function by bisection. */
+export function bisect(f: (x: number) => number, low: number, high: number, steps: number): number {
+  let [a, b] = [low, high];
+  for (let step = 0; step < steps; step += 1) {
+    const middle = (a + b) / 2;
+    if (f(middle) > 0) a = middle;
+    else b = middle;
+  }
+  return (a + b) / 2;
 }
 
 /** Statistic 4: the share of pairs where the second-to-last of a room of `large` units has a higher relative score than the last of a room of `small`. */

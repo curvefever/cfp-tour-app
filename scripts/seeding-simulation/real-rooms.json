@@ -5106,6 +5106,2030 @@
           ]
         }
       ]
+    },
+    {
+      "key": "1v1-may-17",
+      "mode": "1v1",
+      "kind": "1v1",
+      "origin": "spreadsheet \"[OFFICIAL] 1 vs. 1 _ May 17\", sheet \"1v1\" (Rounds 1-6 as rounds 0-5, all qualification, 13 rooms each; room B of round 0 has no scores; bracket rooms left out). Draw: rooms do not follow the results (five of 26 end with six wins), so read as a qualification table",
+      "absentRule": "score below 1 (a room with no scores: both)",
+      "rooms": [
+        {
+          "round": 0,
+          "room": 0,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u1",
+              "score": 156.0,
+              "absent": false
+            },
+            {
+              "unit": "u2",
+              "score": 147.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 1,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u3",
+              "score": 0.0,
+              "absent": true
+            },
+            {
+              "unit": "u4",
+              "score": 0.0,
+              "absent": true
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 2,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u5",
+              "score": 160.0,
+              "absent": false
+            },
+            {
+              "unit": "u6",
+              "score": 73.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 3,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u7",
+              "score": 153.0,
+              "absent": false
+            },
+            {
+              "unit": "u8",
+              "score": 101.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 4,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u9",
+              "score": 106.0,
+              "absent": false
+            },
+            {
+              "unit": "u10",
+              "score": 163.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 5,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u11",
+              "score": 119.0,
+              "absent": false
+            },
+            {
+              "unit": "u12",
+              "score": 151.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 6,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u13",
+              "score": 139.0,
+              "absent": false
+            },
+            {
+              "unit": "u14",
+              "score": 156.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 7,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u15",
+              "score": 59.0,
+              "absent": false
+            },
+            {
+              "unit": "u16",
+              "score": 156.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 8,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u17",
+              "score": 96.0,
+              "absent": false
+            },
+            {
+              "unit": "u18",
+              "score": 151.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 9,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u19",
+              "score": 158.0,
+              "absent": false
+            },
+            {
+              "unit": "u20",
+              "score": 75.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 10,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u21",
+              "score": 155.0,
+              "absent": false
+            },
+            {
+              "unit": "u22",
+              "score": 152.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 11,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u23",
+              "score": 64.0,
+              "absent": false
+            },
+            {
+              "unit": "u24",
+              "score": 157.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 12,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u25",
+              "score": 150.0,
+              "absent": false
+            },
+            {
+              "unit": "u26",
+              "score": 122.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 0,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u1",
+              "score": 158.0,
+              "absent": false
+            },
+            {
+              "unit": "u17",
+              "score": 91.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 1,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u3",
+              "score": 128.0,
+              "absent": false
+            },
+            {
+              "unit": "u16",
+              "score": 160.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 2,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u8",
+              "score": 150.0,
+              "absent": false
+            },
+            {
+              "unit": "u6",
+              "score": 100.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 3,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u10",
+              "score": 129.0,
+              "absent": false
+            },
+            {
+              "unit": "u15",
+              "score": 157.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 4,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u18",
+              "score": 161.0,
+              "absent": false
+            },
+            {
+              "unit": "u20",
+              "score": 63.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 5,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u5",
+              "score": 150.0,
+              "absent": false
+            },
+            {
+              "unit": "u25",
+              "score": 118.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 6,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u9",
+              "score": 95.0,
+              "absent": false
+            },
+            {
+              "unit": "u7",
+              "score": 169.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 7,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u12",
+              "score": 123.0,
+              "absent": false
+            },
+            {
+              "unit": "u14",
+              "score": 152.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 8,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u23",
+              "score": 66.0,
+              "absent": false
+            },
+            {
+              "unit": "u26",
+              "score": 157.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 9,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u19",
+              "score": 150.0,
+              "absent": false
+            },
+            {
+              "unit": "u2",
+              "score": 71.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 10,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u24",
+              "score": 152.0,
+              "absent": false
+            },
+            {
+              "unit": "u11",
+              "score": 65.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 11,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u21",
+              "score": 153.0,
+              "absent": false
+            },
+            {
+              "unit": "u22",
+              "score": 114.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 12,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u13",
+              "score": 74.0,
+              "absent": false
+            },
+            {
+              "unit": "u4",
+              "score": 159.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 0,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u8",
+              "score": 162.0,
+              "absent": false
+            },
+            {
+              "unit": "u18",
+              "score": 125.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 1,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u1",
+              "score": 132.0,
+              "absent": false
+            },
+            {
+              "unit": "u14",
+              "score": 163.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 2,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u9",
+              "score": 155.0,
+              "absent": false
+            },
+            {
+              "unit": "u17",
+              "score": 77.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 3,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u23",
+              "score": 70.0,
+              "absent": false
+            },
+            {
+              "unit": "u4",
+              "score": 157.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 4,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u7",
+              "score": 151.0,
+              "absent": false
+            },
+            {
+              "unit": "u6",
+              "score": 94.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 5,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u3",
+              "score": 128.0,
+              "absent": false
+            },
+            {
+              "unit": "u16",
+              "score": 160.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 6,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u26",
+              "score": 40.0,
+              "absent": false
+            },
+            {
+              "unit": "u24",
+              "score": 157.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 7,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u15",
+              "score": 57.0,
+              "absent": false
+            },
+            {
+              "unit": "u5",
+              "score": 152.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 8,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u11",
+              "score": 160.0,
+              "absent": false
+            },
+            {
+              "unit": "u10",
+              "score": 125.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 9,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u12",
+              "score": 73.0,
+              "absent": false
+            },
+            {
+              "unit": "u19",
+              "score": 159.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 10,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u25",
+              "score": 162.0,
+              "absent": false
+            },
+            {
+              "unit": "u20",
+              "score": 95.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 11,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u2",
+              "score": 138.0,
+              "absent": false
+            },
+            {
+              "unit": "u22",
+              "score": 162.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 12,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u21",
+              "score": 152.0,
+              "absent": false
+            },
+            {
+              "unit": "u13",
+              "score": 104.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 0,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u8",
+              "score": 106.0,
+              "absent": false
+            },
+            {
+              "unit": "u18",
+              "score": 150.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 1,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u2",
+              "score": 110.0,
+              "absent": false
+            },
+            {
+              "unit": "u25",
+              "score": 150.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 2,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u6",
+              "score": 102.0,
+              "absent": false
+            },
+            {
+              "unit": "u7",
+              "score": 153.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 3,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u1",
+              "score": 153.0,
+              "absent": false
+            },
+            {
+              "unit": "u12",
+              "score": 109.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 4,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u17",
+              "score": 61.0,
+              "absent": false
+            },
+            {
+              "unit": "u26",
+              "score": 165.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 5,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u4",
+              "score": 154.0,
+              "absent": false
+            },
+            {
+              "unit": "u16",
+              "score": 140.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 6,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u11",
+              "score": 114.0,
+              "absent": false
+            },
+            {
+              "unit": "u10",
+              "score": 152.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 7,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u15",
+              "score": 80.0,
+              "absent": false
+            },
+            {
+              "unit": "u5",
+              "score": 159.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 8,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u9",
+              "score": 148.0,
+              "absent": false
+            },
+            {
+              "unit": "u23",
+              "score": 150.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 9,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u22",
+              "score": 129.0,
+              "absent": false
+            },
+            {
+              "unit": "u19",
+              "score": 153.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 10,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u14",
+              "score": 90.0,
+              "absent": false
+            },
+            {
+              "unit": "u24",
+              "score": 157.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 11,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u21",
+              "score": 156.0,
+              "absent": false
+            },
+            {
+              "unit": "u13",
+              "score": 98.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 12,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u3",
+              "score": 163.0,
+              "absent": false
+            },
+            {
+              "unit": "u20",
+              "score": 100.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 0,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u8",
+              "score": 161.0,
+              "absent": false
+            },
+            {
+              "unit": "u11",
+              "score": 135.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 1,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u25",
+              "score": 151.0,
+              "absent": false
+            },
+            {
+              "unit": "u2",
+              "score": 122.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 2,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u6",
+              "score": 150.0,
+              "absent": false
+            },
+            {
+              "unit": "u10",
+              "score": 156.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 3,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u15",
+              "score": 90.0,
+              "absent": false
+            },
+            {
+              "unit": "u16",
+              "score": 153.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 4,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u18",
+              "score": 165.0,
+              "absent": false
+            },
+            {
+              "unit": "u9",
+              "score": 151.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 5,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u12",
+              "score": 134.0,
+              "absent": false
+            },
+            {
+              "unit": "u5",
+              "score": 162.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 6,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u7",
+              "score": 151.0,
+              "absent": false
+            },
+            {
+              "unit": "u17",
+              "score": 61.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 7,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u1",
+              "score": 151.0,
+              "absent": false
+            },
+            {
+              "unit": "u22",
+              "score": 107.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 8,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u23",
+              "score": 154.0,
+              "absent": false
+            },
+            {
+              "unit": "u20",
+              "score": 136.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 9,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u4",
+              "score": 160.0,
+              "absent": false
+            },
+            {
+              "unit": "u19",
+              "score": 85.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 10,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u26",
+              "score": 140.0,
+              "absent": false
+            },
+            {
+              "unit": "u14",
+              "score": 154.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 11,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u13",
+              "score": 98.0,
+              "absent": false
+            },
+            {
+              "unit": "u21",
+              "score": 156.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 12,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u24",
+              "score": 154.0,
+              "absent": false
+            },
+            {
+              "unit": "u3",
+              "score": 33.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 0,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u8",
+              "score": 158.0,
+              "absent": false
+            },
+            {
+              "unit": "u18",
+              "score": 135.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 1,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u14",
+              "score": 147.0,
+              "absent": false
+            },
+            {
+              "unit": "u2",
+              "score": 158.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 2,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u6",
+              "score": 88.0,
+              "absent": false
+            },
+            {
+              "unit": "u7",
+              "score": 155.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 3,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u15",
+              "score": 87.0,
+              "absent": false
+            },
+            {
+              "unit": "u1",
+              "score": 155.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 4,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u11",
+              "score": 148.0,
+              "absent": false
+            },
+            {
+              "unit": "u9",
+              "score": 151.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 5,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u12",
+              "score": 136.0,
+              "absent": false
+            },
+            {
+              "unit": "u4",
+              "score": 151.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 6,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u10",
+              "score": 157.0,
+              "absent": false
+            },
+            {
+              "unit": "u17",
+              "score": 80.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 7,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u13",
+              "score": 56.0,
+              "absent": false
+            },
+            {
+              "unit": "u5",
+              "score": 153.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 8,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u23",
+              "score": 101.0,
+              "absent": false
+            },
+            {
+              "unit": "u24",
+              "score": 162.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 9,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u16",
+              "score": 154.0,
+              "absent": false
+            },
+            {
+              "unit": "u19",
+              "score": 115.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 10,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u26",
+              "score": 95.0,
+              "absent": false
+            },
+            {
+              "unit": "u25",
+              "score": 160.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 11,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u22",
+              "score": 145.0,
+              "absent": false
+            },
+            {
+              "unit": "u21",
+              "score": 167.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 12,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u20",
+              "score": 97.0,
+              "absent": false
+            },
+            {
+              "unit": "u3",
+              "score": 163.0,
+              "absent": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "3v3-teams-2025-05",
+      "mode": "3v3 Teams",
+      "kind": "3v3",
+      "origin": "spreadsheet \"[OFFICIAL] 3 vs. 3 Teams Tournament 5_2025\", sheet \"Schedule\" (qualification rounds 0-3, then a ladder, rounds 4-7, and the quarterfinals, round 8; the Best of 3 semifinals and Final left out; team score = the three members). Draw: Swiss in rounds 1 and 2 (equal records meet where the groups allow it); in round 3 every room pairs different records",
+      "absentRule": "score below 1",
+      "rooms": [
+        {
+          "round": 0,
+          "room": 0,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u1",
+              "score": 518.0,
+              "absent": false
+            },
+            {
+              "unit": "u2",
+              "score": 631.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 1,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u3",
+              "score": 793.0,
+              "absent": false
+            },
+            {
+              "unit": "u4",
+              "score": 545.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 2,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u5",
+              "score": 426.0,
+              "absent": false
+            },
+            {
+              "unit": "u6",
+              "score": 704.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 3,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u7",
+              "score": 386.0,
+              "absent": false
+            },
+            {
+              "unit": "u8",
+              "score": 571.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 4,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u9",
+              "score": 563.0,
+              "absent": false
+            },
+            {
+              "unit": "u10",
+              "score": 449.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 0,
+          "room": 5,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u11",
+              "score": 611.0,
+              "absent": false
+            },
+            {
+              "unit": "u12",
+              "score": 495.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 0,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u6",
+              "score": 327.0,
+              "absent": false
+            },
+            {
+              "unit": "u3",
+              "score": 656.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 1,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u4",
+              "score": 338.0,
+              "absent": false
+            },
+            {
+              "unit": "u1",
+              "score": 635.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 2,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u5",
+              "score": 267.0,
+              "absent": false
+            },
+            {
+              "unit": "u7",
+              "score": 702.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 3,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u10",
+              "score": 447.0,
+              "absent": false
+            },
+            {
+              "unit": "u12",
+              "score": 739.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 4,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u11",
+              "score": 802.0,
+              "absent": false
+            },
+            {
+              "unit": "u9",
+              "score": 356.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "room": 5,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u2",
+              "score": 571.0,
+              "absent": false
+            },
+            {
+              "unit": "u8",
+              "score": 739.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 0,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u6",
+              "score": 308.0,
+              "absent": false
+            },
+            {
+              "unit": "u11",
+              "score": 638.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 1,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u4",
+              "score": 423.0,
+              "absent": false
+            },
+            {
+              "unit": "u2",
+              "score": 561.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 2,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u5",
+              "score": 390.0,
+              "absent": false
+            },
+            {
+              "unit": "u10",
+              "score": 766.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 3,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u7",
+              "score": 497.0,
+              "absent": false
+            },
+            {
+              "unit": "u9",
+              "score": 686.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 4,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u1",
+              "score": 466.0,
+              "absent": false
+            },
+            {
+              "unit": "u12",
+              "score": 675.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "room": 5,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u3",
+              "score": 630.0,
+              "absent": false
+            },
+            {
+              "unit": "u8",
+              "score": 542.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 0,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u6",
+              "score": 676.0,
+              "absent": false
+            },
+            {
+              "unit": "u9",
+              "score": 712.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 1,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u4",
+              "score": 343.0,
+              "absent": false
+            },
+            {
+              "unit": "u12",
+              "score": 767.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 2,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u5",
+              "score": 290.0,
+              "absent": false
+            },
+            {
+              "unit": "u8",
+              "score": 667.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 3,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u10",
+              "score": 413.0,
+              "absent": false
+            },
+            {
+              "unit": "u2",
+              "score": 579.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 4,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u11",
+              "score": 763.0,
+              "absent": false
+            },
+            {
+              "unit": "u1",
+              "score": 420.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "room": 5,
+          "qualification": true,
+          "entries": [
+            {
+              "unit": "u7",
+              "score": 677.0,
+              "absent": false
+            },
+            {
+              "unit": "u3",
+              "score": 714.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 0,
+          "qualification": false,
+          "entries": [
+            {
+              "unit": "u11",
+              "score": 576.0,
+              "absent": false
+            },
+            {
+              "unit": "u12",
+              "score": 383.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 1,
+          "qualification": false,
+          "entries": [
+            {
+              "unit": "u3",
+              "score": 545.0,
+              "absent": false
+            },
+            {
+              "unit": "u8",
+              "score": 602.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 2,
+          "qualification": false,
+          "entries": [
+            {
+              "unit": "u2",
+              "score": 467.0,
+              "absent": false
+            },
+            {
+              "unit": "u9",
+              "score": 712.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 3,
+          "qualification": false,
+          "entries": [
+            {
+              "unit": "u7",
+              "score": 808.0,
+              "absent": false
+            },
+            {
+              "unit": "u10",
+              "score": 576.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "room": 4,
+          "qualification": false,
+          "entries": [
+            {
+              "unit": "u1",
+              "score": 632.0,
+              "absent": false
+            },
+            {
+              "unit": "u6",
+              "score": 484.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 0,
+          "qualification": false,
+          "entries": [
+            {
+              "unit": "u11",
+              "score": 591.0,
+              "absent": false
+            },
+            {
+              "unit": "u8",
+              "score": 734.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 1,
+          "qualification": false,
+          "entries": [
+            {
+              "unit": "u12",
+              "score": 734.0,
+              "absent": false
+            },
+            {
+              "unit": "u9",
+              "score": 622.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 2,
+          "qualification": false,
+          "entries": [
+            {
+              "unit": "u3",
+              "score": 693.0,
+              "absent": false
+            },
+            {
+              "unit": "u7",
+              "score": 690.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "room": 3,
+          "qualification": false,
+          "entries": [
+            {
+              "unit": "u2",
+              "score": 626.0,
+              "absent": false
+            },
+            {
+              "unit": "u1",
+              "score": 551.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 6,
+          "room": 0,
+          "qualification": false,
+          "entries": [
+            {
+              "unit": "u8",
+              "score": 680.0,
+              "absent": false
+            },
+            {
+              "unit": "u12",
+              "score": 604.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 6,
+          "room": 1,
+          "qualification": false,
+          "entries": [
+            {
+              "unit": "u11",
+              "score": 571.0,
+              "absent": false
+            },
+            {
+              "unit": "u3",
+              "score": 597.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 6,
+          "room": 2,
+          "qualification": false,
+          "entries": [
+            {
+              "unit": "u9",
+              "score": 701.0,
+              "absent": false
+            },
+            {
+              "unit": "u2",
+              "score": 508.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 7,
+          "room": 0,
+          "qualification": false,
+          "entries": [
+            {
+              "unit": "u12",
+              "score": 524.0,
+              "absent": false
+            },
+            {
+              "unit": "u3",
+              "score": 632.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 7,
+          "room": 1,
+          "qualification": false,
+          "entries": [
+            {
+              "unit": "u11",
+              "score": 697.0,
+              "absent": false
+            },
+            {
+              "unit": "u9",
+              "score": 446.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 8,
+          "room": 0,
+          "qualification": false,
+          "entries": [
+            {
+              "unit": "u8",
+              "score": 711.0,
+              "absent": false
+            },
+            {
+              "unit": "u3",
+              "score": 639.0,
+              "absent": false
+            }
+          ]
+        },
+        {
+          "round": 8,
+          "room": 1,
+          "qualification": false,
+          "entries": [
+            {
+              "unit": "u12",
+              "score": 517.0,
+              "absent": false
+            },
+            {
+              "unit": "u11",
+              "score": 611.0,
+              "absent": false
+            }
+          ]
+        }
+      ]
     }
   ]
 }

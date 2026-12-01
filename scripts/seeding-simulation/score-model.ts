@@ -1,5 +1,6 @@
 import { relativeScores } from './calibrate';
 import type { Kind } from './cuts';
+import type { HeadKind } from './kinds';
 import type { RoomObservation } from './real-rooms';
 import { gaussian } from './random';
 
@@ -104,11 +105,31 @@ export function profileModel(rooms: RoomObservation[]): ScoreModel {
 /** Predictability: the round-to-round correlation of the share beaten in a qualification (`docs/real-scores.md`): 0.57 and 0.32. */
 export type Level = 'ffa-like' | 'team-like';
 
-/** Fitted by `fit.ts --noise` (FFA 37 and 2v2v2v2 37, shape Q, the app's draw, 1000 runs): the noise of `strength + noise × N(0,1)`. */
-export const NOISE: Record<Level, number> = { 'ffa-like': 0.746, 'team-like': 1.189 };
+/** The two head-to-head levels, fitted on the 1v1 event and on the 3v3 event, each under its own draw. */
+export type HeadLevel = 'h2h-1v1' | 'h2h-team';
+
+export type PoolingLevel = Level | HeadLevel;
+
+/**
+ * The noise of `strength + noise × N(0,1)`. The first two: `fit.ts --noise` (FFA 37 and 2v2v2v2 37, shape Q, the
+ * app's draw, 1000 runs). `h2h-1v1`: `fit-h2h.ts --noise` (the 1v1 event's field and draw, 4000 runs).
+ * `h2h-team` is not fitted (NaN): its event is read as a Swiss, and inside a Swiss score group half the units win
+ * whatever their strength, so the result correlation is about 0 at every noise and the real 0.22 can't be reached.
+ */
+export const NOISE: Record<PoolingLevel, number> = {
+  'ffa-like': 0.746,
+  'team-like': 1.189,
+  'h2h-1v1': 0.882,
+  'h2h-team': Number.NaN,
+};
 
 /** The level each kind's own events sit at: where it was fitted. */
-export const OWN_LEVEL: Record<Kind, Level> = { ffa: 'ffa-like', '2v2v2v2': 'team-like' };
+export const OWN_LEVEL: Record<Kind, Level> & Record<HeadKind, HeadLevel> = {
+  ffa: 'ffa-like',
+  '2v2v2v2': 'team-like',
+  '1v1': 'h2h-1v1',
+  '3v3': 'h2h-team',
+};
 
 /** Superseded by the matched rooms (it left the last of a smaller room 8–11 points too strong in statistic 4); kept for the fit report only. */
 export const MARGIN_TAU = 0.31;

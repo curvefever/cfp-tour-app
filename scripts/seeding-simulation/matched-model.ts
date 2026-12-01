@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Kind } from './cuts';
+import type { PoolingKind } from './kinds';
 import { gaussian } from './random';
 import { loadSources, poolObservations, POOLS, type RoomObservation } from './real-rooms';
 import {
@@ -15,6 +16,7 @@ import {
   MATCH_RHO,
   type Level,
   type Margins,
+  type PoolingLevel,
   type ScoreModel,
 } from './score-model';
 
@@ -35,7 +37,7 @@ export function loadMoments(): Record<string, Moments> {
   return JSON.parse(readFileSync(path, 'utf8')) as Record<string, Moments>;
 }
 
-export function momentsKey(kind: Kind, level: Level, size: number): string {
+export function momentsKey(kind: PoolingKind, level: PoolingLevel, size: number): string {
   return `${kind}|${level}|${size}`;
 }
 
@@ -53,7 +55,12 @@ function normalCdf(x: number): number {
   return x >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
 }
 
-export function matchedModel(kind: Kind, level: Level, rooms: RoomObservation[], rho: number): ScoreModel {
+export function matchedModel(
+  kind: PoolingKind,
+  level: PoolingLevel,
+  rooms: RoomObservation[],
+  rho: number,
+): ScoreModel {
   const pools = profilePools(rooms);
   const moments = loadMoments();
   const bySize = new Map<number, number[][]>();
@@ -89,7 +96,7 @@ export function recordingModel(sink: Map<number, number[][]>): ScoreModel {
   };
 }
 
-export function scoreModelFor(kind: Kind, level: Level, margins: Margins): ScoreModel {
+export function scoreModelFor(kind: PoolingKind, level: PoolingLevel, margins: Margins): ScoreModel {
   const rooms = poolObservations(loadSources(), POOLS[kind]);
   return margins === 'nothing' ? profileModel(rooms) : matchedModel(kind, level, rooms, MATCH_RHO);
 }

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { Kind } from './cuts';
+import type { PoolingKind } from './kinds';
 
 /** The anonymised extract of real room scores (`docs/real-scores.md`, "Sources"). */
 export interface RealEntry {
@@ -19,7 +19,7 @@ export interface RealRoom {
 export interface RealSource {
   key: string;
   mode: string;
-  kind: Kind;
+  kind: PoolingKind;
   rooms: RealRoom[];
 }
 
@@ -32,10 +32,15 @@ export interface RoomObservation {
   scores: number[];
 }
 
+/** Rooms of 2 have one pool: both head-to-head events lend their rooms to both kinds. */
+const HEAD_TO_HEAD_POOL = ['1v1-may-17', '3v3-teams-2025-05'];
+
 /** Calibration pools: each kind's sources. Teams survival is in the file for reference only. */
-export const POOLS: Record<Kind, string[]> = {
+export const POOLS: Record<PoolingKind, string[]> = {
   ffa: ['ffa-classic', 'ffa-colosseum', 'ffa-test-1792087808730'],
   '2v2v2v2': ['2v2v2v2-classic', '2v2v2v2-syb'],
+  '1v1': HEAD_TO_HEAD_POOL,
+  '3v3': HEAD_TO_HEAD_POOL,
 };
 
 export function loadSources(): RealSource[] {

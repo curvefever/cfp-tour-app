@@ -5,8 +5,14 @@ import { createTournamentRuntime } from '../../src/domain/tournament/runtime';
 import { scoredTeamSize, scoreKeysForPosition } from '../../src/domain/tournament/scoring';
 import { createDefaultSetup, createDefaultTournamentState } from '../../src/domain/tournament/state-defaults';
 import { advanceTournamentRound } from '../../src/domain/tournament/transitions';
-import type { TournamentState, TournamentTeam } from '../../src/domain/tournament/types';
+import type {
+  GameFormatKey,
+  PersistedSetup,
+  TournamentState,
+  TournamentTeam,
+} from '../../src/domain/tournament/types';
 import { CUT, type Kind } from './cuts';
+import type { PoolingKind } from './kinds';
 import { applyPolicy, type Policy } from './policies';
 import type { RoomObservation } from './real-rooms';
 import { gaussian, seededRandom } from './random';
@@ -28,7 +34,23 @@ export function configKey(config: Config): string {
   return `${config.kind}-${config.count}-${config.mode}`;
 }
 
-const GAME_FORMAT = { '2v2v2v2': 'team-2v2v2v2', ffa: 'ffa-individual' } as const;
+const GAME_FORMAT: Record<PoolingKind, GameFormatKey> = {
+  '2v2v2v2': 'team-2v2v2v2',
+  ffa: 'ffa-individual',
+  '1v1': 'individual-1v1',
+  '3v3': 'team-3v3',
+};
+
+/** Match results needs a tie margin and neither head-to-head format has one by default: 0, so a game is a win or a loss. */
+const HEAD_SCORING: Partial<PersistedSetup> = { scoring: 'match-results', tieMargin: '0' };
+
+/** What a kind's Setup form holds beside its game format: the team scoring rule, and head to head the match results. */
+const KIND_SETUP: Record<PoolingKind, Partial<PersistedSetup>> = {
+  '2v2v2v2': { teamScoringRule: 'survival-teams' },
+  ffa: {},
+  '1v1': HEAD_SCORING,
+  '3v3': { teamScoringRule: 'sum-members', ...HEAD_SCORING },
+};
 
 export interface RunResult {
   strengths: Map<string, number>;
@@ -46,23 +68,23 @@ export interface RunResult {
 
 /** A started tournament of `count` units of a kind, drawn with the given Setup settings on top of single elimination. */
 export function startTournament(
-  field: { kind: Kind; count: number },
+  field: { kind: PoolingKind; count: number },
   settings: NonNullable<Parameters<typeof createDefaultSetup>[0]>,
   random: () => number,
 ): TournamentState {
   const config = field;
-  const teams = config.kind === '2v2v2v2';
   const teamSize = getGameFormat(GAME_FORMAT[config.kind])?.teamSize ?? 0;
-  const players = teams
-    ? Array.from({ length: config.count }, (_, index): TournamentTeam => ({
-        teamId: `t${index + 1}`,
-        teamName: `Team ${index + 1}`,
-        members: Array.from({ length: teamSize }, (_, slot) => ({ name: `${'abc'[slot]}${index}` })),
-      }))
-    : Array.from({ length: config.count }, (_, index) => `P${index + 1}`);
+  const players =
+    teamSize > 0
+      ? Array.from({ length: config.count }, (_, index): TournamentTeam => ({
+          teamId: `t${index + 1}`,
+          teamName: `Team ${index + 1}`,
+          members: Array.from({ length: teamSize }, (_, slot) => ({ name: `${'abc'[slot]}${index}` })),
+        }))
+      : Array.from({ length: config.count }, (_, index) => `P${index + 1}`);
   const setup = createDefaultSetup({
     gameFormat: GAME_FORMAT[config.kind],
-    ...(teams ? { teamScoringRule: 'survival-teams' as const } : {}),
+    ...KIND_SETUP[config.kind],
     scheduleLogic: 'single-elimination',
     ...settings,
   });
@@ -71,7 +93,8 @@ export function startTournament(
     setup,
     createTournamentRuntime({ random: { next: random } }),
   );
-  if (result.status !== 'generated') throw new Error(`generation refused: ${config.kind}-${config.count}`);
+  if (result.status !== 'generated')
+    throw new Error(`generation refused: ${config.kind}-${config.count}: ${result.message}`);
   return { ...result.state, started: true };
 }
 

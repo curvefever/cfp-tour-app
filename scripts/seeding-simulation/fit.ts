@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
+  bisect,
   consecutivePairs,
   crossSizeShare,
   correlation,
@@ -11,7 +12,14 @@ import {
   type UnitPair,
 } from './calibrate';
 import { loadSources, observations, poolObservations, POOLS, type RoomObservation } from './real-rooms';
-import { fittedModels, momentsKey, recordingModel, spreadOf, type Moments } from './matched-model';
+import {
+  fittedModels,
+  loadMoments,
+  momentsKey,
+  recordingModel,
+  spreadOf,
+  type Moments,
+} from './matched-model';
 import { simulateElimination } from './elimination';
 import { runSeed, scenarioSeed } from './random';
 import { LEGACY_MODEL, NOISE, parametricModel, type Level, type ScoreModel } from './score-model';
@@ -41,6 +49,9 @@ const LEVEL_FIELDS = {
   'ffa-like': { kind: 'ffa', count: 37 },
   'team-like': { kind: '2v2v2v2', count: 37 },
 } as const;
+
+/** The kinds this tool calibrates; the head-to-head kinds are `fit-h2h.ts`'s. */
+const ROOMS_KINDS: Kind[] = ['ffa', '2v2v2v2'];
 
 /** The room sizes statistic 4 compares: the second-to-last of the larger against the last of the smaller. */
 const LUCKY_LOSER_SIZES: Record<Kind, [number, number]> = { ffa: [8, 7], '2v2v2v2': [4, 3] };
@@ -84,17 +95,6 @@ function simulated(kind: Kind, count: number, noise: number, model: ScoreModel, 
     pairs.push(...consecutivePairs(result.rooms));
   }
   return observed(kind, rooms, pairs);
-}
-
-/** The root of a decreasing function by bisection. */
-function bisect(f: (x: number) => number, low: number, high: number, steps: number): number {
-  let [a, b] = [low, high];
-  for (let step = 0; step < steps; step += 1) {
-    const middle = (a + b) / 2;
-    if (f(middle) > 0) a = middle;
-    else b = middle;
-  }
-  return (a + b) / 2;
 }
 
 function fitNoise(level: Level, target: number, runs: number): number {
@@ -226,8 +226,9 @@ function momentsOf(kind: Kind, level: Level, runs: number): Record<string, Momen
 }
 
 function printMoments(runs: number): void {
-  const moments: Record<string, Moments> = {};
-  for (const kind of Object.keys(POOLS) as Kind[]) {
+  // Merged into the file, so the head-to-head entries stay.
+  const moments: Record<string, Moments> = loadMoments();
+  for (const kind of ROOMS_KINDS) {
     for (const level of Object.keys(LEVEL_FIELDS) as Level[])
       Object.assign(moments, momentsOf(kind, level, runs));
   }
@@ -261,7 +262,7 @@ function describe(real: Observed, label: string, found: Observed): void {
 
 /** The fitted models against the real pool, in every kind × level pairing. */
 function printCheck(models: (kind: Kind, level: Level) => ScoreModel[], runs: number): void {
-  for (const kind of Object.keys(POOLS) as Kind[]) {
+  for (const kind of ROOMS_KINDS) {
     console.log(`== ${kind}: real pool`);
     const real = realTarget(kind);
     describe(real, 'real', real);
@@ -315,7 +316,7 @@ function printReal(): void {
       `  correlation, qualification rooms: relative ${two(qualification.relative)} share ${two(qualification.share)} (${qualification.pairs} pairs); all rooms: ${two(every.relative)} ${two(every.share)} (${every.pairs})`,
     );
   }
-  for (const kind of Object.keys(POOLS) as Kind[]) {
+  for (const kind of ROOMS_KINDS) {
     const target = realTarget(kind);
     console.log(
       `pool ${kind}: relative ${two(target.correlation.relative)} share ${two(target.correlation.share)} (${target.correlation.pairs} pairs), spread ${two(target.spread)}`,
