@@ -6,9 +6,9 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
-## Unsteady tests and lint, the cleanup audit's open questions, one rule for starting over (done — 2026-12-01, on `test`, not `main`)
+## Unsteady tests and lint, the cleanup audit's open questions, one rule for starting over (done — 2026-12-01, pushed to `main` on 2026-12-01)
 
-Planner/reviewer and implementer sessions, nine stages in three parts, work queue item 2 (bundles J1, J2 and H2): A `758a30d`, `87a26c9`, `939da74` and `06ce87b` (stages 1 to 3); B `99afac8` and `4a3798f` (4), `9578759` (5), `afedc48` (6), `9ba97b3` (7), `3907439` (8); C `8dce0e9` (9) and `84210b4` (this entry). Pushed to `test` after the final review; not `main`. Decisions taken with the organiser on 2026-12-01; the plan was approved by the organiser the same day.
+Planner/reviewer and implementer sessions, nine stages in three parts, work queue item 2 (bundles J1, J2 and H2): A `758a30d`, `87a26c9`, `939da74` and `06ce87b` (stages 1 to 3); B `99afac8` and `4a3798f` (4), `9578759` (5), `afedc48` (6), `9ba97b3` (7), `3907439` (8); C `8dce0e9` (9) and `84210b4` (this entry). Pushed to `test` after the final review, then to `main` on 2026-12-01 at the organiser's go-ahead (covered by the full suite on `84210b4`; later commits are log only). Decisions taken with the organiser on 2026-12-01; the plan was approved by the organiser the same day.
 
 ### Decisions
 
@@ -63,7 +63,7 @@ Merging the editor's eight checks into the validator (only the messages are shar
 
 ---
 
-## A tie decision that no longer names the tied units is void (done — 2026-12-01, on `test`, not `main`)
+## A tie decision that no longer names the tied units is void (done — 2026-12-01, pushed to `main` on 2026-12-01)
 
 Planner/reviewer and implementer sessions, one stage and a follow-up from its review (`plans/2026-12-01-stale-tie-picks.md`), approved by the organiser.
 
