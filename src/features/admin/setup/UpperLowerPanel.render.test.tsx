@@ -207,7 +207,7 @@ describe('"Adjust rounds by hand" after a Swiss', () => {
 describe('the Format panel', () => {
   it("offers the Bracket option and its own Advance to bracket, not the table's", () => {
     atCount(31);
-    render(<FormatPanel error='' lbQualifiers='2' onGenerate={() => {}} setLbQualifiers={() => {}} />);
+    render(<FormatPanel error='' onGenerate={() => {}} />);
     expect(screen.getByRole('option', { name: 'Upper and lower bracket' })).toBeTruthy();
     expect(screen.getByLabelText('Advance to bracket (optional)')).toBeTruthy();
     expect(screen.getByLabelText('Upper rooms (optional)')).toBeTruthy();
@@ -220,7 +220,7 @@ describe('the Format panel', () => {
 
   it("shows the group stage's qualifiers per group (the automatic number) beside its exit select", () => {
     atCount(11, { poolingPhase: 'group-stage', gameFormat: 'team-4v4', oddCountStrategy: 'bye' });
-    render(<FormatPanel error='' lbQualifiers='2' onGenerate={() => {}} setLbQualifiers={() => {}} />);
+    render(<FormatPanel error='' onGenerate={() => {}} />);
     expect(screen.getByLabelText('Teams out of the groups')).toBeTruthy();
     expect(screen.getByLabelText('Qualifiers per group')).toBeTruthy();
     // 11 teams are 3 groups of 4: 2 each is 6, which the bracket has no rooms for.
@@ -230,7 +230,7 @@ describe('the Format panel', () => {
 
   it('names the number behind the empty Advance to bracket: the pooling setting, 24 by default', () => {
     atCount(31, { qualAdv: '24' });
-    render(<FormatPanel error='' lbQualifiers='2' onGenerate={() => {}} setLbQualifiers={() => {}} />);
+    render(<FormatPanel error='' onGenerate={() => {}} />);
     const advance = screen.getByLabelText<HTMLInputElement>('Advance to bracket (optional)');
     expect(advance.placeholder).toBe('automatic: 24');
   });

@@ -39,8 +39,7 @@ function atCount(count: number | null, setup: Partial<PersistedSetup> = {}) {
   };
 }
 
-const formatPanel = () =>
-  render(<FormatPanel error='' lbQualifiers='2' onGenerate={() => {}} setLbQualifiers={() => {}} />);
+const formatPanel = () => render(<FormatPanel error='' onGenerate={() => {}} />);
 
 describe('the Setup panel of a layered bracket', () => {
   it('shows nothing for another schedule logic', () => {
@@ -326,16 +325,10 @@ describe('the other half of Semi-Final A where the first semi-final is in the la
 
 /** The panel and the format panel as the Setup view feeds them: the head count typed in THE APP'S PLAN. */
 function WithTypedCount({ typed }: { typed: string }) {
-  const appPlan = useAppPlan(typed, '2');
+  const appPlan = useAppPlan(typed);
   return (
     <>
-      <FormatPanel
-        appPlan={appPlan}
-        error=''
-        lbQualifiers='2'
-        onGenerate={() => {}}
-        setLbQualifiers={() => {}}
-      />
+      <FormatPanel appPlan={appPlan} error='' onGenerate={() => {}} />
       <LayeredPanel appPlan={appPlan} />
     </>
   );

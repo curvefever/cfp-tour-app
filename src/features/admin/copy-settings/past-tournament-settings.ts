@@ -88,9 +88,9 @@ function readGameNotes(raw: unknown): GameNotes | undefined {
 export function settingsFromSnapshot(raw: unknown, setupRaw?: unknown): SettingsSnapshotResult {
   if (!isRecord(raw)) return { ok: false, reason: 'not-found' };
   const snapshotSettings = readTournamentSettings(raw.settings);
-  // The "losers' bracket qualifiers" box lives outside the Setup form, so it only ever comes from the snapshot.
+  // A stored form from before "LB qualifiers" was one of its fields has no such key: the snapshot's value fills it.
   const storedSettings = isRecord(setupRaw)
-    ? readTournamentSettings({ ...setupRaw, lbQualifiers: snapshotSettings?.lbQualifiers })
+    ? readTournamentSettings({ lbQualifiers: snapshotSettings?.lbQualifiers, ...setupRaw })
     : null;
   const settings = storedSettings ?? snapshotSettings;
   if (!settings) return { ok: false, reason: 'no-settings' };

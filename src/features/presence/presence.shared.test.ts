@@ -109,6 +109,7 @@ describe('fieldOfControl', () => {
     expect(fieldOfControl('cfg-roster')).toBe('roster');
     expect(fieldOfControl('cfg-game-format')).toBe('gameFormat');
     expect(fieldOfControl('cfg-grand-final-wb-target')).toBe('grandFinalWbTarget');
+    expect(fieldOfControl('cfg-lb-qualifiers')).toBe('lbQualifiers');
   });
 
   it('maps the team-format controls onto the game format, which they edit together', () => {
@@ -117,7 +118,6 @@ describe('fieldOfControl', () => {
   });
 
   it('knows no field for a control that is not a Setup key', () => {
-    expect(fieldOfControl('cfg-lb-qualifiers')).toBeNull();
     expect(fieldOfControl('cfg-n-display')).toBeNull();
     expect(fieldOfControl('info-screenshot-file')).toBeNull();
     expect(fieldOfControl('')).toBeNull();

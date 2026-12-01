@@ -556,6 +556,8 @@ export interface PersistedSetup {
   matchOverrides: string;
   grandFinalWbTarget: string;
   grandFinalLbTarget: string;
+  /** "LB qualifiers" of a double elimination with a shared Final: how many of the Final's places the losers bracket sends. */
+  lbQualifiers: string;
   semisOverride: string;
   finalOverride: string;
   qualRoundsOverride: string;
@@ -604,16 +606,10 @@ export interface PersistedSetup {
 
 /**
  * The Setup form's settings, snapshotted onto a generated TournamentState --
- * everything in PersistedSetup except the roster fields and the `qual` key,
- * plus `lbQualifiers` (a setting too, but kept out of PersistedSetup -- see
- * generation.ts's GenerationForm). See tournament-settings.ts.
+ * everything in PersistedSetup except the roster fields and the `qual` key.
+ * See tournament-settings.ts.
  */
-export type TournamentSettings = Omit<
-  PersistedSetup,
-  'roster' | 'reserves' | 'reserveIndividuals' | 'qual'
-> & {
-  lbQualifiers: string;
-};
+export type TournamentSettings = Omit<PersistedSetup, 'roster' | 'reserves' | 'reserveIndividuals' | 'qual'>;
 
 export interface PersistedTournamentEnvelope {
   T: TournamentState;

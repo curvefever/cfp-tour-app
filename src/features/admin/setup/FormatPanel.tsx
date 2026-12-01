@@ -130,16 +130,12 @@ function AdvanceToBracketInput({
 export function FormatPanel({
   appPlan = NO_PLAN,
   error,
-  lbQualifiers,
   onGenerate,
-  setLbQualifiers,
 }: {
   /** The plan THE APP'S PLAN shows: the override fields read their numbers for the same head count. */
   appPlan?: Pick<AppPlan, 'count' | 'tooMany' | 'appValue'>;
   error: string;
-  lbQualifiers: string;
   onGenerate: () => void;
-  setLbQualifiers: (value: string) => void;
 }) {
   const { state, setup } = useTournamentApp();
   const updateSetup = useSetupUpdate();
@@ -254,7 +250,7 @@ export function FormatPanel({
     waterfallGroupSizes,
     waterfallStandingsKind,
     waterfallStandingsSource,
-  } = setupDerived(setup, state, lbQualifiers);
+  } = setupDerived(setup, state);
   const setByGroupsLine = waterfallStandingsKind === 'groups';
   return (
     <SectionPanel title='FORMAT'>
@@ -703,8 +699,8 @@ export function FormatPanel({
               id='cfg-lb-qualifiers'
               type='number'
               min='1'
-              value={lbQualifiers}
-              onChange={(e) => setLbQualifiers(e.target.value)}
+              value={setup.lbQualifiers}
+              onChange={(e) => change('lbQualifiers', e.target.value)}
             />
           </PresenceField>
         ) : null}

@@ -11,10 +11,8 @@ import type {
   ScheduleLogicKey,
 } from './types';
 
-export interface GenerationForm extends PersistedSetup {
-  /** A setting kept out of PersistedSetup, the stored shape of the Setup form. */
-  lbQualifiers?: string;
-}
+/** What generation reads: the Setup form as it is stored. */
+export type GenerationForm = PersistedSetup;
 
 /** What generation works with: the stored `cfg` plus the settings it reads here and keeps in `gamemodeConfig` only. */
 export type GenerationConfig = GeneratedTournamentConfig &

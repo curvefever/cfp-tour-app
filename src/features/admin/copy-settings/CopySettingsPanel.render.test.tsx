@@ -34,7 +34,7 @@ vi.mock('./past-tournament-settings', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./past-tournament-settings')>()),
   settingsFromSnapshot: () => ({
     ok: true,
-    settings: { ...createDefaultSetup(), lbQualifiers: '2' },
+    settings: createDefaultSetup(),
     title: 'Source',
     rulesText: '',
     roundNotes: undefined,

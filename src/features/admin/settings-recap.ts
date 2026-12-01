@@ -397,7 +397,7 @@ const TITLES: RecapTitle[] = ['FORMAT', 'POOLING', 'SCORING', 'BRACKET'];
 
 /** The Setup form of a tournament, as typed when it was generated; the defaults for a state that has none. */
 function settingsOf(state: TournamentState): TournamentSettings {
-  return readTournamentSettings(state.settings) ?? { ...createDefaultSetup(), lbQualifiers: '2' };
+  return readTournamentSettings(state.settings) ?? createDefaultSetup();
 }
 
 function rosterItem(state: TournamentState): RecapItem {

@@ -80,6 +80,7 @@ export function createDefaultSetup(overrides: Partial<PersistedSetup> = {}): Per
     matchOverrides: '',
     grandFinalWbTarget: '2',
     grandFinalLbTarget: '3',
+    lbQualifiers: '2',
     semisOverride: '',
     finalOverride: '',
     qualRoundsOverride: '',

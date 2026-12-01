@@ -34,13 +34,13 @@ function show(count: number | null, setup: Partial<PersistedSetup> = {}) {
 }
 
 /** The panel with its plan, as SetupView holds the typed head count. */
-function Panel({ lbQualifiers }: { lbQualifiers: string }) {
+function Panel() {
   const [typed, setTyped] = useState<string | null>(null);
-  const plan = useAppPlan(typed, lbQualifiers);
+  const plan = useAppPlan(typed);
   return <AppPlanPanel onTypedChange={setTyped} plan={plan} typed={typed} />;
 }
 
-const panel = (lbQualifiers = '2') => <Panel lbQualifiers={lbQualifiers} />;
+const panel = () => <Panel />;
 
 const countField = () => document.getElementById('app-plan-count') as HTMLInputElement;
 const typeCount = (value: string) => fireEvent.change(countField(), { target: { value } });
@@ -159,9 +159,11 @@ describe('the head count with a roster', () => {
 });
 
 describe('a generated schedule', () => {
-  function generateNow(lbQualifiers = '2') {
-    const form = { ...current.setup, lbQualifiers };
-    current = { ...current, state: generatedState(generateTournament(current.state, form, testRuntime())) };
+  function generateNow() {
+    current = {
+      ...current,
+      state: generatedState(generateTournament(current.state, current.setup, testRuntime())),
+    };
   }
 
   it('shows the rounds Confirm & Start would start, with no stale line', () => {
@@ -190,8 +192,9 @@ describe('a generated schedule', () => {
 
   it('counts "LB qualifiers" among the settings', () => {
     show(37, { scheduleLogic: 'double-elimination-shared-final' });
-    generateNow('2');
-    render(panel('3'));
+    generateNow();
+    current = { ...current, setup: { ...current.setup, lbQualifiers: '3' } };
+    render(panel());
     expect(text()).toContain(STALE);
   });
 

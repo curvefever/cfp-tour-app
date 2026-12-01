@@ -6,7 +6,7 @@ import type { PersistedSetup, TournamentSettings } from '../../../domain/tournam
 import { matchFormatToken, parseMatchFormatToken } from '../../../domain/tournament/match-format';
 import { isHeadToHead } from './format-change-rules';
 
-/** A setting of the Setup form; `lbQualifiers` lives outside `PersistedSetup` but is one as well. */
+/** A setting of the Setup form. */
 export type FormatField = keyof TournamentSettings;
 
 /** What decides which settings apply: the format, the schedule logic, the pooling phase and the scoring system. */

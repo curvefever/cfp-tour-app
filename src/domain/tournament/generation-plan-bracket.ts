@@ -116,7 +116,7 @@ export function planFinalTargets(
   let lbQualifiers: number | undefined;
   let winnersQualifiers: number | undefined;
   if (schedule === 'double-elimination-shared-final') {
-    lbQualifiers = wholeNumber(form.lbQualifiers ?? '2', 0);
+    lbQualifiers = wholeNumber(form.lbQualifiers, 0);
     if (!(lbQualifiers >= 1) || !(lbQualifiers < prospectiveFinalSize)) {
       return refuse(
         `LB qualifiers into the Final (${lbQualifiers}) must be at least 1 and less than the Final size (${prospectiveFinalSize}).`,

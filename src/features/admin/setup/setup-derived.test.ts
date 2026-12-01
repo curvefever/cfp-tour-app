@@ -9,10 +9,10 @@ import { setupDerived } from './setup-derived';
 describe('setupDerived: the pooling rounds "Non-counting rounds" counts from', () => {
   const state = createDefaultTournamentState({ confirmedCount: 37 });
   const roundsOf = (setup: Parameters<typeof createDefaultSetup>[0]) =>
-    setupDerived(createDefaultSetup(setup), state, '2').totalPoolingRounds;
+    setupDerived(createDefaultSetup(setup), state).totalPoolingRounds;
 
   it('follows a typed override of a qualification table and of a Swiss', () => {
-    expect(setupDerived(newTournamentSetup(), state, '2').totalPoolingRounds).toBe(4);
+    expect(setupDerived(newTournamentSetup(), state).totalPoolingRounds).toBe(4);
     expect(roundsOf({ gameFormat: 'individual-1v1', poolingPhase: 'swiss', swissRoundsOverride: '5' })).toBe(
       5,
     );

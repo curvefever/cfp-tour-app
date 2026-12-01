@@ -47,6 +47,7 @@ const ALTERNATE_SETTINGS: Pick<PersistedSetup, (typeof SETTING_KEYS)[number]> = 
   losersBestOf: '7',
   grandFinalWbTarget: '4',
   grandFinalLbTarget: '5',
+  lbQualifiers: '3',
   semisOverride: '12',
   finalOverride: '8',
   qualRoundsOverride: '3',
@@ -86,7 +87,7 @@ describe('settingsFromForm', () => {
     expect(settings).not.toHaveProperty('reserveIndividuals');
   });
 
-  it('defaults lbQualifiers to "2" when the form has none', () => {
+  it('carries the default lbQualifiers "2" of a fresh form', () => {
     const form = createDefaultSetup();
     expect(settingsFromForm(form).lbQualifiers).toBe('2');
   });
@@ -106,7 +107,7 @@ describe('settingsFromForm', () => {
     expect(settings.waterfallGraph).toBe('ROUNDS:\nFinal = 4 FINAL\nROUTES:');
   });
 
-  it('equals the form with the roster keys stripped and lbQualifiers defaulted, built independently of settingsFromForm itself', () => {
+  it('equals the form with the roster keys stripped, built independently of settingsFromForm itself', () => {
     const form = createDefaultSetup({
       ...ALTERNATE_SETTINGS,
       roster: 'P1\nP2',
@@ -114,7 +115,7 @@ describe('settingsFromForm', () => {
       reserveIndividuals: 'I1',
     });
     const { roster: _roster, reserves: _reserves, reserveIndividuals: _reserveIndividuals, ...rest } = form;
-    expect(settingsFromForm(form)).toEqual({ ...rest, lbQualifiers: '2' });
+    expect(settingsFromForm(form)).toEqual(rest);
   });
 });
 
@@ -143,7 +144,7 @@ describe('readTournamentSettings', () => {
     expect(readTournamentSettings(raw)).toBeNull();
   });
 
-  it('fills a missing key from createDefaultSetup() defaults, plus lbQualifiers "2"', () => {
+  it('fills a missing key, lbQualifiers included, from createDefaultSetup() defaults', () => {
     const settings = readTournamentSettings({ scheduleLogic: 'kings-valley' });
     expect(settings).not.toBeNull();
     expect(settings?.scheduleLogic).toBe('kings-valley');

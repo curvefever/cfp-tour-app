@@ -19,10 +19,7 @@ export type RegenerateResult =
 export function regenerateForRoster(state: TournamentState, runtime: TournamentRuntime): RegenerateResult {
   const settings = readTournamentSettings(state.settings);
   if (!settings) return { status: 'no-settings' };
-  const form = {
-    ...applyTournamentSettings(createDefaultSetup(), settings),
-    lbQualifiers: settings.lbQualifiers,
-  };
+  const form = applyTournamentSettings(createDefaultSetup(), settings);
   const current = { ...state, confirmedCount: rosterKeys(state.players).length };
   return generateTournament(current, form, runtime);
 }

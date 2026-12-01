@@ -9,7 +9,7 @@ import { setupDerived } from './setup-derived';
 import { useSetupNumbering } from './useWaterfallNumbering';
 
 /** The waterfall bracket graph, for a tournament whose schedule logic is the waterfall bracket. */
-export function WaterfallPanel({ lbQualifiers }: { lbQualifiers: string }) {
+export function WaterfallPanel() {
   const { state, setup } = useTournamentApp();
   const numbering = useSetupNumbering();
   const format = getGameFormat(setup.gameFormat);
@@ -20,7 +20,7 @@ export function WaterfallPanel({ lbQualifiers }: { lbQualifiers: string }) {
     waterfallGroupSizes,
     waterfallStandingsKind,
     waterfallStandingsSource,
-  } = setupDerived(setup, state, lbQualifiers);
+  } = setupDerived(setup, state);
   if (!isWaterfallBracket || !format || !numbering) return null;
   const graph = parseWaterfallGraph(setup.waterfallGraph, { allowIncomplete: true });
   const roomNote = graph.ok ? lastResortNote(graph.value, derivedRoomSize) : null;

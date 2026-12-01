@@ -8,7 +8,7 @@ import { waterfallGraphQualAdvance } from '../../../domain/tournament/waterfall-
 import type { PersistedSetup, TournamentState } from '../../../domain/tournament/types';
 
 /** What the Setup panels work out from the form and the roster before drawing. */
-export function setupDerived(setup: PersistedSetup, state: TournamentState, lbQualifiers: string) {
+export function setupDerived(setup: PersistedSetup, state: TournamentState) {
   const format = getGameFormat(setup.gameFormat);
   const isGroup = setup.poolingPhase === 'group-stage';
   // The rounds "Non-counting rounds" counts from, an override included: only a table and a Swiss have that field.
@@ -26,7 +26,7 @@ export function setupDerived(setup: PersistedSetup, state: TournamentState, lbQu
   // A shared Final's winners-bracket share: what the last elimination round target must be.
   const sharedFinalShare =
     (Number.parseInt(setup.finalOverride, 10) || derivedRoomSize.ideal) -
-    (Number.parseInt(lbQualifiers, 10) || 0);
+    (Number.parseInt(setup.lbQualifiers, 10) || 0);
   // After a qualification table or a group stage the graph routes the pooling exit itself (its Qual or Groups
   // source), so "Advance to bracket" is derived from it and the graph is checked against the registered head count.
   const waterfallStandingsKind = standingsKindOfSetup(setup);

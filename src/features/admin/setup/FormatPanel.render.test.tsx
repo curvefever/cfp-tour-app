@@ -41,7 +41,7 @@ afterEach(cleanup);
 /** Renders the panel on `start`, sets one select to `value` and returns the form that choice wrote. */
 function choose(start: PersistedSetup, id: string, value: string): PersistedSetup {
   current = { state: createDefaultTournamentState(), setup: start };
-  render(<FormatPanel error='' lbQualifiers='2' onGenerate={() => {}} setLbQualifiers={() => {}} />);
+  render(<FormatPanel error='' onGenerate={() => {}} />);
   const select = document.getElementById(id) as HTMLSelectElement;
   expect([...select.options].map((option) => option.value)).toContain(value);
   fireEvent.change(select, { target: { value } });
@@ -176,7 +176,7 @@ describe('a change of the game format', () => {
 describe('the FORMAT panel of a new tournament', () => {
   const draw = (setup: PersistedSetup, confirmedCount: number | null) => {
     current = { state: createDefaultTournamentState({ confirmedCount }), setup };
-    render(<FormatPanel error='' lbQualifiers='2' onGenerate={() => {}} setLbQualifiers={() => {}} />);
+    render(<FormatPanel error='' onGenerate={() => {}} />);
     const field = document.getElementById('cfg-qual-adv') as HTMLInputElement;
     return { field, text: document.body.textContent };
   };
@@ -208,6 +208,20 @@ describe('the FORMAT panel of a new tournament', () => {
   it('says nothing under a typed number', () => {
     const { text } = draw({ ...newTournamentSetup(), qualAdv: '20' }, 37);
     expect(text).not.toContain('Empty:');
+  });
+});
+
+describe('the LB qualifiers field', () => {
+  it('shows the value stored in the Setup form and writes a change back to it', () => {
+    current = {
+      state: createDefaultTournamentState(),
+      setup: form({ scheduleLogic: 'double-elimination-shared-final', lbQualifiers: '3' }),
+    };
+    render(<FormatPanel error='' onGenerate={() => {}} />);
+    const field = document.getElementById('cfg-lb-qualifiers') as HTMLInputElement;
+    expect(field.value).toBe('3');
+    fireEvent.change(field, { target: { value: '1' } });
+    expect(setups.at(-1)?.lbQualifiers).toBe('1');
   });
 });
 
@@ -282,16 +296,8 @@ describe('a change of the scoring system', () => {
 describe('the app’s number at each override field', () => {
   /** The panel with its plan, as SetupView holds it; `typed` is the plan's head count field. */
   function PlannedPanel({ typed }: { typed: string | null }) {
-    const appPlan = useAppPlan(typed, '2');
-    return (
-      <FormatPanel
-        appPlan={appPlan}
-        error=''
-        lbQualifiers='2'
-        onGenerate={() => {}}
-        setLbQualifiers={() => {}}
-      />
-    );
+    const appPlan = useAppPlan(typed);
+    return <FormatPanel appPlan={appPlan} error='' onGenerate={() => {}} />;
   }
 
   function draw(setup: PersistedSetup, confirmedCount: number | null, typed: string | null = null) {

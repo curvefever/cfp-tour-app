@@ -29,7 +29,7 @@ const oneRoomOf = (size: number) =>
 
 function panel(graph: string) {
   form.graph = graph;
-  return render(<WaterfallPanel lbQualifiers='' />);
+  return render(<WaterfallPanel />);
 }
 
 const note = (container: HTMLElement) => container.querySelector('#waterfall-room-note')?.textContent ?? null;

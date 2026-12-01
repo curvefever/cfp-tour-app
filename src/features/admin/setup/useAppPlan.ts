@@ -83,7 +83,7 @@ function appValueReader(
  * The app's plan for a head count: the typed one, else the loaded roster's. `typed` is the head count field as this tab
  * has it (null while untouched); it is stored nowhere. The plan follows the Setup form, not the generated schedule.
  */
-export function useAppPlan(typed: string | null, lbQualifiers: string): AppPlan {
+export function useAppPlan(typed: string | null): AppPlan {
   const { state, setup } = useTournamentApp();
   const { players, reserves, confirmedCount } = state;
   // The preview reads the roster alone, so typing a title or a rule does not work it out again.
@@ -91,17 +91,16 @@ export function useAppPlan(typed: string | null, lbQualifiers: string): AppPlan 
     () => createDefaultTournamentState({ players, reserves, confirmedCount }),
     [players, reserves, confirmedCount],
   );
-  const form = useMemo(() => ({ ...setup, lbQualifiers }), [setup, lbQualifiers]);
   const rosterCount = loadedUnitCount({ players, confirmedCount });
   const count = typedHeadCount(typed) ?? rosterCount;
   const tooMany = count !== null && count > MAX_TYPED_COUNT && count !== rosterCount;
   const preview = useMemo(
-    () => (count === null || tooMany ? null : previewSchedule(roster, form, count, previewRuntime())),
-    [roster, form, count, tooMany],
+    () => (count === null || tooMany ? null : previewSchedule(roster, setup, count, previewRuntime())),
+    [roster, setup, count, tooMany],
   );
   const appValue = useMemo(
-    () => appValueReader(form, roster, count, preview),
-    [form, roster, count, preview],
+    () => appValueReader(setup, roster, count, preview),
+    [setup, roster, count, preview],
   );
-  return { form, rosterCount, count, tooMany, preview, appValue };
+  return { form: setup, rosterCount, count, tooMany, preview, appValue };
 }

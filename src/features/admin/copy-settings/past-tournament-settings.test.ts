@@ -80,15 +80,26 @@ describe('settingsFromSnapshot', () => {
 });
 
 describe('settingsFromSnapshot with a stored Setup form', () => {
-  it('uses the stored Setup form, with the losers-bracket qualifiers of the snapshot', () => {
-    const snapshot = settingsFromForm({ ...createDefaultSetup(), lbQualifiers: '3' });
-    const setup = createDefaultSetup({ qualAdv: '16', roster: 'A B' });
+  it('uses the stored Setup form, LB qualifiers included', () => {
+    const snapshot = settingsFromForm(createDefaultSetup());
+    const setup = createDefaultSetup({ qualAdv: '16', lbQualifiers: '3', roster: 'A B' });
     const result = settingsFromSnapshot({ title: 'Cup', settings: snapshot }, setup);
-    expect(result).toMatchObject({
-      ok: true,
-      settings: settingsFromForm({ ...setup, lbQualifiers: '3' }),
-      title: 'Cup',
-    });
+    expect(result).toMatchObject({ ok: true, settings: settingsFromForm(setup), title: 'Cup' });
+    expect(result.ok && result.settings.lbQualifiers).toBe('3');
+  });
+
+  it('fills the LB qualifiers of a stored form from before the field from the snapshot', () => {
+    const snapshot = settingsFromForm(createDefaultSetup({ lbQualifiers: '3' }));
+    const { lbQualifiers: _lbQualifiers, ...oldForm } = createDefaultSetup({ qualAdv: '16' });
+    const result = settingsFromSnapshot({ title: 'Cup', settings: snapshot }, oldForm);
+    expect(result.ok && result.settings.lbQualifiers).toBe('3');
+    expect(result.ok && result.settings.qualAdv).toBe('16');
+  });
+
+  it('reads 2 for a stored form from before the field when the snapshot has none either', () => {
+    const { lbQualifiers: _lbQualifiers, ...oldForm } = createDefaultSetup();
+    const result = settingsFromSnapshot({ title: 'Draft' }, oldForm);
+    expect(result.ok && result.settings.lbQualifiers).toBe('2');
   });
 
   it('copies a tournament that was never generated, which has a Setup form but no snapshot', () => {

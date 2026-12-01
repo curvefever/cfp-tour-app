@@ -31,14 +31,13 @@ function numberedGraphOf({ graph, numberedFrom }: { graph: string; numberedFrom:
 export function SetupView() {
   const { state, setup, runtime, updateSetup, updateState } = useTournamentApp();
   const [error, setError] = useState('');
-  const [lbQualifiers, setLbQualifiers] = useState('2');
   // The head count typed into the app's plan: this tab's own, null while untouched.
   const [typedCount, setTypedCount] = useState<string | null>(null);
-  const appPlan = useAppPlan(typedCount, lbQualifiers);
+  const appPlan = useAppPlan(typedCount);
   const numbering = useWaterfallNumbering();
 
   function generate() {
-    const result = generateTournament(state, { ...setup, lbQualifiers }, runtime);
+    const result = generateTournament(state, setup, runtime);
     if (result.status === 'invalid') {
       setError(result.message);
       return;
@@ -74,7 +73,6 @@ export function SetupView() {
         },
       }));
     }
-    setLbQualifiers(settings.lbQualifiers);
     let message = `Copied settings from "${sourceTitle}".`;
     if (state.rounds.length && !state.started) {
       message += ' Generate the schedule again: the generated one still uses the previous settings.';
@@ -93,15 +91,9 @@ export function SetupView() {
       <div className='flex flex-wrap items-start gap-5' id='panel-setup'>
         <div className='flex min-w-0 flex-[999_1_560px] flex-col gap-4.5 [&>*]:mb-0'>
           <TournamentPanel onApplyCopiedSettings={applyCopiedSettings} />
-          <FormatPanel
-            appPlan={appPlan}
-            error={error}
-            lbQualifiers={lbQualifiers}
-            onGenerate={generate}
-            setLbQualifiers={setLbQualifiers}
-          />
+          <FormatPanel appPlan={appPlan} error={error} onGenerate={generate} />
           <BracketVersionsPanel appPlan={appPlan} />
-          <WaterfallPanel lbQualifiers={lbQualifiers} />
+          <WaterfallPanel />
           <UpperLowerPanel appPlan={appPlan} />
           <LayeredPanel appPlan={appPlan} />
           <LadderPanel appPlan={appPlan} />

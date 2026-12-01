@@ -334,6 +334,22 @@ describe('SetupSync', () => {
     expect(update).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the LB qualifiers of a stored setup, and reads 2 for a stored setup from before the field', () => {
+    const { handlers } = start(setupWith());
+    handlers.onValue(marshalForFirebase({ qualAdv: '3', lbQualifiers: '3' }));
+    expect(remoteSetups.at(-1)?.lbQualifiers).toBe('3');
+    handlers.onValue(marshalForFirebase({ qualAdv: '4' }));
+    expect(remoteSetups.at(-1)?.lbQualifiers).toBe('2');
+  });
+
+  it('sends the LB qualifiers like any other field', async () => {
+    const stored = setupWith();
+    const { sync, transport } = start(stored);
+    sync.updateLocal(stored, setupWith({ lbQualifiers: '3' }));
+    await vi.advanceTimersByTimeAsync(400);
+    expect(transport.update).toHaveBeenCalledWith('t1', { lbQualifiers: '3' });
+  });
+
   it('fills a field the stored setup lacks with its default', () => {
     const { handlers } = start(setupWith());
     handlers.onValue(marshalForFirebase({ qualAdv: '3' }));

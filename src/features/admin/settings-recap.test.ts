@@ -424,7 +424,7 @@ describe('the recap against the Setup form', () => {
     const applied = new Set<string>(choices.flatMap((choice) => [...visibleFormatFields(choice)]));
     // The pooling switch is stored with the settings but is no field of the form.
     const fields = SETTING_KEYS.filter((key) => key !== 'poolingDefaultsVersion');
-    for (const key of [...fields, 'lbQualifiers']) expect(applied).toContain(key);
+    for (const key of fields) expect(applied).toContain(key);
   });
 
   it('lists exactly the settings Setup shows for any combination of choices', () => {

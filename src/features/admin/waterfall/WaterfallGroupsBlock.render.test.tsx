@@ -197,11 +197,11 @@ describe('the helpers behind the Groups block and the banner', () => {
       groupSize: '4',
       waterfallGraph: GRAPH('Groups: 1-4->R1, 5-8->R1C'),
     });
-    const derived = setupDerived(groups, state, '2');
+    const derived = setupDerived(groups, state);
     expect(derived.waterfallStandingsKind).toBe('groups');
     expect(derived.derivedAdvance).toBe(8);
     expect(derived.waterfallGroupSizes).toEqual([5, 4, 4]);
-    const qual = setupDerived({ ...groups, poolingPhase: 'qual-table' }, state, '2');
+    const qual = setupDerived({ ...groups, poolingPhase: 'qual-table' }, state);
     expect(qual.waterfallStandingsKind).toBe('qual');
     expect(qual.waterfallGroupSizes).toBeNull();
     expect(GROUPS_LABEL).toBe('Groups');

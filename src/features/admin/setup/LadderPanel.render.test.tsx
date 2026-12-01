@@ -41,8 +41,7 @@ function atCount(count: number | null, setup: Partial<PersistedSetup> = {}) {
   };
 }
 
-const formatPanel = () =>
-  render(<FormatPanel error='' lbQualifiers='2' onGenerate={() => {}} setLbQualifiers={() => {}} />);
+const formatPanel = () => render(<FormatPanel error='' onGenerate={() => {}} />);
 
 const element = (id: string) => document.getElementById(id) as HTMLElement;
 const box = (name: string) => document.querySelector(`[data-box="${name}"]`) as HTMLElement;
@@ -210,16 +209,10 @@ describe('the ladder in the format panel', () => {
 
 /** The panel and the format panel as the Setup view feeds them: the head count typed in THE APP'S PLAN. */
 function WithTypedCount({ typed }: { typed: string }) {
-  const appPlan = useAppPlan(typed, '2');
+  const appPlan = useAppPlan(typed);
   return (
     <>
-      <FormatPanel
-        appPlan={appPlan}
-        error=''
-        lbQualifiers='2'
-        onGenerate={() => {}}
-        setLbQualifiers={() => {}}
-      />
+      <FormatPanel appPlan={appPlan} error='' onGenerate={() => {}} />
       <LadderPanel appPlan={appPlan} />
     </>
   );
