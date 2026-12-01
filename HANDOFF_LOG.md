@@ -32,7 +32,7 @@ Planner/reviewer and implementer sessions, one stage and a follow-up from its re
 
 **Out of scope.** Rewriting or cleaning stale entries in stored data; pruning standings ties when something is saved; a set order for the tie banners (the rule makes any order safe); the group-swap and live-edit paths that already clear decisions.
 
-Full suite: to be run at review (touches `src/domain/`).
+Full suite: passed on `3d2d20e` but for one test, 8337 of 8338. The failure was `schedule-preview.test.ts`, "the preview of a typed count is what Generate builds: FFA, qualification table and a layered bracket", at 31. It passes alone (27 of 27). The build touches no schedule or preview code, so this reads as the full run's load on a layered plan ("Four layered-plan tests run close to the default timeout", `docs/open-items.md`). Reviewer: mutation checks on both commits, the guard and the record each caught by new tests.
 
 ---
 
