@@ -174,15 +174,20 @@ describe('SetupSync', () => {
   });
 
   it('keeps a field edited here after its push failed, however long ago, until it is sent', async () => {
+    // The push and its three retries all fail; the next push after that is the first to go through.
     const update = vi
       .fn<SetupTransport['update']>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('offline'))
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue(undefined);
     const stored = setupWith();
     const { sync, handlers } = start(stored, { update });
     sync.updateLocal(stored, setupWith({ roster: 'mine' }));
     await vi.advanceTimersByTimeAsync(400); // fails
-    await vi.advanceTimersByTimeAsync(20_000);
+    await vi.advanceTimersByTimeAsync(30_000); // the retries fail too, and then it waits
+    expect(update).toHaveBeenCalledTimes(4);
     handlers.onValue(marshalForFirebase(setupWith({ roster: 'theirs' })));
     expect(remoteSetups.at(-1)?.roster ?? 'mine').toBe('mine');
     await vi.advanceTimersByTimeAsync(400);
@@ -231,6 +236,77 @@ describe('SetupSync', () => {
     sync.updateLocal(setupWith({ qualAdv: '7' }), setupWith({ qualAdv: '7', finalsGames: '2' }));
     await vi.advanceTimersByTimeAsync(400);
     expect(update).toHaveBeenLastCalledWith('t1', { qualAdv: '7', finalsGames: '2' });
+  });
+
+  describe('retry after a failed push', () => {
+    const offline = () => new Error('offline');
+
+    it('sends again after 2 s and 5 s until it goes through', async () => {
+      const update = vi
+        .fn<SetupTransport['update']>()
+        .mockRejectedValueOnce(offline())
+        .mockRejectedValueOnce(offline())
+        .mockResolvedValue(undefined);
+      const stored = setupWith();
+      const { sync } = start(stored, { update });
+      sync.updateLocal(stored, setupWith({ qualAdv: '7' }));
+      await vi.advanceTimersByTimeAsync(400);
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(errors).toEqual(['offline']);
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(update).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(update).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(update).toHaveBeenCalledTimes(3);
+      expect(update).toHaveBeenLastCalledWith('t1', { qualAdv: '7' });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(update).toHaveBeenCalledTimes(3);
+    });
+
+    it('tries exactly four times when it always fails, then waits', async () => {
+      const update = vi.fn<SetupTransport['update']>().mockRejectedValue(offline());
+      const stored = setupWith();
+      const { sync } = start(stored, { update });
+      sync.updateLocal(stored, setupWith({ qualAdv: '7' }));
+      await vi.advanceTimersByTimeAsync(400 + 2_000 + 5_000 + 15_000);
+      expect(update).toHaveBeenCalledTimes(4);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(update).toHaveBeenCalledTimes(4);
+    });
+
+    it('starts the count over with a new edit after the three retries', async () => {
+      const update = vi.fn<SetupTransport['update']>().mockRejectedValue(offline());
+      const stored = setupWith();
+      const { sync } = start(stored, { update });
+      sync.updateLocal(stored, setupWith({ qualAdv: '7' }));
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(update).toHaveBeenCalledTimes(4);
+      sync.updateLocal(setupWith({ qualAdv: '7' }), setupWith({ qualAdv: '8' }));
+      await vi.advanceTimersByTimeAsync(400);
+      expect(update).toHaveBeenCalledTimes(5);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(update).toHaveBeenCalledTimes(8);
+    });
+
+    it('lets a new edit during a retry wait send at the debounce, and sends once', async () => {
+      const update = vi
+        .fn<SetupTransport['update']>()
+        .mockRejectedValueOnce(offline())
+        .mockResolvedValue(undefined);
+      const stored = setupWith();
+      const { sync } = start(stored, { update });
+      sync.updateLocal(stored, setupWith({ qualAdv: '7' }));
+      await vi.advanceTimersByTimeAsync(400);
+      expect(update).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+      sync.updateLocal(setupWith({ qualAdv: '7' }), setupWith({ qualAdv: '8' }));
+      await vi.advanceTimersByTimeAsync(400);
+      expect(update).toHaveBeenCalledTimes(2);
+      expect(update).toHaveBeenLastCalledWith('t1', { qualAdv: '8' });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(update).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('sends what is waiting at once on flush', async () => {

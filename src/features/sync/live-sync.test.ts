@@ -688,6 +688,88 @@ describe('SyncCoordinator', () => {
     });
   });
 
+  describe('retry after a failed push', () => {
+    const empty = () => createDefaultTournamentState();
+    const edited = (curRound: number) => createDefaultTournamentState({ curRound });
+    const offline = () => new Error('offline');
+
+    it('sends again after 2 s and 5 s until it goes through, and the status ends active', async () => {
+      const update = vi
+        .fn<SyncTransport['update']>()
+        .mockRejectedValueOnce(offline())
+        .mockRejectedValueOnce(offline())
+        .mockResolvedValue(undefined);
+      const { coordinator } = startWriter(empty(), { update });
+      coordinator.updateLocal(empty(), edited(1));
+      await vi.advanceTimersByTimeAsync(400);
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(statuses.at(-1)).toEqual({ kind: 'error', message: 'offline' });
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(update).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(update).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(update).toHaveBeenCalledTimes(3);
+      expect(update).toHaveBeenLastCalledWith('t1', { curRound: 1 });
+      expect(statuses.at(-1)).toEqual({ kind: 'active' });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(update).toHaveBeenCalledTimes(3);
+    });
+
+    it('tries exactly four times when it always fails, then waits', async () => {
+      const update = vi.fn<SyncTransport['update']>().mockRejectedValue(offline());
+      const { coordinator } = startWriter(empty(), { update });
+      coordinator.updateLocal(empty(), edited(1));
+      await vi.advanceTimersByTimeAsync(400 + 2_000 + 5_000 + 15_000);
+      expect(update).toHaveBeenCalledTimes(4);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(update).toHaveBeenCalledTimes(4);
+      expect(statuses.at(-1)).toEqual({ kind: 'error', message: 'offline' });
+    });
+
+    it('starts the count over with a new edit after the three retries', async () => {
+      const update = vi.fn<SyncTransport['update']>().mockRejectedValue(offline());
+      const { coordinator } = startWriter(empty(), { update });
+      coordinator.updateLocal(empty(), edited(1));
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(update).toHaveBeenCalledTimes(4);
+      coordinator.updateLocal(edited(1), edited(2));
+      await vi.advanceTimersByTimeAsync(400);
+      expect(update).toHaveBeenCalledTimes(5);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(update).toHaveBeenCalledTimes(8);
+    });
+
+    it('lets a new edit during a retry wait send at the debounce, and sends once', async () => {
+      const update = vi
+        .fn<SyncTransport['update']>()
+        .mockRejectedValueOnce(offline())
+        .mockResolvedValue(undefined);
+      const { coordinator } = startWriter(empty(), { update });
+      coordinator.updateLocal(empty(), edited(1));
+      await vi.advanceTimersByTimeAsync(400);
+      expect(update).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+      coordinator.updateLocal(edited(1), edited(2));
+      await vi.advanceTimersByTimeAsync(400);
+      expect(update).toHaveBeenCalledTimes(2);
+      expect(update).toHaveBeenLastCalledWith('t1', { curRound: 2 });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(update).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not retry in viewer mode', async () => {
+      const update = vi.fn<SyncTransport['update']>().mockRejectedValue(offline());
+      const { handlers, transport } = subscribeCapturing({ update });
+      const coordinator = new SyncCoordinator(empty(), { transport, onRemote, onStatus });
+      coordinator.configure('viewer', 't1');
+      handlers.onValue(marshalForFirebase(empty()));
+      coordinator.updateLocal(empty(), edited(1));
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(update).not.toHaveBeenCalled();
+    });
+  });
+
   describe('receive', () => {
     it('reports waiting on a falsy payload in viewer mode', () => {
       const transport = createTransport();

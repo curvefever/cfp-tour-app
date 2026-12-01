@@ -2,6 +2,7 @@ import { createDefaultSetup } from '../../domain/tournament/state-defaults';
 import type { PersistedSetup } from '../../domain/tournament/types';
 import { changedDescription, setupDescription } from '../tournaments/tournament-summary';
 import { unmarshalFromFirebase } from './firebase-marshal';
+import { PushRetry } from './push-retry';
 import type { PatchTransport } from './sync-transport';
 
 export type SetupTransport = PatchTransport<Record<string, string>>;
@@ -48,6 +49,7 @@ export class SetupSync {
   private unsubscribe: (() => void) | null = null;
   private pushInFlight = false;
   private remoteReceivedSincePush = false;
+  private readonly retry = new PushRetry();
 
   constructor(initial: PersistedSetup, options: SetupSyncOptions) {
     this.current = initial;
@@ -58,6 +60,7 @@ export class SetupSync {
   }
 
   configure(tournamentId: string | null): void {
+    this.retry.reset();
     if (tournamentId === this.tournamentId) return;
     this.tournamentId = tournamentId;
     this.unsubscribe?.();
@@ -74,6 +77,7 @@ export class SetupSync {
 
   /** Sends what is waiting now instead of after the debounce, e.g. before leaving the tournament or signing in again. */
   async flush(): Promise<void> {
+    this.retry.reset();
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     // A push that failed leaves no timer behind, but its fields are still dirty: `push` sends them.
@@ -87,6 +91,7 @@ export class SetupSync {
   }
 
   updateLocal(previous: PersistedSetup, next: PersistedSetup): void {
+    this.retry.reset();
     this.current = next;
     for (const key of SETUP_KEYS) {
       if (previous[key] === next[key]) continue;
@@ -119,6 +124,13 @@ export class SetupSync {
     return changed;
   }
 
+  /** After a failed push: try again after the next delay of the schedule, unless an edit already has a push waiting. */
+  private scheduleRetry(): void {
+    if (this.timer || !this.transport || !this.tournamentId) return;
+    const delay = this.retry.next();
+    if (delay !== null) this.timer = setTimeout(() => void this.push(), delay);
+  }
+
   private async push(): Promise<void> {
     this.timer = null;
     if (!this.transport || !this.tournamentId) return;
@@ -147,14 +159,17 @@ export class SetupSync {
       for (const [key, value] of Object.entries(patch)) {
         if (this.current[key as SetupKey] === value) this.dirty.delete(key as SetupKey);
       }
+      this.retry.reset();
     } catch (error) {
       this.onError(errorMessage(error));
+      this.scheduleRetry();
     } finally {
       this.pushInFlight = false;
     }
   }
 
   private receive(payload: unknown): void {
+    this.retry.reset();
     if (!payload) {
       this.base = null;
       return;

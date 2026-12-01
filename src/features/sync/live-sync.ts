@@ -2,6 +2,7 @@ import type { TournamentState } from '../../domain/tournament/types';
 import { changedDescription, type TournamentDescription } from '../tournaments/tournament-summary';
 import type { PatchTransport } from './sync-transport';
 import { unmarshalFromFirebase } from './firebase-marshal';
+import { PushRetry } from './push-retry';
 import { buildTournamentPatch } from './tournament-patch';
 
 export {
@@ -141,6 +142,7 @@ export class SyncCoordinator {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private unsubscribe: (() => void) | null = null;
   private pushInFlight = false;
+  private readonly retry = new PushRetry();
 
   constructor(initial: TournamentState, options: SyncCoordinatorOptions) {
     this.current = initial;
@@ -152,6 +154,7 @@ export class SyncCoordinator {
   }
 
   configure(mode: SyncMode, tournamentId: string | null): void {
+    this.retry.reset();
     const subscriptionChanged = mode !== this.mode || tournamentId !== this.tournamentId;
     this.mode = mode;
     this.tournamentId = tournamentId;
@@ -191,6 +194,7 @@ export class SyncCoordinator {
 
   /** Sends what is waiting now instead of after the debounce, e.g. before leaving the tournament or signing in again. */
   async flush(): Promise<void> {
+    this.retry.reset();
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     // A push that failed leaves no timer behind, but its edits are still unsent: `push` finds them in the diff.
@@ -202,6 +206,7 @@ export class SyncCoordinator {
   }
 
   updateLocal(previous: TournamentState, next: TournamentState): void {
+    this.retry.reset();
     this.current = next;
     changedKeys(previous.scores, next.scores).forEach((key) => this.dirtyScores.add(key));
     changedKeys(previous.finalScores, next.finalScores).forEach((key) => this.dirtyFinalScores.add(key));
@@ -212,6 +217,13 @@ export class SyncCoordinator {
     if (this.mode === 'viewer' || !this.transport || !this.tournamentId) return;
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.push(), this.delayMs);
+  }
+
+  /** After a failed push: try again after the next delay of the schedule, unless an edit already has a push waiting. */
+  private scheduleRetry(): void {
+    if (this.timer) return;
+    const delay = this.retry.next();
+    if (delay !== null) this.timer = setTimeout(() => void this.push(), delay);
   }
 
   private async push(): Promise<void> {
@@ -255,15 +267,18 @@ export class SyncCoordinator {
         if (this.current.scores[key] === value) this.dirtyScores.delete(key);
       for (const [key, value] of Object.entries(pushedFinalScores))
         if (this.current.finalScores[key] === value) this.dirtyFinalScores.delete(key);
+      this.retry.reset();
       this.onStatus({ kind: 'active' });
     } catch (error) {
       this.onStatus({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
+      this.scheduleRetry();
     } finally {
       this.pushInFlight = false;
     }
   }
 
   private receive(payload: unknown): void {
+    this.retry.reset();
     if (!payload) {
       this.base = null;
       this.onStatus({ kind: 'waiting' });
