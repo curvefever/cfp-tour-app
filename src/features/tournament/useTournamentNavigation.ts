@@ -81,7 +81,7 @@ export function useTournamentNavigation({
       setSetup(nextSetup);
       persist(next, nextSetup, activeTabRef.current);
     },
-    [auth.canAdmin, persist, runtime],
+    [activeTabRef, auth.canAdmin, persist, runtime, setSetup, setState, setupRef, setupSync, stateRef],
   );
 
   useEffect(() => {
@@ -105,7 +105,19 @@ export function useTournamentNavigation({
     setActiveTabState(result.tab);
     setVisitNotice('notice' in result ? (result.notice ?? null) : null);
     setVisitResolved(true);
-  }, [adoptTournament, auth.canAdmin, auth.status, hydrated, tournaments, visitResolved]);
+  }, [
+    adoptTournament,
+    auth.canAdmin,
+    auth.status,
+    hydrated,
+    initialUrlId,
+    memory,
+    setActiveTabState,
+    setVisitNotice,
+    setVisitResolved,
+    tournaments,
+    visitResolved,
+  ]);
 
   const loadTournament = useCallback(
     async (tournamentId: string) => {
@@ -125,14 +137,14 @@ export function useTournamentNavigation({
     setState(next);
     setSetup(nextSetup);
     persist(next, nextSetup, activeTabRef.current);
-  }, [flushPending, persist]);
+  }, [activeTabRef, flushPending, persist, setSetup, setState, setupRef, setupSync, stateRef]);
 
   const openTournament = useCallback(
     async (summary: TournamentSummary) => {
       await loadTournament(summary.id);
       setActiveTabState(landingTab(tournamentPhase(summary, Date.now())));
     },
-    [loadTournament],
+    [loadTournament, setActiveTabState],
   );
 
   const exitTournament = useCallback(async () => {
@@ -146,7 +158,7 @@ export function useTournamentNavigation({
     await unloadTournament();
     if (tournamentId && phase) saveExited(window.localStorage, { tournamentId, phase });
     setActiveTabState('tournaments');
-  }, [unloadTournament]);
+  }, [setActiveTabState, stateRef, tournamentsRef, unloadTournament]);
 
   const createTournamentRecord = useCallback(
     async (testRun: boolean) => {

@@ -62,6 +62,7 @@ export function BracketView() {
     setQuery(stored ? unitDisplay(app.state, stored).label : '');
     setSettingsShown(readRoundSettingsShown(window.localStorage));
     // Read again when another tournament loads and once its roster arrives, not on every state change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberate, as the line above says
   }, [app.hydrated, app.state.tournamentId, rosterLoaded]);
   useEffect(() => {
     setCollapse({});

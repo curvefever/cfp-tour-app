@@ -22,6 +22,7 @@ export function CfpLoginModal({
     auth.clearError();
     setPassword("");
     queueMicrotask(() => emailInput.current?.focus());
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `auth` is a new object on every render; the form resets only when the modal opens.
   }, [open]);
 
   if (!open) return null;

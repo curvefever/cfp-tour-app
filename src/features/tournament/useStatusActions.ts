@@ -45,10 +45,13 @@ export function useStatusActions({
   unloadTournament: () => Promise<void>;
 }) {
   /** What differs between what the database holds and `next`, as the patch a lifecycle call carries. */
-  const patchTowards = useCallback((next: TournamentState) => {
-    const stored = sync.current?.storedState();
-    return buildTournamentPatch(stored ? withoutServerOwned(stored) : {}, withoutServerOwned(next));
-  }, []);
+  const patchTowards = useCallback(
+    (next: TournamentState) => {
+      const stored = sync.current?.storedState();
+      return buildTournamentPatch(stored ? withoutServerOwned(stored) : {}, withoutServerOwned(next));
+    },
+    [sync],
+  );
 
   const startTournamentNow = useCallback(async () => {
     const tournamentId = stateRef.current.tournamentId;
@@ -64,7 +67,7 @@ export function useStatusActions({
     // Built from the state as it is now: the server has meanwhile written the date it filled in.
     updateState((current) => ({ ...current, curRound: 0, started: true }));
     return null;
-  }, [patchTowards, updateState]);
+  }, [patchTowards, stateRef, updateState]);
 
   const backToDraft = useCallback(async () => {
     const tournamentId = stateRef.current.tournamentId;
@@ -79,7 +82,7 @@ export function useStatusActions({
     saveBracketFollow(window.localStorage, null);
     updateState(resetTournamentState);
     return null;
-  }, [patchTowards, updateState]);
+  }, [patchTowards, stateRef, updateState]);
 
   const changeStatus = useCallback(
     async (action: StatusAction) => {
@@ -95,7 +98,7 @@ export function useStatusActions({
       if (action === 'delete') await unloadTournament();
       return null;
     },
-    [flushPending, unloadTournament],
+    [flushPending, stateRef, unloadTournament],
   );
 
   return { startTournamentNow, backToDraft, changeStatus };

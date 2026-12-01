@@ -42,6 +42,7 @@ export function StickyScrollbar({ target }: { target: RefObject<HTMLElement | nu
       observer.disconnect();
       strip.removeEventListener('scroll', follow);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `measure` is redefined on every render; the observer and the scroll listener are wired once per target.
   }, [target]);
 
   const lead = () => {

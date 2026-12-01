@@ -23,12 +23,12 @@ export function useAdminLock(
 
   const unlockAdmin = useCallback(() => {
     setActiveTabState('admin');
-  }, []);
+  }, [setActiveTabState]);
   const lockAdmin = useCallback(() => {
     auth.logout();
     void unloadTournament();
     setActiveTabState('tournaments');
-  }, [auth, unloadTournament]);
+  }, [auth, setActiveTabState, unloadTournament]);
 
   return { access, setSpectating, unlockAdmin, lockAdmin };
 }

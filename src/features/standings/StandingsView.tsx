@@ -71,6 +71,7 @@ export function StandingsView() {
   useEffect(() => {
     if (hydrated) setFollowKey(rememberedFollow(state, readBracketFollow(window.localStorage)));
     // Read again when another tournament loads and once its roster arrives, not on every state change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberate, as the line above says
   }, [hydrated, state.tournamentId, rosterLoaded]);
   const groupSwap = useGroupSwap();
   const display = useMemo(() => describeStandings(state), [state]);

@@ -34,7 +34,7 @@ export function useStoreUpdates({
       setActiveTabState(tab);
       persist(state, setup, tab);
     },
-    [persist, setup, state],
+    [persist, setActiveTabState, setup, state],
   );
   const updateState = useCallback(
     (updater: TournamentState | ((current: TournamentState) => TournamentState)) => {
@@ -45,7 +45,7 @@ export function useStoreUpdates({
         return next;
       });
     },
-    [activeTab, persist, setup],
+    [activeTab, persist, setState, setup, sync],
   );
   const updateSetup = useCallback(
     (updater: PersistedSetup | ((current: PersistedSetup) => PersistedSetup)) => {
@@ -56,7 +56,7 @@ export function useStoreUpdates({
         return next;
       });
     },
-    [activeTab, persist, state],
+    [activeTab, persist, setSetup, setupSync, state],
   );
   return { setActiveTab, updateState, updateSetup };
 }

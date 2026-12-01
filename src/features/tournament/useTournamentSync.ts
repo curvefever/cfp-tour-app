@@ -77,7 +77,7 @@ export function useTournamentSync({
       coordinator.dispose();
       if (sync.current === coordinator) sync.current = null;
     };
-  }, [hydrated, runtime]);
+  }, [activeTabRef, hydrated, isViewerRef, runtime, setState, setupRef, stateRef]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -99,7 +99,7 @@ export function useTournamentSync({
       setupCoordinator.dispose();
       if (setupSync.current === setupCoordinator) setupSync.current = null;
     };
-  }, [hydrated]);
+  }, [activeTabRef, hydrated, isViewerRef, setSetup, setupRef, stateRef]);
 
   useEffect(() => {
     if (!hydrated || !sync.current) return;
