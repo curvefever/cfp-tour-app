@@ -1,7 +1,6 @@
 import { type ReactNode } from 'react';
 import { isUncontestedRoom } from '../../domain/tournament/room-results';
 import { groupSeats } from '../../domain/tournament/group-standings';
-import { usesGroupAverages } from '../../domain/tournament/rule-versions';
 import { type bracketRoundLabels } from '../../domain/tournament/bracket';
 import { latestAbsenceRound, likelyAbsentInRound } from '../../domain/tournament/likely-absentees';
 import { getGameFormat } from '../../domain/tournament/formats';
@@ -182,11 +181,7 @@ export function RoomCard({
         <LoneUnitRow
           followed={followKey === units[0].name}
           name={units[0].name}
-          note={
-            round.isGroupStage && usesGroupAverages(state)
-              ? 'No opponent — the match is void, no score needed'
-              : undefined
-          }
+          note={round.isGroupStage ? 'No opponent — the match is void, no score needed' : undefined}
           state={state}
         />
       </RoomFrame>
@@ -198,7 +193,7 @@ export function RoomCard({
   const absentNames = rows.filter((row) => row.absent).map((row) => row.name);
   const likelyAbsent = likelyAbsentInRound(state, roundIndex, room);
   // A group room with an absent or removed unit is void for the unit that turned up (per-match standings).
-  const gone = round.isGroupStage && usesGroupAverages(state) ? voidingUnits(state, units, absentNames) : [];
+  const gone = round.isGroupStage ? voidingUnits(state, units, absentNames) : [];
   const voidMatch = gone.length > 0 && gone.length < units.length;
   const memberInputs = scoredTeamSize(state);
   const placesRange = rankingPlaces?.byRoom.get(room);

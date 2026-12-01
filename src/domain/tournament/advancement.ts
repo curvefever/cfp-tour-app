@@ -19,7 +19,6 @@ import {
   sameGroupStanding,
   withHeadToHead,
 } from './group-standings';
-import { usesGroupAverages } from './rule-versions';
 import { kingsValleyRoundMoves } from './kings-valley';
 import { levelRuns } from './level-runs';
 import { lateJoinersOf } from './late-joiners';
@@ -44,7 +43,6 @@ import {
   playedOutcomes,
   relativeRoomShare,
   roomFinishOrder,
-  roomOutcomes,
   roundHasBegun,
   type RoundOutcome,
   type ScoredUnit,
@@ -526,7 +524,7 @@ export function rankStandings(
   });
 }
 
-interface StandingAccumulator {
+export interface StandingAccumulator {
   name: string;
   rounds: RoundOutcome[];
 }
@@ -538,7 +536,7 @@ interface StandingAccumulator {
  * room (byes skipped). `averaged` (a group stage with per-match standings) adds the counted matches and the points
  * per match, which then rank the table.
  */
-function materializeStandings(entries: StandingAccumulator[], averaged = false): TournamentStanding[] {
+export function materializeStandings(entries: StandingAccumulator[], averaged = false): TournamentStanding[] {
   return entries
     .map((entry) => {
       const shares = entry.rounds.flatMap((round) => (round.share === null ? [] : [round.share]));
@@ -564,7 +562,7 @@ export interface StandingsOptions {
   liveRound?: number;
 }
 
-function isHeldBackLiveRoom(
+export function isHeldBackLiveRoom(
   state: TournamentState,
   roundIndex: number,
   room: number,
@@ -574,12 +572,12 @@ function isHeldBackLiveRoom(
 }
 
 /** The units that sit a counted round out: those on a bye, and those alone in a room (their opponent was removed or absent). */
-interface Walkovers {
+export interface Walkovers {
   byes: Set<string>;
   lone: Set<string>;
 }
 
-function walkoverNames(state: TournamentState, roundIndex: number, round: TournamentRound): Walkovers {
+export function walkoverNames(state: TournamentState, roundIndex: number, round: TournamentRound): Walkovers {
   const walkovers: Walkovers = { byes: new Set(), lone: new Set() };
   if (!roundHasBegun(state, roundIndex)) return walkovers;
   walkovers.byes = new Set(
@@ -601,7 +599,7 @@ function absentByeOutcome(roundIndex: number): RoundOutcome {
 }
 
 /** A unit alone in its room (its opponent was removed or absent) wins the round: the winner's points of a room of 1. */
-const SOLO_WIN: WalkoverKind = { roomSize: 1, bye: true, walkover: false };
+export const SOLO_WIN: WalkoverKind = { roomSize: 1, bye: true, walkover: false };
 
 /** A bye in Swiss or a qualification table: the winner's points of a room of 1, or under match results a Tie Win for each game. */
 const POOLING_BYE: WalkoverKind = { ...SOLO_WIN, tieWin: true };
@@ -640,13 +638,10 @@ export function computeGroupStandings(
   options?: StandingsOptions,
 ): Record<string, TournamentStanding[]> {
   const byGroup = new Map<string, Map<string, StandingAccumulator>>();
-  const groupOf = new Map<string, string>();
   for (const group of state.groups) {
     byGroup.set(group.label, new Map(group.members.map((name) => [name, { name, rounds: [] }])));
-    for (const name of group.members) groupOf.set(name, group.label);
   }
 
-  const averaged = usesGroupAverages(state);
   const seats = groupSeats(state);
   const playedMatches: GroupMatchPoints[] = [];
 
@@ -655,38 +650,28 @@ export function computeGroupStandings(
     for (let room = 1; room <= round.rooms.length; room += 1) {
       const groupLabel = round.roomGroups?.[room - 1];
       if (!groupLabel) continue;
-      const outcomes = averaged
-        ? groupRoomOutcomes(
-            state,
-            roundIndex,
-            room,
-            seats,
-            isHeldBackLiveRoom(state, roundIndex, room, options),
-          )
-        : playedRoomOutcomes(state, roundIndex, room, options);
+      const outcomes = groupRoomOutcomes(
+        state,
+        roundIndex,
+        room,
+        seats,
+        isHeldBackLiveRoom(state, roundIndex, room, options),
+      );
       for (const { name, ...outcome } of outcomes) {
         byGroup.get(groupLabel)?.get(name)?.rounds.push(outcome);
       }
-      const match = averaged ? playedMatchOf(groupLabel, outcomes) : null;
+      const match = playedMatchOf(groupLabel, outcomes);
       if (match) playedMatches.push(match);
-    }
-    if (averaged) continue;
-    const { byes, lone } = walkoverNames(state, roundIndex, round);
-    for (const name of [...byes, ...lone]) {
-      byGroup
-        .get(groupOf.get(name) ?? '')
-        ?.get(name)
-        ?.rounds.push(walkoverOutcome(state, roundIndex, SOLO_WIN));
     }
   }
 
-  if (averaged) countAbsentOpponentWins([...byGroup.values()], absentOpponentWins(state, seats));
+  countAbsentOpponentWins([...byGroup.values()], absentOpponentWins(state, seats));
 
   return Object.fromEntries(
     [...byGroup].map(([label, entries]) => {
-      const table = materializeStandings([...entries.values()], averaged);
+      const table = materializeStandings([...entries.values()], true);
       const groupMatches = playedMatches.filter((match) => match.group === label);
-      return [label, averaged ? withHeadToHead(table, groupMatches) : table];
+      return [label, withHeadToHead(table, groupMatches)];
     }),
   );
 }
@@ -701,18 +686,6 @@ function countAbsentOpponentWins(
       if (entry.rounds.length === 0) entry.rounds.push(...(wins.get(entry.name) ?? []));
     }
   }
-}
-
-/** The results of a room played as usual: none for a walkover room or a live room not fully scored yet (the earlier group rule). */
-function playedRoomOutcomes(
-  state: TournamentState,
-  roundIndex: number,
-  room: number,
-  options: StandingsOptions | undefined,
-): Array<RoundOutcome & { name: string }> {
-  if (isWalkoverRoom(state, roundIndex, room) || isHeldBackLiveRoom(state, roundIndex, room, options))
-    return [];
-  return roomOutcomes(state, roundIndex, room);
 }
 
 function computeGroupStageAdvancement(state: TournamentState): {

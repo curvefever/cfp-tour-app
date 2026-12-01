@@ -10,7 +10,6 @@ import {
   startSpread,
   type SpreadKind,
 } from './spread-play';
-import { withEarlierCutRule } from './play-through';
 
 /** Every mixed-size room round spreads its smaller-room seats: warm-ups, uncounted rounds, elimination rounds. */
 
@@ -127,11 +126,11 @@ describe('fixed draws spread the smaller-room seats of every round', () => {
   });
 });
 
-describe('rounds with their own mechanism are drawn as before (captured from b56d7d1; double elimination re-captured for the relative order, rounds 6 on)', () => {
+describe('rounds with their own mechanism are drawn as before (captured from b56d7d1; double elimination re-captured for the relative order, rounds 6 on, and again under the fair cut, rounds 11 on)', () => {
   function drawsOf(kind: SpreadKind, count: number, scheduleLogic: string): string[] {
     const base = spreadConfig(kind, count, { pooling: 'none' });
     const config = { ...base, setup: { ...base.setup, scheduleLogic } } as typeof base;
-    let state = withEarlierCutRule(startSpread(config));
+    let state = startSpread(config);
     const lines: string[] = [];
     for (let guard = 0; guard < 30; guard += 1) {
       const round = state.rounds[state.curRound];
@@ -183,14 +182,14 @@ const DOUBLE_ELIMINATION_24 = [
   'R8 3,3,3 :: t6,t2,t11 | t5,t8,t9 | t1,t7,t12',
   'R9 4,4,4 :: t21,t15,t16,t11 | t23,t20,t10,t19 | t13,t22,t18,t12',
   'R10 4,3 :: t7,t8,t2,t5 | t6,t9,t1',
-  'R11 3,3,3 :: t21,t19,t8 | t23,t18,t16 | t22,t11,t20',
-  'R12 3,3 :: t5,t1,t2 | t6,t7,t9',
-  'R13 4,4 :: t19,t16,t22,t1 | t11,t18,t8,t6',
-  'R14 4 :: t5,t9,t2,t7',
-  'R15 4,3 :: t22,t8,t18,t9 | t6,t1,t19',
+  'R11 3,3,3 :: t21,t19,t9 | t23,t18,t16 | t22,t11,t20',
+  'R12 3,3 :: t5,t1,t2 | t6,t7,t8',
+  'R13 4,4 :: t19,t16,t22,t1 | t11,t18,t9,t6',
+  'R14 4 :: t5,t8,t2,t7',
+  'R15 4,3 :: t22,t9,t18,t8 | t6,t1,t19',
   'R16 3 :: t5,t7,t2',
-  'R17 3,3 :: t8,t6,t5 | t1,t9,t19',
-  'R18 4 :: t8,t9,t2,t7',
+  'R17 3,3 :: t8,t6,t19 | t1,t9,t5',
+  'R18 4 :: t9,t8,t2,t7',
 ];
 
 const KINGS_VALLEY_FFA_40 = [

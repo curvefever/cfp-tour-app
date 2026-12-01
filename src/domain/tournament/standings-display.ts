@@ -22,7 +22,6 @@ import {
   groupSeats,
   sameGroupStanding,
 } from './group-standings';
-import { usesGroupAverages } from './rule-versions';
 import { exitGroups } from './exit-groups';
 import { GROUP_EXIT_TIE_KEY, groupExitShapeOf, type GroupExitShape } from './group-exit';
 import { plainRoundName } from './round-name';
@@ -220,7 +219,7 @@ function groupTables(state: TournamentState): StandingsDisplayTable[] {
       entries: withRoundMarks(
         state,
         rankStandings(ordered, new Set(picked), sameGroupStanding),
-        usesGroupAverages(state) ? groupSeats(state) : null,
+        groupSeats(state),
       ),
       cut: cut && cut < ordered.length ? cut : null,
     };

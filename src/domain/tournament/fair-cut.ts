@@ -1,7 +1,6 @@
 import { absentInRoom } from './absences';
 import { presentUnitCount, relativeRoomShare, scoreRoom } from './room-results';
 import { isStandingsCutoffRound } from './cutoff-rounds';
-import { hasFairCutVersion } from './rule-versions';
 import { comparableRoomTotal, orderRoomByScore } from './scoring';
 import type { TournamentRound, TournamentState } from './types';
 
@@ -201,17 +200,18 @@ export function roundFairCutShape(state: TournamentState, roundIndex: number): F
 }
 
 /**
- * The one switch for the fair cut: the tournament has `cutVersion` 2 and the round is one that cuts by "so many per
- * room plus lucky losers" today (single elimination, Semis, a double elimination winners or losers round), not a
- * standings cut-off, the Final, the grand final, Kings Valley or a waterfall.
+ * The one switch for the fair cut: the round is one that cuts by "so many per room plus lucky losers" (single
+ * elimination, Semis, a double elimination winners or losers round), not a standings cut-off, the Final, the grand
+ * final, Kings Valley or a waterfall. Every tournament is read this way; the earlier rule's switch is in
+ * `legacy/earlier-rules.ts`.
  */
 export function usesFairCut(state: TournamentState, roundIndex: number): boolean {
   const round = state.rounds[roundIndex];
-  if (!round || !hasFairCutVersion(state)) return false;
+  if (!round) return false;
   return roundCoversFairCut(round) && !isStandingsCutoffRound(state, roundIndex);
 }
 
-/** The kind of round the fair cut covers, whatever the tournament's version (a standings cut-off is a Qual, Swiss or group-stage round, which this leaves out). */
+/** The kind of round the fair cut covers (a standings cut-off is a Qual, Swiss or group-stage round, which this leaves out). */
 export function roundCoversFairCut(round: TournamentRound): boolean {
   if (round.isFinal || round.isNoElim) return false;
   if (round.bracket) return round.bracket === 'winners' || round.bracket === 'losers';

@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureTournaments, loadedState } from '../../../e2e/screens/fixtures';
-import {
-  buildState,
-  scoreCurrentRound,
-  withEarlierGroupRule,
-} from '../../domain/tournament/__tests__/play-through';
+import { buildState, scoreCurrentRound } from '../../domain/tournament/__tests__/play-through';
 import { swapIndividual } from '../../domain/tournament/unit-swaps';
 import {
   describeStandings,
@@ -230,20 +226,6 @@ describe('a group stage scored by match results (10 teams 4v4, one match void)',
     const [played] = entriesOf(state).filter((entry) => entry.matches !== undefined && entry.matches > 0);
     expect(detailOf(state, played).join(' ')).toContain('Pts / match ');
     expect(detailOf(state, played).at(-1)).toContain('Rel. score ');
-  });
-});
-
-describe('a group stage stored before per-match standings (no groupAverageVersion)', () => {
-  const state = withEarlierGroupRule(fixtureState('groups-1v1-13'));
-
-  it('keeps its column heads, its phone lines and its explanation', () => {
-    const display = describeStandings(state);
-    if (!display) throw new Error('no standings');
-    expect(standingsHeads(state, display)).toEqual({ rank: 'Rank', points: 'Points', tieBreak: 'Tie-break' });
-    const text = standingsExplanation(state, display).join(' ');
-    expect(text).toContain('A bye counts as a win; a missed round earns 0.');
-    expect(text).toContain('On equal points, the tie-break is how you scored');
-    expect(text).not.toContain('Pts / match');
   });
 });
 

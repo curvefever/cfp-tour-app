@@ -205,12 +205,10 @@ R1.B: 1-4->Final, 5-8->eliminated
 describe('bracketLegend -- the fair cut', () => {
   const mixed = generated(43, { scheduleLogic: 'single-elimination', poolingPhase: 'none' });
 
-  it('explains the fair cut for a tournament with cutVersion, and the earlier sentence without it', () => {
+  it('explains the fair cut, for a tournament stored without cutVersion too', () => {
     expect(bracketLegend(mixed).luckyLosers).toBe(true);
     expect(bracketLegend(mixed).luckyText).toContain('fair share of the cut');
-    expect(bracketLegend(withEarlierCutRule(mixed)).luckyText).toBe(
-      "Spare spots are awarded to players by score relative to their room's average.",
-    );
+    expect(bracketLegend(withEarlierCutRule(mixed)).luckyText).toBe(bracketLegend(mixed).luckyText);
   });
 
   it('shows the lucky-loser row where a covered round has spots, even when its stored luckyCount is 0', () => {
@@ -224,6 +222,6 @@ describe('bracketLegend -- the fair cut', () => {
     const noStored = { ...state, rounds: state.rounds.map((round) => ({ ...round, luckyCount: 0 })) };
     expect(noStored.rounds.every((round) => round.luckyCount === 0)).toBe(true);
     expect(bracketLegend(noStored).luckyLosers).toBe(true);
-    expect(bracketLegend(withEarlierCutRule(noStored)).luckyLosers).toBe(false);
+    expect(bracketLegend(withEarlierCutRule(noStored)).luckyLosers).toBe(true);
   });
 });

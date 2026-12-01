@@ -35,7 +35,7 @@ export function withEarlierPointsRule(state: TournamentState): TournamentState {
   return { ...state, gamemodeConfig };
 }
 
-/** The state as a tournament stored before the fair cut (no `cutVersion`): for tests of the earlier cut, or ones whose expectations were captured under it. */
+/** The state as a tournament stored before the fair cut (no `cutVersion`): the app reads it as the stamped one, which the tests that use this check (`legacy/earlier-rules.ts`). */
 export function withEarlierCutRule(state: TournamentState): TournamentState {
   const { cutVersion: _cutVersion, ...gamemodeConfig } = state.gamemodeConfig;
   return { ...state, gamemodeConfig };
@@ -62,12 +62,6 @@ export function withShortRoomPlan(state: TournamentState): TournamentState {
   });
   if (!replanned.ok) throw new Error(replanned.error);
   return replanned.state;
-}
-
-/** The state as a tournament stored before per-match group standings (no `groupAverageVersion`): a bye and a lone unit's walkover count as wins. */
-export function withEarlierGroupRule(state: TournamentState): TournamentState {
-  const { groupAverageVersion: _groupAverageVersion, ...gamemodeConfig } = state.gamemodeConfig;
-  return { ...state, gamemodeConfig };
 }
 
 /** The state as a tournament stored before absentees (no `absenceVersion`): no questions, no marks, no per-player weighting. */

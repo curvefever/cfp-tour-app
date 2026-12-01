@@ -39,11 +39,13 @@ describe('the lucky-loser race under the fair cut', () => {
     expect(text).toMatch(/goes out\./);
   });
 
-  it('keeps the earlier race for a tournament without cutVersion', () => {
-    const state = withEarlierCutRule(seatedAndScored(base, index, WORKED));
-    const view = render(<LuckyLoserStandingsPanel roundIndex={index} state={state} />);
-    expect(view.container.textContent).toContain('LUCKY LOSER RACE · 2 SPOTS');
-    expect(view.container.textContent).not.toContain('spare cut?');
+  it('shows the same race for a tournament without cutVersion', () => {
+    const state = seatedAndScored(base, index, WORKED);
+    const stamped = render(<LuckyLoserStandingsPanel roundIndex={index} state={state} />);
+    const shown = stamped.container.textContent;
+    stamped.unmount();
+    const stored = render(<LuckyLoserStandingsPanel roundIndex={index} state={withEarlierCutRule(state)} />);
+    expect(stored.container.textContent).toBe(shown);
   });
 });
 
@@ -58,8 +60,8 @@ describe('showsLuckyRace', () => {
     expect(showsLuckyRace(atRound, index)).toBe(true);
   });
 
-  it('does not show for the same round without cutVersion', () => {
-    expect(showsLuckyRace(withEarlierCutRule(atRound), index)).toBe(false);
+  it('shows for the same round without cutVersion', () => {
+    expect(showsLuckyRace(withEarlierCutRule(atRound), index)).toBe(true);
   });
 
   it('does not show for a warm-up round or a round not in play', () => {

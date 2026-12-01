@@ -7,7 +7,7 @@ import {
 } from '../advancement';
 import { compareStandings, sameStanding } from '../standing-compare';
 import { type GroupMatchPoints, groupSeats, sameGroupStanding, withHeadToHead } from '../group-standings';
-import { usesGroupAverages } from '../rule-versions';
+import { earlierGroupStandings } from '../legacy/earlier-rules';
 import { removeRosterUnit } from '../unit-removal';
 import { scoreKeysForPosition } from '../scoring';
 import { createDefaultTournamentState } from '../state-defaults';
@@ -109,13 +109,6 @@ const ORGANISER_GROUP: GroupOptions = {
   absences: { 'r0-rm2-p1': 'absent', 'r1-rm2-p1': 'absent' },
   withdrawn: [swappedOut('T5', 'R')],
 };
-
-describe('usesGroupAverages', () => {
-  it('asks only the groupAverageVersion field', () => {
-    expect(usesGroupAverages({ gamemodeConfig: { groupAverageVersion: 2 } })).toBe(true);
-    expect(usesGroupAverages({ gamemodeConfig: {} })).toBe(false);
-  });
-});
 
 describe('groupSeats', () => {
   it('follows a swap chain to the unit now in the seat, and sees a removal through it', () => {
@@ -388,9 +381,9 @@ describe('per-match group standings', () => {
     });
   });
 
-  describe('the switch off', () => {
-    it("keeps today's rule: the present unit takes a walkover win, no matches or averages are written", () => {
-      const standings = computeGroupStandings(
+  describe('the earlier rule (legacy/earlier-rules.ts)', () => {
+    it('lets the present unit take a walkover win, and writes no matches or averages', () => {
+      const standings = earlierGroupStandings(
         groupState(ORGANISER_ROUNDS, { ...ORGANISER_GROUP, averaged: false }),
       ).A;
       const t3 = standings.find((entry) => entry.name === 'T3');
@@ -634,7 +627,7 @@ describe('the head-to-head tie-break inside a group', () => {
 
   it('the earlier group rule has no head-to-head step', () => {
     const state = groupState(CYCLE, { members, averaged: false });
-    for (const entry of computeGroupStandings(state).A) expect(entry).not.toHaveProperty('headToHead');
+    for (const entry of earlierGroupStandings(state).A) expect(entry).not.toHaveProperty('headToHead');
   });
 });
 

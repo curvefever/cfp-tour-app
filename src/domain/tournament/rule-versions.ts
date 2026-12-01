@@ -2,7 +2,8 @@
  * The switches of the rules that changed after tournaments had been stored, read in one place. `generation.ts` writes
  * them on every new tournament (`gamemodeConfig`); a stored tournament without one keeps the earlier rule, so each
  * helper says what that earlier rule was. Nothing outside this file, `generation.ts` and `types.ts` reads or names the
- * stored fields.
+ * stored fields. Two stamps are written and no longer read: `cutVersion` and `groupAverageVersion` (their earlier
+ * rules, and the switches that told them apart, are in `legacy/earlier-rules.ts`).
  */
 import type { TournamentState } from './types';
 
@@ -22,16 +23,6 @@ export function usesScaledPoints(state: WithConfig): boolean {
 /** `pointsVersion` 3: a room larger than the table's largest reads it scaled, as smaller rooms do (rooms of 9 and 10 in FFA, an over-cap room). Earlier: such a room reads the table as it is, so its places past the table earn nothing. */
 export function scalesLargerRooms(state: WithConfig): boolean {
   return (state.gamemodeConfig.pointsVersion ?? 0) >= 3;
-}
-
-/** `cutVersion` 2: an elimination round cuts by the fair cut (`fair-cut.ts`). Earlier: every room advances the same number and the rest are lucky losers across rooms. */
-export function hasFairCutVersion(state: WithOptionalConfig): boolean {
-  return state.gamemodeConfig?.cutVersion === 2;
-}
-
-/** `groupAverageVersion` 2: a group stage ranks by points per match played. Earlier: total points, a bye and a lone unit's walkover counted as wins. */
-export function usesGroupAverages(state: WithConfig): boolean {
-  return state.gamemodeConfig.groupAverageVersion === 2;
 }
 
 /** `dependencyPlayVersion` 1: a Custom bracket plays by dependency play. Earlier: a column at a time, Next Round sends on the whole column in play. */

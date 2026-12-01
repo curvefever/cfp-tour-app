@@ -177,7 +177,7 @@ describe('standingsExplanation', () => {
     );
   });
 
-  it('calls a bye a tie win in a Swiss or qualification table under match results, a win in a group stage', () => {
+  it('calls a bye a tie win in a Swiss or qualification table under match results, and no match in a group stage', () => {
     const matchResults = {
       scoring: 'match-results' as const,
       matchResultPoints: [3, 2, 1, 0] as [number, number, number, number],
@@ -186,8 +186,8 @@ describe('standingsExplanation', () => {
     expect(standingsExplanation(stateWith(matchResults), display({}, 16))[2]).toBe(
       'A bye counts as a tie win; a missed round earns 0.',
     );
-    expect(standingsExplanation(stateWith(matchResults), display({ perGroup: true }, 2))[2]).toBe(
-      'A bye counts as a win; a missed round earns 0.',
+    expect(standingsExplanation(stateWith(matchResults), display({ perGroup: true }, 2))[2]).toContain(
+      'A bye is not a match.',
     );
   });
 
@@ -214,7 +214,7 @@ describe('standingsExplanation', () => {
 
   it('group stage: the cut is per group', () => {
     expect(standingsExplanation(stateWith(FOUR), display({ perGroup: true }, 2))[3]).toBe(
-      'Points are added up; most points ranks first. The top 2 of each group go through.',
+      'Most points per match ranks first. The top 2 of each group go through.',
     );
   });
 

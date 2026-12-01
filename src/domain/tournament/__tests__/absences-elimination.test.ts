@@ -103,7 +103,7 @@ describe('a double elimination (shared Final)', () => {
     expect(result.winners.map((entry) => entry.name)).not.toContain('R1P7');
   });
 
-  it('does the same under the earlier cut (no cutVersion)', () => {
+  it('does the same for a tournament stored without cutVersion', () => {
     const start = generate('DE 37', 37, {
       gameFormat: 'ffa-individual',
       scheduleLogic: 'double-elimination-shared-final',

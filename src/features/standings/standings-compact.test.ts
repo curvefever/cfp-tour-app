@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureTournaments, loadedState } from '../../../e2e/screens/fixtures';
 import { getAllColumnTies } from '../../domain/tournament/advancement';
-import { withEarlierGroupRule, withEarlierPointsRule } from '../../domain/tournament/__tests__/play-through';
+import { withEarlierPointsRule } from '../../domain/tournament/__tests__/play-through';
 import { shareTiedPoints } from '../../domain/tournament/score-edits';
 import {
   describeStandings,
@@ -17,7 +17,7 @@ type Entry = StandingsDisplayTable['entries'][number];
 function stateOf(id: string): TournamentState {
   const fixture = fixtureTournaments().find((entry) => entry.id === id);
   if (!fixture) throw new Error(`no fixture ${id}`);
-  return withEarlierGroupRule(withEarlierPointsRule(loadedState(fixture)));
+  return withEarlierPointsRule(loadedState(fixture));
 }
 
 /** The table of a fixture's standings that `pick` accepts (the first by default), with what a row needs. */
@@ -86,30 +86,6 @@ describe('a round the unit missed (a late joiner at 37)', () => {
       'Round 3 · 61 · 3rd · 6 pts',
       'Tie-break 134%',
     ]);
-  });
-});
-
-describe('a bye (head-to-head 1v1, 13 players, group stage)', () => {
-  const state = stateOf('groups-1v1-13');
-  const { table, roundIndexes, detail } = tableOf(state, (candidate) =>
-    candidate.entries.some((entry) => entry.rounds?.some((result) => result.bye)),
-  );
-  const bye = byName(table, 'Player 01');
-
-  it('reads "Bye" with its points, and no tie-break without a played round', () => {
-    expect(detail(bye)).toEqual([
-      'Round 1 · Bye · 2 pts',
-      'Round 2 · —',
-      'Round 3 · —',
-      'Round 4 · —',
-      'Round 5 · —',
-      'Tie-break —',
-    ]);
-    expect(compactRoundPoints(bye, roundIndexes)).toBe('2 · — · — · — · —');
-  });
-
-  it('reads a played round of the same group as score, place and points', () => {
-    expect(detail(byName(table, 'Player 13'))[0]).toBe('Round 1 · 26 · 2nd · 1 pt');
   });
 });
 

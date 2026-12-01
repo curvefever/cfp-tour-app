@@ -29,7 +29,7 @@ export function sequenceRandom(values: number[]): RandomSource {
 export function buildRound(
   overrides: Partial<TournamentRound> & Pick<TournamentRound, 'roundNum'>,
 ): TournamentRound {
-  return {
+  const round = {
     players: 0,
     rooms: [],
     byeCount: 0,
@@ -42,6 +42,12 @@ export function buildRound(
     luckyCount: 0,
     ...overrides,
   };
+  // Generation always writes the total a round sends on, which the fair cut reads: a round given its per-room number
+  // and lucky losers but no total gets the one those numbers make.
+  if (overrides.advTotal === undefined && round.advPerRoom !== null) {
+    round.advTotal = round.advPerRoom * round.rooms.length + round.luckyCount;
+  }
+  return round;
 }
 
 /** Deterministic IdSource for generation tests that need a stable tournamentId. */

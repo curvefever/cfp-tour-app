@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   hasDependencyPlayVersion,
   hasAppWrittenMark,
-  hasFairCutVersion,
   isLadderBracket,
   isLayeredBracket,
   isUpperLowerBracket,
@@ -14,7 +13,6 @@ import {
   scalesLargerRooms,
   tracksLikelyAbsentees,
   usesAbsences,
-  usesGroupAverages,
   usesScaledPoints,
   withLadderKept,
   withLadderPlay,
@@ -36,19 +34,13 @@ function withConfig(config: Record<string, unknown>): Pick<TournamentState, 'gam
 describe('rule versions: a tournament stored without a switch keeps the earlier rule', () => {
   it('reads each switch only at its own value', () => {
     const none = withConfig({});
-    expect([usesScaledPoints(none), hasFairCutVersion(none), usesGroupAverages(none)]).toEqual([
-      false,
-      false,
-      false,
-    ]);
+    expect(usesScaledPoints(none)).toBe(false);
     expect([hasDependencyPlayVersion(none), isUpperLowerBracket(none), isLayeredBracket(none)]).toEqual([
       false,
       false,
       false,
     ]);
     expect(usesScaledPoints(withConfig({ pointsVersion: 2 }))).toBe(true);
-    expect(hasFairCutVersion(withConfig({ cutVersion: 2 }))).toBe(true);
-    expect(usesGroupAverages(withConfig({ groupAverageVersion: 2 }))).toBe(true);
     expect(hasDependencyPlayVersion(withConfig({ dependencyPlayVersion: 1 }))).toBe(true);
     expect(isUpperLowerBracket(withConfig({ upperLowerVersion: 1 }))).toBe(true);
     expect(isLayeredBracket(withConfig({ layeredVersion: 1 }))).toBe(true);
@@ -85,7 +77,6 @@ describe('rule versions: a tournament stored without a switch keeps the earlier 
   });
 
   it('answers false for a state with no config where a caller may pass one', () => {
-    expect(hasFairCutVersion({})).toBe(false);
     expect(hasDependencyPlayVersion({})).toBe(false);
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roomBasedComputeAdvancement, doubleEliminationComputeAdvancement } from '../advancement';
+import { doubleEliminationComputeAdvancement } from '../advancement';
 import { doubleEliminationContributions } from '../bracket-replay';
 import {
   fairCutAdvancement,
@@ -10,7 +10,6 @@ import {
   type FairCutResult,
 } from '../fair-cut';
 import { scoredTeamSize, scoreKeysForPosition } from '../scoring';
-import { advanceTournamentRound } from '../transitions';
 import type { TournamentState } from '../types';
 import {
   SE_2V2V2V2,
@@ -210,13 +209,6 @@ describe('the worked example: 2v2v2v2 31, round 1', () => {
     expect(byName.R8P3).toBeCloseTo(0.5 / 3);
   });
 
-  it("today's rule gives a different set: C and F, H's 3rd through without a contest", () => {
-    const today = roomBasedComputeAdvancement(withEarlierCutRule(scored), roundIndex);
-    expect(today.luckyNames).toEqual(['R3P4', 'R6P4']);
-    expect(today.advancing.map((entry) => entry.name)).toContain('R8P3');
-    expect(today.advancing.map((entry) => entry.name)).not.toContain('R5P4');
-  });
-
   it('an exact tie at the spot boundary goes to the lower room', () => {
     // Three rooms of 4, 7 advance: places 1-2 through, one lucky spot at 3rd; rooms 1 and 2 tie on 0.8.
     const base = generate('2v2v2v2 17', 17, SE_2V2V2V2);
@@ -369,11 +361,11 @@ describe('the percentile pool', () => {
 describe('which rounds the fair cut covers', () => {
   const state = generate('2v2v2v2 31', 31, SE_2V2V2V2);
 
-  it('single-elimination rounds and Semis, with cutVersion only', () => {
+  it('single-elimination rounds and Semis, with or without a stored cutVersion', () => {
     const covered = state.rounds.map((_, index) => usesFairCut(state, index));
     expect(covered).toEqual(state.rounds.map((round) => !round.isNoElim && !round.isFinal));
-    const earlier = withEarlierCutRule(state);
-    expect(state.rounds.every((_, index) => !usesFairCut(earlier, index))).toBe(true);
+    const stored = withEarlierCutRule(state);
+    expect(state.rounds.map((_, index) => usesFairCut(stored, index))).toEqual(covered);
   });
 
   it('not the Final, a standings cut-off, Kings Valley, a waterfall, or a standings route (even with cutVersion)', () => {
@@ -434,7 +426,7 @@ function earlierRuleSet(
   return new Set([...through, ...lucky.map((entry) => entry.name)]);
 }
 
-describe("equal rooms: the fair cut advances exactly today's set", () => {
+describe('equal rooms: the fair cut advances exactly the set of the earlier rule', () => {
   const CONTROLS = [
     { label: '2v2v2v2 16', count: 16, setup: SE_2V2V2V2 },
     { label: '2v2v2v2 24', count: 24, setup: SE_2V2V2V2 },
@@ -448,73 +440,16 @@ describe("equal rooms: the fair cut advances exactly today's set", () => {
     state.rounds.forEach((round, index) => {
       if (!usesFairCut(state, index) || new Set(round.rooms).size !== 1) return;
       for (let seed = 1; seed <= 15; seed += 1) {
-        const scored = seatedAndScored(state, index, randomScores(round.rooms, seed * 100 + index));
-        const fair = fairCutAdvancement(scored, index);
-        const today = roomBasedComputeAdvancement(withEarlierCutRule(scored), index);
-        expect(names(fair)).toEqual(new Set(today.advancing.map((entry) => entry.name)));
-        expect(fair.luckyNames).toEqual(today.luckyNames);
+        const scores = randomScores(round.rooms, seed * 100 + index);
+        const fair = fairCutAdvancement(seatedAndScored(state, index, scores), index);
+        expect(names(fair)).toEqual(
+          earlierRuleSet(round.rooms, scores, round.advPerRoom ?? 0, round.luckyCount),
+        );
         compared += 1;
       }
     });
     expect(compared).toBeGreaterThan(0);
   });
-
-  it.each(CONTROLS)('$label: through advanceTournamentRound too', ({ label, count, setup }) => {
-    const state = generate(label, count, setup);
-    const index = firstEliminationIndex(state);
-    const through = (version: 'fair' | 'earlier'): string[] => {
-      let current = version === 'fair' ? state : withEarlierCutRule(state);
-      for (let round = 0; round < index; round += 1) {
-        current = pressNextRound(scoreCurrentRound(current, scoredTeamSize(current) ?? 0));
-      }
-      const lineUp = current.assignments[index];
-      const rooms = current.rounds[index].rooms;
-      const scores = randomScores(rooms, 7).map((room) => room.map((score, slot) => score * 100 + slot));
-      let scored = current;
-      const position = new Map<number, number>();
-      for (const entry of lineUp) {
-        const slot = position.get(entry.room as number) ?? 0;
-        position.set(entry.room as number, slot + 1);
-        const keys = scoreKeysForPosition({
-          roundIndex: index,
-          room: entry.room as number,
-          position: slot,
-          numGames: 1,
-          teamSize: scoredTeamSize(current),
-        });
-        scored = {
-          ...scored,
-          scores: { ...scored.scores, [keys[0]]: scores[(entry.room as number) - 1][slot] },
-        };
-      }
-      const advanced = advanceTournamentRound(scored);
-      if (advanced.status !== 'advanced') throw new Error(advanced.status);
-      return advanced.state.assignments[index + 1]
-        .filter((entry) => entry.room !== null)
-        .map((entry) => entry.name)
-        .sort();
-    };
-    expect(through('fair')).toEqual(through('earlier'));
-  });
-});
-
-describe('no cutVersion: the earlier rule, round by round', () => {
-  it.each(NINE_COUNTS)(
-    "$label: the first elimination round advances today's set",
-    ({ label, count, setup }) => {
-      const state = withEarlierCutRule(generate(label, count, setup));
-      const index = firstEliminationIndex(state);
-      const round = state.rounds[index];
-      for (let seed = 1; seed <= 10; seed += 1) {
-        const scores = randomScores(round.rooms, seed);
-        const scored = seatedAndScored(state, index, scores);
-        const today = roomBasedComputeAdvancement(scored, index);
-        expect(new Set(today.advancing.map((entry) => entry.name))).toEqual(
-          earlierRuleSet(round.rooms, scores, round.advPerRoom ?? 0, round.luckyCount),
-        );
-      }
-    },
-  );
 });
 
 interface InvariantFamily {
@@ -640,8 +575,8 @@ describe('invariants over every covered mixed round, seeded random scores', () =
       const scores = randomScores([4, 4, 4, 4, 4], seed);
       const scored = seatedAndScored(shaped, index, scores);
       const fair = fairCutAdvancement(scored, index);
-      const today = roomBasedComputeAdvancement(withEarlierCutRule(scored), index);
-      expect(names(fair)).toEqual(new Set(today.advancing.map((entry) => entry.name)));
+      const { advPerRoom, luckyCount } = shaped.rounds[index];
+      expect(names(fair)).toEqual(earlierRuleSet([4, 4, 4, 4, 4], scores, advPerRoom ?? 0, luckyCount));
     }
   });
 });
@@ -670,24 +605,6 @@ describe('double elimination', () => {
     expect(new Set(result.winners.map((entry) => entry.name))).toEqual(
       names(fairCutAdvancement(scored, index)),
     );
-    // The earlier rule gives the same counts (5 + 4); the sets differ for some scores.
-    const differs = Array.from({ length: 10 }, (_, seed) =>
-      seatedAndScored(state, index, randomScores(round.rooms, seed + 1)),
-    ).some((candidate) => {
-      const fair = doubleEliminationComputeAdvancement(candidate, index);
-      const today = doubleEliminationComputeAdvancement(withEarlierCutRule(candidate), index);
-      return (
-        fair.winners
-          .map((entry) => entry.name)
-          .sort()
-          .join() !==
-        today.winners
-          .map((entry) => entry.name)
-          .sort()
-          .join()
-      );
-    });
-    expect(differs).toBe(true);
     const { additions } = doubleEliminationContributions(scored, index);
     expect((additions.get(round.losersTo as number) ?? []).map((seed) => seed.name).sort()).toEqual(
       result.losers.map((entry) => entry.name).sort(),
@@ -719,43 +636,6 @@ describe('double elimination', () => {
       expect(winnerNames).toHaveLength(2);
       for (const name of winnerNames) expect(result.winners.map((entry) => entry.name)).toContain(name);
     }
-  });
-
-  it("race double elimination and every equal-room round give exactly today's winners, losers and lucky losers", () => {
-    const races = [
-      generate('1v1 13 race', 13, {
-        gameFormat: 'individual-1v1',
-        scheduleLogic: 'double-elimination',
-        poolingPhase: 'none',
-      }),
-      generate('1v1 24 race', 24, {
-        gameFormat: 'individual-1v1',
-        scheduleLogic: 'double-elimination',
-        poolingPhase: 'none',
-      }),
-      generate('FFA 32 DE', 32, setup),
-    ];
-    let compared = 0;
-    for (const state of races) {
-      state.rounds.forEach((round, index) => {
-        if (!usesFairCut(state, index)) return;
-        if (new Set(round.rooms.filter((size) => size >= 2)).size > 1) return;
-        for (let seed = 1; seed <= 8; seed += 1) {
-          const scored = seatedAndScored(state, index, randomScores(round.rooms, seed * 13 + index));
-          const fair = doubleEliminationComputeAdvancement(scored, index);
-          const today = doubleEliminationComputeAdvancement(withEarlierCutRule(scored), index);
-          expect(new Set(fair.winners.map((entry) => entry.name))).toEqual(
-            new Set(today.winners.map((entry) => entry.name)),
-          );
-          expect(new Set(fair.losers.map((entry) => entry.name))).toEqual(
-            new Set(today.losers.map((entry) => entry.name)),
-          );
-          expect(new Set(fair.luckyNames)).toEqual(new Set(today.luckyNames));
-          compared += 1;
-        }
-      });
-    }
-    expect(compared).toBeGreaterThan(20);
   });
 });
 

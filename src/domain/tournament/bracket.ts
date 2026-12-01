@@ -7,7 +7,6 @@ import { drawCustomBracketPool, usesSeedLines } from './custom-bracket-draw';
 import { projectedSeeds } from './projected-seeds';
 import { snakeSeed } from './seeding';
 import { roomPairKey } from './room-history';
-import { hasFairCutVersion } from './rule-versions';
 import type { PendingBracketSeed, TournamentRound, TournamentState } from './types';
 import {
   isRoundDone,
@@ -931,7 +930,7 @@ export function projectFutureRoundSlots(
         pool.push(...noElimSlots(state, feeder));
         continue;
       }
-      if (hasFairCutVersion(state) && roundCoversFairCut(source)) {
+      if (roundCoversFairCut(source)) {
         pool.push(...fairCutSlots(state, feeder));
         continue;
       }

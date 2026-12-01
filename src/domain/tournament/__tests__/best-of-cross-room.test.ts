@@ -19,7 +19,7 @@ import {
   seatRound,
   withRoundShape,
 } from './fair-cut-fixtures';
-import { pressNextRound, scoreCurrentRound, withEarlierCutRule } from './play-through';
+import { pressNextRound, scoreCurrentRound } from './play-through';
 
 /** Per room, per seat, the score of each game. */
 type GameScores = number[][][];
@@ -140,7 +140,6 @@ describe('1v1 at 31, Semis override 6 and Best of 3: the room winners race as lu
     const { index, state } = semis(rooms);
     const wanted = ['R1P1', 'R3P1'];
     expect(roomBasedComputeAdvancement(state, index).luckyNames).toEqual(wanted);
-    expect(roomBasedComputeAdvancement(withEarlierCutRule(state), index).luckyNames).toEqual(wanted);
   });
 });
 
@@ -182,7 +181,6 @@ describe('2v2v2v2 at 43: a Best of 3 Semis of rooms of 4, 3 and 3 teams, one luc
     const { index, state } = semis();
     expect(totalShares(rooms[1])[1]).toBeGreaterThan(totalShares(rooms[0])[1]);
     expect(roomBasedComputeAdvancement(state, index).luckyNames).toEqual(['R2P2']);
-    expect(roomBasedComputeAdvancement(withEarlierCutRule(state), index).luckyNames).toEqual(['R2P2']);
   });
 
   it('decides the fair cut spare cut on the percentile of the total: the runner-up with a win and a poor total goes out', () => {
@@ -367,12 +365,6 @@ describe('a Best of 3 room where every game was drawn, in the fair cut and the e
     expect(room.filter((unit) => unit.room === 2).every((unit) => unit.roomScored)).toBe(true);
     expect(room.filter((unit) => unit.room === 1).some((unit) => unit.roomScored)).toBe(false);
     expect(luckyRooms(roomBasedComputeAdvancement(state, index).luckyNames)).toEqual(['R2', 'R3']);
-  });
-
-  it('is a candidate under the earlier cut too: the all-zero check reads the totals', () => {
-    const { index, state } = semis();
-    const result = roomBasedComputeAdvancement(withEarlierCutRule(state), index);
-    expect(luckyRooms(result.luckyNames)).toEqual(['R2', 'R3']);
   });
 });
 

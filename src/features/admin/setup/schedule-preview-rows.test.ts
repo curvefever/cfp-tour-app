@@ -34,7 +34,7 @@ describe('schedulePreviewRows', () => {
       {
         name: 'Round 1',
         meta: '5 rooms',
-        detail: '8 · 8 · 7 · 7 · 7 players, 1 bye, 24 advance incl. 2 lucky losers',
+        detail: '8 · 8 · 7 · 7 · 7 players, 1 bye, 24 advance: rooms of 8 lose 6–7, rooms of 7 lose 7–8',
       },
     ]);
   });
@@ -101,13 +101,16 @@ describe('schedulePreviewRows -- the fair cut', () => {
     );
   });
 
-  it('keeps the earlier wording for equal rooms and for a tournament without cutVersion', () => {
+  it('keeps the usual wording for equal rooms, and reads a tournament without cutVersion as one with it', () => {
     const equal = generate('FFA 40', 40, SE_FFA);
     const rows = schedulePreviewRows(equal, 'players');
     expect(rows[firstEliminationIndex(equal)].detail).not.toContain('advance:');
-    const earlier = withEarlierCutRule(generate('2v2v2v2 31', 31, SE_2V2V2V2));
-    const detail = schedulePreviewRows(earlier, 'teams')[firstEliminationIndex(earlier)].detail;
-    expect(detail).toBe('4 · 4 · 4 · 4 · 4 · 4 · 4 · 3 teams, 26 advance incl. 2 lucky losers');
+    const mixed = generate('2v2v2v2 31', 31, SE_2V2V2V2);
+    const stored = withEarlierCutRule(mixed);
+    const index = firstEliminationIndex(mixed);
+    expect(schedulePreviewRows(stored, 'teams')[index].detail).toBe(
+      schedulePreviewRows(mixed, 'teams')[index].detail,
+    );
   });
 });
 

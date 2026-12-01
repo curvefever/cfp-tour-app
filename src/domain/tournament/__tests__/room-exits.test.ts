@@ -9,7 +9,7 @@ import { advanceTournamentRound } from '../transitions';
 import type { OrderedWaterfallGraph, RoundAssignment, TournamentRound, TournamentState } from '../types';
 import { waterfallBracketPhase } from '../waterfall-bracket';
 import { WATERFALL_EXAMPLES } from '../waterfall-examples';
-import { pressNextRound, scoreCurrentRound, withEarlierCutRule } from './play-through';
+import { pressNextRound, scoreCurrentRound } from './play-through';
 import { QUAL_GRAPH, buildQualWaterfall } from './qual-waterfall';
 import { buildAssignments, buildRound, generatedState } from './test-fixtures';
 
@@ -290,12 +290,10 @@ describe('roundExitRule -- double elimination', () => {
     // The one shape a race bracket can never produce (luckyCount is always 0
     // there): a shared-Final WB round whose lucky-chance rank falls back to
     // `{ drop: losersTo }`, not 'eliminate'.
-    const state = withEarlierCutRule(
-      generate(37, {
-        gameFormat: 'ffa-individual',
-        scheduleLogic: 'double-elimination-shared-final',
-      }),
-    );
+    const state = generate(37, {
+      gameFormat: 'ffa-individual',
+      scheduleLogic: 'double-elimination-shared-final',
+    });
     const luckyWb = state.rounds.findIndex((round) => round.bracket === 'winners' && round.luckyCount > 0);
     expect(luckyWb).toBeGreaterThanOrEqual(0); // sanity check on the fixture, not the function under test
 

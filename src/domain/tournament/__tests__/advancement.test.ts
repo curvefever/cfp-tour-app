@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { earlierGroupStandings } from '../legacy/earlier-rules';
 import {
   buildAdvancementTiers,
   applyGroupCutoffOrder,
@@ -28,14 +29,7 @@ import { createTournamentRuntime } from '../runtime';
 import { advanceTournamentRound } from '../transitions';
 import type { RoundAssignment, TournamentRound, TournamentStanding, TournamentState } from '../types';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
-import {
-  buildState,
-  pressNextRound,
-  scoreCurrentRound,
-  withEarlierCutRule,
-  withEarlierGroupRule,
-  withEarlierPointsRule,
-} from './play-through';
+import { buildState, pressNextRound, scoreCurrentRound, withEarlierPointsRule } from './play-through';
 import { buildAssignments, buildRound, startedState } from './test-fixtures';
 
 describe('detectTieBreaks', () => {
@@ -885,44 +879,6 @@ describe('computeLuckyLoserStandings', () => {
     expect(standings?.[1].share).toBeCloseTo((50 / 380) * 7);
   });
 
-  it('43 individual players, first elimination round: the lucky losers are the top candidates by relative share', () => {
-    // 43 rather than 37: its first elimination round (rooms of 8, 7, 7, 7, 7, 7) has 5 lucky losers; 37's lucky-loser rounds have equal rooms or a single lucky loser.
-    let state = withEarlierCutRule(
-      buildState({
-        label: 'ffa 43',
-        count: 43,
-        teams: false,
-        setup: { gameFormat: 'ffa-individual' },
-      }) as TournamentState,
-    );
-    for (let round = 0; round < 2; round += 1) {
-      state = pressNextRound(scoreCurrentRound(state, 0));
-    }
-    const roundIndex = state.curRound;
-    const round = state.rounds[roundIndex];
-    state = scoreCurrentRound(state, 0);
-    const roomSizes = round.rooms;
-    const candidates = roomSizes.map((size, roomIndex) => {
-      const scores = Array.from(
-        { length: size },
-        (_, position) => state.scores[`r${roundIndex}-rm${roomIndex + 1}-p${position}`] ?? 0,
-      );
-      const total = scores.reduce((sum, score) => sum + score, 0);
-      const sorted = [...scores].sort((first, second) => second - first);
-      const name = state.assignments[roundIndex].filter((entry) => entry.room === roomIndex + 1)[
-        scores.indexOf(sorted[round.advPerRoom ?? 0])
-      ].name;
-      return { name, share: (sorted[round.advPerRoom ?? 0] / total) * size };
-    });
-    const expected = candidates
-      .sort((first, second) => second.share - first.share)
-      .slice(0, round.luckyCount)
-      .map((entry) => entry.name);
-    expect(new Set(roomSizes).size).toBeGreaterThan(1);
-    expect(round.luckyCount).toBe(5);
-    expect(new Set(roomBasedComputeAdvancement(state, roundIndex).luckyNames)).toEqual(new Set(expected));
-  });
-
   it('returns null for isNoElim, isFinal, and zero-luckyCount rounds', () => {
     const base = createDefaultTournamentState({
       gameFormat: 'ffa-individual',
@@ -1558,19 +1514,17 @@ describe('uncontested rooms (a room with exactly one assigned unit is not a matc
   });
 
   it('group stage (9 players, the earlier group rule): a lone unit is credited a win in its own group, with no played round', () => {
-    let live = withEarlierGroupRule(
-      generate(9, {
-        gameFormat: 'individual-1v1',
-        poolingPhase: 'group-stage',
-        qualAdv: '4',
-        groupSize: '4',
-        oddCountStrategy: 'bye',
-      }),
-    );
+    let live = generate(9, {
+      gameFormat: 'individual-1v1',
+      poolingPhase: 'group-stage',
+      qualAdv: '4',
+      groupSize: '4',
+      oddCountStrategy: 'bye',
+    });
     const { removed, lone } = pairRoom(live, 0);
     live = removeRosterUnit(live, removed);
     live = scoreRound(live, 0);
-    const entry = Object.values(computeGroupStandings(live))
+    const entry = Object.values(earlierGroupStandings(live))
       .flat()
       .find((standing) => standing.name === lone);
     expect(entry?.played).toBe(0);
@@ -2038,26 +1992,24 @@ describe('standard points', () => {
   describe('Group Stage', () => {
     it('31 units (the earlier group rule): the bye of a group of 3 is credited to its own group', () => {
       const state = scoreCurrentRound(
-        withEarlierGroupRule(
-          buildState({
-            label: 'groups',
-            count: 31,
-            teams: false,
-            setup: {
-              gameFormat: 'individual-1v1',
-              poolingPhase: 'group-stage',
-              groupSize: '4',
-              qualifiersPerGroup: '2',
-              qualAdv: '8',
-              oddCountStrategy: 'bye',
-            },
-          }) as TournamentState,
-        ),
+        buildState({
+          label: 'groups',
+          count: 31,
+          teams: false,
+          setup: {
+            gameFormat: 'individual-1v1',
+            poolingPhase: 'group-stage',
+            groupSize: '4',
+            qualifiersPerGroup: '2',
+            qualAdv: '8',
+            oddCountStrategy: 'bye',
+          },
+        }) as TournamentState,
         0,
       );
       const byes = state.rounds[0].groupByes ?? [];
       expect(byes.length).toBeGreaterThan(0);
-      const standings = computeGroupStandings(state);
+      const standings = earlierGroupStandings(state);
       for (const name of byes) {
         const group = state.groups.find((candidate) => candidate.members.includes(name));
         const entry = standings[group?.label ?? ''].find((standing) => standing.name === name);

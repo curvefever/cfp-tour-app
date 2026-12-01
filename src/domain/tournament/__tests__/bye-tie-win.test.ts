@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { computeGroupStandings, computeQualificationStandings } from '../advancement';
+import { computeQualificationStandings } from '../advancement';
+import { earlierGroupStandings } from '../legacy/earlier-rules';
 import { removeRosterUnit } from '../unit-removal';
 import { createDefaultSetup } from '../state-defaults';
 import type { TournamentState } from '../types';
@@ -84,20 +85,17 @@ describe('a bye under match results is a Tie Win', () => {
   });
 });
 
-describe('a group stage without per-match standings keeps its bye as a Win', () => {
-  it('earlier group rule, 31 units: the bye of a group of 3 earns a Win', () => {
+describe('the earlier group rule (legacy/earlier-rules.ts) keeps a bye as a Win', () => {
+  it('31 units: the bye of a group of 3 earns a Win', () => {
     const state = matchResultsState(31, {
       poolingPhase: 'group-stage',
       groupSize: '4',
       qualifiersPerGroup: '2',
       qualAdv: '8',
     });
-    const earlier: TournamentState = {
-      ...scoreCurrentRound(state, 0),
-      gamemodeConfig: { ...state.gamemodeConfig, groupAverageVersion: undefined },
-    };
-    const [name] = earlier.rounds[0].groupByes ?? [];
-    const outcome = Object.values(computeGroupStandings(earlier))
+    const scored = scoreCurrentRound(state, 0);
+    const [name] = scored.rounds[0].groupByes ?? [];
+    const outcome = Object.values(earlierGroupStandings(scored))
       .flat()
       .find((entry) => entry.name === name)?.rounds?.[0];
     expect(outcome).toMatchObject({ bye: true, points: 3, results: ['W'] });

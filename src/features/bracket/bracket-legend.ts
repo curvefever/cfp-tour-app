@@ -1,7 +1,6 @@
 import { roundExitGroups } from '../../domain/tournament/exit-groups';
 import { roundExitRule } from '../../domain/tournament/room-exits';
 import { usesFairCut } from '../../domain/tournament/fair-cut';
-import { hasFairCutVersion } from '../../domain/tournament/rule-versions';
 import { roundDestinations } from '../../domain/tournament/waterfall-best';
 import type { TournamentState } from '../../domain/tournament/types';
 import type { StripeTone } from '../tournament/components/result-row';
@@ -21,14 +20,13 @@ export interface BracketLegend {
   luckyLosers: boolean;
   /** A round has a "best of a place" (a Custom bracket route): the lucky-loser row and paragraph speak of it. */
   bestOfPlace: boolean;
-  /** The paragraph on how lucky-loser spots are awarded: the fair cut's rule for a tournament with `cutVersion`, else the earlier sentence. */
+  /** The paragraph on how lucky-loser spots are awarded. */
   luckyText: string;
 }
 
 const FAIR_CUT_LUCKY_TEXT =
   "Each room size loses its fair share of the cut. Within a size, places count first, then score relative to the room's average. A spare cut falls on whichever next in line ranks lower against every room of their size so far.";
 const BEST_OF_PLACE_TEXT = "The best of a place is chosen by score relative to the room's average.";
-const EARLIER_LUCKY_TEXT = "Spare spots are awarded to players by score relative to their room's average.";
 
 /** A fair-cut round has a place where only some units of a room size advance. */
 function hasLuckyChance(state: TournamentState, roundIndex: number): boolean {
@@ -110,10 +108,6 @@ export function bracketLegend(state: TournamentState): BracketLegend {
       { tone: 'orange', name: 'Demoted', meaning: 'Kings Valley: moves down a room' },
     );
   }
-  const luckyText = bestOfPlace
-    ? BEST_OF_PLACE_TEXT
-    : hasFairCutVersion(state)
-      ? FAIR_CUT_LUCKY_TEXT
-      : EARLIER_LUCKY_TEXT;
+  const luckyText = bestOfPlace ? BEST_OF_PLACE_TEXT : FAIR_CUT_LUCKY_TEXT;
   return { rows, luckyLosers, bestOfPlace, luckyText };
 }

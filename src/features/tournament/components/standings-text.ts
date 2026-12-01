@@ -1,10 +1,6 @@
 import { largestRoomSize, roomPointsByPlace } from '../../../domain/tournament/room-results';
 import { rankingPoints } from '../../../domain/tournament/standing-compare';
-import {
-  scalesLargerRooms,
-  usesGroupAverages,
-  usesScaledPoints,
-} from '../../../domain/tournament/rule-versions';
+import { scalesLargerRooms, usesScaledPoints } from '../../../domain/tournament/rule-versions';
 import { getGameFormat } from '../../../domain/tournament/formats';
 import { matchResultSettings } from '../../../domain/tournament/match-results';
 import { formatStandingValue } from '../../../domain/tournament/scoring';
@@ -117,7 +113,7 @@ function cutSentence(display: StandingsDisplay): string {
  * Every figure (points per place, the cut, the non-counting rounds) comes from the tournament's own settings.
  */
 export function standingsExplanation(state: TournamentState, display: StandingsDisplay): string[] {
-  const perMatch = display.perGroup && usesGroupAverages(state);
+  const perMatch = display.perGroup;
   const unit = (getGameFormat(state.gameFormat)?.unitLabel ?? 'Player').toLowerCase();
   return [
     standingsProgressSentence(display),
@@ -151,8 +147,7 @@ export interface StandingsHeads {
  * breaks a tie by head to head first, so its tie-break column holds only the relative score.
  */
 export function standingsHeads(state: TournamentState, display: StandingsDisplay): StandingsHeads {
-  if (!(display.perGroup && usesGroupAverages(state)))
-    return { rank: 'Rank', points: 'Points', tieBreak: 'Tie-break' };
+  if (!display.perGroup) return { rank: 'Rank', points: 'Points', tieBreak: 'Tie-break' };
   return {
     rank: matchResultSettings(state) ? 'Result' : 'Rank',
     points: 'Pts / match',

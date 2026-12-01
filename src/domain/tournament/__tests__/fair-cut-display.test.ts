@@ -54,13 +54,12 @@ describe('exit bands under the fair cut', () => {
     expect(rooms[1][2]).toEqual({ kind: 'eliminate', fromRank: 7, toRank: 7 });
   });
 
-  it('equal rooms keep the earlier bands, with no range or group on the lucky band', () => {
+  it('equal rooms give a lucky band with no range or group', () => {
     const state = generate('FFA 32', 32, SE_FFA);
     const index = state.rounds.findIndex(
       (round, roundIndex) => roundIndex >= firstEliminationIndex(state) && round.luckyCount > 0,
     );
     expect(index).toBeGreaterThan(0);
-    expect(bandsOf(state, index)).toEqual(bandsOf(withEarlierCutRule(state), index));
     for (const bands of bandsOf(state, index)) {
       for (const band of bands) if (band.kind === 'lucky-chance') expect(band.size).toBeUndefined();
     }
@@ -200,11 +199,13 @@ describe('the lucky-loser race', () => {
     expect(race?.spareCuts).toHaveLength(1);
   });
 
-  it('is absent for a round with one room size and for a tournament without cutVersion', () => {
+  it('is absent for a round with one room size, and a tournament without cutVersion shows the same race', () => {
     const equal = generate('FFA 32', 32, SE_FFA);
     const at = firstEliminationIndex(equal);
     expect(fairCutRace(seatedAndScored(equal, at, randomScores(equal.rounds[at].rooms, 3)), at)).toBeNull();
-    expect(fairCutRace(withEarlierCutRule(seatedAndScored(base, index, WORKED)), index)).toBeNull();
+    const scored = seatedAndScored(base, index, WORKED);
+    expect(fairCutRace(scored, index)).not.toBeNull();
+    expect(fairCutRace(withEarlierCutRule(scored), index)).toEqual(fairCutRace(scored, index));
   });
 
   it('leaves out a room with no scores yet', () => {
@@ -246,10 +247,8 @@ describe('projected slots of the round after a fair cut', () => {
     },
   );
 
-  it('a tournament without cutVersion keeps the earlier projection', () => {
-    const state = withEarlierCutRule(generate('2v2v2v2 31', 31, SE_2V2V2V2));
-    const source = firstEliminationIndex(state);
-    const flat = (projectFutureRoundSlots(state)[source + 1] ?? []).flat();
-    expect(flat.filter((slot) => slot.kind === 'lucky')).toHaveLength(state.rounds[source].luckyCount);
+  it('a tournament without cutVersion projects as one with it', () => {
+    const state = generate('2v2v2v2 31', 31, SE_2V2V2V2);
+    expect(projectFutureRoundSlots(withEarlierCutRule(state))).toEqual(projectFutureRoundSlots(state));
   });
 });

@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildState,
-  withEarlierGroupRule,
-  withEarlierPointsRule,
-} from '../../../domain/tournament/__tests__/play-through';
+import { buildState, withEarlierPointsRule } from '../../../domain/tournament/__tests__/play-through';
 import {
   QUAL_GRAPH,
   buildQualWaterfall,
@@ -336,10 +332,9 @@ describe('poolingExitLines: a group room scored by match results', () => {
     ]);
   });
 
-  it('scoring by places keeps the places, and a stored tournament without per-match standings too', () => {
+  it('scoring by places keeps the places', () => {
     const state = groupState({ scoring: 'fairpoints' });
     expect(poolingExitLines(state, 0, 2)[0].places).toBe('1st +2');
-    expect(poolingExitLines(withEarlierGroupRule(state), 0, 2)[0].places).toBe('1st +2');
   });
 });
 

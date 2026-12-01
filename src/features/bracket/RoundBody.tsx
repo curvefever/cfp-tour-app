@@ -2,7 +2,6 @@ import { pendingTieNames } from '../../domain/tournament/advancement';
 import { detectTieBreaks } from '../../domain/tournament/room-ties';
 import { type ProjectedSlotLabel, bracketRoundLabels } from '../../domain/tournament/bracket';
 import type { ExpectedRound } from '../../domain/tournament/expected-draw';
-import { usesGroupAverages } from '../../domain/tournament/rule-versions';
 import { matchResultSettings } from '../../domain/tournament/match-results';
 import { heldTieDecision, type TiedUnits } from '../../domain/tournament/scoring';
 import { describeStandings } from '../../domain/tournament/standings-display';
@@ -98,7 +97,7 @@ export function RoundBody({
   const exitRule = roundExitRule(state, roundIndex);
   // Pooling rooms of a round that counts toward the standings show the points each place earned.
   const standings = showsPoints(state, roundIndex) ? describeStandings(state) : null;
-  const swapped = round.isGroupStage && usesGroupAverages(state);
+  const swapped = round.isGroupStage;
   const points = standings ? roomPoints(standings, roundIndex) : null;
   if (points && swapped) withSwappedNames(points, state);
   // Under match results a pooling room also shows the result of each game beside the points.
