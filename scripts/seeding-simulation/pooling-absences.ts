@@ -23,7 +23,9 @@ export interface AbsencePlan {
  */
 export function planAbsences(field: string, names: string[], rate: number, run: number): AbsencePlan {
   const random = seededRandom(scenarioSeed(`A1-absent-${field}`, 'any', 'matched', run));
-  const chosen = shuffled(names, random).slice(0, Math.round(rate * names.length));
+  // The caller's order is a system's own seating: the pick starts from the roster's order, the same in every system.
+  const roster = [...names].sort((first, second) => first.localeCompare(second, 'en', { numeric: true }));
+  const chosen = shuffled(roster, random).slice(0, Math.round(rate * roster.length));
   const lateCount = Math.floor(chosen.length / 2);
   return {
     roundOne: new Set(chosen),

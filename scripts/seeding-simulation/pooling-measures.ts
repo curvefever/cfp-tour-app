@@ -28,6 +28,8 @@ export interface RunMeasures {
   /** The late arrivals among the true top k, and how many of them reach the bracket. */
   lateTop: number;
   lateReached: number;
+  /** Who misses round 1 and who of them comes late, as one number: equal across systems at the same field and rate. */
+  absentees: number;
   /** Games played per unit that plays. */
   games: number;
   /** Ties the engine asked about. */
@@ -53,6 +55,7 @@ export const MEASURES: Array<keyof RunMeasures> = [
   'tieDecided',
   'lateTop',
   'lateReached',
+  'absentees',
   'games',
   'tiesAsked',
   'entrants',
@@ -215,6 +218,7 @@ export function measureRun(run: PoolingRun): RunMeasures {
     ...(grouped ? groupMeasures(run, truth) : tableMeasures(run, truth, entrants)),
     lateTop: lateTop.length,
     lateReached: countIn(lateTop, through),
+    absentees: hashOf([...run.absences.roundOne, ...[...run.absences.late].map((unit) => `late ${unit}`)]),
     games: run.unitGames / truth.length,
     tiesAsked: run.tiesDecided,
     entrants: hashOf(entrants),
