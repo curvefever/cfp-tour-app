@@ -33,7 +33,7 @@ export function RunningAdmin() {
             onClick={() => {
               if (
                 window.confirm(
-                  'Send this tournament back to draft? Its players and settings stay; every score and round played is cleared.',
+                  'Send this tournament back to draft? Its players and settings stay; the drawn schedule and every score and round played are cleared, and you generate the schedule again.',
                 )
               )
                 void backToDraftNow();
@@ -42,7 +42,7 @@ export function RunningAdmin() {
           >
             {resetting ? 'Resetting…' : 'Back to draft'}
           </Button>
-          <div className='text-sm text-muted'>Keeps the roster and settings, clears the played rounds.</div>
+          <div className='text-sm text-muted'>Keeps the roster and settings, clears the drawn schedule.</div>
         </div>
       )}
     </div>

@@ -345,13 +345,13 @@ describe('the window', () => {
 });
 
 describe('after Back to draft', () => {
-  it('is closed until the schedule is generated again: the groups keep but Round 1 has no line-up', () => {
+  it('is closed until the schedule is generated again: the groups and the Setup as generated go with the rounds', () => {
     const back = resetTournamentState(scoreRooms(started(drawn(13)), [1, 3]));
-    expect(back.groups).toHaveLength(3);
-    expect(groupSwapWindow(back)).toBe('Generate the schedule again to swap groups.');
-    expect(swapBetweenGroups(back, back.groups[0].members[0], back.groups[1].members[0])).toEqual({
+    expect(back.groups).toEqual([]);
+    expect(groupSwapWindow(back)).toBe('This tournament has no group stage.');
+    expect(swapBetweenGroups(back, 'P1', 'P2')).toEqual({
       ok: false,
-      error: 'Generate the schedule again to swap groups.',
+      error: 'This tournament has no group stage.',
     });
   });
 

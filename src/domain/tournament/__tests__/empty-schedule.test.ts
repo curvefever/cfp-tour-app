@@ -27,6 +27,8 @@ describe('emptySchedule', () => {
       waterfallSteps: fresh.waterfallSteps,
       defenderChanges: fresh.defenderChanges,
       anonymousFinalists: fresh.anonymousFinalists,
+      cfg: fresh.cfg,
+      reserveOpen: fresh.reserveOpen,
     });
   });
 

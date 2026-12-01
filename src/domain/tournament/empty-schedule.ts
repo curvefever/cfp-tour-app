@@ -24,15 +24,20 @@ export type ScheduleParts = Pick<
   | 'waterfallSteps'
   | 'defenderChanges'
   | 'anonymousFinalists'
+  | 'cfg'
+  | 'reserveOpen'
 >;
 
 /**
  * "An empty schedule": every part a drawn schedule sets, with the value it has before anything is drawn. A new
  * object each call, because the generator writes into the draw of round 1 afterwards.
  *
- * The roster, the reserves, the confirmations, the withdrawals, the Setup (`cfg`, `scheduleLogic`, `gameFormat`,
- * `settings`), the lifecycle and the info are not parts of a schedule. Each caller says beside its call which of
- * the parts below it keeps, and what else it handles itself.
+ * Every path that starts a schedule over clears all of them: a generation, a refused redraw before the start, Back
+ * to draft and Clear roster (`tournament-resets.ts`). What Generate writes besides these (`settings`, the snapshot of
+ * the form, which `withoutDrawnSchedule` also drops, and the line-up of round 1) is written by the generation alone.
+ * Kept by every caller: the roster, the reserves, the confirmations, the withdrawals, the Setup choices
+ * `scheduleLogic` and `gameFormat`, the lifecycle and the info. Clear roster also clears the withdrawals, the
+ * roster and the confirmations; no other path does.
  */
 export function emptySchedule(): ScheduleParts {
   return {
@@ -57,5 +62,7 @@ export function emptySchedule(): ScheduleParts {
     waterfallSteps: [],
     defenderChanges: {},
     anonymousFinalists: [],
+    cfg: {},
+    reserveOpen: true,
   };
 }

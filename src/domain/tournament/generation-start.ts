@@ -101,10 +101,8 @@ export function startTournament(
     groups,
     groupStandings,
     gamemodeConfig,
-    // Not cleared by a generation (`withoutDrawnSchedule` clears both): the back marks and the Final's aliases stay.
-    backFromAbsence: current.backFromAbsence,
+    // Not cleared by a generation: the Final's aliases stay.
     anonymousFinalists: current.anonymousFinalists,
-    reserveOpen: true,
     tournamentId: current.tournamentId ?? runtime.ids.tournamentId(),
     cfg: storedConfig,
     scheduleLogic: schedule,

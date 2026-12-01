@@ -40,16 +40,21 @@ function finalWith(names: string[], overrides: Partial<TournamentState> = {}): T
 }
 
 describe('Back to draft and Generate', () => {
-  it('empties the list and keeps the mark; the next Final draw lists its own finalists', () => {
+  it('empties the list with the rounds, and the next Final draw lists its own finalists', () => {
     const flagged = flagFinalGameAnonymous(finalWith(['P1', 'P2']), 2);
     expect(flagged.anonymousFinalists.map((entry) => entry.realKey)).toEqual(['P1', 'P2']);
 
     const reset = resetTournamentState(flagged);
     expectConsistent(reset);
     expect(reset.anonymousFinalists).toEqual([]);
-    expect(reset.rounds[0].anonymousGames).toEqual([2]);
+    expect(reset.rounds).toEqual([]);
 
-    const redrawn = { ...reset, assignments: [buildAssignments(['Q1', 'Q2'], [2])] };
+    // A new Final drawn from another line-up, with the mark on its game: the list is made again for it.
+    const redrawn = {
+      ...reset,
+      rounds: flagged.rounds,
+      assignments: [buildAssignments(['Q1', 'Q2'], [2])],
+    };
     expect(withFinalistAliasesForLineup(redrawn).anonymousFinalists).toEqual([
       alias('Q1', 0),
       alias('Q2', 1),

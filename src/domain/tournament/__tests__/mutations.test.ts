@@ -1035,7 +1035,7 @@ describe('resetRoster', () => {
 });
 
 describe('resetTournamentState', () => {
-  it('keeps the tournament id, the roster and the generated rounds, and clears what was played', () => {
+  it('keeps the tournament id and the roster, and clears the drawn schedule and what was played', () => {
     const state = createDefaultTournamentState({
       tournamentId: 't-keep',
       players: ['P1', 'P2'],
@@ -1054,16 +1054,16 @@ describe('resetTournamentState', () => {
     const result = resetTournamentState(state);
     expect(result.tournamentId).toBe('t-keep');
     expect(result.players).toEqual(['P1', 'P2']);
-    expect(result.rounds).toEqual(state.rounds);
+    expect(result.rounds).toEqual([]);
     expect(result.scores).toEqual({});
     expect(result.assignments).toEqual([]);
     expect(result.started).toBe(false);
   });
 
-  it('keeps the settings snapshot, since it keeps the schedule (rounds) the snapshot describes', () => {
+  it('drops the settings snapshot with the schedule it describes', () => {
     const settings = settingsFromForm(createDefaultSetup());
     const state = createDefaultTournamentState({ settings });
-    expect(resetTournamentState(state).settings).toEqual(settings);
+    expect(resetTournamentState(state).settings).toBeUndefined();
   });
 });
 

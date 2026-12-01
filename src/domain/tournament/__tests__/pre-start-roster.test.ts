@@ -260,7 +260,7 @@ describe('a pre-start removal whose redraw is refused, in a group stage', () => 
     ],
     ['per group 4 at 12 (4/4/4)', { qualifiersPerGroup: '4' }, 12, /smallest group.*3 groups [(]4, 4, 3[)]/],
   ] as const)(
-    '%s: the schedule is cleared, the roster count follows, the settings stay',
+    '%s: the schedule and its settings are cleared, the roster count follows',
     (_label, setup, count, refusal) => {
       const start = generated(count, { ...groups, ...setup });
       const { state, redrawRefusal, scheduleCleared } = removeUnitBeforeStart(start, 'P3', testRuntime());
@@ -272,7 +272,7 @@ describe('a pre-start removal whose redraw is refused, in a group stage', () => 
       expect(state.started).toBe(false);
       expect(state.confirmedCount).toBe(count - 1);
       expect(state.players).toHaveLength(count - 1);
-      expect(state.settings).toEqual(start.settings);
+      expect(state.settings).toBeUndefined();
       expect(state.withdrawnUnits).toMatchObject([{ name: 'P3', reason: 'removed' }]);
       expect(scheduleMatchesRoster(state)).toBe(true);
     },
@@ -377,7 +377,7 @@ describe('reloading the roster in Setup after Generate', () => {
     expect(state.gameFormat).toBe('team-2v2v2v2');
     expect(state.players).toEqual(teams);
     expect(state.confirmedCount).toBe(24);
-    expect(state.settings).toEqual(start.settings);
+    expect(state.settings).toBeUndefined();
   });
 
   it('a reload below the minimum of the format drops the schedule with the message of generation', () => {
