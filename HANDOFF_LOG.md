@@ -8,7 +8,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ## Unsteady tests and lint, the cleanup audit's open questions, one rule for starting over (done — 2026-12-01, on `test`, not `main`)
 
-Planner/reviewer and implementer sessions, nine stages in three parts (`plans/2026-12-01-j1-j2-h2.md`), work queue item 2 (bundles J1, J2 and H2): A `758a30d`, `87a26c9`, `939da74` and `06ce87b` (stages 1 to 3); B `99afac8` and `4a3798f` (4), `9578759` (5), `afedc48` (6), `9ba97b3` (7), `3907439` (8); C the commit of stage 9 and this entry. Nothing pushed. Decisions taken with the organiser on 2026-12-01; the plan was approved by the organiser the same day.
+Planner/reviewer and implementer sessions, nine stages in three parts, work queue item 2 (bundles J1, J2 and H2): A `758a30d`, `87a26c9`, `939da74` and `06ce87b` (stages 1 to 3); B `99afac8` and `4a3798f` (4), `9578759` (5), `afedc48` (6), `9ba97b3` (7), `3907439` (8); C `8dce0e9` (9) and `84210b4` (this entry). Pushed to `test` after the final review; not `main`. Decisions taken with the organiser on 2026-12-01; the plan was approved by the organiser the same day.
 
 ### Decisions
 
@@ -49,7 +49,9 @@ Planner, open to correction: "LB qualifiers" is a field of the Setup form (`Pers
 
 ### Testing
 
-Each stage: `pnpm exec eslint` and `pnpm exec prettier --check` on its files, `pnpm typecheck | grep` on them, and `pnpm exec vitest related --run --exclude ".claude/**"` on every changed source and test file (the worktree under `.claude/` would otherwise run its copies too): stage 1 246 tests, 3 stress runs of 257; stage 2 650; stage 3 891; stage 4 999; stage 5 7772; stage 6 986; stage 7 8043; stage 8 8090; stage 9 7230 and the new file. Awkward counts: FFA 31, 37 and 43, 2v2v2v2 at 31 and 37 (the fair cut), 2v2 at 31 teams with groups. **Full suite: not run by the implementer** (the build touches shared code: the reviewer runs it once at the final review and records the commit).
+Each stage: `pnpm exec eslint` and `pnpm exec prettier --check` on its files, `pnpm typecheck | grep` on them, and `pnpm exec vitest related --run --exclude ".claude/**"` on every changed source and test file (the worktree under `.claude/` would otherwise run its copies too): stage 1 246 tests, 3 stress runs of 257; stage 2 650; stage 3 891; stage 4 999; stage 5 7772; stage 6 986; stage 7 8043; stage 8 8090; stage 9 7230 and the new file. Awkward counts: FFA 31, 37 and 43, 2v2v2v2 at 31 and 37 (the fair cut), 2v2 at 31 teams with groups. **Full suite: passed on `84210b4`** (348 files, 8379 tests, `.claude/**` excluded), by the reviewer at the final review.
+
+**Review.** The planner reviewed each stage against the plan, with mutation checks, each caught by a test: the CopyPlayers confirmation and read-only box dropped (1); the touch guard of `PopupIcon` dropped, and the unpin never closing (2); a hook after an early return flagged by lint, and the 16 added dependencies checked to be refs or setters (3); the retry dropped in either sync, the reset on an edit dropped, and the debounce guard dropped, which survived at first and led to the two tests of `4a3798f` (4); generation reading a fixed LB qualifiers, and a default of 3 (5); the scoring read from the old pooling phase, head to head fixed, a team removal refused (6); `usesFairCut` checking `cutVersion` again, group tables without per-match averages (7); the editor's rank message as a literal of its own (8); `settings` kept by `withoutDrawnSchedule`, Clear roster keeping the withdrawals, `cfg` kept (9). Final review: eslint and the filtered typecheck clean over the 131 code and test files the build changed; `prettier --check` clean but for `CfpLoginModal.tsx` (not clean before the build, unchanged but for one line). The stage 9 confirm and note of Back to draft (`RunningAdmin.tsx`), beyond the plan, are accepted.
 
 ### Found, not changed
 
