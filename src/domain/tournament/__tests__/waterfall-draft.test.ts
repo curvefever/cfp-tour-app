@@ -165,7 +165,7 @@ describe('parseWaterfallDraft / serializeWaterfallDraft round trip', () => {
     [
       'a multi-room round with no room letter',
       'ROUNDS:\nR1 = 2x8\nF = 8 FINAL\nROUTES:\nR1: 1-8->F',
-      'room letter',
+      'address each one',
     ],
     [
       'a room letter past the last room',

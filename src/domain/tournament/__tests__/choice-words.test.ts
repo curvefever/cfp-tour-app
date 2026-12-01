@@ -13,7 +13,7 @@ const RECAP_SCHEDULE = {
   'upper-lower': 'Upper and lower bracket',
 };
 const RECAP_POOLING = {
-  none: 'None — standard elimination from R1',
+  none: 'None — warm-up rounds, then the bracket',
   'qual-table': 'Qualification Table',
   swiss: 'Swiss',
   'group-stage': 'Group Stage',
@@ -29,7 +29,7 @@ const SETUP_SCHEDULE = {
   'waterfall-bracket': 'Custom bracket (organiser-authored)',
 };
 const SETUP_POOLING = {
-  none: 'None — standard elimination from R1',
+  none: 'None — warm-up rounds, then the bracket',
   'qual-table': 'Qualification table',
   swiss: 'Swiss — rounds paired by points feed cumulative standings',
   'group-stage': 'Group Stage — round-robin groups, top finishers advance',

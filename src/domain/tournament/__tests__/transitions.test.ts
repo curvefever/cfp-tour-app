@@ -1482,7 +1482,7 @@ SemiB: 1-2->Final, 3-5->eliminated
     expect(result.status === 'blocked' && result.reason).toBe('malformed-waterfall-round');
     if (result.status === 'blocked') {
       expect(result.message).toContain('Final');
-      expect(result.message).toContain('4 entrant');
+      expect(result.message).toContain('4 players');
       expect(result.message).toContain('Edit graph');
     }
   });

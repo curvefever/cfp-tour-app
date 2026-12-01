@@ -10,7 +10,8 @@ import {
 } from './round-advance-tools';
 import { applyMatchFormats } from './round-match-formats';
 import { sequentialSeed } from './seeding';
-import type { TournamentState } from './types';
+import { manageUnitsPanel, unitCount, unitLabelPluralLower } from './formats';
+import type { GameFormatKey, TournamentState } from './types';
 
 /**
  * Next Round in Kings Valley: the rest of the ladder is planned again when the units reaching it differ from the plan
@@ -18,9 +19,9 @@ import type { TournamentState } from './types';
  * in their order.
  */
 
-function malformedKingsValleyFinalMessage(actual: number): string {
-  const reaching = actual <= 0 ? 'Nobody' : `Only ${actual} unit`;
-  return `Can't advance -- ${reaching} would reach the Final, which needs at least 2 to play. This usually means enough units were removed mid-tournament; check Manage Teams before advancing.`;
+function malformedKingsValleyFinalMessage(actual: number, gameFormat: GameFormatKey): string {
+  const reaching = actual <= 0 ? 'nobody' : `only ${unitCount(actual, gameFormat)}`;
+  return `Can't advance — ${reaching} would reach the Final, which needs at least ${unitCount(2, gameFormat)} to play. This usually means enough ${unitLabelPluralLower(gameFormat)} were removed mid-tournament. Check ${manageUnitsPanel(gameFormat)} before advancing.`;
 }
 
 /**
@@ -56,7 +57,10 @@ export function fitKingsValleyTail(
   // point) -- so this is the one place a too-small pool needs to be caught,
   // matching the ordinary/double-elimination paths' own malformed-Final guards.
   if (poolSize < 2) {
-    return { reason: 'malformed-final', message: malformedKingsValleyFinalMessage(poolSize) };
+    return {
+      reason: 'malformed-final',
+      message: malformedKingsValleyFinalMessage(poolSize, state.gameFormat),
+    };
   }
 
   // Anchored to the FIRST Kings Valley round's own roundNum, not this

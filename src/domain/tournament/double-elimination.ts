@@ -217,21 +217,19 @@ export function raceDoubleEliminationBracketPhase(
 ): TournamentRound[] {
   if (config.roomSize.ideal !== 2) {
     throw new Error(
-      `doubleEliminationBracketPhase requires a head-to-head room shape (roomSize.ideal === 2) — got ${config.roomSize.ideal}.`,
+      `Double elimination is head to head only; this format seats ${config.roomSize.ideal} in a room.`,
     );
   }
   if (config.oddCountStrategy === 'flex') {
     throw new Error(
-      'doubleEliminationBracketPhase does not support the "flex" odd-count strategy — a 3-unit room is not double elimination. Use "none" or "bye" instead.',
+      "Double elimination can't use Flex: a room of three is not a match. Choose None or Bye as the odd-count strategy.",
     );
   }
 
   const shape = nextPowerOf2AndRounds(seedTotal);
   const winnersRoundCount = shape.numRounds;
   if (winnersRoundCount < 2) {
-    throw new Error(
-      `doubleEliminationBracketPhase requires at least 2 winners-bracket rounds — got seedTotal ${seedTotal}.`,
-    );
+    throw new Error(`Double elimination needs at least 3 in the bracket; ${seedTotal} would be in it.`);
   }
 
   const winners = raceWinnersRounds(seedTotal, shape, config);

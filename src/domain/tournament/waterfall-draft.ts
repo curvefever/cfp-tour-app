@@ -19,6 +19,16 @@ import {
 } from './waterfall-graph-text';
 import { declaredWaterfallRooms } from './waterfall-bracket';
 import { assignWaterfallColumns } from './waterfall-graph-order';
+import {
+  SOURCE_RANK,
+  finalRoutedMessage,
+  rankOutOfRangeMessage,
+  rankRoutedTwiceMessage,
+  roomLetterMissingMessage,
+  roomOutOfRangeMessage,
+  standingsRankOutOfRangeMessage,
+  wrongSourceLineMessage,
+} from './waterfall-graph-messages';
 import type { WaterfallParseResult } from './waterfall-parse-result';
 import {
   bestLine,
@@ -55,10 +65,11 @@ export type { WaterfallDraftWins } from './waterfall-draft-wins';
  * Whether a draft is a complete, consistent graph is decided by
  * `validateAndOrderWaterfallGraph` on the serialized text, the same call
  * generation makes. The reader here (`parseWaterfallDraft`) repeats eight of
- * that validator's checks with its own messages: a route from a round that is
- * not declared, a route out of the Final, a missing room letter, a room out of
- * range, a destination that is not declared, a rank out of range, a rank
- * routed twice, and a wrong Qual or Groups line.
+ * that validator's checks, with the validator's messages (`waterfall-graph-messages.ts`
+ * and `waterfall-graph-text.ts`): a route from a round that is not declared, a
+ * route out of the Final, a missing room letter, a room out of range, a
+ * destination that is not declared, a rank out of range, a rank routed twice,
+ * and a wrong Qual or Groups line.
  *
  * A graph fed by a qualification table also has a Qual source (`qualRoutes`),
  * edited like a room whose slots are the standings ranks.
@@ -235,8 +246,8 @@ function qualRoutesFromBands(
     const ranks = expandRankTokens(band.rankTokens);
     if (!ranks.ok) return ranks;
     for (const rank of ranks.value) {
-      if (rank < 1) return err(`${name}: rank ${rank} is out of range -- ranks start at 1.`);
-      if (seen.has(rank)) return err(`${name}: rank ${rank} is routed more than once.`);
+      if (rank < 1) return err(standingsRankOutOfRangeMessage(name, rank, SOURCE_RANK[kind]));
+      if (seen.has(rank)) return err(rankRoutedTwiceMessage(name, rank));
       seen.add(rank);
       destinations[rank - 1] = storedDestination(destination);
     }
@@ -290,17 +301,17 @@ export function parseWaterfallDraft(
     const round = byLower.get(line.label.toLowerCase());
     if (!round) return err(undeclaredRoundMessage(line.label));
     if (round.isFinal) {
-      return err(`Round "${round.label}" is marked FINAL but has an outgoing ROUTES line.`);
+      return err(finalRoutedMessage(round.label));
     }
     if (line.room === null && roomCountOf(round) > 1) {
-      return err(
-        `Round "${round.label}" has ${roomCountOf(round)} rooms, so each ROUTES line needs a room letter.`,
-      );
+      return err(roomLetterMissingMessage(round.label, roomCountOf(round)));
     }
     const roomIndex = (line.room ?? 1) - 1;
     if (roomIndex >= roomCountOf(round)) {
-      return err(`Round "${round.label}" only has ${roomCountOf(round)} room(s).`);
+      return err(roomOutOfRangeMessage(round.label, roomCountOf(round), roomIndexToLetter(roomIndex + 1)));
     }
+    const roomName =
+      roomCountOf(round) > 1 ? `${round.label}.${roomIndexToLetter(roomIndex + 1)}` : round.label;
     const claimedKey = `${round.label}.${roomIndex}`;
     const claimedRanks = claimed.get(claimedKey) ?? new Set<number>();
     claimed.set(claimedKey, claimedRanks);
@@ -315,10 +326,10 @@ export function parseWaterfallDraft(
         const room = routes[round.label][roomIndex];
         const roomSize = round.roomSizes[roomIndex];
         if (rank < 1 || rank > roomSize) {
-          return err(`Round "${round.label}": rank ${rank} is out of range for a room of ${roomSize}.`);
+          return err(rankOutOfRangeMessage(roomName, rank, roomSize));
         }
         if (claimedRanks.has(rank)) {
-          return err(`Round "${round.label}": rank ${rank} is routed more than once.`);
+          return err(rankRoutedTwiceMessage(roomName, rank));
         }
         claimedRanks.add(rank);
         room[rank - 1] = storedDestination(destination);
@@ -334,11 +345,7 @@ export function parseWaterfallDraft(
   }
   const kind = options.standingsKind ?? 'qual';
   if (raw.value.standingsKind !== null && raw.value.standingsKind !== kind) {
-    return err(
-      kind === 'groups'
-        ? 'The Qual line routes a qualification table, but this tournament has a group stage -- use a Groups line instead.'
-        : 'The Groups line routes a group stage, but this tournament has a qualification table -- use a Qual line instead.',
-    );
+    return err(wrongSourceLineMessage(raw.value.standingsKind, kind));
   }
   const qualRoutes = buildQualRoutes(raw.value.qualBands, { rounds, routes }, byLower, options);
   if (!qualRoutes.ok) return qualRoutes;

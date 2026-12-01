@@ -15,7 +15,8 @@ import { avoidSameGroupInFirstBracketRound, sequentialSeed, type SeedCandidate }
 import { selectPoolingBye, seedFromPoolingExit } from './pooling-exit-draw';
 import { pairsAbsenteesInRound, tieredSeed } from './wave-draw';
 import { recordRoomHistory } from './room-history';
-import type { RoomSize, RoundAssignment, TournamentRound, TournamentState } from './types';
+import { manageUnitsPanel, unitLabelLower, unitLabelPluralLower } from './formats';
+import type { GameFormatKey, RoomSize, RoundAssignment, TournamentRound, TournamentState } from './types';
 import { generatedConfig } from './generated-config';
 import { currentColumn, nextColumnStart, usesDependencyPlay } from './round-columns';
 import {
@@ -83,8 +84,8 @@ function absenteeBye(
   return absentees.length % 2 === 1 ? absentees[absentees.length - 1] : undefined;
 }
 
-function malformedOrdinaryFinalMessage(actual: number): string {
-  return `Can't advance to the Final — an odd number of teams (${actual}) would be heading into it, which can't form a clean head-to-head match. This usually means a team was removed mid-tournament; check Manage Teams before advancing.`;
+function malformedOrdinaryFinalMessage(actual: number, gameFormat: GameFormatKey): string {
+  return `Can't advance — an odd number of ${unitLabelPluralLower(gameFormat)} (${actual}) would be heading into the Final, which can't form a clean head-to-head match. This usually means a ${unitLabelLower(gameFormat)} was removed mid-tournament. Check ${manageUnitsPanel(gameFormat)} before advancing.`;
 }
 
 type Advancement = ReturnType<typeof roomBasedComputeAdvancement>;
@@ -267,7 +268,7 @@ function chooseByes(seating: NextSeating, roomSize: RoomSize): ByeChoice {
           refusal: {
             status: 'blocked',
             reason: 'malformed-final',
-            message: malformedOrdinaryFinalMessage(advancing.length),
+            message: malformedOrdinaryFinalMessage(advancing.length, state.gameFormat),
             state,
           },
         };

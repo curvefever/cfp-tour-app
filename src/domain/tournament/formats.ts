@@ -170,8 +170,8 @@ export const SCHEDULE_LOGIC_WORDS: Record<ScheduleLogicKey, ChoiceWords> = {
 /** `list` is null for "None": the format line names no pooling phase. */
 export const POOLING_PHASE_WORDS: Record<PoolingPhaseKey, ChoiceWords<string | null>> = {
   none: {
-    setup: 'None — standard elimination from R1',
-    recap: 'None — standard elimination from R1',
+    setup: 'None — warm-up rounds, then the bracket',
+    recap: 'None — warm-up rounds, then the bracket',
     list: null,
   },
   'qual-table': {
@@ -208,6 +208,21 @@ export function getGameFormat(key: GameFormatKey): Readonly<GameFormatDefinition
 /** The format's plural unit ("teams", "players") for running text; "players" when the format is unknown. */
 export function unitLabelPluralLower(key: GameFormatKey | undefined): string {
   return (key ? getGameFormat(key)?.unitLabelPlural : undefined)?.toLowerCase() ?? 'players';
+}
+
+/** The format's singular unit ("team", "player") for running text; "player" when the format is unknown. */
+export function unitLabelLower(key: GameFormatKey | undefined): string {
+  return (key ? getGameFormat(key)?.unitLabel : undefined)?.toLowerCase() ?? 'player';
+}
+
+/** A count with the format's own word for it: "1 player", "5 players", "1 team", "5 teams" ("player" when the format is unknown). */
+export function unitCount(count: number, key: GameFormatKey | undefined): string {
+  return `${count} ${count === 1 ? unitLabelLower(key) : unitLabelPluralLower(key)}`;
+}
+
+/** The name of the Rankings panel that manages the format's units: "Manage Teams" or "Manage Players". */
+export function manageUnitsPanel(key: GameFormatKey | undefined): string {
+  return `Manage ${(key ? getGameFormat(key)?.unitLabelPlural : undefined) ?? 'Players'}`;
 }
 
 /**

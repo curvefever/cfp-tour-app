@@ -86,6 +86,13 @@ describe('validateRoomCap', () => {
     expect(message).toContain('Round 1');
   });
 
+  it('names a round by its own name', () => {
+    const format = requireGameFormat('team-3v3v3');
+    const message = validateRoomCap([{ roundNum: 4, customLabel: 'Semi-Final 1', rooms: [4] }], format);
+    expect(message).toContain('Semi-Final 1 would seat');
+    expect(message).not.toContain('Round 4');
+  });
+
   it('passes for a room at exactly the cap boundary', () => {
     const format = requireGameFormat('team-2v2v2v2');
     expect(validateRoomCap([{ roundNum: 1, rooms: [5] }], format)).toBeNull();
@@ -335,7 +342,15 @@ describe('fitRoundToPool', () => {
 
   it('still errors when one unit reaches a non-Final elimination round', () => {
     const fitted = fitRoundToPool(eliminationRound, 1, FFA_ROOM_SIZE);
-    expect((fitted as { error: string }).error).toContain('a unit playing alone');
+    expect((fitted as { error: string }).error).toContain('a player playing alone');
+  });
+
+  it('says "team" in a team format, and names the round by its own name', () => {
+    const named = { ...eliminationRound, customLabel: 'Semi-Final 1' };
+    const fitted = fitRoundToPool(named, 1, FFA_ROOM_SIZE, 'team-2v2');
+    const message = (fitted as { error: string }).error;
+    expect(message).toContain('Only 1 team would reach Semi-Final 1');
+    expect(message).toContain('a team playing alone');
   });
 
   it('still errors when one unit reaches the Final', () => {

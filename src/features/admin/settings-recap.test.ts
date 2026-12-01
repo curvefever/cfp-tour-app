@@ -186,7 +186,7 @@ describe('settingsRecapGroups', () => {
     const groups = settingsRecapGroups(stateOf({ scheduleLogic: 'kings-valley', poolingPhase: 'none' }));
     const items = itemsOf(groups);
     expect(items['Schedule logic']).toBe('Kings Valley');
-    expect(items['Pooling phase']).toBe('None — standard elimination from R1');
+    expect(items['Pooling phase']).toBe('None — warm-up rounds, then the bracket');
     expect(items['Advance to bracket']).toBeUndefined();
     expect(items['Draw publication']).toBeUndefined();
     expect(items['Semis format']).toBeUndefined();

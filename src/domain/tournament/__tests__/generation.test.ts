@@ -1821,7 +1821,7 @@ SemiB: 1-2->Final, 3-8->eliminated
     expect(result).toEqual({
       status: 'invalid',
       message:
-        'The Qual line routes the qualification table, but this tournament has no qualification table -- remove the Qual line.',
+        'The Qual line routes the qualification table, but this tournament has no qualification table — remove the Qual line.',
     });
   });
 
@@ -1844,7 +1844,7 @@ SemiB: 1-2->Final, 3-8->eliminated
     [
       'R1C declared 8 but Qual sending it 7',
       QUAL_GRAPH.replace('17-24->R1C', '17-23->R1C'),
-      'only send it 7',
+      'send it only 7',
     ],
   ])('refuses %s', (_label, graph, fragment) => {
     const result = generateQual(37, graph);

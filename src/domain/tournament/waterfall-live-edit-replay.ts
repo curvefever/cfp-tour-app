@@ -35,7 +35,11 @@ export function redrawRounds(
   };
   for (const index of indices) {
     // The pool may be short of the round's declared seats (a withdrawal): draw it short, as an advance would.
-    const fitted = fitWaterfallRound(working.rounds[index], (replayPools.get(index) ?? []).length);
+    const fitted = fitWaterfallRound(
+      working.rounds[index],
+      (replayPools.get(index) ?? []).length,
+      working.gameFormat,
+    );
     if ('error' in fitted) return { error: fitted.error };
     working = {
       ...working,

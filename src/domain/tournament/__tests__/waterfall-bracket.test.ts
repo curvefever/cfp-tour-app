@@ -749,7 +749,7 @@ R2: 1-4->Final, 5-8->eliminated
     expect(result).toEqual({
       ok: false,
       error:
-        'The Qual line routes the qualification table, but this tournament has no qualification table -- remove the Qual line.',
+        'The Qual line routes the qualification table, but this tournament has no qualification table — remove the Qual line.',
     });
   });
 
@@ -805,7 +805,7 @@ R2: 1-4->Final, 5-8->eliminated
     const result = validateQual(QUAL_GRAPH.replace('17-24->R1C', '17-23->R1C'));
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.error).toContain('Round "R1C" declares 8 player(s) but its routing bands only send it 7');
+    expect(result.error).toContain('Round "R1C" declares 8 places but its routing bands send it only 7');
   });
 
   it('refuses a Qual line that routes nothing on', () => {

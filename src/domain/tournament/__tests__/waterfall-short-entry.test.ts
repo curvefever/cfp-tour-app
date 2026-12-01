@@ -117,7 +117,7 @@ B.B: 1-2->Final
   it('refuses a round short by as many seats as it has rooms, with the existing message', () => {
     const result = validated(lineOnly('1-16->A, 17-30->B'), 30);
     expect(result.ok ? '' : result.error).toContain(
-      'Round "B" declares 16 player(s) but its routing bands only send it 14',
+      'Round "B" declares 16 places but its routing bands send it only 14',
     );
   });
 
@@ -137,7 +137,7 @@ B.B: 1-2->Final
 `;
     const result = validated(small, 27);
     expect(result.ok ? '' : result.error).toContain(
-      'Round "B" declares 12 player(s) but its routing bands only send it 11',
+      'Round "B" declares 12 places but its routing bands send it only 11',
     );
     expect(validated(small.replace('17-27->B', '17-28->B'), 28).ok).toBe(true);
   });
@@ -158,7 +158,7 @@ B.B: 1-2->Final
 `;
     const result = validated(fedByRound, 23);
     expect(result.ok ? '' : result.error).toContain(
-      'Round "B" declares 16 player(s) but its routing bands only send it 15',
+      'Round "B" declares 16 places but its routing bands send it only 15',
     );
     expect(validated(fedByRound.replace('17-23->B', '17-24->B'), 24).ok).toBe(true);
   });
@@ -166,7 +166,7 @@ B.B: 1-2->Final
   it('keeps refusing a round that is routed more than it declares', () => {
     const result = validated(lineOnly('1-16->A, 17-33->B'), 33);
     expect(result.ok ? '' : result.error).toContain(
-      'Round "B" declares 16 player(s) but its routing bands only send it 17',
+      'Round "B" declares 16 places but its routing bands send it only 17',
     );
   });
 });

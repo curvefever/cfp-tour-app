@@ -7,8 +7,11 @@ import {
   deriveRoomSize,
   getGameFormat,
   isOneScorePerTeam,
+  manageUnitsPanel,
   teamFormatKey,
   teamsPerRoomOptions,
+  unitCount,
+  unitLabelLower,
 } from '../formats';
 import { generateTournament } from '../generation';
 import { validateRoomCap } from '../room-distribution';
@@ -224,5 +227,30 @@ describe('isOneScorePerTeam', () => {
     expect(isOneScorePerTeam(rule('sum-members'))).toBe(false);
     expect(isOneScorePerTeam(rule('designated-player'))).toBe(false);
     expect(isOneScorePerTeam({ gamemodeConfig: {} })).toBe(false);
+  });
+});
+
+describe('unitCount', () => {
+  it.each([
+    [1, 'ffa-individual', '1 player'],
+    [5, 'ffa-individual', '5 players'],
+    [1, 'team-2v2', '1 team'],
+    [5, 'team-2v2', '5 teams'],
+    [0, 'team-2v2v2v2', '0 teams'],
+    [1, undefined, '1 player'],
+    [5, undefined, '5 players'],
+  ] as const)('%i in %s reads "%s"', (count, key, expected) => {
+    expect(unitCount(count, key)).toBe(expected);
+  });
+
+  it("names the format's unit and the panel that manages it", () => {
+    expect([unitLabelLower('team-3v3'), unitLabelLower('individual-1v1'), unitLabelLower(undefined)]).toEqual(
+      ['team', 'player', 'player'],
+    );
+    expect([
+      manageUnitsPanel('team-3v3'),
+      manageUnitsPanel('ffa-individual'),
+      manageUnitsPanel(undefined),
+    ]).toEqual(['Manage Teams', 'Manage Players', 'Manage Players']);
   });
 });

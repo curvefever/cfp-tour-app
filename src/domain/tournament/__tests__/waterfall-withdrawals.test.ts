@@ -179,7 +179,7 @@ describeInBothShapes('a waterfall round never accepts more than it declares', ()
     const stuffed = { ...atR1, pendingBracketSeeds: { ...pools, [r1c]: [...pools[r1c], extra] } };
     const result = advanceTournamentRound(scoreCurrentRound(stuffed, 0));
     expect(result.status === 'blocked' && result.reason).toBe('malformed-waterfall-round');
-    if (result.status === 'blocked') expect(result.message).toContain('9 entrant');
+    if (result.status === 'blocked') expect(result.message).toContain('9 players');
   });
 });
 

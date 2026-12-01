@@ -147,7 +147,7 @@ describe('the Groups line in the graph text', () => {
     if (!forQual.ok) expect(forQual.error).toMatch(/Groups line routes a group stage.*use a Qual line/);
     const forNone = validate(TWO_BANDS, { roomSize: ROOM, entrantCount: 12 });
     expect(forNone.ok).toBe(false);
-    if (!forNone.ok) expect(forNone.error).toMatch(/no group stage -- remove the Groups line/);
+    if (!forNone.ok) expect(forNone.error).toMatch(/no group stage — remove the Groups line/);
   });
 
   it('a Qual line is refused under a group stage, naming Groups', () => {

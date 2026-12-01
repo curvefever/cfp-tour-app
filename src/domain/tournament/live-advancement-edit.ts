@@ -294,7 +294,12 @@ function applyBracketEdit(
     );
   }
   const semisIndex = state.curRound + targets.length;
-  const fitted = fitRoundToPool(rounds[semisIndex], targets[targets.length - 1], config.roomSize);
+  const fitted = fitRoundToPool(
+    rounds[semisIndex],
+    targets[targets.length - 1],
+    config.roomSize,
+    state.gameFormat,
+  );
   if ('error' in fitted) return { ok: false, error: fitted.error };
   rounds[semisIndex] = fitted;
   // The rebuilt rounds play the format of their stage again.

@@ -10,7 +10,8 @@ import {
   type RoundFitFailure,
 } from './round-advance-tools';
 import type { SeedCandidate } from './seeding';
-import type { TournamentRound, TournamentState } from './types';
+import { manageUnitsPanel, unitCount } from './formats';
+import type { GameFormatKey, TournamentRound, TournamentState } from './types';
 
 /**
  * Next Round in a double elimination (the head-to-head race and the shared Final): the finished round sends its
@@ -60,11 +61,20 @@ function isMalformedDoubleEliminationFinal(finalRound: TournamentRound, arriving
   return arriving > finalRound.players || arriving < 2;
 }
 
-function doubleEliminationFinalMessage(finalRound: TournamentRound, actual: number): string {
-  const sharedFinalSeats = actual < 2 ? 'at least 2' : `at most ${finalRound.players}`;
+function doubleEliminationFinalMessage(
+  finalRound: TournamentRound,
+  actual: number,
+  gameFormat: GameFormatKey,
+): string {
+  const sharedFinalSeats =
+    actual < 2
+      ? `at least ${unitCount(2, gameFormat)}`
+      : `at most ${unitCount(finalRound.players, gameFormat)}`;
   const required =
-    finalRound.bracket === 'grand-final' ? `the required ${finalRound.players}` : sharedFinalSeats;
-  return `Can't advance into the Final — ${actual} entrants would arrive instead of ${required}. A mid-tournament withdrawal has likely thrown off the losers bracket's balance too deeply for the usual single-bye recovery to fix automatically; check Manage Teams, or add a replacement, before advancing further.`;
+    finalRound.bracket === 'grand-final'
+      ? `the required ${unitCount(finalRound.players, gameFormat)}`
+      : sharedFinalSeats;
+  return `Can't advance — ${unitCount(actual, gameFormat)} would arrive in the Final instead of ${required}. A mid-tournament withdrawal has likely thrown off the losers bracket's balance too deeply for the usual single-bye recovery to fix automatically. Check ${manageUnitsPanel(gameFormat)}, or add a replacement, before advancing further.`;
 }
 
 export function advanceDoubleElimination(
@@ -104,7 +114,7 @@ export function advanceDoubleElimination(
     return {
       status: 'blocked',
       reason: 'malformed-final',
-      message: doubleEliminationFinalMessage(nextRound, poolAtNext.length),
+      message: doubleEliminationFinalMessage(nextRound, poolAtNext.length, state.gameFormat),
       state: input,
     };
   }

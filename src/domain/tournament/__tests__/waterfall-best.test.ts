@@ -127,7 +127,7 @@ describe('what a BEST line adds to the ordered graph', () => {
 
   it('counts the best 6th as seats of R5: 15 + 1 = 16', () => {
     expect(refusal(example())).toBe(
-      'Round "R5" declares 16 player(s) but its routing bands only send it 15 -- a round\'s declared size must exactly match what routes into it.',
+      'Round "R5" declares 16 places but its routing bands send it only 15 — a round\'s declared size must exactly match what routes into it.',
     );
     expect(validated(EXAMPLE).ok).toBe(true);
   });
@@ -146,12 +146,12 @@ describe('what a BEST line adds to the ordered graph', () => {
     expect(validated(toLower).ok).toBe(true);
     const tooMany = toLower.replace('R5L = 2 RANKING', 'R5L = 3 RANKING');
     expect(refusal(tooMany)).toBe(
-      'Round "R5L" declares 3 player(s) but its routing bands only send it 2 -- a round\'s declared size must exactly match what routes into it.',
+      'Round "R5L" declares 3 places but its routing bands send it only 2 — a round\'s declared size must exactly match what routes into it.',
     );
   });
 
   it('refuses a wrong declared size', () => {
-    expect(refusal(EXAMPLE.replace('1 OF 6', '2 OF 6'))).toContain('only send it 17');
+    expect(refusal(EXAMPLE.replace('1 OF 6', '2 OF 6'))).toContain('send it only 17');
   });
 
   it('lets a round send on only through its BEST route (its rooms send nobody on)', () => {
@@ -441,6 +441,6 @@ describe('a short entry round with a BEST line', () => {
   });
 
   it('is not a short entry round when the line is a seat or more per room short', () => {
-    expect(() => fittedRounds(21)).toThrow(/declares 24 player\(s\) but its routing bands only send it 21/);
+    expect(() => fittedRounds(21)).toThrow(/declares 24 places but its routing bands send it only 21/);
   });
 });

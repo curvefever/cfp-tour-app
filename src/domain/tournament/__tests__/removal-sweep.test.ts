@@ -112,7 +112,7 @@ describe('a hand-authored waterfall bracket stays exact-headcount', () => {
     expect(playThrough(state as TournamentState, 0, null).kind).toBe('ok');
     const outcome = playThrough(state as TournamentState, 0, 'first');
     expect(outcome.kind).toBe('blocked');
-    expect(outcome.kind === 'blocked' && outcome.message).toContain('ranks 15 unit(s)');
+    expect(outcome.kind === 'blocked' && outcome.message).toContain('ranks 15 players');
     expect(outcome.kind === 'blocked' && outcome.message).toContain('up to 16');
   });
 });

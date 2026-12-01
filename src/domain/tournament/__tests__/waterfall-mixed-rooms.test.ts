@@ -133,7 +133,7 @@ describe('the draft of a mixed round', () => {
     const text = plain.replace('R4.C: 1-4->R5, 5-7->eliminated', 'R4.C: 1-4->R5, 5-8->eliminated');
     const result = parseWaterfallDraft(text);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toBe('Round "R4": rank 8 is out of range for a room of 7.');
+    if (!result.ok) expect(result.error).toBe('R4.C: rank 8 is out of range — this room has only 7 places.');
   });
 
   it('writes equal rooms as NxS, also when they were typed as a list', () => {

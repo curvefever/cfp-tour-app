@@ -23,6 +23,18 @@ import {
   type RawWaterfallGraph,
   type StandingsSourceKind,
 } from './waterfall-graph-text';
+import {
+  SOURCE_RANK,
+  declaredPlacesMismatchMessage,
+  entryPlacesMismatchMessage,
+  finalRoutedMessage,
+  rankOutOfRangeMessage,
+  rankRoutedTwiceMessage,
+  roomLetterMissingMessage,
+  roomOutOfRangeMessage,
+  standingsRankOutOfRangeMessage,
+  wrongSourceLineMessage,
+} from './waterfall-graph-messages';
 import type { WaterfallParseResult } from './waterfall-parse-result';
 import { isDeclarableRoomSize, refusedRoomSizeMessage } from './waterfall-room-sizes';
 import { checkWinsRounds, resolveWinTargets, type WinsBand, type WinsRound } from './waterfall-wins';
@@ -33,12 +45,6 @@ import { checkWinsRounds, resolveWinTargets, type WinsBand, type WinsRound } fro
  * It is a chain of steps that each stop at their own refusal. The checks run in the order of those steps, which is not
  * the order of the rule numbers in their comments; `waterfall-validator-order.test.ts` pins it.
  */
-
-/** What a rank of the line is called in messages. */
-const SOURCE_RANK: Record<StandingsSourceKind, string> = {
-  qual: 'qualification rank',
-  groups: 'group exit rank',
-};
 
 /** Builds one room's per-rank destination-label array from its route line's bands; a rank no band covers is eliminated. Bands must not overlap. */
 function buildRoomDestinations(
@@ -52,12 +58,10 @@ function buildRoomDestinations(
     if (!expanded.ok) return err(`${roomDisplayName}: ${expanded.error}`);
     for (const rank of expanded.value) {
       if (rank < 1 || rank > roomSize) {
-        return err(
-          `${roomDisplayName}: rank ${rank} is out of range -- this room only has ${roomSize} player(s).`,
-        );
+        return err(rankOutOfRangeMessage(roomDisplayName, rank, roomSize));
       }
       if (destinations[rank - 1] !== undefined) {
-        return err(`${roomDisplayName}: rank ${rank} is routed more than once -- bands must not overlap.`);
+        return err(rankRoutedTwiceMessage(roomDisplayName, rank));
       }
       destinations[rank - 1] = band.destinationLabel;
     }
@@ -85,9 +89,9 @@ function buildQualDestinations(
       return err(undeclaredDestinationMessage(name, band.destinationLabel));
     }
     for (const rank of expanded.value) {
-      if (rank < 1) return err(`${name}: rank ${rank} is out of range -- ${SOURCE_RANK[kind]}s start at 1.`);
+      if (rank < 1) return err(standingsRankOutOfRangeMessage(name, rank, SOURCE_RANK[kind]));
       if (destinations[rank - 1] !== undefined) {
-        return err(`${name}: rank ${rank} is routed more than once -- bands must not overlap.`);
+        return err(rankRoutedTwiceMessage(name, rank));
       }
       destinations[rank - 1] = band.destinationLabel;
     }
@@ -98,18 +102,6 @@ function buildQualDestinations(
     return err(`The ${name} line sends no ${SOURCE_RANK[kind]} on -- route at least one rank to a round.`);
   }
   return ok(Array.from({ length }, (_, index) => destinations[index] ?? ELIMINATED));
-}
-
-/** What is wrong with the line a graph has, when the tournament's pooling phase (`kind`, null for neither) wants another. */
-function wrongSourceLineMessage(line: StandingsSourceKind, kind: StandingsSourceKind | null): string {
-  if (line === 'qual') {
-    return kind === 'groups'
-      ? 'The Qual line routes a qualification table, but this tournament has a group stage -- use a Groups line instead.'
-      : 'The Qual line routes the qualification table, but this tournament has no qualification table -- remove the Qual line.';
-  }
-  return kind === 'qual'
-    ? 'The Groups line routes a group stage, but this tournament has a qualification table -- use a Qual line instead.'
-    : "The Groups line routes the group stage's exit, but this tournament has no group stage -- remove the Groups line.";
 }
 
 /** The one round nothing routes into, or an error when there is none or more than one. */
@@ -325,14 +317,10 @@ function severalRoomBands(round: RawRoundLine, routes: RawRouteLine[]): Waterfal
   const seenRooms = new Set<number>();
   for (const route of routes) {
     if (route.room === null) {
-      return err(
-        `Round "${round.label}" has ${roomCount} rooms -- address each one as "${round.label}.A", "${round.label}.B", etc.`,
-      );
+      return err(roomLetterMissingMessage(round.label, roomCount));
     }
     if (route.room < 1 || route.room > roomCount) {
-      return err(
-        `Round "${round.label}" only has ${roomCount} room(s) -- "${round.label}.${roomIndexToLetter(route.room)}" is out of range.`,
-      );
+      return err(roomOutOfRangeMessage(round.label, roomCount, roomIndexToLetter(route.room)));
     }
     if (seenRooms.has(route.room)) {
       return err(
@@ -390,9 +378,7 @@ function readRoomBands(checked: CheckedAfterRouteLines): WaterfallParseResult<Ch
     const routes = routesByLabel.get(key) ?? [];
     if (round.isFinal) {
       if (routes.length > 0) {
-        return err(
-          `Round "${round.label}" is marked FINAL but has an outgoing ROUTES line -- nothing routes out of the Final.`,
-        );
+        return err(finalRoutedMessage(round.label));
       }
       continue;
     }
@@ -653,9 +639,7 @@ function checkDeclaredTotals(checked: CheckedAfterRouteWalk): WaterfallParseResu
     const fedOnlyByLine = incoming > 0 && incoming === (lineIncomingByLabel.get(key) ?? 0);
     if (fedOnlyByLine && arrivesShort(round.roomSizes, incoming, roomSize.min)) continue;
     if (incoming !== total) {
-      return err(
-        `Round "${round.label}" declares ${total} player(s) but its routing bands only send it ${incoming} -- a round's declared size must exactly match what routes into it.`,
-      );
+      return err(declaredPlacesMismatchMessage(round.label, total, incoming));
     }
   }
   return ok(checked);
@@ -678,9 +662,7 @@ function checkHeadCount(checked: CheckedAfterRouteWalk): WaterfallParseResult<Ch
     const entryRound = roundByLabel.get(entryLabel) as RawRoundLine;
     const entryTotal = totalByLabel.get(entryLabel) as number;
     if (entrantCount !== undefined && entryTotal !== entrantCount) {
-      return err(
-        `The starting round "${entryRound.label}" declares ${entryTotal} player(s), but ${entrantCount} are actually entering this bracket phase -- these must match exactly.`,
-      );
+      return err(entryPlacesMismatchMessage(entryRound.label, entryTotal, entrantCount));
     }
   }
   return ok(checked);

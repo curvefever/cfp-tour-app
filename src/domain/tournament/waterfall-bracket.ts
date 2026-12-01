@@ -1,7 +1,9 @@
 import { newRound } from './new-round';
 import { matchFormatFields } from './match-format';
+import { manageUnitsPanel, unitCount } from './formats';
 import { plainRoundName } from './round-name';
 import type {
+  GameFormatKey,
   OrderedWaterfallGraph,
   TournamentRound,
   WaterfallBestRoute,
@@ -84,15 +86,16 @@ export function advancingSeats(round: TournamentRound, rooms: number[]): number 
 export function fitWaterfallRound(
   round: TournamentRound,
   poolSize: number,
+  gameFormat?: GameFormatKey,
 ): TournamentRound | { error: string } {
   const declared = declaredWaterfallRooms(round);
   const seats = declared.reduce((total, size) => total + size, 0);
   const minimum = round.isFinal ? 2 : 1;
   if (poolSize < minimum) {
     const label = plainRoundName(round);
-    const reaching = poolSize <= 0 ? 'Nobody' : `Only ${poolSize} unit`;
+    const reaching = poolSize <= 0 ? 'Nobody' : `Only ${unitCount(poolSize, gameFormat)}`;
     return {
-      error: `${reaching} would reach "${label}", which needs at least ${minimum} to play. A mid-tournament withdrawal has emptied it; check Manage Teams before advancing further.`,
+      error: `${reaching} would reach "${label}", which needs at least ${unitCount(minimum, gameFormat)} to play. A mid-tournament withdrawal has emptied it. Check ${manageUnitsPanel(gameFormat)} before advancing further.`,
     };
   }
   const { declaredRooms: _declared, ...rest } = round;

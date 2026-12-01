@@ -4,6 +4,7 @@ import { splitAdvancement, validateRoomCap } from './room-distribution';
 import { rosterKeys } from './roster';
 import { roomKeyPrefix, roundHasAnyScore, roundKeyPrefix } from './scoring';
 import { isPoolingRound } from './pooling';
+import { plainRoundName } from './round-name';
 import { recordRoomHistory, rewindRoomHistory } from './room-history';
 import type { RoundAssignment, TournamentRound, TournamentState } from './types';
 import { advancingSeats, declaredWaterfallRooms } from './waterfall-bracket';
@@ -61,7 +62,7 @@ function scopeRefusal(state: TournamentState): string | null {
   if (!round || !(state.assignments[state.curRound] ?? []).length) return 'This round has no line-up yet.';
   if (kindRefusal) return kindRefusal;
   if (roundHasAnyScore(state, state.curRound, round)) {
-    return `Round ${round.roundNum} has scores — line-up locked.`;
+    return `${plainRoundName(round)} has scores — line-up locked.`;
   }
   return null;
 }

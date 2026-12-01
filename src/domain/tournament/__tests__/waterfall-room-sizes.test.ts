@@ -73,7 +73,7 @@ describe('rule 1: the room sizes a graph may declare', () => {
 
   it('still refuses a rank past the last place of a room of 5', () => {
     const text = graphText(['Upper = 5', 'Final = 6 FINAL'], ['Upper: 1-6->Final']);
-    expect(refusal(text, FFA)).toBe('Upper: rank 6 is out of range -- this room only has 5 player(s).');
+    expect(refusal(text, FFA)).toBe('Upper: rank 6 is out of range — this room has only 5 places.');
   });
 });
 

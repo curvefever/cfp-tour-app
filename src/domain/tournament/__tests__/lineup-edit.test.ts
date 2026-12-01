@@ -106,6 +106,23 @@ describe('line-up edit: refusals', () => {
     expect(applyLineupEdit(state, draftOf(state)).ok).toBe(false);
   });
 
+  it('names a round with a name of its own in the refusal', () => {
+    const state = scoreCurrentRound(
+      scoreThenPress(build(37, { poolingPhase: 'qual-table', qualAdv: '24' })),
+      0,
+    );
+    const named: TournamentState = {
+      ...state,
+      rounds: state.rounds.map((round, index) =>
+        index === state.curRound ? { ...round, customLabel: 'Semi-Final 1' } : round,
+      ),
+    };
+    expect(lineupEditScope(named)).toEqual({
+      ok: false,
+      reason: 'Semi-Final 1 has scores — line-up locked.',
+    });
+  });
+
   it('is refused for a fixed-draw pooling round', () => {
     const state = build(37, { poolingPhase: 'qual-table', qualAdv: '24', drawPublication: 'fixed' });
     expect(lineupEditScope(state)).toEqual({ ok: false, reason: expect.stringContaining('published') });

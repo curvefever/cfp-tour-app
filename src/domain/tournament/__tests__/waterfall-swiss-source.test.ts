@@ -249,7 +249,7 @@ describe('wording that names the Swiss', () => {
     const result = advanceTournamentRound(state);
     expect(result.status).toBe('blocked');
     const message = 'message' in result ? result.message : '';
-    expect(message).toContain('the Swiss standings rank 7 unit(s)');
+    expect(message).toContain('the Swiss standings rank 7 players');
     expect(message).not.toContain('qualification table');
   });
 
@@ -264,7 +264,7 @@ describe('wording that names the Swiss', () => {
     let state = toSwissExit({ ...table, started: true });
     state = removeRosterUnit(removeRosterUnit(state, 'P1'), 'P2');
     const result = advanceTournamentRound(state);
-    expect('message' in result ? result.message : '').toContain('the qualification table ranks 7 unit(s)');
+    expect('message' in result ? result.message : '').toContain('the qualification table ranks 7 players');
   });
 });
 

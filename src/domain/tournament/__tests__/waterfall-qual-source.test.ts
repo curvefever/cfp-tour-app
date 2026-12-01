@@ -293,7 +293,7 @@ describeInBothShapes('a withdrawal during qualification', () => {
     expect(play.outcome.kind).toBe('blocked');
     if (play.outcome.kind !== 'blocked') return;
     expect(play.outcome.reason).toBe('too-few-units');
-    expect(play.outcome.message).toContain('ranks 23 unit(s)');
+    expect(play.outcome.message).toContain('ranks 23 players');
     expect(play.outcome.message).toContain('up to 24');
     expect(play.outcome.message).toContain('Edit graph');
   });

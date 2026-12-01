@@ -4,10 +4,11 @@ import { generatedConfig } from './generated-config';
 import { likelyAbsentees } from './likely-absentees';
 import { isRoundDone } from './round-columns';
 import { fitRoundToPool } from './room-distribution';
+import { unitCount } from './formats';
 import { plainRoundName } from './round-name';
 import { type SeedCandidate } from './seeding';
 import { recordRoomHistory } from './room-history';
-import type { PendingBracketSeed, TournamentRound, TournamentState } from './types';
+import type { GameFormatKey, PendingBracketSeed, TournamentRound, TournamentState } from './types';
 import { declaredWaterfallSeats, fitWaterfallRound } from './waterfall-bracket';
 import { winsNeededByName, withWinsNeeded } from './win-stamps';
 
@@ -124,14 +125,14 @@ export function fitNextRound(
   if (seats !== poolSize && !config) {
     return { reason: 'missing-room-size', message: MISSING_ROOM_SIZE_MESSAGE };
   }
-  const fitted = config ? fitRoundToPool(withByes, poolSize, config.roomSize) : withByes;
+  const fitted = config ? fitRoundToPool(withByes, poolSize, config.roomSize, state.gameFormat) : withByes;
   if ('error' in fitted) return { reason: 'too-few-units', message: fitted.error };
   state.rounds[roundIndex] = fitted;
   return null;
 }
 
 export const MISSING_ROOM_SIZE_MESSAGE =
-  "Can't advance — this tournament's gamemode configuration is missing a room size. This should never happen for a tournament generated through Setup; it may indicate corrupted or manually-edited state.";
+  "Can't advance — this tournament has no room size stored, so it wasn't generated through Setup. Generate it again.";
 
 /** The seed of every unit of a pool, or null unless every entry carries one (a pool pushed before seeds were stored has none). */
 function poolSeeds(pool: PendingBracketSeed[]): Map<string, number> | null {
@@ -192,9 +193,13 @@ export function seedRoundFromPendingPool(
 }
 
 /** A waterfall round accepts fewer units than it declares (a withdrawal), never more. */
-function malformedWaterfallRoundMessage(round: TournamentRound, actual: number): string {
+function malformedWaterfallRoundMessage(
+  round: TournamentRound,
+  actual: number,
+  gameFormat: GameFormatKey,
+): string {
   const label = plainRoundName(round);
-  return `Can't advance into "${label}" — ${actual} entrant(s) would arrive, more than the ${declaredWaterfallSeats(round)} the graph declares for it. The graph's rank-band counts don't add up for this round; check the routing with "Edit graph" in the Admin tab before advancing further.`;
+  return `Can't advance — ${unitCount(actual, gameFormat)} would arrive in "${label}", more than the ${declaredWaterfallSeats(round)} places the graph declares for it. The graph's rank-band counts don't add up for this round. Check the routing with "Edit graph" in the Admin tab before advancing further.`;
 }
 
 /** Draws the waterfall round at `roundIndex` for `arriving` units, or says why it can't. */
@@ -205,9 +210,12 @@ export function fitWaterfallRoundAt(
 ): RoundFitFailure | null {
   const round = state.rounds[roundIndex];
   if (arriving > declaredWaterfallSeats(round)) {
-    return { reason: 'malformed-waterfall-round', message: malformedWaterfallRoundMessage(round, arriving) };
+    return {
+      reason: 'malformed-waterfall-round',
+      message: malformedWaterfallRoundMessage(round, arriving, state.gameFormat),
+    };
   }
-  const fitted = fitWaterfallRound(round, arriving);
+  const fitted = fitWaterfallRound(round, arriving, state.gameFormat);
   if ('error' in fitted) return { reason: 'too-few-units', message: fitted.error };
   state.rounds[roundIndex] = fitted;
   return null;

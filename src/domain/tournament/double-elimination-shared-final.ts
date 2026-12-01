@@ -147,7 +147,7 @@ function sharedWinnersRounds(
     const requestedRounds = computeEliminationRoundCount(seedTotal, winnersQualifiers, config.roomSize);
     if (requestedRounds < 1) {
       throw new Error(
-        `doubleEliminationSharedFinalBracketPhase requires at least 1 winners-bracket round — got seedTotal ${seedTotal}, wbQualifiers ${winnersQualifiers}.`,
+        `This double elimination has no winners-bracket round: ${seedTotal} in the bracket for ${winnersQualifiers} places in the Final from the winners bracket. Lower the Final size or LB qualifiers, or let more into the bracket.`,
       );
     }
     winnersTargets = computeCleanTargets(seedTotal, winnersQualifiers, requestedRounds, config.roomSize);
@@ -338,7 +338,7 @@ function planSharedLosersRounds(
 
   if (pendingFrom.length > 0) {
     throw new Error(
-      `doubleEliminationSharedFinalBracketPhase could not route every winners-bracket round's losers to a losers-bracket round — lbQualifiers (${config.lbQualifiers}) may be too large for how many units winners-bracket play actually eliminates from seedTotal ${seedTotal}.`,
+      `The losers bracket can't take everyone the winners bracket eliminates: LB qualifiers (${config.lbQualifiers}) is too many for ${seedTotal} in the bracket. Lower LB qualifiers.`,
     );
   }
   return { losers, losersDestinationByWinnersRound };
@@ -437,7 +437,7 @@ export function sharedFinalDoubleEliminationBracketPhase(
   const winnersQualifiers = config.finalSize - config.lbQualifiers;
   if (!(config.lbQualifiers >= 1) || !(winnersQualifiers >= 1)) {
     throw new Error(
-      `doubleEliminationSharedFinalBracketPhase requires lbQualifiers >= 1 and finalSize - lbQualifiers >= 1 — got lbQualifiers=${config.lbQualifiers}, finalSize=${config.finalSize}.`,
+      `LB qualifiers must be at least 1 and below the Final size (${config.finalSize}); it is ${config.lbQualifiers}.`,
     );
   }
 

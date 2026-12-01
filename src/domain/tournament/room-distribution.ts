@@ -1,7 +1,14 @@
-import { HARD_ROOM_PLAYER_CAP } from './formats';
+import { HARD_ROOM_PLAYER_CAP, unitCount, unitLabelLower } from './formats';
+import { plainRoundName } from './round-name';
 import { stageMatchFields } from './match-format';
 import { seatBeyondNormal, splitEvenly } from './room-size-policy';
-import type { GameFormatDefinition, OddCountStrategyKey, RoomSize, TournamentRound } from './types';
+import type {
+  GameFormatDefinition,
+  GameFormatKey,
+  OddCountStrategyKey,
+  RoomSize,
+  TournamentRound,
+} from './types';
 
 /** The split when no split into `min` to `max` exists: the room-size policy's, else the fewest rooms within `max`. */
 function seatOutsideNormal(count: number, roomSize: RoomSize): number[] {
@@ -59,18 +66,24 @@ export function splitAdvancement(
 function describeRound(round: TournamentRound): string {
   if (round.isFinal) return 'the Final';
   if (round.isSemis) return 'Semis';
-  return `Round ${round.roundNum}`;
+  return plainRoundName(round);
 }
 
-function tooFewUnitsError(round: TournamentRound, poolSize: number): { error: string } {
+function tooFewUnitsError(
+  round: TournamentRound,
+  poolSize: number,
+  gameFormat: GameFormatKey | undefined,
+): { error: string } {
   const label = describeRound(round);
   const advice = 'Add a replacement or reserve before advancing.';
   if (round.isFinal) {
-    const reaching = poolSize <= 0 ? 'Nobody' : `Only ${poolSize} unit`;
-    return { error: `${reaching} would reach ${label}, which needs at least 2 to play. ${advice}` };
+    const reaching = poolSize <= 0 ? 'Nobody' : `Only ${unitCount(poolSize, gameFormat)}`;
+    return {
+      error: `${reaching} would reach ${label}, which needs at least ${unitCount(2, gameFormat)} to play. ${advice}`,
+    };
   }
   return {
-    error: `Only ${poolSize} unit would reach ${label}, which is meant to cut the field down to ${round.advTotal}; a unit playing alone can't be eliminated. ${advice}`,
+    error: `Only ${unitCount(poolSize, gameFormat)} would reach ${label}, which is meant to cut the field down to ${round.advTotal}; a ${unitLabelLower(gameFormat)} playing alone can't be eliminated. ${advice}`,
   };
 }
 
@@ -120,16 +133,18 @@ export function fitRoundToPool(
   round: TournamentRound,
   poolSize: number,
   roomSize: RoomSize,
+  gameFormat?: GameFormatKey,
 ): TournamentRound | { error: string } {
   if (round.rooms.reduce((total, size) => total + size, 0) === poolSize) return round;
-  if (poolSize <= 0) return round.isFinal ? tooFewUnitsError(round, poolSize) : walkoverRound(round);
+  if (poolSize <= 0)
+    return round.isFinal ? tooFewUnitsError(round, poolSize, gameFormat) : walkoverRound(round);
   const rooms = round.isFinal ? [poolSize] : distributeRooms(poolSize, roomSize);
   const players = poolSize + round.byeCount;
   // A Best of N needs as many games as its largest room can use, which a re-fitted room may change.
   const match = round.bestOf === undefined ? {} : stageMatchFields(1, round.bestOf, Math.max(...rooms));
   if (round.advPerRoom === null) return { ...round, ...match, rooms, players, advTotal: players };
   const advTotal = fittedAdvTotal(round, poolSize);
-  if (advTotal === null) return tooFewUnitsError(round, poolSize);
+  if (advTotal === null) return tooFewUnitsError(round, poolSize, gameFormat);
   return {
     ...round,
     ...match,
@@ -141,7 +156,7 @@ export function fitRoundToPool(
 }
 
 export function validateRoomCap(
-  rounds: Array<Pick<TournamentRound, 'roundNum' | 'rooms'>>,
+  rounds: Array<Pick<TournamentRound, 'roundNum' | 'rooms' | 'customLabel'>>,
   format: Readonly<GameFormatDefinition>,
 ): string | null {
   const unitSize = format.teamSize ?? 1;
@@ -150,7 +165,7 @@ export function validateRoomCap(
       const playerCount = roomUnits * unitSize;
       if (playerCount > HARD_ROOM_PLAYER_CAP) {
         return (
-          `Round ${round.roundNum} would seat ${playerCount} players in one room (` +
+          `${plainRoundName(round)} would seat ${playerCount} players in one room (` +
           `${roomUnits} ${format.unitLabelPlural.toLowerCase()} × ${unitSize} players each) — ` +
           `over the game's hard cap of ${HARD_ROOM_PLAYER_CAP} players per room. If you set a Semis/Final ` +
           'size override, try a smaller value; otherwise this should not be possible with any registered ' +

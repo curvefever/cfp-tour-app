@@ -96,11 +96,11 @@ const CHECKS = {
   },
   severalRoomsNoLetter: {
     text: graph(ROUNDS, ['R1: 1-2->Final']),
-    message: /has 2 rooms -- address each one as/,
+    message: /has 2 rooms — address each one as/,
   },
   roomOutOfRange: {
     text: graph(ROUNDS, ['R1.C: 1-2->Final']),
-    message: /only has 2 room\(s\)/,
+    message: /only has 2 rooms/,
   },
   roomHasTwoLines: {
     text: graph(ROUNDS, ['R1.A: 1-2->Final', 'R1.A: 3-4->Final']),
@@ -245,12 +245,12 @@ const CHECKS = {
   },
   declaredTotalNotRouted: {
     text: graph(['R1 = 2x4', 'Final = 8 FINAL'], ROUTES),
-    message: /declares 8 player\(s\) but its routing bands only send it 4/,
+    message: /declares 8 places but its routing bands send it only 4/,
   },
   headCountNotTheEntryTotal: {
     text: VALID,
     options: { entrantCount: 10 },
-    message: /declares 8 player\(s\), but 10 are actually entering this bracket phase/,
+    message: /declares 8 places, but 10 come into this bracket phase/,
   },
   columnBeforeItsFeeder: {
     text: graph(['R1 = 2x4', 'Final = 4 FINAL COLUMN 1'], ROUTES),
