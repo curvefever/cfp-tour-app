@@ -6,6 +6,19 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## Open items and roadmap: clean-up, and the bundles in chunks (done — 2026-12-01, docs only)
+
+**Context.** Asked by the organiser before the next work queue item: clean up `docs/open-items.md` and `docs/roadmap.md`, consolidate the build bundles so that one plan settles several questions touching the same files, and cut them into chunks small enough to choose one at a time. Done by the planner-reviewer session. The same day the organiser put the Setup lock for FFA on ice: it left the work queue and is the To do "A Setup lock for FFA rooms".
+
+**What changed.**
+- **Bundles A to J, each in chunks** (A1, A2, …), replacing bundles A to G. Every To do, Decision pending and Gap of open-items and every roadmap entry sits in one chunk; Limitations and Ideas are named where a chunk lifts them. The work queue names chunks (item 1 is A1, item 2 is I1 and I2), and "Not placed yet" is every other chunk instead of a list of titles.
+- **Roadmap.** "How rigid the bracket structure is", "Room-size policy", "A flexible upper and lower bracket" and "Kings Valley early-exit / skip-ahead" became one entry, "App-written brackets for every format": what is left of the rigidity audit's direction (no pooling phase, team formats, head to head and a Swiss or group stage first, retiring Kings Valley and upper and lower, the Semis as a stage). The room-size policy is built but for the FFA lock (open-items To do) and the parked sitting out in pooling (a new Limitation, "A team format's pooling rounds can hold rooms of one team fewer"). "Letting the app choose the best setup" no longer says "Advance to bracket" defaults to 24 (it is worked out from the field since 2026-11-28) and lists what is left. "Same rules everywhere" now also settles the fair comparison an app-written bracket uses (the rigidity audit's G2).
+- **Open items.** The three gaps of the layered bracket and the ladder (no pooling phase, FFA after a table only, twice) moved into the roadmap entry; the layered bracket's Setup screens into "A full rework of the Setup screen"; "Lint does not check the rules of hooks" to Platform. The closed "Timeout calling onTaskUpdate" gap was removed (this log has it). The two gaps on render tests failing under load became one. New: "The cleanup audit's open questions", the audit's findings left after cleanup parts 1 and 2, all changes of behaviour or wording waiting for the organiser (until now written only in the audit file and in "Out of scope" lines here).
+
+**Out of scope.** No entry's content was checked against the code beyond the references named above; the order of the chunks is a suggestion given to the organiser in chat, not placed in the queue.
+
+---
+
 ## Versions side by side, a games condition, and upper and lower asking first (done — 2026-11-30, on `test`, not `main`)
 
 **Context.** Step 8 of the rigidity audit, "versions side by side, and planning again when registrations move". Built by an implementer session and reviewed stage by stage by a planner/reviewer session.
