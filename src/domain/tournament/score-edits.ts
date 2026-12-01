@@ -6,7 +6,7 @@ import { getGameFormat } from './formats';
 import { isMatchRound } from './match-format';
 import { isPoolingRound } from './pooling';
 import { detectTieBreaks, invalidateStaleTieResolutions } from './room-ties';
-import { getFinalUnitScore, heldTieDecision, SHARED_TIE_MARK } from './scoring';
+import { getFinalUnitScore, heldTieDecision, tieDecisionList } from './scoring';
 import type { TournamentState } from './types';
 
 /** What the organiser enters while a round is played: a room or Final score, the anonymous Final's games and the picks on a tie. */
@@ -133,8 +133,9 @@ export function resolveTournamentTie(state: TournamentState, key: string, name: 
   const tie = getAllColumnTies(state)[key];
   const { ranked, shared } = tie ? heldTieDecision(state, key, tie) : { ranked: [], shared: [] };
   if (shared.length > 0) return state;
-  const list = [...ranked];
-  if (!list.includes(name)) list.push(name);
+  const picks = ranked.includes(name) ? ranked : [...ranked, name];
+  // With no such tie in the rounds in play there are no tied units to record.
+  const list = tie ? tieDecisionList({ ranked: picks, shared: [] }, tie) : picks;
   return {
     ...state,
     tieResolutions: { ...state.tieResolutions, [key]: list },
@@ -151,7 +152,8 @@ function poolingRoomTie(state: TournamentState, key: string) {
 
 /**
  * Share the points of the places a room tie still covers: `names` must be exactly the tied units not yet ranked
- * (two or more). Stored as the ranked picks, the shared mark, then the sharing units. Pooling rounds only.
+ * (two or more). Stored as the ranked picks, the shared mark, the sharing units, then the units tied
+ * (`tieDecisionList`). Pooling rounds only.
  */
 export function shareTiedPoints(state: TournamentState, key: string, names: string[]): TournamentState {
   const tie = poolingRoomTie(state, key);
@@ -160,8 +162,9 @@ export function shareTiedPoints(state: TournamentState, key: string, names: stri
   const unranked = tie.players.map((player) => player.name).filter((name) => !ranked.includes(name));
   const exact = names.length === unranked.length && unranked.every((name) => names.includes(name));
   if (names.length < 2 || !exact) return state;
+  const list = tieDecisionList({ ranked, shared: names }, tie);
   return {
     ...state,
-    tieResolutions: { ...state.tieResolutions, [key]: [...ranked, SHARED_TIE_MARK, ...names] },
+    tieResolutions: { ...state.tieResolutions, [key]: list },
   };
 }

@@ -210,13 +210,16 @@ describe('the tie of a best place', () => {
     expect(invalidateStaleTieResolutions(picked, 0, 3)).toBe(picked);
   });
 
-  it('asks again when a room tie changes which units are tied', () => {
+  it.each([
+    ['leaves the tie', sixth(3)],
+    ['stays in it', sixth(2)],
+  ])('asks again when a room tie changes which units are tied and the picked unit %s', (_where, pick) => {
     // Room 3 has B's total with its 5th and 6th level: whichever is 6th shares room 2's 6th's share.
     const state = threeRooms([A, B, [85, 70, 60, 50, 35, 35, 20, 15]]);
     const [fifth, last] = [seatName(3, 4), sixth(3)];
-    const picked = resolveTournamentTie(state, bestPlaceTieKey(0), last);
+    const picked = resolveTournamentTie(state, bestPlaceTieKey(0), pick);
     expect(hasPendingTies(picked, 0)).toBe(true); // the room tie is still open
-    expect(chosenOf(picked)).toEqual([last]);
+    expect(chosenOf(picked)).toEqual([pick]);
 
     const swapped = resolveTournamentTie(picked, 'r0-rm3-s35', last);
     const tie = getAllTies(swapped, 0)[bestPlaceTieKey(0)];
@@ -226,9 +229,27 @@ describe('the tie of a best place', () => {
     expect(chosenOf(swapped)).toEqual([sixth(2)]);
 
     const again = resolveTournamentTie(swapped, bestPlaceTieKey(0), fifth);
-    expect(again.tieResolutions[bestPlaceTieKey(0)]).toEqual([fifth]);
+    expect(again.tieResolutions[bestPlaceTieKey(0)]).toEqual([fifth, '#tied', sixth(2), fifth]);
     expect(chosenOf(again)).toEqual([fifth]);
     expect(hasPendingTies(again, 0)).toBe(false);
+  });
+
+  it('asks again when a unit joins, and takes the pick again once that unit has left', () => {
+    const key = bestPlaceTieKey(0);
+    const { tieResolutions } = resolveTournamentTie(tied(), key, sixth(3));
+    const joined = { ...threeRooms([B, B, B]), tieResolutions };
+    expect(getAllTies(joined, 0)[key]?.players).toHaveLength(3);
+    expect(hasPendingTies(joined, 0)).toBe(true);
+    expect(chosenOf(joined)).toEqual([sixth(1)]);
+
+    const back = { ...tied(), tieResolutions };
+    expect(hasPendingTies(back, 0)).toBe(false);
+    expect(chosenOf(back)).toEqual([sixth(3)]);
+
+    // Stored without the tied units, the pick stands while the unit it names is tied.
+    const earlier = { ...joined, tieResolutions: { [key]: [sixth(3)] } };
+    expect(hasPendingTies(earlier, 0)).toBe(false);
+    expect(chosenOf(earlier)).toEqual([sixth(3)]);
   });
 
   it('drops a decision when a room is no longer complete', () => {

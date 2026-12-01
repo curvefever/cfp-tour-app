@@ -4,7 +4,7 @@ import { removeRosterUnit } from '../unit-removal';
 import { renameIndividual } from '../roster-edits';
 import { rosterKeys } from '../roster';
 import { roundsInPlay } from '../round-columns';
-import { SHARED_TIE_MARK } from '../scoring';
+import { SHARED_TIE_MARK, TIED_UNITS_MARK } from '../scoring';
 import type { TournamentState } from '../types';
 
 /**
@@ -57,7 +57,7 @@ function storedNames(state: TournamentState): Array<{ where: string; name: strin
   }
   for (const [tie, value] of Object.entries(state.tieResolutions)) {
     const decided = (Array.isArray(value) ? value : [value]).filter(
-      (name) => name !== '' && name !== SHARED_TIE_MARK,
+      (name) => name !== '' && name !== SHARED_TIE_MARK && name !== TIED_UNITS_MARK,
     );
     add(`tieResolutions[${tie}]`, decided);
   }

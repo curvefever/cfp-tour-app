@@ -1801,11 +1801,11 @@ describe('shareTiedPoints', () => {
 
   it('stores the ranked picks, the shared mark, then the sharing units', () => {
     expect(shareTiedPoints(pooling(), KEY, ['A', 'B', 'C']).tieResolutions).toEqual({
-      [KEY]: ['#shared', 'A', 'B', 'C'],
+      [KEY]: ['#shared', 'A', 'B', 'C', '#tied', 'A', 'B', 'C'],
     });
     const picked = resolveTournamentTie(pooling(), KEY, 'C');
     expect(shareTiedPoints(picked, KEY, ['A', 'B']).tieResolutions).toEqual({
-      [KEY]: ['C', '#shared', 'A', 'B'],
+      [KEY]: ['C', '#shared', 'A', 'B', '#tied', 'A', 'B', 'C'],
     });
   });
 
@@ -1838,15 +1838,17 @@ describe('shareTiedPoints', () => {
   it('keeps the share through a rename and through the removal of an unrelated unit', () => {
     const shared = shareTiedPoints(pooling(), KEY, ['A', 'B', 'C']);
     expect(renameIndividual(shared, 'B', 'Bea').tieResolutions).toEqual({
-      [KEY]: ['#shared', 'A', 'Bea', 'C'],
+      [KEY]: ['#shared', 'A', 'Bea', 'C', '#tied', 'A', 'Bea', 'C'],
     });
-    expect(removeRosterUnit(shared, 'F').tieResolutions).toEqual({ [KEY]: ['#shared', 'A', 'B', 'C'] });
+    expect(removeRosterUnit(shared, 'F').tieResolutions).toEqual({
+      [KEY]: ['#shared', 'A', 'B', 'C', '#tied', 'A', 'B', 'C'],
+    });
   });
 
   it('survives the Firebase round trip', () => {
     const shared = shareTiedPoints(resolveTournamentTie(pooling(), KEY, 'C'), KEY, ['A', 'B']);
     const stored = unmarshalFromFirebase(marshalForFirebase(shared.tieResolutions));
-    expect(stored).toEqual({ [KEY]: ['C', '#shared', 'A', 'B'] });
+    expect(stored).toEqual({ [KEY]: ['C', '#shared', 'A', 'B', '#tied', 'A', 'B', 'C'] });
   });
 });
 

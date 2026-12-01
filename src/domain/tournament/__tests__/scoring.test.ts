@@ -14,6 +14,7 @@ import {
   positionalPoints,
   readTieResolution,
   SHARED_TIE_MARK,
+  TIED_UNITS_MARK,
   unscoredRooms,
   SCORING_SYSTEM_OPTION_LABELS,
   scaledRoomPoints,
@@ -416,6 +417,20 @@ describe('readTieResolution', () => {
   it('splits a shared list at the mark, with or without ranked picks before it', () => {
     expect(read([SHARED_TIE_MARK, 'A', 'B'])).toEqual({ ranked: [], shared: ['A', 'B'] });
     expect(read(['A', SHARED_TIE_MARK, 'B', 'C'])).toEqual({ ranked: ['A'], shared: ['B', 'C'] });
+  });
+
+  it('reads the units tied when the decision was made from behind their mark', () => {
+    expect(read(['A', TIED_UNITS_MARK, 'A', 'B'])).toStrictEqual({
+      ranked: ['A'],
+      shared: [],
+      tied: ['A', 'B'],
+    });
+    expect(read([SHARED_TIE_MARK, 'A', 'B', TIED_UNITS_MARK, 'A', 'B'])).toStrictEqual({
+      ranked: [],
+      shared: ['A', 'B'],
+      tied: ['A', 'B'],
+    });
+    expect(read(['A'])).toStrictEqual({ ranked: ['A'], shared: [] });
   });
 });
 

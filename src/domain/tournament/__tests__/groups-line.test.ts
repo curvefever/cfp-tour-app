@@ -14,7 +14,7 @@ import { removeRosterUnit } from '../unit-removal';
 import { resolveTournamentTie } from '../score-edits';
 import { cutTieMarks, describeStandings } from '../standings-display';
 import { createTournamentRuntime } from '../runtime';
-import { scoreKeysForPosition } from '../scoring';
+import { readTieResolution, scoreKeysForPosition } from '../scoring';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import { replayBracketPools } from '../bracket-replay';
 import { seedRoundFromPendingPool } from '../round-advance-tools';
@@ -404,7 +404,7 @@ function resolveEveryTieBut(start: TournamentState, keepKey: string): Tournament
     const [key, tie] = pending;
     const next = tie.players
       .map((player) => player.name)
-      .find((name) => !(state.tieResolutions[key] ?? []).includes(name));
+      .find((name) => !readTieResolution(state, key).ranked.includes(name));
     if (next === undefined) return state;
     state = resolveTournamentTie(state, key, next);
   }

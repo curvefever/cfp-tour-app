@@ -1,16 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { getAllTies, hasPendingTies, isTieResolved, selectGroupExit } from '../advancement';
+import {
+  getAllTies,
+  hasPendingTies,
+  isTieResolved,
+  orderedQualificationTable,
+  selectGroupExit,
+} from '../advancement';
 import { GROUP_EXIT_TIE_KEY } from '../group-exit';
 import { resolveTournamentTie, setRoundScore, shareTiedPoints } from '../score-edits';
-import { heldTieDecision, scoredTeamSize, scoreKeysForPosition, SHARED_TIE_MARK } from '../scoring';
+import {
+  heldTieDecision,
+  scoredTeamSize,
+  scoreKeysForPosition,
+  SHARED_TIE_MARK,
+  TIED_UNITS_MARK,
+} from '../scoring';
 import { cutTieMarks, describeStandings } from '../standings-display';
 import { advanceTournamentRound } from '../transitions';
 import type { TournamentStanding, TournamentState } from '../types';
 import { buildState, pressNextRound, type SweepConfig } from './play-through';
 
 /**
- * A stored tie decision holds only while every unit it names is still in the tie (a shared place: while it covers
- * the whole tie). Otherwise it is no decision and the tie is asked again.
+ * A tie decision holds while the tie keeps the units it had when the decision was made (stored with it); if they
+ * change, it is no decision and the tie is asked again. A decision stored without them holds while every unit it
+ * names is still tied (a shared place: while it covers the whole tie).
  *
  * The field of each case plays one counted qualification round. Every full room but one scores `plain`; that one
  * scores `tied`, with the same room total, so its two level units have the same share as the plain rooms' unit of one
@@ -143,8 +156,8 @@ describe.each(FIELDS)('a tie decision at the bracket entry: $config.label', (fie
       shared: [],
     });
     expect(advanceTournamentRound(changed)).toMatchObject({ status: 'blocked', reason: 'pending-ties' });
-    // The stored picks stay as they were: they are ignored, not removed.
-    expect(changed.tieResolutions[ENTRY]).toEqual(stale);
+    // The stored decision stays as it was: it is ignored, not removed.
+    expect(changed.tieResolutions[ENTRY]).toEqual(entryFirst.tieResolutions[ENTRY]);
 
     const display = describeStandings(changed);
     if (!display) throw new Error('no standings');
@@ -155,12 +168,44 @@ describe.each(FIELDS)('a tie decision at the bracket entry: $config.label', (fie
     expect(new Set(tiedRows.map((entry) => entry.rank)).size).toBe(1);
   });
 
+  it('is asked again when the unit that left was never picked: every stored pick is still tied', () => {
+    const { state, roomKey, upper, lower, others } = start(field);
+    const entryFirst = decide(state, ENTRY, others);
+    expect(entryResolved(entryFirst)).toBe(true);
+
+    const changed = decide(entryFirst, roomKey, [lower]);
+    expect(namesOf(changed, ENTRY).sort()).toEqual([...others, upper].sort());
+    expect(entryResolved(changed)).toBe(false);
+    expect(heldTieDecision(changed, ENTRY, getAllTies(changed, 0)[ENTRY]).ranked).toEqual([]);
+  });
+
+  it('holds, when stored without the tied units, while every unit it names is still tied', () => {
+    const { state, roomKey, lower, others } = start(field);
+    const roomFirstStored = (picks: string[]) =>
+      decide({ ...state, tieResolutions: { [ENTRY]: picks } }, roomKey, [lower]);
+
+    const kept = roomFirstStored(others);
+    expect(entryResolved(kept)).toBe(true);
+    expect(heldTieDecision(kept, ENTRY, getAllTies(kept, 0)[ENTRY]).ranked).toEqual(others);
+    expect(entryResolved(roomFirstStored(entryPicks(lower, others)))).toBe(false);
+  });
+
+  it('never makes the standings list a unit twice while the entry tie waits with a stale pick', () => {
+    const { state, roomKey, lower, others } = start(field);
+    const changed = decide(decide(state, ENTRY, entryPicks(lower, others)), roomKey, [lower]);
+    const everyone = state.assignments[0].map((entry) => entry.name).sort();
+    const ordered = orderedQualificationTable(changed).ordered.map((entry) => entry.name);
+    expect([...ordered].sort()).toEqual(everyone);
+    const shown = describeStandings(changed)?.tables[0].entries.map((entry) => entry.name) ?? [];
+    expect([...shown].sort()).toEqual(everyone);
+  });
+
   it('is replaced by a fresh pick, which sends exactly the entrants asked for into the bracket', () => {
     const { state, roomKey, upper, lower, others } = start(field);
     const changed = decide(decide(state, ENTRY, entryPicks(lower, others)), roomKey, [lower]);
     const fresh = entryPicks(upper, others);
     const decided = decide(changed, ENTRY, fresh);
-    expect(decided.tieResolutions[ENTRY]).toEqual(fresh);
+    expect(decided.tieResolutions[ENTRY]).toEqual([...fresh, TIED_UNITS_MARK, ...namesOf(changed, ENTRY)]);
     expect(hasPendingTies(decided, 0)).toBe(false);
     expectEntrants(decided, fresh);
   });
@@ -217,6 +262,9 @@ describe.each(FIELDS)('a tie decision at the bracket entry: $config.label', (fie
       SHARED_TIE_MARK,
       upper,
       lower,
+      TIED_UNITS_MARK,
+      upper,
+      lower,
     ]);
   });
 });
@@ -255,23 +303,28 @@ describe('a group exit tie whose units changed', () => {
       resolved: isTieResolved(GROUP_EXIT_TIE_KEY, tied, state),
     };
   };
-  const stored = { [GROUP_EXIT_TIE_KEY]: ['D2', 'B2'] };
+  /** D2 then B2, picked while B2, C2 and D2 were tied: as stored now, and as stored without the tied units. */
+  const stored = { [GROUP_EXIT_TIE_KEY]: ['D2', 'B2', TIED_UNITS_MARK, 'B2', 'C2', 'D2'] };
+  const storedWithoutUnits = { [GROUP_EXIT_TIE_KEY]: ['D2', 'B2'] };
+  const decided = { through: ['D2', 'B2'], tied: ['B2', 'C2', 'D2'], resolved: true };
 
-  it('takes the picks while they name tied units', () => {
-    expect(runnersUp(['B', 'C', 'D'], stored)).toEqual({
-      through: ['D2', 'B2'],
-      tied: ['B2', 'C2', 'D2'],
-      resolved: true,
-    });
+  it('takes the picks while the same units are tied', () => {
+    expect(runnersUp(['B', 'C', 'D'], stored)).toEqual(decided);
+    expect(runnersUp(['B', 'C', 'D'], storedWithoutUnits)).toEqual(decided);
   });
 
-  it('drops the whole decision once one picked unit has left, and takes it again when that unit returns', () => {
+  it('drops the whole decision once the tied units change, and takes it again when they return', () => {
     // B2 has left the tie and A2 joined it: D2's pick, made among other units, does not count either.
-    expect(runnersUp(['A', 'C', 'D'], stored)).toEqual({
-      through: ['A2', 'C2'],
-      tied: ['A2', 'C2', 'D2'],
-      resolved: false,
-    });
-    expect(runnersUp(['B', 'C', 'D'], stored).through).toEqual(['D2', 'B2']);
+    const swapped = { through: ['A2', 'C2'], tied: ['A2', 'C2', 'D2'], resolved: false };
+    expect(runnersUp(['A', 'C', 'D'], stored)).toEqual(swapped);
+    expect(runnersUp(['A', 'C', 'D'], storedWithoutUnits)).toEqual(swapped);
+    expect(runnersUp(['B', 'C', 'D'], stored)).toEqual(decided);
+  });
+
+  it('is asked again when a unit joins, unless it was stored without the tied units', () => {
+    const joined = { tied: ['A2', 'B2', 'C2', 'D2'], resolved: false };
+    expect(runnersUp(GROUPS, stored)).toEqual({ ...joined, through: ['A2', 'B2'] });
+    // Both picks stand, and the tie of four asks for a third.
+    expect(runnersUp(GROUPS, storedWithoutUnits)).toEqual({ ...joined, through: ['D2', 'B2'] });
   });
 });

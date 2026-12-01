@@ -13,7 +13,7 @@ import { groupSizesOf } from '../group-settings';
 import { removeRosterUnit } from '../unit-removal';
 import { resolveTournamentTie } from '../score-edits';
 import { createTournamentRuntime } from '../runtime';
-import { scoreKeysForPosition } from '../scoring';
+import { readTieResolution, scoreKeysForPosition } from '../scoring';
 import { cutTieMarks, describeStandings } from '../standings-display';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import { tieredSeed } from '../wave-draw';
@@ -646,7 +646,7 @@ describe('the cross-group tie in a played group stage', () => {
           ([tieKey, cluster]) => !isTieResolved(tieKey, cluster, state),
         ) ?? [];
       if (!key || !tie) break;
-      const ranked = state.tieResolutions[key] ?? [];
+      const { ranked } = readTieResolution(state, key);
       const next = tie.players.find((player) => !ranked.includes(player.name));
       if (next) state = resolveTournamentTie(state, key, next.name);
     }
@@ -686,7 +686,7 @@ describe('the tie marks of a cross-group tie', () => {
         Object.entries(getAllTies(state, state.curRound)).find(
           ([tieKey, cluster]) => !isTieResolved(tieKey, cluster, state),
         ) ?? [];
-      const ranked = key ? (state.tieResolutions[key] ?? []) : [];
+      const ranked = key ? readTieResolution(state, key).ranked : [];
       const next = tie?.players.find((player) => !ranked.includes(player.name));
       if (key && next) state = resolveTournamentTie(state, key, next.name);
     }

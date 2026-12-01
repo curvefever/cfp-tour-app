@@ -43,10 +43,7 @@ export function detectTieBreaks(
   return ties;
 }
 
-/**
- * Drop room tie decisions whose recorded names no longer belong to the same
- * score cluster.
- */
+/** Drop the room's tie decisions, and the round's best-place one, that no longer hold for the tie as it stands. */
 export function invalidateStaleTieResolutions(
   state: TournamentState,
   roundIndex: number,

@@ -416,10 +416,15 @@ export function groupByScore<T extends RankScore>(scoredDescending: T[]): T[][] 
 /** Stored in a tie's list between the ranked picks and the units that share the next place ("#" can't occur in a unit name). */
 export const SHARED_TIE_MARK = '#shared';
 
+/** Stored after a decision, before the units that were tied when it was made. */
+export const TIED_UNITS_MARK = '#tied';
+
 /** A tie's decision: the units picked to rank next, in order, and the units that share the next place (empty unless shared). */
 export interface TieDecision {
   ranked: string[];
   shared: string[];
+  /** The units tied when the decision was made; absent on a decision stored without that record. */
+  tied?: string[];
 }
 
 /** A tie's decision as stored, whether or not it still holds: every reader that has the tie uses `heldTieDecision`. */
@@ -427,9 +432,18 @@ export function readTieResolution(state: Pick<TournamentState, 'tieResolutions'>
   const value = state.tieResolutions[key];
   if (!value) return { ranked: [], shared: [] };
   const list = Array.isArray(value) ? value : [value];
-  const markAt = list.indexOf(SHARED_TIE_MARK);
-  if (markAt < 0) return { ranked: list, shared: [] };
-  return { ranked: list.slice(0, markAt), shared: list.slice(markAt + 1) };
+  const tiedAt = list.indexOf(TIED_UNITS_MARK);
+  const decided = tiedAt < 0 ? list : list.slice(0, tiedAt);
+  const record = tiedAt < 0 ? {} : { tied: list.slice(tiedAt + 1) };
+  const markAt = decided.indexOf(SHARED_TIE_MARK);
+  if (markAt < 0) return { ranked: decided, shared: [], ...record };
+  return { ranked: decided.slice(0, markAt), shared: decided.slice(markAt + 1), ...record };
+}
+
+/** A decision on a tie as it is stored: the ranked picks, the sharing units behind their mark, then the units tied now. */
+export function tieDecisionList({ ranked, shared }: TieDecision, tie: TiedUnits): string[] {
+  const sharing = shared.length > 0 ? [SHARED_TIE_MARK, ...shared] : [];
+  return [...ranked, ...sharing, TIED_UNITS_MARK, ...tie.players.map((player) => player.name)];
 }
 
 /** What a stored tie decision is checked against: the units that are tied now. */
@@ -437,20 +451,24 @@ export interface TiedUnits {
   players: ReadonlyArray<{ name: string }>;
 }
 
-/** A shared place holds only while the recorded names are exactly the tied units. */
+/** Whether the recorded names are exactly the tied units. */
 function coversCluster(recorded: string[], cluster: TiedUnits): boolean {
   const names = new Set(recorded);
   return names.size === cluster.players.length && cluster.players.every((player) => names.has(player.name));
 }
 
-/** Whether a stored decision still names only units of the cluster, and a shared place still covers all of it. */
+/**
+ * Whether a stored decision still holds: the units tied now are exactly those tied when it was made, and a shared place
+ * covers all of them. A decision stored without that record holds while every unit it names is still tied.
+ */
 export function decisionHolds(
   state: Pick<TournamentState, 'tieResolutions'>,
   key: string,
   cluster: TiedUnits | undefined,
 ): boolean {
   if (!cluster) return false;
-  const { ranked, shared } = readTieResolution(state, key);
+  const { ranked, shared, tied } = readTieResolution(state, key);
+  if (tied && !coversCluster(tied, cluster)) return false;
   const named = [...ranked, ...shared];
   const inCluster = named.every((name) => cluster.players.some((player) => player.name === name));
   return inCluster && (shared.length === 0 || coversCluster(named, cluster));
