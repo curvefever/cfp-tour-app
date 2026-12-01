@@ -758,6 +758,28 @@ describe('SyncCoordinator', () => {
       expect(update).toHaveBeenCalledTimes(2);
     });
 
+    it('adds no retry when an edit made during the failed push already has a push waiting', async () => {
+      const held = createDeferredWrite();
+      const update = vi
+        .fn<SyncTransport['update']>()
+        .mockReturnValueOnce(held.promise)
+        .mockResolvedValue(undefined);
+      const { coordinator } = startWriter(empty(), { update });
+      coordinator.updateLocal(empty(), edited(1));
+      await vi.advanceTimersByTimeAsync(400);
+      expect(update).toHaveBeenCalledTimes(1);
+      // The push is in flight; this edit's debounce is waiting when it fails.
+      coordinator.updateLocal(edited(1), edited(2));
+      held.reject(offline());
+      await vi.advanceTimersByTimeAsync(0);
+      expect(vi.getTimerCount()).toBe(1);
+      await vi.advanceTimersByTimeAsync(2_500);
+      expect(update).toHaveBeenCalledTimes(2);
+      expect(update).toHaveBeenLastCalledWith('t1', { curRound: 2 });
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(update).toHaveBeenCalledTimes(2);
+    });
+
     it('does not retry in viewer mode', async () => {
       const update = vi.fn<SyncTransport['update']>().mockRejectedValue(offline());
       const { handlers, transport } = subscribeCapturing({ update });

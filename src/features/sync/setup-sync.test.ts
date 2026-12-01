@@ -8,10 +8,12 @@ const setupWith = (overrides: Partial<PersistedSetup> = {}) => createDefaultSetu
 
 function createDeferred() {
   let resolve!: () => void;
-  const promise = new Promise<void>((res) => {
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<void>((res, rej) => {
     resolve = res;
+    reject = rej;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 describe('SetupSync', () => {
@@ -287,6 +289,29 @@ describe('SetupSync', () => {
       expect(update).toHaveBeenCalledTimes(5);
       await vi.advanceTimersByTimeAsync(60_000);
       expect(update).toHaveBeenCalledTimes(8);
+    });
+
+    it('adds no retry when an edit made during the failed push already has a push waiting', async () => {
+      const held = createDeferred();
+      const update = vi
+        .fn<SetupTransport['update']>()
+        .mockReturnValueOnce(held.promise)
+        .mockResolvedValue(undefined);
+      const stored = setupWith();
+      const { sync } = start(stored, { update });
+      sync.updateLocal(stored, setupWith({ qualAdv: '7' }));
+      await vi.advanceTimersByTimeAsync(400);
+      expect(update).toHaveBeenCalledTimes(1);
+      // The push is in flight; this edit's debounce is waiting when it fails.
+      sync.updateLocal(setupWith({ qualAdv: '7' }), setupWith({ qualAdv: '8' }));
+      held.reject(offline());
+      await vi.advanceTimersByTimeAsync(0);
+      expect(vi.getTimerCount()).toBe(1);
+      await vi.advanceTimersByTimeAsync(2_500);
+      expect(update).toHaveBeenCalledTimes(2);
+      expect(update).toHaveBeenLastCalledWith('t1', { qualAdv: '8' });
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(update).toHaveBeenCalledTimes(2);
     });
 
     it('lets a new edit during a retry wait send at the debounce, and sends once', async () => {
