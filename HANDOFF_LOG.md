@@ -6,7 +6,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
-## D1 build: a forfeit win is a Tie Win, and a 0 under One score per team asks and blocks (done — 2026-12-02; on `test`, not pushed)
+## D1 build: a forfeit win is a Tie Win, and a 0 under One score per team asks and blocks (done — 2026-12-02, pushed to `main` on 2026-12-02)
 
 Implementer session, three stages, work queue item 1 (bundle D1), plan `plans/2026-12-02-d1-points-decisions.md`, approved by the organiser on 2026-12-02. The decisions and the simulation behind the bye value are in the entry below, "D1, three decisions on points, and what a bye is worth under match results (simulation)". Stage 1 `642632f`, stage 2 `1bef8d6`, stage 3 this entry's commit.
 
