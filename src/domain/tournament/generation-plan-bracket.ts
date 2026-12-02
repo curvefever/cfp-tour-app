@@ -234,7 +234,7 @@ export function planStoredSettings(
     pointsVersion: 4,
     cutVersion: 2,
     groupAverageVersion: 2,
-    absenceVersion: 4,
+    absenceVersion: 5,
     vacantSlotVersion: 1,
     dependencyPlayVersion: 1,
     ...(chosen === 'upper-lower' ? { upperLowerVersion: 2 as const, upperLowerPlay: plan.unitCount } : {}),

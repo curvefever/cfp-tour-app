@@ -50,6 +50,11 @@ export function pairsLikelyAbsentees(state: WithConfig): boolean {
   return (state.gamemodeConfig.absenceVersion ?? 0) >= 4;
 }
 
+/** `absenceVersion` 5: a score of 0 under One score per team asks whether the team was absent and blocks Next Round, as in every other mode. Earlier (versions 1 to 4): such a 0 is never asked and counts as played unless a member is marked absent by hand. */
+export function asksOneScorePerTeamZeros(state: WithConfig): boolean {
+  return (state.gamemodeConfig.absenceVersion ?? 0) >= 5;
+}
+
 /** `absenceVersion` 3: the draws and the confirmation marks know who was absent last round. Earlier (versions 1 and 2): the draws and marks ignore who was absent last round. */
 export function tracksLikelyAbsentees(state: WithConfig): boolean {
   return (state.gamemodeConfig.absenceVersion ?? 0) >= 3;

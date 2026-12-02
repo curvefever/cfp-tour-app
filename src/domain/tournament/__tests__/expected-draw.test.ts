@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasBlockingAbsenceQuestionsInRound } from '../absences';
+import { hasBlockingAbsenceQuestionsInRound, pendingAbsenceQuestions } from '../absences';
 import { answerAbsence } from '../absence-answers';
 import { getAllTies, hasPendingTies } from '../advancement';
 import { expectedRounds, type ExpectedRound } from '../expected-draw';
@@ -577,22 +577,38 @@ describe('an absence question holds back only the rounds it feeds', () => {
   });
 
   /** Round 6 is fed by both halves of Round 5; Round 5 Lower has a score of 0 nobody has answered about. */
-  function roundSixWithAZeroInTheLower(setup: Parameters<typeof liveTournament>[1]) {
-    const column = playToColumnOf(liveTournament(16, setup), 'Round 5 Lower');
+  function roundSixWithAZeroInTheLower(setup: Parameters<typeof liveTournament>[1], absenceVersion?: 4) {
+    const live = liveTournament(16, setup);
+    const column = playToColumnOf(
+      absenceVersion ? { ...live, gamemodeConfig: { ...live.gamemodeConfig, absenceVersion } } : live,
+      'Round 5 Lower',
+    );
     const [lower, upper] = indexes(column, 'Round 5 Lower', 'Round 5 Upper');
     const { state } = withAZeroIn(scoreRound(scoreRound(column, upper), lower), lower);
     return { state, lower, roundSix: indexOfRound(column, 'Round 6') };
   }
 
-  it('with one score per team an unanswered 0 hides nothing, where the default scoring waits for the answer', () => {
+  it('with one score per team before absenceVersion 5 an unanswered 0 hides nothing, where the default scoring waits for the answer', () => {
     const waiting = roundSixWithAZeroInTheLower({});
     expect(hasBlockingAbsenceQuestionsInRound(waiting.state, waiting.lower)).toBe(true);
     expect(shown(waiting.state).has(waiting.roundSix)).toBe(false);
 
-    const oneScore = roundSixWithAZeroInTheLower({ teamScoringRule: ONE_SCORE_PER_TEAM });
+    const oneScore = roundSixWithAZeroInTheLower({ teamScoringRule: ONE_SCORE_PER_TEAM }, 4);
     expect(isOneScorePerTeam(oneScore.state)).toBe(true);
     expect(hasBlockingAbsenceQuestionsInRound(oneScore.state, oneScore.lower)).toBe(false);
     expect(shown(oneScore.state).has(oneScore.roundSix)).toBe(true);
+  });
+
+  it('with one score per team from absenceVersion 5 an unanswered 0 holds back the rounds it feeds, answered "played" it does not', () => {
+    const oneScore = roundSixWithAZeroInTheLower({ teamScoringRule: ONE_SCORE_PER_TEAM });
+    expect(oneScore.state.gamemodeConfig.absenceVersion).toBe(5);
+    expect(hasBlockingAbsenceQuestionsInRound(oneScore.state, oneScore.lower)).toBe(true);
+    expect(shown(oneScore.state).has(oneScore.roundSix)).toBe(false);
+
+    const keys = pendingAbsenceQuestions(oneScore.state).flatMap((room) => room.questions.map((q) => q.key));
+    const answered = answerAbsence(oneScore.state, keys, 'played');
+    expect(hasBlockingAbsenceQuestionsInRound(answered, oneScore.lower)).toBe(false);
+    expect(shown(answered).has(oneScore.roundSix)).toBe(true);
   });
 });
 

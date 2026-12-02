@@ -1,7 +1,10 @@
-import { type AbsenceQuestion, zeroScoresInPlay } from '../../domain/tournament/absences';
+import {
+  type AbsenceQuestion,
+  oneScoreZeroCountsAsPlayed,
+  zeroScoresInPlay,
+} from '../../domain/tournament/absences';
 import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
 import { withRoomName } from '../tournament/components/room-title';
-import { isOneScorePerTeam } from '../../domain/tournament/formats';
 import { buildTeamMap, unitDisplay } from '../../domain/tournament/roster';
 import type { AbsenceAnswer, TournamentState } from '../../domain/tournament/types';
 
@@ -70,7 +73,7 @@ function namesOf(list: Array<{ label: string }>): string {
  * numbers its rounds by column). Once some of a room's 0s are answered the heading counts what is left and the line lists the answers.
  */
 export function absenceBannerRows(state: TournamentState): AbsenceBannerRow[] {
-  const oneScorePerTeam = isOneScorePerTeam(state);
+  const countedAsPlayed = oneScoreZeroCountsAsPlayed(state);
   const labels = bracketRoundLabels(state);
   return zeroScoresInPlay(state).flatMap((roomQuestions): AbsenceBannerRow[] => {
     const named = roomQuestions.questions.map((question) => ({
@@ -100,9 +103,9 @@ export function absenceBannerRows(state: TournamentState): AbsenceBannerRow[] {
     return [
       {
         key: `${roomQuestions.roundIndex}-${roomQuestions.room}`,
-        tone: oneScorePerTeam ? 'warning' : 'danger',
+        tone: countedAsPlayed ? 'warning' : 'danger',
         heading: `⚠ Score of 0 — ${roomName} (${pending.length} ${answered ? 'left' : 'at 0'})`,
-        detail: oneScorePerTeam ? `${detail} — ${ONE_SCORE_NOTE}` : detail,
+        detail: countedAsPlayed ? `${detail} — ${ONE_SCORE_NOTE}` : detail,
         buttons: buttonsOf(pending),
       },
     ];

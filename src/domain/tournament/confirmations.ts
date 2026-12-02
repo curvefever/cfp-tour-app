@@ -1,4 +1,4 @@
-import { isMarkedAbsent } from './absences';
+import { isMarkedAbsent, oneScoreZeroCountsAsPlayed } from './absences';
 import { usesAbsences } from './rule-versions';
 import { getGameFormat, isOneScorePerTeam } from './formats';
 import { absenceMarks, markBack, unmarkBack, type AbsenceMarks } from './likely-absentees';
@@ -35,19 +35,19 @@ function isManuallyConfirmed(state: TournamentState, name: string): boolean {
   return state.confirmations[name] === true;
 }
 
-/** A score of play: above 0, or a 0 the organiser answered "played" (One score per team never asks, so its 0 counts too). */
+/** A score of play: above 0, or a 0 the organiser answered "played" (or one that counts as played, `oneScoreZeroCountsAsPlayed`). */
 function isScoreOfPlay(state: TournamentState, key: string): boolean {
   const score = scoreOrDefault(state.scores[key], null);
   if (score === null || isMarkedAbsent(state, key)) return false;
   if (score > 0) return true;
-  return usesAbsences(state) && (isOneScorePerTeam(state) || state.absences?.[key] === 'played');
+  return usesAbsences(state) && (oneScoreZeroCountsAsPlayed(state) || state.absences?.[key] === 'played');
 }
 
 /**
  * The names with a score of play in a pooling or bracket room or in a Final, any game: an individual's own score;
  * for a team format scored as "sum of members" the member who scored (a member's score goes to whoever holds that
  * slot now), and for every other team scoring rule (One score per team, Save your Buddy) every member of a team that
- * has one. A 0 counts only when it was answered "played" (or in One score per team). Worked out from the stored
+ * has one. A 0 counts only when it was answered "played" (or counts as played, `oneScoreZeroCountsAsPlayed`). Worked out from the stored
  * scores, never saved.
  */
 export function scoredPlayers(state: TournamentState): Set<string> {

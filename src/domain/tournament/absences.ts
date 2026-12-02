@@ -13,7 +13,7 @@
  */
 import { getGameFormat, isOneScorePerTeam } from './formats';
 import { roomMatch } from './match-format';
-import { routesAbsenteesByLastPlace, usesAbsences } from './rule-versions';
+import { asksOneScorePerTeamZeros, routesAbsenteesByLastPlace, usesAbsences } from './rule-versions';
 import { buildTeamMap } from './roster';
 import { isCurrentRound, roundsInPlay } from './round-columns';
 import {
@@ -203,8 +203,16 @@ export function isUnitAbsentFromRoom(
 }
 
 /**
+ * Whether a score of 0 is never asked and counts as played: One score per team before `absenceVersion` 5. From 5 its 0
+ * asks and blocks like every other mode.
+ */
+export function oneScoreZeroCountsAsPlayed(state: TournamentState): boolean {
+  return isOneScorePerTeam(state) && !asksOneScorePerTeamZeros(state);
+}
+
+/**
  * Whether the unit at `position` of the room played: a score of its own that is not an absence. An unanswered 0 does not
- * count yet (its question is still open), except in One score per team where a 0 is never asked and counts as played.
+ * count yet (its question is still open), except where a 0 counts as played (`oneScoreZeroCountsAsPlayed`).
  */
 export function seatHasPlayed(
   state: TournamentState,
@@ -217,7 +225,7 @@ export function seatHasPlayed(
   return seatQuestions(state, roundIndex, room, position, unit).some(({ key }) => {
     const score = scoreOrDefault(state.scores[key], null);
     if (score === null || isMarkedAbsent(state, key)) return false;
-    return score > 0 || answerOf(state, key) === 'played' || isOneScorePerTeam(state);
+    return score > 0 || answerOf(state, key) === 'played' || oneScoreZeroCountsAsPlayed(state);
   });
 }
 
@@ -370,11 +378,11 @@ function roomQuestions(state: TournamentState, roundIndex: number, room: number)
 
 /**
  * The units of a room with a score of 0 still waiting for an answer, in a mode that blocks on it: their 0 may be an
- * absence, so a tie at 0 is held back until it is answered. Empty outside the rounds in play, in One score per team, and
- * for a tournament without `absenceVersion`.
+ * absence, so a tie at 0 is held back until it is answered. Empty outside the rounds in play, where a 0 counts as played
+ * (`oneScoreZeroCountsAsPlayed`), and for a tournament without `absenceVersion`.
  */
 export function unitsAwaitingAnswer(state: TournamentState, roundIndex: number, room: number): Set<string> {
-  if (!usesAbsences(state) || isOneScorePerTeam(state) || !isCurrentRound(state, roundIndex))
+  if (!usesAbsences(state) || oneScoreZeroCountsAsPlayed(state) || !isCurrentRound(state, roundIndex))
     return new Set();
   if (!roundAsks(state.rounds[roundIndex])) return new Set();
   return new Set(
@@ -408,15 +416,16 @@ export function pendingAbsenceQuestions(state: TournamentState): RoomAbsenceQues
     .filter((room) => room.questions.length > 0);
 }
 
-/** True when Next Round must wait for an answer: One score per team never blocks, an unanswered 0 there counts as played. */
+/** True when Next Round must wait for an answer: not where a 0 counts as played (`oneScoreZeroCountsAsPlayed`). */
 export function hasBlockingAbsenceQuestions(state: TournamentState): boolean {
-  return !isOneScorePerTeam(state) && pendingAbsenceQuestions(state).length > 0;
+  return !oneScoreZeroCountsAsPlayed(state) && pendingAbsenceQuestions(state).length > 0;
 }
 
 /** True when an answer still missing in this round in play holds back the rounds it feeds. */
 export function hasBlockingAbsenceQuestionsInRound(state: TournamentState, roundIndex: number): boolean {
   return (
-    !isOneScorePerTeam(state) && pendingAbsenceQuestions(state).some((room) => room.roundIndex === roundIndex)
+    !oneScoreZeroCountsAsPlayed(state) &&
+    pendingAbsenceQuestions(state).some((room) => room.roundIndex === roundIndex)
   );
 }
 

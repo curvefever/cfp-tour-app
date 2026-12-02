@@ -111,6 +111,20 @@ describe('absenceBannerRows', () => {
     expect(answered[0].detail).toBe('Absent: Red — still to answer: Blue — counted as played unless marked');
   });
 
+  it('from absenceVersion 5 is the danger bar of every mode in One score per team, with no counted-as-played note', () => {
+    const base = oneRoomState({
+      gameFormat: 'team-2v2v2v2',
+      rule: ONE_SCORE_PER_TEAM,
+      players: [teamOf('Red', ['a', 'b']), teamOf('Blue', ['c', 'd'])],
+      scores: { 'r0-rm1-p0': 0, 'r0-rm1-p1': 50 },
+    });
+    const state = { ...base, gamemodeConfig: { ...base.gamemodeConfig, absenceVersion: 5 as const } };
+    const [row] = absenceBannerRows(state);
+    expect(row.tone).toBe('danger');
+    expect(row.detail).toBe('Red scored 0 — pick who was absent; the others played');
+    expect(row.buttons.map((button) => button.label)).toEqual(['Red absent', 'Red played']);
+  });
+
   it('tags a game in a Semis room', () => {
     const state = oneRoomState({
       rounds: [{ isSemis: true, numGames: 2 }, {}],
