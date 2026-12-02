@@ -217,7 +217,7 @@ export function scoringForPooling<T extends string>(
 }
 
 /**
- * What a match won without playing is worth under match results: the result `code` (a Win, or a Tie Win for a bye)
+ * What a match won without playing is worth under match results: the result `code` (a Win, or a Tie Win for a bye, and from `pointsVersion` 4 for a win against an absent or removed opponent)
  * for each game of the round, a Best of N counting as one match.
  */
 export function matchResultsWalkover(

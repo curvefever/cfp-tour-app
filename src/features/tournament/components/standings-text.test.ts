@@ -191,6 +191,23 @@ describe('standingsExplanation', () => {
     );
   });
 
+  it('from pointsVersion 4, under match results, a win against an absent opponent is a tie win too', () => {
+    const matchResults = {
+      scoring: 'match-results' as const,
+      matchResultPoints: [3, 2, 1, 0] as [number, number, number, number],
+      tieMargin: 100,
+    };
+    expect(standingsExplanation(stateWith({ ...matchResults, pointsVersion: 4 }), display({}, 16))[2]).toBe(
+      'A bye or a win against an absent opponent counts as a tie win; a missed round earns 0.',
+    );
+    expect(standingsExplanation(stateWith({ ...matchResults, pointsVersion: 3 }), display({}, 16))[2]).toBe(
+      'A bye counts as a tie win; a missed round earns 0.',
+    );
+    expect(
+      standingsExplanation(stateWith({ scoring: 'fairpoints', pointsVersion: 4 }), display({}, 16))[2],
+    ).toBe('A bye counts as a win; a missed round earns 0.');
+  });
+
   it('takes the cut from the display: top 16 versus top 24', () => {
     expect(standingsExplanation(stateWith(FOUR), display({}, 16))[3]).toContain('The top 16 go through.');
     expect(standingsExplanation(stateWith(FOUR), display({}, 24))[3]).toContain('The top 24 go through.');

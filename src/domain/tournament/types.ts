@@ -20,7 +20,7 @@ export type PoolingPhaseKey = 'none' | 'qual-table' | 'swiss' | 'group-stage';
 
 export type ScoringSystemKey = 'fairpoints' | 'positional-points' | 'match-results';
 /** The versions of the points rule a tournament can store (`gamemodeConfig.pointsVersion`). */
-export type PointsVersion = 2 | 3;
+export type PointsVersion = 2 | 3 | 4;
 
 /** The result of one game of a head-to-head match under match-result scoring: Win, Tie Win, Tie Loss, Loss, or Tie (equal scores). */
 export type MatchResultCode = 'W' | 'TW' | 'TL' | 'L' | 'T';

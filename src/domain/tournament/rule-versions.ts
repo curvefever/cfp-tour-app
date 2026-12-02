@@ -25,6 +25,11 @@ export function scalesLargerRooms(state: WithConfig): boolean {
   return (state.gamemodeConfig.pointsVersion ?? 0) >= 3;
 }
 
+/** `pointsVersion` 4: under match results, a win against an absent or removed opponent in a Swiss or qualification table is a Tie Win for each game, like a bye. Earlier: the bye is a Tie Win and such a win a full Win. */
+export function forfeitWinIsTieWin(state: WithConfig): boolean {
+  return (state.gamemodeConfig.pointsVersion ?? 0) >= 4;
+}
+
 /** `dependencyPlayVersion` 1: a Custom bracket plays by dependency play. Earlier: a column at a time, Next Round sends on the whole column in play. */
 export function hasDependencyPlayVersion(state: WithOptionalConfig): boolean {
   return state.gamemodeConfig?.dependencyPlayVersion === 1;

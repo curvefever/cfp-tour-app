@@ -160,13 +160,13 @@ export interface WalkoverKind {
   roomSize: number;
   bye: boolean;
   walkover: boolean;
-  /** Under match results, the win is a Tie Win for each game instead of a Win (a Swiss or qualification bye). */
+  /** Under match results, the win is a Tie Win for each game instead of a Win (a Swiss or qualification bye; from `pointsVersion` 4 also a lone unit's win). */
   tieWin?: boolean;
 }
 
 /**
  * A win taken without a match, worth what a played clean win gives: the winner's points of a room of `roomSize`
- * (Standard points / Custom table), or a Win (a Tie Win for a Swiss or qualification bye) for each game of the round
+ * (Standard points / Custom table), or a Win (a Tie Win for a Swiss or qualification bye, and from `pointsVersion` 4 for a lone unit's win) for each game of the round
  * under match results (a Best of N as one match). No score and no room share.
  */
 export function walkoverOutcome(

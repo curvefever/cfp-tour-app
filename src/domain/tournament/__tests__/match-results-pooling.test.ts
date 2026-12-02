@@ -95,10 +95,17 @@ describe('match results in a 4v4 qualification table, 13 teams', () => {
     expect(Object.keys(detectTieBreaks(0, tied.rounds[0], tied))).toHaveLength(1);
   });
 
-  it('counts a room left with one present team as a win', () => {
+  it('counts a room left with one present team as a tie win, like a bye', () => {
     const state = played();
     const [present, gone] = seated(state, 0, 1);
-    expect(pointsOf(removeRosterUnit(state, gone), present)).toBe(3);
+    expect(pointsOf(removeRosterUnit(state, gone), present)).toBe(2);
+  });
+
+  it('counts it as a full win in a tournament generated before pointsVersion 4', () => {
+    const state = played();
+    const [present, gone] = seated(state, 0, 1);
+    const earlier = { ...state, gamemodeConfig: { ...state.gamemodeConfig, pointsVersion: 3 as const } };
+    expect(pointsOf(removeRosterUnit(earlier, gone), present)).toBe(3);
   });
 });
 

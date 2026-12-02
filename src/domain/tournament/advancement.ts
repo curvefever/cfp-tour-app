@@ -30,6 +30,7 @@ import {
   orderRoomByScore,
   orderRoomWithPlaces,
 } from './scoring';
+import { forfeitWinIsTieWin } from './rule-versions';
 import { rosterKeys } from './roster';
 import { plainRoundName } from './round-name';
 import type { TournamentRound, TournamentStanding, TournamentState } from './types';
@@ -598,10 +599,17 @@ function absentByeOutcome(roundIndex: number): RoundOutcome {
   return { roundIndex, score: null, rank: null, points: 0, bye: true, share: null, absentBye: true };
 }
 
-/** A unit alone in its room (its opponent was removed or absent) wins the round: the winner's points of a room of 1. */
+/**
+ * A unit alone in its room (its opponent was removed or absent) wins the round: the winner's points of a room of 1, or
+ * under match results a Win for each game. Used before `pointsVersion` 4 (and by the earlier group rule); from 4 a
+ * pooling lone unit takes `POOLING_BYE`.
+ */
 export const SOLO_WIN: WalkoverKind = { roomSize: 1, bye: true, walkover: false };
 
-/** A bye in Swiss or a qualification table: the winner's points of a room of 1, or under match results a Tie Win for each game. */
+/**
+ * A bye in Swiss or a qualification table, and from `pointsVersion` 4 a lone unit's win too: the winner's points of a
+ * room of 1, or under match results a Tie Win for each game.
+ */
 const POOLING_BYE: WalkoverKind = { ...SOLO_WIN, tieWin: true };
 
 export function computeQualificationStandings(
@@ -627,8 +635,8 @@ export function computeQualificationStandings(
         : walkoverOutcome(state, roundIndex, POOLING_BYE);
       accumulators.get(name)?.rounds.push(outcome);
     }
-    for (const name of lone)
-      accumulators.get(name)?.rounds.push(walkoverOutcome(state, roundIndex, SOLO_WIN));
+    const loneWin = forfeitWinIsTieWin(state) ? POOLING_BYE : SOLO_WIN;
+    for (const name of lone) accumulators.get(name)?.rounds.push(walkoverOutcome(state, roundIndex, loneWin));
   }
   return materializeStandings([...accumulators.values()]);
 }

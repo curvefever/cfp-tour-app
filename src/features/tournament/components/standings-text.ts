@@ -1,6 +1,10 @@
 import { largestRoomSize, roomPointsByPlace } from '../../../domain/tournament/room-results';
 import { rankingPoints } from '../../../domain/tournament/standing-compare';
-import { scalesLargerRooms, usesScaledPoints } from '../../../domain/tournament/rule-versions';
+import {
+  forfeitWinIsTieWin,
+  scalesLargerRooms,
+  usesScaledPoints,
+} from '../../../domain/tournament/rule-versions';
 import { getGameFormat } from '../../../domain/tournament/formats';
 import { matchResultSettings } from '../../../domain/tournament/match-results';
 import { formatStandingValue } from '../../../domain/tournament/scoring';
@@ -83,9 +87,14 @@ function pointsSentence(state: TournamentState): string {
   return `Each counted round, your place in your room earns points: ${places}${sizeNote}.`;
 }
 
-/** What a bye is worth, as the start of a sentence: a tie win in a Swiss or qualification table scored by match results, else a win. */
+/**
+ * What a bye is worth, as the start of a sentence: a tie win in a Swiss or qualification table scored by match results,
+ * else a win. From `pointsVersion` 4 under match results a win against an absent opponent is a tie win too.
+ */
 function byeSentence(state: TournamentState, display: StandingsDisplay): string {
   const tieWin = matchResultSettings(state) !== null && !display.perGroup;
+  if (tieWin && forfeitWinIsTieWin(state))
+    return 'A bye or a win against an absent opponent counts as a tie win;';
   return `A bye counts as a ${tieWin ? 'tie win' : 'win'};`;
 }
 

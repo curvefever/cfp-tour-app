@@ -78,8 +78,8 @@ describe('an FFA of 9 generated now, one pooling room', () => {
     ),
   );
 
-  it('stores version 3 and seats all nine in one room', () => {
-    expect(started.gamemodeConfig.pointsVersion).toBe(3);
+  it('stores version 4 (which keeps the scaled rooms) and seats all nine in one room', () => {
+    expect(started.gamemodeConfig.pointsVersion).toBe(4);
     expect(started.rounds[0].rooms).toEqual([9]);
   });
 
