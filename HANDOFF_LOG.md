@@ -6,6 +6,35 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## D1, three decisions on points, and what a bye is worth under match results (simulation) (decided — 2026-12-02; the build follows)
+
+Planner session with the organiser, work queue item 1 (bundle D1). No app code changed by this entry; the build that carries out the decisions gets its own entry.
+
+**Decisions (organiser, 2026-12-02).**
+1. **A bye and a win against an absent opponent are worth the same**, in a Swiss or a qualification table scored by match results: both a **Tie Win** (2 by default). Today a bye is a Tie Win and a unit whose opponent is absent (or removed) keeps a full Win (3); tournament `1795369383748` showed the difference (`docs/open-items.md` entry of 2026-11-23, the community then preferring 3). That they must be equal was the organiser's call; the value was chosen from the simulation below. New tournaments only (a points-rule version), as with every points rule.
+2. **Match results stay Best of 3 only.** "Match results for Best of 5 and 7" (roadmap) stays written down, parked: it may or may not be built one day. If it is, the organiser's preferred reading is a win by one game as a Tie Win (3–2, 4–3), which is also how `bestOfCode` (`match-results.ts`) already reads any length; only generation and Setup refuse 5 and 7.
+3. **A score of 0 under One score per team asks and blocks like every other mode.** Today it shows a non-blocking bar and an unanswered 0 counts as played. New tournaments only (an absence-rule version), so a running or archived One score per team tournament keeps its rule.
+
+**The simulation: does 2 or 3 points for a bye help or hurt in a Swiss?** The organiser's question: a full Win may pair the unit against stronger opponents, a Tie Win may give it an easier path, so which value is neutral once the path is counted, when Tie Wins are rare?
+- *Set-up.* The A1 pooling simulation on the real engine (`playPooling`, `scripts/seeding-simulation/pooling-run.ts`): Swiss of 5 rounds, all counted, match results 3, 2, 1, 0 with each community's tie margin, 1v1 (level `h2h-1v1`) and 3v3 (`h2h-team`), 17, 23, 31 and 37 units, 10% absent from round 1 (half back for round 2, half no-shows), 3000 runs a cell. Three variants on the same strengths, absentees and random streams: today (bye 2, forfeit 3), both 2, both 3, switched by a temporary hook in `walkoverOutcome` (`room-results.ts`) that was reverted after the run; the script and its analysis are not in git (they need the hook). Checked before the full run: round 1 identical across the three variants in every run, and each bye and forfeit read exactly 2 or 3 in the standings as meant.
+- *Measure.* Each unit that took a bye or a forfeit win in round r (never absent itself) was compared with the units of the same variant that played round r with the same true strength (10 bands) and the same points before round r. Residuals: bracket entry (seated in the first bracket round, in points per 100), entry for units near the cut (matched entry chance between 15% and 85%), final rank, and the mean true strength of the opponents after round r. A neutral value leaves bracket entry at 0. Played matches ended a Win or a Loss 90% of the time, a Tie Win or Tie Loss about 5% each: the "few tie results" case the organiser asked about.
+- *Results, round 1* (a round-1 bye or forfeit falls on a unit of any strength, so this is the clean comparison; ± is a 95% interval):
+
+  | event, 1v1 / 3v3 | value | opponents after (z) | bracket entry (per 100) | near the cut |
+  |---|---|---|---|---|
+  | bye | 2 | +0.02 / +0.01 | −1.1 ± 0.7 / −0.3 ± 0.7 | −0.5 / +0.3 |
+  | bye | 3 | +0.30 / +0.26 | +0.8 ± 0.7 / +4.3 ± 0.7 | +2.3 / +7.1 |
+  | forfeit win | 2 | +0.01 / 0.00 | −0.5 ± 0.4 / −0.2 ± 0.4 | −0.1 / +0.6 |
+  | forfeit win | 3 | +0.26 / +0.24 | +1.8 ± 0.4 / +5.0 ± 0.4 | +3.6 / +8.1 |
+  | forfeit win, today (bye 2) | 3 | +0.26 / +0.24 | +4.4 ± 0.4 / +7.2 ± 0.4 | +8.2 / +11.2 |
+
+  At 2 the unit meets the same opponents as the units it is matched with and its bracket chance does not move. At 3 it does meet stronger opponents (+0.25 of a standard deviation), but that only partly pays back the extra point: a net head start of 1 to 5 bracket places in 100, 2 to 8 near the cut. The organiser's suspicion that 2 points buys an easier path that pays off was not borne out: 2 changes neither the path nor the outcome.
+- *Results, rounds 2 to 5.* A later bye goes to the lowest-ranked unit, which sits at the bottom of the table, where a 75–85% cut falls. Its absolute residual is not neutral in any variant (it is the lowest on the tie-break among units on its points, a handicap the matching cannot remove), so only the difference between the variants reads cleanly: 3 instead of 2 raises its bracket entry by 5.3 (1v1) and 7.6 (3v3) per 100, 11 to 13 near the cut. Forfeit wins after round 1 are rare (the likely absentees are paired together, about 650 a mode) and point the same way.
+- *Reading.* 2 (a Tie Win) is the neutral value for both; 3 gives the unit that did not play a measurable head start, largest for a late bye at the cut. The organiser chose 2.
+- *Seen in passing.* A unit absent from round 1 that the draw happens to give the bye still earns the bye's points: in round 1 nothing is known about absentees yet, and a bye has no score to answer "absent" to (from round 2 a likely absentee's bye earns nothing, `absenceVersion` 4). Not part of D1; to be written in `docs/open-items.md` at the build's close-out.
+
+**Out of scope.** The group stage's walkover rule (a match against an absent opponent is void unless the unit has no counted match, `group-standings.ts`), which is its own rule; Standard points and a Custom table, where a bye and a forfeit win already earn the same (the winner's points); building Best of 5 and 7 under match results.
+
 ## Unsteady tests and lint, the cleanup audit's open questions, one rule for starting over (done — 2026-12-01, pushed to `main` on 2026-12-01)
 
 Planner/reviewer and implementer sessions, nine stages in three parts, work queue item 2 (bundles J1, J2 and H2): A `758a30d`, `87a26c9`, `939da74` and `06ce87b` (stages 1 to 3); B `99afac8` and `4a3798f` (4), `9578759` (5), `afedc48` (6), `9ba97b3` (7), `3907439` (8); C `8dce0e9` (9) and `84210b4` (this entry). Pushed to `test` after the final review, then to `main` on 2026-12-01 at the organiser's go-ahead (covered by the full suite on `84210b4`; later commits are log only). Decisions taken with the organiser on 2026-12-01; the plan was approved by the organiser the same day.
