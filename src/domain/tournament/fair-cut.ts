@@ -259,7 +259,7 @@ export interface FairCutUnit {
   place: number;
   /** Score relative to the room average (1 = average). */
   relative: number;
-  /** The room has a score above 0: an all-zero room offers no lucky loser. */
+  /** The room has a score above 0. An all-zero room's units rank after every scored unit at their place. */
   roomScored: boolean;
 }
 
@@ -369,18 +369,16 @@ export function fairCutAdvancement(state: TournamentState, roundIndex: number): 
     const shape = shapes[index];
     const keep = group.units - group.whole - taken[index];
     for (const unit of ranked[index].slice(0, keep)) {
-      if (unit.place <= shape.direct) advancingNames.add(unit.name);
-      else if (unit.roomScored) {
-        advancingNames.add(unit.name);
-        luckyUnits.push(unit);
-      }
+      advancingNames.add(unit.name);
+      // Beyond the places through, a kept unit is lucky, an all-zero room's too: it ranks after every scored one.
+      if (unit.place > shape.direct) luckyUnits.push(unit);
     }
     const chancePlaces = new Set(shape.chancePlaces.map((place) => place.place));
     const candidates = ranked[index].filter((unit) => chancePlaces.has(unit.place));
     return { ...shape, ranked: ranked[index], keep, candidates };
   });
   const luckyNames = luckyUnits
-    .sort((first, second) => second.relative - first.relative || first.room - second.room)
+    .sort((first, second) => rankKey(second) - rankKey(first) || first.room - second.room)
     .map((unit) => unit.name);
   const luckySet = new Set(luckyNames);
 
@@ -406,6 +404,8 @@ interface FairCutRaceUnit {
   name: string;
   room: number;
   relative: number;
+  /** The room has a score above 0; an all-zero room's unit has no share to show. */
+  hasPoints: boolean;
   /** Among the lucky losers if the round ended now. */
   leading: boolean;
   /** Its group can still take a spare cut, and this unit is the one in line for it. */
@@ -444,15 +444,14 @@ export function fairCutRace(state: TournamentState, roundIndex: number): FairCut
       rooms: group.rooms.length,
       minSpots: group.minSpots,
       maxSpots: group.maxSpots,
-      units: group.candidates
-        .filter((unit) => unit.roomScored)
-        .map((unit) => ({
-          name: unit.name,
-          room: unit.room,
-          relative: unit.relative,
-          leading: leading.has(unit.name),
-          spareCut: group.mayTakeSpare && inLine.has(unit.name),
-        })),
+      units: group.candidates.map((unit) => ({
+        name: unit.name,
+        room: unit.room,
+        relative: unit.relative,
+        hasPoints: unit.roomScored,
+        leading: leading.has(unit.name),
+        spareCut: group.mayTakeSpare && inLine.has(unit.name),
+      })),
     }));
   return { groups, spareCuts: result.spareCuts };
 }

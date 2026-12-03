@@ -208,10 +208,13 @@ describe('the lucky-loser race', () => {
     expect(fairCutRace(withEarlierCutRule(scored), index)).toEqual(fairCutRace(scored, index));
   });
 
-  it('leaves out a room with no scores yet', () => {
+  it('shows a room with no scores yet last of its size, with no share', () => {
     const scores = WORKED.map((room, roomIndex) => (roomIndex === 2 ? room.map(() => 0) : room));
     const race = fairCutRace(seatedAndScored(base, index, scores), index);
-    expect(race?.groups[0].units.map((unit) => unit.room)).not.toContain(3);
+    const units = race?.groups[0].units ?? [];
+    expect(units).toHaveLength(7);
+    expect(units.at(-1)).toMatchObject({ name: 'R3P4', room: 3, hasPoints: false, leading: false });
+    expect(units.slice(0, -1).every((unit) => unit.hasPoints)).toBe(true);
   });
 
   it('covers every chance place when a size has two', () => {

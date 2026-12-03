@@ -3,8 +3,10 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   SE_2V2V2V2,
+  SE_FFA,
   firstEliminationIndex,
   generate,
+  randomScores,
   seatedAndScored,
 } from '../../domain/tournament/__tests__/fair-cut-fixtures';
 import { withEarlierCutRule } from '../../domain/tournament/__tests__/play-through';
@@ -46,6 +48,35 @@ describe('the lucky-loser race under the fair cut', () => {
     stamped.unmount();
     const stored = render(<LuckyLoserStandingsPanel roundIndex={index} state={withEarlierCutRule(state)} />);
     expect(stored.container.textContent).toBe(shown);
+  });
+
+  it('shows a room with no points last of its size, with a dash for its share', () => {
+    const scores = WORKED.map((room, roomIndex) => (roomIndex === 2 ? room.map(() => 0) : room));
+    const view = render(
+      <LuckyLoserStandingsPanel roundIndex={index} state={seatedAndScored(base, index, scores)} />,
+    );
+    const rows = view.getAllByText(/^Room [A-Z]$/).map((cell) => cell.parentElement?.textContent ?? '');
+    const fours = rows.slice(0, 7);
+    expect(fours.at(-1)).toMatch(/Room C—$/);
+    expect(fours.slice(0, -1).every((row) => !row.endsWith('—'))).toBe(true);
+  });
+});
+
+describe('the lucky-loser race of one room size', () => {
+  it('shows a room with no points after the scored candidates, with a dash for its share', () => {
+    const base = generate('FFA 32', 32, SE_FFA);
+    const index = firstEliminationIndex(base);
+    const rooms = base.rounds[index].rooms;
+    const scores = randomScores(rooms, 5).map((room, roomIndex) =>
+      roomIndex === 0 ? room.map(() => 0) : room,
+    );
+    const view = render(
+      <LuckyLoserStandingsPanel roundIndex={index} state={seatedAndScored(base, index, scores)} />,
+    );
+    expect(view.container.textContent).toContain('★ LUCKY LOSER RACE');
+    const rows = view.getAllByText(/^Room [A-Z]$/).map((cell) => cell.parentElement?.textContent ?? '');
+    expect(rows.at(-1)).toMatch(/Room A—$/);
+    expect(rows.slice(0, -1).every((row) => !row.endsWith('—'))).toBe(true);
   });
 });
 

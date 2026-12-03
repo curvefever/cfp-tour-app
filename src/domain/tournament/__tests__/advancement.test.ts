@@ -908,7 +908,7 @@ describe('computeLuckyLoserStandings', () => {
     ).toBeNull();
   });
 
-  it('excludes a room with zero total score instead of including it as non-leading', () => {
+  it('shows the candidate of a room with zero total score after the scored one, with no share', () => {
     const state = createDefaultTournamentState({
       gameFormat: 'ffa-individual',
       rounds: [buildRound({ roundNum: 1, rooms: [2, 2], players: 4, advPerRoom: 1, luckyCount: 1 })],
@@ -928,9 +928,10 @@ describe('computeLuckyLoserStandings', () => {
       },
     });
     const standings = computeLuckyLoserStandings(state, 0);
-    expect(standings).toHaveLength(1);
-    expect(standings?.[0].name).toBe('P4');
-    expect(standings?.[0].leading).toBe(true);
+    expect(standings?.map((entry) => [entry.name, entry.hasPoints, entry.leading])).toEqual([
+      ['P4', true, true],
+      ['P2', false, false],
+    ]);
   });
 
   it('applies identically to a double-elimination losers-bracket round — no bracket-side branching needed', () => {

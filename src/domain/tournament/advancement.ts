@@ -881,13 +881,16 @@ export interface LuckyLoserStanding {
   roomTotal: number;
   /** Score relative to the room average (1 = average). */
   share: number;
+  /** The room has a score above 0; an all-zero room's unit has no share to show. */
+  hasPoints: boolean;
   leading: boolean;
 }
 
 /**
  * The live lucky-loser race of a covered round (`usesFairCut`) with one room size: the units at its chance place,
  * best first, each with its room, score and share, and whether it is among the lucky losers if the round ended now.
- * Read from `fairCutAdvancement`, so it never disagrees with the advance; a room with no points offers no candidate.
+ * Read from `fairCutAdvancement`, so it never disagrees with the advance; a room with no points shows its candidate
+ * after every scored one at its place, with no share.
  * Null for any other round (several sizes show `fairCutRace` instead) and for one with no lucky spot.
  */
 export function computeLuckyLoserStandings(
@@ -899,20 +902,19 @@ export function computeLuckyLoserStandings(
   const [group] = result.groups;
   if (result.groups.length !== 1 || group.maxSpots === 0) return null;
   const leading = new Set(result.luckyNames);
-  return group.candidates
-    .filter((unit) => unit.roomScored)
-    .map((unit) => {
-      const scored = scoreRoom(state, roundIndex, unit.room, 0);
-      const entry = scored.find(({ name }) => name === unit.name);
-      return {
-        name: unit.name,
-        room: unit.room,
-        score: entry ? comparableScore(entry) : 0,
-        roomTotal: comparableRoomTotal(scored),
-        share: unit.relative,
-        leading: leading.has(unit.name),
-      };
-    });
+  return group.candidates.map((unit) => {
+    const scored = scoreRoom(state, roundIndex, unit.room, 0);
+    const entry = scored.find(({ name }) => name === unit.name);
+    return {
+      name: unit.name,
+      room: unit.room,
+      score: entry ? comparableScore(entry) : 0,
+      roomTotal: comparableRoomTotal(scored),
+      share: unit.relative,
+      hasPoints: unit.roomScored,
+      leading: leading.has(unit.name),
+    };
+  });
 }
 
 /**

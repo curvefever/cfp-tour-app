@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { answerAbsence } from '../absence-answers';
+import { absentInRoom, pendingAbsenceQuestions } from '../absences';
 import { doubleEliminationComputeAdvancement } from '../advancement';
 import { doubleEliminationContributions } from '../bracket-replay';
 import {
@@ -23,7 +25,7 @@ import {
   withRoundShape,
   type Setup,
 } from './fair-cut-fixtures';
-import { pressNextRound, scoreCurrentRound, withEarlierCutRule } from './play-through';
+import { answerZerosPlayed, pressNextRound, scoreCurrentRound, withEarlierCutRule } from './play-through';
 import { ONE_SCORE_PER_TEAM } from '../formats';
 
 /**
@@ -306,7 +308,7 @@ describe('an all-zero room', () => {
   const index = firstEliminationIndex(base);
   const shaped = withRoundShape(base, index, { rooms: [4, 4, 4], advTotal: 7 });
 
-  it('offers no lucky loser: its places through still advance, the spot goes to a scored room', () => {
+  it('ranks after every scored unit: its places through advance, the spot goes to a scored room', () => {
     const state = seatedAndScored(shaped, index, [
       [0, 0, 0, 0],
       [40, 30, 20, 10],
@@ -318,15 +320,100 @@ describe('an all-zero room', () => {
     expect(names(result).has('R1P3')).toBe(false);
   });
 
-  it('leaves the spot empty when every candidate room is all zero', () => {
+  it('fills the spot when every candidate room is all zero', () => {
     const state = seatedAndScored(shaped, index, [
       [0, 0, 0, 0],
       [0, 0, 0, 0],
       [0, 0, 0, 0],
     ]);
     const result = fairCutAdvancement(state, index);
-    expect(result.luckyNames).toEqual([]);
-    expect(result.advancing).toHaveLength(6);
+    // Level all-zero candidates: the room order decides until the tie card comes (C3b stage 3).
+    expect(result.luckyNames).toEqual(['R1P3']);
+    expect(result.advancing).toHaveLength(7);
+  });
+
+  /** The units of the round's contested rooms (two units or more) that the cut sends on. */
+  function contestedAdvancing(state: TournamentState, roundIndex: number): number {
+    const sizes = state.rounds[roundIndex].rooms;
+    const contested = new Set(
+      state.assignments[roundIndex]
+        .filter((entry) => entry.room !== null && sizes[entry.room - 1] >= 2)
+        .map((entry) => entry.name),
+    );
+    return fairCutAdvancement(state, roundIndex).advancing.filter((entry) => contested.has(entry.name))
+      .length;
+  }
+
+  it.each([
+    ['2v2v2v2 31 single elimination', 31, SE_2V2V2V2],
+    ['2v2v2v2 37 single elimination', 37, SE_2V2V2V2],
+    ['2v2v2v2 43 single elimination', 43, SE_2V2V2V2],
+    ['2v2v2v2 53 single elimination', 53, SE_2V2V2V2],
+    ['FFA 31 single elimination', 31, SE_FFA],
+    ['FFA 53 single elimination', 53, SE_FFA],
+    [
+      'FFA 37 double elimination',
+      37,
+      {
+        gameFormat: 'ffa-individual',
+        scheduleLogic: 'double-elimination-shared-final',
+        poolingPhase: 'none',
+      },
+    ],
+  ] as const)(
+    '%s: whichever room scores all zeros, or every room, the round sends on exactly its target',
+    (label, count, setup) => {
+      const state = generate(label, count, setup);
+      const index = firstEliminationIndex(state);
+      const rooms = state.rounds[index].rooms;
+      const sendsOnItsTarget = (scores: number[][]) => {
+        const scored = answerZerosPlayed({ ...seatedAndScored(state, index, scores), curRound: index });
+        expect(contestedAdvancing(scored, index)).toBe(fairCutSurvivors(scored.rounds[index], rooms));
+      };
+      rooms.forEach((_, zeroRoom) => {
+        sendsOnItsTarget(
+          randomScores(rooms, count + zeroRoom).map((room, roomIndex) =>
+            roomIndex === zeroRoom ? room.map(() => 0) : room,
+          ),
+        );
+      });
+      sendsOnItsTarget(rooms.map((size) => Array.from({ length: size }, () => 0)));
+    },
+  );
+
+  it('a room whose present units all scored 0 fills the spot; a room whose units are all absent offers no one', () => {
+    // Absence answers are taken for the round in play.
+    const inPlay = (scores: number[][]) => ({ ...seatedAndScored(shaped, index, scores), curRound: index });
+    const seated = inPlay([
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ]);
+    const absentKey = `r${index}-rm1-p3`;
+    const played = pendingAbsenceQuestions(seated)
+      .flatMap((room) => room.questions.map((question) => question.key))
+      .filter((key) => key !== absentKey);
+    const oneAbsent = answerAbsence(answerAbsence(seated, [absentKey], 'absent'), played, 'played');
+    expect(absentInRoom(oneAbsent, index, 1)).toEqual(['R1P4']);
+    const result = fairCutAdvancement(oneAbsent, index);
+    // 11 present for 7 spots: the all-zero rooms fill every one, the absentee takes none.
+    expect(result.advancing).toHaveLength(7);
+    expect(result.eliminated).toContain('R1P4');
+    expect(names(result).has('R1P4')).toBe(false);
+
+    const roomAbsent = answerAbsence(
+      inPlay([
+        [0, 0, 0, 0],
+        [40, 30, 20, 10],
+        [50, 30, 15, 5],
+      ]),
+      [0, 1, 2, 3].map((position) => `r${index}-rm1-p${position}`),
+      'absent',
+    );
+    expect(absentInRoom(roomAbsent, index, 1)).toHaveLength(4);
+    const withoutRoom = fairCutAdvancement(roomAbsent, index);
+    expect([...names(withoutRoom)].filter((name) => name.startsWith('R1'))).toEqual([]);
+    expect(withoutRoom.advancing).toHaveLength(7);
   });
 });
 

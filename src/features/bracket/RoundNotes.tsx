@@ -46,7 +46,9 @@ export function LuckyLoserStandingsPanel({
   const standings = computeLuckyLoserStandings(state, roundIndex);
   if (!standings?.length) return null;
   const spots = state.rounds[roundIndex].luckyCount;
-  const sharesPercent = sharesWholePercent(standings.map((entry) => ({ points: null, share: entry.share })));
+  const sharesPercent = sharesWholePercent(
+    standings.map((entry) => ({ points: null, share: entry.hasPoints ? entry.share : null })),
+  );
   const playing = stillPlayingText(roomsStillPlaying(state, roundIndex));
   return (
     <div className='flex flex-col gap-1.5 rounded-xs bg-cfp-game-deep px-3 py-2.5 outline-2 outline-dashed outline-cfp-green-dim'>
@@ -65,9 +67,9 @@ export function LuckyLoserStandingsPanel({
               'w-11 shrink-0 text-right font-extrabold',
               sharesPercent[index] && 'underline decoration-dotted',
             )}
-            title={formatTieBreakPrecise(entry.share)}
+            title={entry.hasPoints ? formatTieBreakPrecise(entry.share) : undefined}
           >
-            {formatTieBreak(entry.share)}
+            {entry.hasPoints ? formatTieBreak(entry.share) : '—'}
           </span>
         </div>
       ))}
@@ -152,7 +154,7 @@ function FairCutRacePanel({
     <div className='flex flex-col gap-1.5 rounded-xs bg-cfp-game-deep px-3 py-2.5 outline-2 outline-dashed outline-cfp-green-dim'>
       {race.groups.map((group) => {
         const sharesPercent = sharesWholePercent(
-          group.units.map((entry) => ({ points: null, share: entry.relative })),
+          group.units.map((entry) => ({ points: null, share: entry.hasPoints ? entry.relative : null })),
         );
         return (
           <div className='flex flex-col gap-1.5' key={group.size}>
@@ -175,9 +177,9 @@ function FairCutRacePanel({
                     'w-11 shrink-0 text-right font-extrabold',
                     sharesPercent[index] && 'underline decoration-dotted',
                   )}
-                  title={formatTieBreakPrecise(entry.relative)}
+                  title={entry.hasPoints ? formatTieBreakPrecise(entry.relative) : undefined}
                 >
-                  {formatTieBreak(entry.relative)}
+                  {entry.hasPoints ? formatTieBreak(entry.relative) : '—'}
                 </span>
               </div>
             ))}
