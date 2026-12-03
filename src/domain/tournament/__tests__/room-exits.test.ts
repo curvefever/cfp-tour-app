@@ -61,7 +61,7 @@ function scoreInAssignmentOrder(state: TournamentState, roundIndex: number): Tou
     if (entry.room === null) continue;
     const position = seenPerRoom.get(entry.room) ?? 0;
     seenPerRoom.set(entry.room, position + 1);
-    scores[`r${roundIndex}-rm${entry.room}-p${position}`] = 1_000_000 - counter;
+    scores[`r${roundIndex}-rm${entry.room}-p${position}`] = 1_000 - counter;
     counter += 1;
   }
   return { ...state, scores };

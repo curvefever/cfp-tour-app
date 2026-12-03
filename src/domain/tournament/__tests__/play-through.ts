@@ -1,10 +1,12 @@
 import { pendingAbsenceQuestions } from '../absences';
 import { answerAbsence } from '../absence-answers';
+import { getAllColumnTies, isTieResolved } from '../advancement';
 import { getGameFormat } from '../formats';
 import { generateTournament } from '../generation';
 import { applyAdvancementEdit } from '../live-advancement-edit';
 import { withoutFullRooms } from '../room-size-policy';
 import { removeRosterUnit } from '../unit-removal';
+import { resolveTournamentTie } from '../score-edits';
 import { createTournamentRuntime } from '../runtime';
 import { currentColumn } from '../round-columns';
 import { scoreKeysForPosition } from '../scoring';
@@ -123,6 +125,26 @@ export function scoreCurrentRound(state: TournamentState, teamSize: number): Tou
   return { ...state, scores };
 }
 
+/**
+ * Settles every fair-cut tie card in play, picking its units in the order the card lists them: the organiser's part,
+ * for play-throughs whose evenly spaced scores leave units of different rooms exactly level (a room of 3's middle unit
+ * is its room's average). Settling a spare cut can bring the next one to a tie, so it repeats until none is open.
+ */
+export function settleFairCutTies(state: TournamentState): TournamentState {
+  let next = state;
+  for (let guard = 0; guard < 10; guard += 1) {
+    const open = Object.entries(getAllColumnTies(next)).filter(
+      ([key, tie]) => 'kind' in tie && tie.kind === 'fair-cut' && !isTieResolved(key, tie, next),
+    );
+    if (open.length === 0) return next;
+    for (const [key, tie] of open) {
+      const spots = 'spots' in tie ? tie.spots : 0;
+      for (const player of tie.players.slice(0, spots)) next = resolveTournamentTie(next, key, player.name);
+    }
+  }
+  return next;
+}
+
 /** Next Round: the next state, and the test fails on a refusal. */
 export function pressNextRound(state: TournamentState): TournamentState {
   const result = advanceTournamentRound(state);
@@ -176,7 +198,7 @@ export function playThrough(
         removed = true;
       }
       if (round.isFinal) return { kind: 'ok' };
-      const result = advanceTournamentRound(scoreCurrentRound(state, teamSize));
+      const result = advanceTournamentRound(settleFairCutTies(scoreCurrentRound(state, teamSize)));
       if (result.status === 'blocked')
         return { kind: 'blocked', reason: result.reason, message: result.message };
       if (result.status === 'noop') return { kind: 'ok' };
@@ -217,7 +239,7 @@ export function playWithRemovals(
         if (victim !== undefined) state = removedWithChecks(state, victim);
       }
       if (state.rounds[state.curRound].isFinal) return { outcome: { kind: 'ok' }, state };
-      const result = advanceTournamentRound(scoreCurrentRound(state, teamSize));
+      const result = advanceTournamentRound(settleFairCutTies(scoreCurrentRound(state, teamSize)));
       if (result.status === 'blocked') {
         return { outcome: { kind: 'blocked', reason: result.reason, message: result.message }, state };
       }

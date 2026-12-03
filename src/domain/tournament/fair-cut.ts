@@ -1,7 +1,14 @@
-import { absentInRoom } from './absences';
+import { absentInRoom, unitsAwaitingAnswer } from './absences';
 import { presentUnitCount, relativeRoomShare, scoreRoom } from './room-results';
 import { isStandingsCutoffRound } from './cutoff-rounds';
-import { comparableRoomTotal, isRoomScored, orderRoomByScore } from './scoring';
+import {
+  comparableRoomTotal,
+  heldTieDecision,
+  isRoomScored,
+  orderRoomByScore,
+  withPicksFirst,
+} from './scoring';
+import { sameRoomShare } from './standing-compare';
 import type { TournamentRound, TournamentState } from './types';
 
 /**
@@ -62,8 +69,8 @@ interface CutPlan {
   winnersSafe: boolean;
 }
 
-/** Negative when the first group's next in line ranks lower, so it takes the spare cut. */
-type SpareOrder = (first: number, second: number, taken: readonly number[]) => number;
+/** The group among `eligible` that takes the spare cut, given the cuts each group has taken so far. */
+type SpareChoice = (eligible: number[], taken: readonly number[]) => number;
 
 interface SpareCutTaken {
   eligible: number[];
@@ -101,11 +108,11 @@ function planCut(lineUps: readonly number[], survivors: number): CutPlan {
 }
 
 /**
- * Hands the spare cuts out one at a time, to the group `order` ranks lowest among the eligible: first the groups
- * with a fractional share that have not taken one and keep more than their rooms need, then, only when there are
- * none, any group that can still lose a unit. Returns the cuts each group took.
+ * Hands the spare cuts out one at a time, to the group `choose` picks among the eligible: first the groups with a
+ * fractional share that have not taken one and keep more than their rooms need, then, only when there are none, any
+ * group that can still lose a unit. Returns the cuts each group took.
  */
-function allocateSpares(plan: CutPlan, order: SpareOrder, onCut?: (cut: SpareCutTaken) => void): number[] {
+function allocateSpares(plan: CutPlan, choose: SpareChoice, onCut?: (cut: SpareCutTaken) => void): number[] {
   const taken = plan.groups.map(() => 0);
   const canLose = (index: number): boolean => {
     const group = plan.groups[index];
@@ -118,7 +125,7 @@ function allocateSpares(plan: CutPlan, order: SpareOrder, onCut?: (cut: SpareCut
     );
     const eligible = first.length > 0 ? first : indices.filter(canLose);
     if (eligible.length === 0) break;
-    const loser = eligible.reduce((lowest, index) => (order(index, lowest, taken) < 0 ? index : lowest));
+    const loser = choose(eligible, taken);
     onCut?.({ eligible, loser, taken });
     taken[loser] += 1;
   }
@@ -127,12 +134,13 @@ function allocateSpares(plan: CutPlan, order: SpareOrder, onCut?: (cut: SpareCut
 
 /** The spare cuts a group takes when its next in line always ranks lowest (`lowest`) or highest. */
 function spareCutsTaken(plan: CutPlan, target: number, lowest: boolean): number {
-  const order: SpareOrder = (first, second) => {
-    if (first === target) return lowest ? -1 : 1;
-    if (second === target) return lowest ? 1 : -1;
-    return second - first;
+  // Between the other groups, the later one takes the cut.
+  const choose: SpareChoice = (eligible) => {
+    const others = eligible.filter((index) => index !== target);
+    if (others.length === 0 || (lowest && eligible.includes(target))) return target;
+    return Math.max(...others);
   };
-  return allocateSpares(plan, order)[target];
+  return allocateSpares(plan, choose)[target];
 }
 
 function chancePlaces(rooms: number, minKeep: number, maxKeep: number, direct: number): FairCutChancePlace[] {
@@ -293,15 +301,87 @@ export interface FairCutResult {
   eliminated: string[];
   groups: FairCutGroupResult[];
   spareCuts: SpareCutResult[];
+  /** Units exactly level where the cut decides who goes on: the organiser's cards, settled or not. */
+  ties: FairCutTie[];
+}
+
+/**
+ * Units exactly level where the cut decides who goes on: within a size, the run at the keep boundary; in a spare cut,
+ * the contenders level on percentile and relative score. The organiser picks `spots` of them to go on.
+ */
+export interface FairCutTie {
+  kind: 'fair-cut';
+  key: string;
+  roundIndex: number;
+  players: Array<{ name: string; room: number }>;
+  rm: null;
+  spots: number;
+}
+
+/** The key of the decision on a round's tie within one room size. */
+export function fairCutTieKey(roundIndex: number, size: number): string {
+  return `r${roundIndex}-fair-cut-${size}`;
+}
+
+/** The key of the decision on a round's `cutIndex`-th spare cut (from 0). */
+export function fairCutSpareTieKey(roundIndex: number, cutIndex: number): string {
+  return `r${roundIndex}-fair-cut-spare-${cutIndex}`;
+}
+
+/** Whether `key` is one of the round's fair-cut tie keys. */
+export function isFairCutTieKey(roundIndex: number, key: string): boolean {
+  return key.startsWith(`r${roundIndex}-fair-cut-`);
 }
 
 function rankKey(unit: FairCutUnit): number {
   return unit.roomScored ? unit.relative : -1;
 }
 
-/** Best first: place, then relative score, then the lower room number. */
+/** Best first: place, then relative score, then the lower room number (the fallback until a tie is decided). */
 function compareRanked(first: FairCutUnit, second: FairCutUnit): number {
   return first.place - second.place || rankKey(second) - rankKey(first) || first.room - second.room;
+}
+
+/** The same relative score, or both from rooms that scored all zeros. */
+function sameRank(first: FairCutUnit, second: FairCutUnit): boolean {
+  if (first.roomScored !== second.roomScored) return false;
+  return !first.roomScored || sameRoomShare(first.relative, second.relative);
+}
+
+/** Two units of a size the rank cannot separate: the same place and the same relative score. */
+function levelInSize(first: FairCutUnit, second: FairCutUnit): boolean {
+  return first.place === second.place && sameRank(first, second);
+}
+
+function tiePlayers(units: readonly FairCutUnit[]): FairCutTie['players'] {
+  return units.map(({ name, room }) => ({ name, room }));
+}
+
+/**
+ * A size's ranked units with its tie at the keep boundary decided: the run level with the last unit kept, when it
+ * reaches past it, has the organiser's picks first (else the room order stays). The tie is added to `ties`.
+ */
+function decideBoundaryRun(
+  state: TournamentState,
+  roundIndex: number,
+  size: number,
+  ranked: FairCutUnit[],
+  keep: number,
+  ties: FairCutTie[],
+): FairCutUnit[] {
+  const last = ranked[keep - 1];
+  const next = ranked[keep];
+  if (!last || !next || !levelInSize(last, next)) return ranked;
+  let start = keep - 1;
+  while (start > 0 && levelInSize(ranked[start - 1], last)) start -= 1;
+  let end = keep + 1;
+  while (end < ranked.length && levelInSize(ranked[end], last)) end += 1;
+  const run = ranked.slice(start, end);
+  const key = fairCutTieKey(roundIndex, size);
+  const players = tiePlayers(run);
+  ties.push({ kind: 'fair-cut', key, roundIndex, players, rm: null, spots: keep - start });
+  const decided = withPicksFirst(run, heldTieDecision(state, key, { players }).ranked);
+  return [...ranked.slice(0, start), ...decided, ...ranked.slice(end)];
 }
 
 function contestedRoomUnits(state: TournamentState, roundIndex: number, room: number): FairCutUnit[] {
@@ -321,13 +401,40 @@ function contender(unit: FairCutUnit, size: number, pools: Map<number, number[]>
   return { size, unit, percentile };
 }
 
-/** Negative when the first contender goes out: lower percentile, then lower relative score, then the later room. */
+/** Negative when the first contender ranks lower: lower percentile, then lower relative score. */
 function compareContenders(first: SpareCutContender, second: SpareCutContender): number {
-  return (
-    first.percentile - second.percentile ||
-    rankKey(first.unit) - rankKey(second.unit) ||
-    second.unit.room - first.unit.room
+  return first.percentile - second.percentile || rankKey(first.unit) - rankKey(second.unit);
+}
+
+/** Contenders the spare cut cannot separate: the same percentile and the same relative score. */
+function levelContenders(first: SpareCutContender, second: SpareCutContender): boolean {
+  return sameRoomShare(first.percentile, second.percentile) && sameRank(first.unit, second.unit);
+}
+
+/**
+ * The group whose contender goes out in the `cutIndex`-th spare cut: the lowest ranked. Contenders level with it are a
+ * tie, added to `ties`: the organiser's picks stay, then the lower room, and the last goes out.
+ */
+function spareCutLoser(
+  state: TournamentState,
+  roundIndex: number,
+  cutIndex: number,
+  contenders: Array<{ index: number; contender: SpareCutContender }>,
+  ties: FairCutTie[],
+): number {
+  const lowest = contenders.reduce((low, entry) =>
+    compareContenders(entry.contender, low.contender) < 0 ? entry : low,
   );
+  const level = contenders.filter((entry) => levelContenders(entry.contender, lowest.contender));
+  if (level.length < 2) return lowest.index;
+  const key = fairCutSpareTieKey(roundIndex, cutIndex);
+  const players = tiePlayers(level.map(({ contender: { unit } }) => unit));
+  ties.push({ kind: 'fair-cut', key, roundIndex, players, rm: null, spots: level.length - 1 });
+  const byRoom = level
+    .map(({ index, contender: { unit } }) => ({ name: unit.name, room: unit.room, index }))
+    .sort((first, second) => first.room - second.room);
+  const staying = withPicksFirst(byRoom, heldTieDecision(state, key, { players }).ranked);
+  return staying[staying.length - 1].index;
 }
 
 /**
@@ -354,9 +461,13 @@ export function fairCutAdvancement(state: TournamentState, roundIndex: number): 
   };
 
   const spareCuts: SpareCutResult[] = [];
-  const order: SpareOrder = (first, second, cuts) =>
-    compareContenders(nextInLine(first, cuts), nextInLine(second, cuts));
-  const taken = allocateSpares(plan, order, (cut) => {
+  const ties: FairCutTie[] = [];
+  const choose: SpareChoice = (eligible, cuts) => {
+    const cutIndex = cuts.reduce((sum, count) => sum + count, 0);
+    const contenders = eligible.map((index) => ({ index, contender: nextInLine(index, cuts) }));
+    return spareCutLoser(state, roundIndex, cutIndex, contenders, ties);
+  };
+  const taken = allocateSpares(plan, choose, (cut) => {
     spareCuts.push({
       contenders: cut.eligible.map((index) => nextInLine(index, cut.taken)),
       out: nextInLine(cut.loser, cut.taken),
@@ -368,14 +479,15 @@ export function fairCutAdvancement(state: TournamentState, roundIndex: number): 
   const groups = plan.groups.map((group, index): FairCutGroupResult => {
     const shape = shapes[index];
     const keep = group.units - group.whole - taken[index];
-    for (const unit of ranked[index].slice(0, keep)) {
+    const ordered = decideBoundaryRun(state, roundIndex, group.size, ranked[index], keep, ties);
+    for (const unit of ordered.slice(0, keep)) {
       advancingNames.add(unit.name);
       // Beyond the places through, a kept unit is lucky, an all-zero room's too: it ranks after every scored one.
       if (unit.place > shape.direct) luckyUnits.push(unit);
     }
     const chancePlaces = new Set(shape.chancePlaces.map((place) => place.place));
-    const candidates = ranked[index].filter((unit) => chancePlaces.has(unit.place));
-    return { ...shape, ranked: ranked[index], keep, candidates };
+    const candidates = ordered.filter((unit) => chancePlaces.has(unit.place));
+    return { ...shape, ranked: ordered, keep, candidates };
   });
   const luckyNames = luckyUnits
     .sort((first, second) => rankKey(second) - rankKey(first) || first.room - second.room)
@@ -396,7 +508,26 @@ export function fairCutAdvancement(state: TournamentState, roundIndex: number): 
     eliminated.push(...absentInRoom(state, roundIndex, room + 1));
   }
   advancing.push(...luckyNames.map((name) => ({ name, isLucky: true })));
-  return { advancing, luckyNames, eliminated, groups, spareCuts };
+  return { advancing, luckyNames, eliminated, groups, spareCuts, ties };
+}
+
+/** Every contested room is scored and has no absence question open: the cut's ties can be settled. */
+function contestedRoomsComplete(state: TournamentState, roundIndex: number): boolean {
+  return roundLineUps(state, roundIndex).every(
+    (size, index) =>
+      size < 2 ||
+      (isRoomScored(state, roundIndex, index + 1) &&
+        unitsAwaitingAnswer(state, roundIndex, index + 1).size === 0),
+  );
+}
+
+/**
+ * The fair-cut ties of a round the organiser has to settle: none for a round outside the fair cut, and none while a
+ * contested room is being scored (the room order stands in until then, so no card flickers).
+ */
+export function fairCutTies(state: TournamentState, roundIndex: number): FairCutTie[] {
+  if (!usesFairCut(state, roundIndex) || !contestedRoomsComplete(state, roundIndex)) return [];
+  return fairCutAdvancement(state, roundIndex).ties;
 }
 
 /** One unit in a group's lucky-loser race. */

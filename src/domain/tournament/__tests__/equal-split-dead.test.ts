@@ -5,7 +5,7 @@ import { SCHEDULE_LOGIC_WORDS } from '../formats';
 import { advanceTournamentRound } from '../transitions';
 import type { TournamentState } from '../types';
 import { loadStored } from './old-tournaments-pins';
-import { buildState, scoreCurrentRound, type SweepConfig } from './play-through';
+import { buildState, scoreCurrentRound, settleFairCutTies, type SweepConfig } from './play-through';
 import { QUAL_GRAPH } from './qual-waterfall';
 
 /**
@@ -74,7 +74,7 @@ function luckyOutsideFairCutInPlay(
     found.push(...luckyOutsideFairCut(state, `${config.label} at round ${state.curRound}`));
     inside += luckyInsideFairCut(state);
     if (state.rounds[state.curRound]?.isFinal) break;
-    const result = advanceTournamentRound(scoreCurrentRound(state, config.teams ? 2 : 0));
+    const result = advanceTournamentRound(settleFairCutTies(scoreCurrentRound(state, config.teams ? 2 : 0)));
     if (result.status !== 'advanced') break;
     state = result.state;
   }
@@ -98,7 +98,7 @@ describe('no round outside the fair cut has lucky spots', () => {
     expect(inside).toBeGreaterThan(0);
     // Every bracket the generator offers was generated in some format, so the sweep is not vacuous.
     expect([...generatedSchedules].sort()).toEqual([...SCHEDULES].sort());
-  });
+  }, 60_000);
 
   it.each(['1792339397443', '1792489989400', '1793555835749'])('in the stored tournament %s', (id) => {
     const stored: unknown = JSON.parse(

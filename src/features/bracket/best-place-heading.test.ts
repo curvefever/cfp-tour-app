@@ -35,8 +35,10 @@ describe('the heading of a best-place tie card', () => {
     }
     const state = { ...entry, scores };
     const tie = getAllTies(state, r4)[bestPlaceTieKey(r4)];
-    expect(tie && 'spots' in tie ? bestPlaceHeading(tie, bracketRoundLabels(state)) : '').toBe(
-      '⚠ Tie-break required — R4 · best 6th (1 spot in R5)',
-    );
+    expect(
+      tie && 'kind' in tie && tie.kind === 'best-place'
+        ? bestPlaceHeading(tie, bracketRoundLabels(state))
+        : '',
+    ).toBe('⚠ Tie-break required — R4 · best 6th (1 spot in R5)');
   });
 });

@@ -1,7 +1,7 @@
 import { joinWithAnd } from '../../lib/join-with-and';
 import { absentInRoom } from './absences';
 import { type BestPlaceTie, bestPlaceTie } from './best-place';
-import { fairCutAdvancement, usesFairCut } from './fair-cut';
+import { type FairCutTie, fairCutAdvancement, fairCutTies, usesFairCut } from './fair-cut';
 import {
   GROUP_EXIT_TIE_KEY,
   groupDirectCounts,
@@ -70,16 +70,16 @@ export function isTieResolved(
   cluster:
     | Pick<RoomTieCluster, 'players'>
     | Pick<CutoffTieCluster, 'players'>
-    | Pick<BestPlaceTie, 'players' | 'spots'>,
+    | Pick<BestPlaceTie | FairCutTie, 'players' | 'spots'>,
   state: Pick<TournamentState, 'tieResolutions'>,
 ): boolean {
   const { ranked, shared } = heldTieDecision(state, key, cluster);
-  // A best-place tie needs one pick per spot; every other tie ranks all its units but the last.
+  // A tie across rooms (best place, fair cut) needs one pick per spot; every other tie ranks all its units but the last.
   const needed = 'spots' in cluster ? cluster.spots : cluster.players.length - 1;
   return ranked.length >= needed || shared.length > 0;
 }
 
-type TournamentTieCluster = RoomTieCluster | CutoffTieCluster | BestPlaceTie;
+type TournamentTieCluster = RoomTieCluster | CutoffTieCluster | BestPlaceTie | FairCutTie;
 
 /**
  * Recomputes the live cumulative tables before a last-pooling-round cutoff is
@@ -101,7 +101,7 @@ export function refreshRoundStandings(state: TournamentState, roundIndex: number
   return nextState;
 }
 
-/** Collect every currently relevant room and standings-cutoff tie. */
+/** Collect every currently relevant tie: in a room, at a standings cut-off, at a best place and in the fair cut. */
 export function getAllTies(state: TournamentState, roundIndex: number): Record<string, TournamentTieCluster> {
   const round = state.rounds[roundIndex];
   if (!round) return {};
@@ -126,6 +126,7 @@ export function getAllTies(state: TournamentState, roundIndex: number): Record<s
   }
   const bestTie = bestPlaceTie(state, roundIndex);
   if (bestTie) ties[bestTie.key] = bestTie;
+  for (const fairCutTie of fairCutTies(state, roundIndex)) ties[fairCutTie.key] = fairCutTie;
   return ties;
 }
 

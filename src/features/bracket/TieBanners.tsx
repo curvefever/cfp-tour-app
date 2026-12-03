@@ -12,6 +12,7 @@ import { useTournamentApp } from '../tournament/TournamentProvider';
 import { namesItsRooms } from '../tournament/components/room-title';
 import { bestPlaceHeading } from './best-place-heading';
 import { cutoffTieHeading } from './cutoff-tie-heading';
+import { fairCutTieHeading } from './fair-cut-tie-heading';
 
 /** The tied value of a cut-off tie: "7 pts", or "1.3 pts per match" in a group stage with per-match standings. */
 function cutoffPointsText(tie: { fp: number; players: ReadonlyArray<{ averagePoints?: number }> }): string {
@@ -49,24 +50,28 @@ export function TieBanners({ state }: { state: TournamentState }) {
     .map(([key, tie]) => {
       const resolved = heldTieDecision(state, key, tie).ranked;
       const remaining = tie.players.filter((player) => !resolved.includes(player.name));
-      const isBest = 'spots' in tie;
-      const isCutoff = !isBest && !('score' in tie);
-      const canShare = !isBest && !isCutoff && poolingRound;
+      // A tie across rooms (a best place or the fair cut) picks who goes through, each unit named with its room.
+      const acrossRooms = 'kind' in tie;
+      const isCutoff = !acrossRooms && !('score' in tie);
+      const canShare = !acrossRooms && !isCutoff && poolingRound;
       const boundaryText = 'firstRank' in tie ? qualTieBoundaryText(state, tie) : null;
       const cutoffValue = 'fp' in tie ? cutoffPointsText(tie) : '';
       const isExitTie = key === GROUP_EXIT_TIE_KEY;
       const tieHeading = (entry: typeof tie): string => {
-        if ('spots' in entry) return bestPlaceHeading(entry, labels);
+        if ('kind' in entry) {
+          return entry.kind === 'fair-cut'
+            ? fairCutTieHeading(entry, labels)
+            : bestPlaceHeading(entry, labels);
+        }
         if ('score' in entry) {
           return `⚠ Tie-break required — ${tiedRoomName(key, entry.rm)} (score ${entry.score})`;
         }
         return cutoffTieHeading(key, entry, boundaryText, cutoffValue, afterSwiss);
       };
       const heading = tieHeading(tie);
-      // A best place's tied units are in different rooms: each is named with its own.
       const playerLabel = (player: { name: string }): string =>
-        `${tiedLabel(player.name)}${isBest && 'room' in player ? ` (Room ${roomLetter(Number(player.room))})` : ''}`;
-      const goesThrough = isExitTie || isBest;
+        `${tiedLabel(player.name)}${acrossRooms && 'room' in player ? ` (Room ${roomLetter(Number(player.room))})` : ''}`;
+      const goesThrough = isExitTie || acrossRooms;
       return (
         <div
           className={cn(
@@ -102,7 +107,7 @@ export function TieBanners({ state }: { state: TournamentState }) {
                 onClick={() => app.updateState((current) => resolveTournamentTie(current, key, player.name))}
               >
                 {unitDisplay(state, player.name).label}
-                {isBest && 'room' in player ? ` (Room ${roomLetter(Number(player.room))})` : ''}{' '}
+                {acrossRooms && 'room' in player ? ` (Room ${roomLetter(Number(player.room))})` : ''}{' '}
                 {goesThrough ? 'goes through' : 'ranks next'}
               </Button>
             ))}

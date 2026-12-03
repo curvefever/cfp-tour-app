@@ -3,7 +3,13 @@ import { unitsAwaitingAnswer } from './absences';
 // two shares.
 import { relativeRoomShare, scoreRoom } from './room-results';
 import { sameRoomShare } from './standing-compare';
-import { comparableRoomTotal, heldTieDecision, isRoomScored, orderRoomWithPlaces } from './scoring';
+import {
+  comparableRoomTotal,
+  heldTieDecision,
+  isRoomScored,
+  orderRoomWithPlaces,
+  withPicksFirst,
+} from './scoring';
 import type { TournamentRound, TournamentState } from './types';
 
 /**
@@ -23,6 +29,7 @@ interface BestCandidate {
 
 /** Candidates with exactly the same share straddling the cut: the organiser picks `spots` of them. */
 export interface BestPlaceTie {
+  kind: 'best-place';
   key: string;
   /** The round whose best place this is. */
   roundIndex: number;
@@ -91,13 +98,6 @@ function roomsAreComplete(state: TournamentState, roundIndex: number, round: Tou
   );
 }
 
-/** The run with the organiser's picks first, in the order they were made, then the others as they were. */
-function withPicksFirst(run: BestCandidate[], picked: string[]): BestCandidate[] {
-  const inRun = new Map(run.map((candidate) => [candidate.name, candidate]));
-  const picks = picked.flatMap((name) => inRun.get(name) ?? []);
-  return [...picks, ...run.filter((candidate) => !picks.includes(candidate))];
-}
-
 /**
  * Who a round's BEST line sends on, or null for a round without one. `round` is the round whose line is read
  * (a caller replaying an edited graph passes its edited round). Absentees are never candidates; a room without a
@@ -124,6 +124,7 @@ export function bestPlaceChoice(
   const tie =
     run && roomsAreComplete(state, roundIndex, round, best.place)
       ? {
+          kind: 'best-place' as const,
           key,
           roundIndex,
           players: tied,

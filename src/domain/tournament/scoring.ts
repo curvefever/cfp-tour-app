@@ -487,6 +487,16 @@ export function heldTieDecision(
   return decisionHolds(state, key, tie) ? readTieResolution(state, key) : { ranked: [], shared: [] };
 }
 
+/** A run of tied units with the organiser's picks first, in the order they were made, then the others as they were. */
+export function withPicksFirst<T extends { name: string }>(
+  run: readonly T[],
+  picked: readonly string[],
+): T[] {
+  const inRun = new Map(run.map((unit) => [unit.name, unit]));
+  const picks = picked.flatMap((name) => inRun.get(name) ?? []);
+  return [...picks, ...run.filter((unit) => !picks.includes(unit))];
+}
+
 /** One unit of a room with the place it holds; `sharedBy` is 1 when alone, else how many units share `place`. */
 export interface RoomPlace<T> {
   entry: T;

@@ -1,5 +1,6 @@
 import { unitsAwaitingAnswer } from './absences';
 import { bestPlaceTie, bestPlaceTieKey } from './best-place';
+import { fairCutTies, isFairCutTieKey } from './fair-cut';
 import { matchResultSettings } from './match-results';
 import { type ScoredUnit, scoreRoom } from './room-results';
 import {
@@ -12,7 +13,7 @@ import {
 } from './scoring';
 import type { TournamentRound, TournamentState } from './types';
 
-/** The ties inside a room (and the best-place race): which scores are level, and the dropping of decisions a score edit breaks. */
+/** The ties inside a room (and the best-place race and the fair cut): which scores are level, and the dropping of decisions a score edit breaks. */
 
 export interface RoomTieCluster {
   players: ScoredUnit[];
@@ -43,7 +44,7 @@ export function detectTieBreaks(
   return ties;
 }
 
-/** Drop the room's tie decisions, and the round's best-place one, that no longer hold for the tie as it stands. */
+/** Drop the room's tie decisions, and the round's best-place and fair-cut ones, that no longer hold for the tie as it stands. */
 export function invalidateStaleTieResolutions(
   state: TournamentState,
   roundIndex: number,
@@ -54,12 +55,13 @@ export function invalidateStaleTieResolutions(
   const currentTies: Record<string, TiedUnits> = detectTieBreaks(roundIndex, round, state);
   const bestTie = bestPlaceTie(state, roundIndex);
   if (bestTie) currentTies[bestTie.key] = bestTie;
+  for (const fairCutTie of fairCutTies(state, roundIndex)) currentTies[fairCutTie.key] = fairCutTie;
   const prefix = roomKeyPrefix(roundIndex, room);
   const bestKey = bestPlaceTieKey(roundIndex);
   const tieResolutions = { ...state.tieResolutions };
   let changed = false;
   for (const key of Object.keys(tieResolutions)) {
-    if (!key.startsWith(prefix) && key !== bestKey) continue;
+    if (!key.startsWith(prefix) && key !== bestKey && !isFairCutTieKey(roundIndex, key)) continue;
     if (!decisionHolds(state, key, currentTies[key])) {
       delete tieResolutions[key];
       changed = true;
