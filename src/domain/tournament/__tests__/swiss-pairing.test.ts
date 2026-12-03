@@ -5,7 +5,7 @@ import { previousColumnStart } from '../round-columns';
 import { rosterKeys } from '../roster';
 import { roomPairKey } from '../room-history';
 import { createDefaultTournamentState } from '../state-defaults';
-import { swissPair } from '../swiss-pairing';
+import { swissPair, swissPairingSearch } from '../swiss-pairing';
 import { advanceTournamentRound } from '../transitions';
 import type { RoundAssignment, TournamentState } from '../types';
 import { pressNextRound } from './play-through';
@@ -264,6 +264,20 @@ describe('swissPair', () => {
       ]);
     });
 
+    it('is paired on the points of its score group, not as 0', () => {
+      // C has 6 points: with J at 6 the closest pairing keeps C v J (squared gaps 4 + 0 + 1); with J at 0, E v J would be closer.
+      const state = afterOneRoom(finishing, ['J']);
+      const search = swissPairingSearch({
+        activeNames: [...finishing, 'J'],
+        throughRoundIndex: 0,
+        roomSize,
+        state,
+      });
+      expect(search.pairs).toContainEqual(['C', 'J']);
+      // Round 1 was one room of six, so A v B and D v E count as met; C v J and E v J do not.
+      expect(search.cost).toEqual({ met: 2, meetings: 2, gap: 5 });
+    });
+
     it('never takes the bye while a regular unit can', () => {
       const result = swissPair({
         activeNames: [...finishing, 'J'],
@@ -491,5 +505,116 @@ describe('a Swiss draw undone and drawn again', () => {
     expect(redone.state.poolingByeCounts).toEqual(first.poolingByeCounts);
     expect(redone.state.byes[1]).toEqual(first.byes[1]);
     expect(redone.state.assignments[1]).toEqual(first.assignments[1]);
+  });
+});
+
+/**
+ * Three 1v1 Swiss rounds (a win 2 points, a loss 1) that leave A on 6, B, C and D on 5 (in that order by room share) and
+ * E and F on 3, with A and B both having met C. The plan's example is 12, 9, 9, 9, 6, 6; this is the same shape from
+ * real rounds.
+ */
+const CLOSEST_ROUNDS: Array<Array<[string, number, string, number]>> = [
+  [
+    ['A', 600, 'C', 400],
+    ['B', 900, 'F', 100],
+    ['D', 600, 'E', 400],
+  ],
+  [
+    ['A', 600, 'E', 400],
+    ['C', 510, 'B', 490],
+    ['D', 600, 'F', 400],
+  ],
+  [
+    ['A', 700, 'F', 300],
+    ['C', 700, 'E', 300],
+    ['B', 900, 'D', 100],
+  ],
+];
+
+function closestRoundsState(): { state: TournamentState; names: string[] } {
+  const base = generated(6, {
+    gameFormat: 'individual-1v1',
+    scheduleLogic: 'single-elimination',
+    poolingPhase: 'swiss',
+    qualAdv: '4',
+    oddCountStrategy: 'bye',
+    swissRoundsOverride: '5',
+  });
+  const names = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const assignments = base.assignments.map((round) => [...round]);
+  const scores: Record<string, number> = {};
+  for (const [roundIndex, rooms] of CLOSEST_ROUNDS.entries()) {
+    assignments[roundIndex] = rooms.flatMap(([first, firstScore, second, secondScore], index) => {
+      scores[`r${roundIndex}-rm${index + 1}-p0`] = firstScore;
+      scores[`r${roundIndex}-rm${index + 1}-p1`] = secondScore;
+      return [
+        { name: first, room: index + 1, isLucky: false },
+        { name: second, room: index + 1, isLucky: false },
+      ];
+    });
+  }
+  return { state: { ...base, players: names, started: true, assignments, scores, curRound: 2 }, names };
+}
+
+describe('the closest pairing without a rematch', () => {
+  it('is not the first one found from the top down: A v B, C v D, E v F (squared gaps 1) instead of A v D, B v E, C v F (9)', () => {
+    const { state, names } = closestRoundsState();
+    const table = computeQualificationStandings(state);
+    expect(table.map((entry) => [entry.name, rankingPoints(entry)])).toEqual([
+      ['A', 6],
+      ['B', 5],
+      ['C', 5],
+      ['D', 5],
+      ['E', 3],
+      ['F', 3],
+    ]);
+    const draw = swissPair({ activeNames: names, throughRoundIndex: 2, roomSize, state });
+    expect(pairsOf(draw.seeded)).toEqual([
+      ['A', 'B'],
+      ['C', 'D'],
+      ['E', 'F'],
+    ]);
+    const search = swissPairingSearch({ activeNames: names, throughRoundIndex: 2, roomSize, state });
+    expect(search.cost).toEqual({ met: 0, meetings: 0, gap: 1 });
+  });
+});
+
+describe.each([31, 37, 43, 53])('a 7-round adaptive Swiss of %i units played through at random', (count) => {
+  it('repeats no pair, gives one bye a round, seats every unit once and never stops the search at its cap', () => {
+    const random = seededRandom(1000 + count);
+    let state: TournamentState = {
+      ...generated(count, {
+        gameFormat: 'individual-1v1',
+        scheduleLogic: 'single-elimination',
+        poolingPhase: 'swiss',
+        qualAdv: '16',
+        oddCountStrategy: 'bye',
+        swissRoundsOverride: '7',
+      }),
+      started: true,
+    };
+    const names = rosterKeys(state.players);
+    expect(state.rounds.filter((round) => round.isSwiss)).toHaveLength(7);
+    const seen = new Set(pairKeys(state, 0));
+    for (let roundIndex = 0; roundIndex < 6; roundIndex += 1) {
+      const scored = scoreAtRandom(state, random);
+      const search = swissPairingSearch({
+        activeNames: names,
+        throughRoundIndex: roundIndex,
+        roomSize,
+        state: scored,
+      });
+      expect(search.capped).toBe(false);
+      state = pressNextRound(scored);
+      expect(pairsOf(state.assignments[roundIndex + 1])).toEqual(search.pairs);
+      expect(state.byes[roundIndex + 1]).toHaveLength(1);
+      const seated = state.assignments[roundIndex + 1].map((entry) => entry.name);
+      expect(new Set(seated).size).toBe(count);
+      expect(seated).toHaveLength(count);
+      for (const key of pairKeys(state, roundIndex + 1)) {
+        expect(seen.has(key)).toBe(false);
+        seen.add(key);
+      }
+    }
   });
 });

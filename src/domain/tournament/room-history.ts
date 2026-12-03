@@ -8,7 +8,16 @@ export function metPairs(
   throughRoundIndex: number,
   counts: (roundIndex: number) => boolean = () => true,
 ): Set<string> {
-  const met = new Set<string>();
+  return new Set(meetingCounts(state, throughRoundIndex, counts).keys());
+}
+
+/** How many rounds each pair shared a room in, up to `throughRoundIndex` (or in the ones `counts` accepts); a pair that never met is absent. */
+export function meetingCounts(
+  state: Pick<TournamentState, 'assignments'>,
+  throughRoundIndex: number,
+  counts: (roundIndex: number) => boolean = () => true,
+): Map<string, number> {
+  const meetings = new Map<string, number>();
   for (let roundIndex = 0; roundIndex <= throughRoundIndex; roundIndex += 1) {
     if (!counts(roundIndex)) continue;
     const byRoom = new Map<number, string[]>();
@@ -18,12 +27,13 @@ export function metPairs(
     for (const names of byRoom.values()) {
       for (let first = 0; first < names.length; first += 1) {
         for (let second = first + 1; second < names.length; second += 1) {
-          met.add(roomPairKey(names[first], names[second]));
+          const key = roomPairKey(names[first], names[second]);
+          meetings.set(key, (meetings.get(key) ?? 0) + 1);
         }
       }
     }
   }
-  return met;
+  return meetings;
 }
 
 /**

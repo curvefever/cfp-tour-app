@@ -2,13 +2,12 @@ import { computeQualificationStandings } from './advancement';
 import { rankingPoints, samePoints } from './standing-compare';
 import { lateJoinersOf } from './late-joiners';
 import { levelRuns } from './level-runs';
-import { metPairs, roomPairKey } from './room-history';
+import { meetingCounts, roomPairKey } from './room-history';
+import { closestPairing, type Pair, type PairingSearch } from './swiss-closest-pairing';
 import type { RoomSize, RoundAssignment, TournamentState } from './types';
 
-/** The most steps the rematch-free search may take before the plain pairing is used instead. */
+/** The most steps the absentees' rematch-free search may take. */
 const MAX_SEARCH_STEPS = 100_000;
-
-type Pair = [string, string];
 
 /** The units to pair, best first, and what each is worth in the standings (null: nothing played yet). */
 interface RankedField {
@@ -86,19 +85,6 @@ function plainPairing(groups: string[][]): PlainPairing {
   return { order, position: new Map(order.map((name, index) => [name, index])), partner, groupOf };
 }
 
-/** The plain pairs, best pair first, the higher ranked unit of each pair first. */
-function pairsOf({ order, partner }: PlainPairing): Pair[] {
-  const pairs: Pair[] = [];
-  const paired = new Set<string>();
-  for (const name of order) {
-    if (paired.has(name)) continue;
-    const opponent = partner.get(name) as string;
-    paired.add(name).add(opponent);
-    pairs.push([name, opponent]);
-  }
-  return pairs;
-}
-
 /**
  * The opponents to try for the highest unpaired unit, in order: its partner of the plain pairing, then the rest of its
  * group by nearness to that partner (the lower ranked first when two are as near), then the groups below in order.
@@ -120,40 +106,14 @@ function opponentPreference(unit: string, others: string[], plain: PlainPairing)
   return [...sameGroup, ...below];
 }
 
-/** A pairing of the whole field with no pair that has met, by searching over the order; null when there is none or the search is too long. */
-function pairsWithoutRematch(plain: PlainPairing, met: Set<string>): Pair[] | null {
-  const pairs: Pair[] = [];
-  let steps = 0;
-  const search = (remaining: string[]): boolean => {
-    if (!remaining.length) return true;
-    steps += 1;
-    if (steps > MAX_SEARCH_STEPS) return false;
-    const [unit, ...others] = remaining;
-    for (const opponent of opponentPreference(unit, others, plain)) {
-      if (met.has(roomPairKey(unit, opponent))) continue;
-      pairs.push([unit, opponent]);
-      if (search(others.filter((name) => name !== opponent))) return true;
-      pairs.pop();
-      if (steps > MAX_SEARCH_STEPS) return false;
-    }
-    return false;
-  };
-  return search(plain.order) ? pairs : null;
-}
-
-/** The plain pairs when every pairing has a rematch: a pair that has met trades second units with the next pair when that clears both. */
-function pairsSwappingRematches(plain: PlainPairing, met: Set<string>): Pair[] {
-  const pairs = pairsOf(plain);
-  for (let index = 0; index + 1 < pairs.length; index += 1) {
-    if (!met.has(roomPairKey(...pairs[index]))) continue;
-    const swappedFirst: Pair = [pairs[index][0], pairs[index + 1][1]];
-    const swappedSecond: Pair = [pairs[index + 1][0], pairs[index][1]];
-    if (!met.has(roomPairKey(...swappedFirst)) && !met.has(roomPairKey(...swappedSecond))) {
-      pairs[index] = swappedFirst;
-      pairs[index + 1] = swappedSecond;
-    }
-  }
-  return pairs;
+/** The points each unit is paired on: its own, or for a late joiner (or a unit with none yet) those of the score group it is placed in; none at all counts 0. */
+function pairingPoints(groups: string[][], points: ReadonlyMap<string, number | null>): Map<string, number> {
+  return new Map(
+    groups.flatMap((group) => {
+      const level = points.get(group[0]) ?? 0;
+      return group.map((name): [string, number] => [name, points.get(name) ?? level]);
+    }),
+  );
 }
 
 /** The units of the field that are likely absent, in standings order. */
@@ -192,29 +152,39 @@ function without(field: RankedField, names: ReadonlySet<string>): RankedField {
   };
 }
 
-/**
- * The draw of an adaptive Swiss round (head-to-head rooms of two). An odd field gives the bye first (the lowest ranked
- * unit with the fewest byes). The rest are grouped by standing points, best group first, and each group pairs its top
- * half against its bottom half; an odd group sends its lowest unit down to the next. No pair meets twice while a pairing
- * without a rematch exists. Rooms are numbered in pairing order, the bye comes last without a room.
- *
- * With `likelyAbsent` (`absenceVersion` 4, a round after the tournament's first) the likely absentees are kept apart
- * from the present units: with an odd field and an odd number of them the last takes the bye (flagged `absentBye`),
- * the others pair among themselves in standings order (a leftover one in an even field joins the normal pairing), the
- * present units are paired as above over the field without them, and the absentee rooms come after the present ones.
- */
-export function swissPair(options: {
+/** What `swissPair` is given: the units to draw, the round they are drawn after, the room shape and the state. */
+export interface SwissPairOptions {
   activeNames: string[];
   throughRoundIndex: number;
   roomSize: RoomSize;
   state: TournamentState;
   /** The likely absentees to pair together; empty when the round or the version rules it out. */
   likelyAbsent?: ReadonlySet<string>;
-}): {
-  seeded: RoundAssignment[];
+}
+
+/** The round's draw before it is seated: the bye, the likely absentees paired together, and the search over the present units. */
+interface SwissDraw {
   byeName: string | null;
+  absentBye: boolean;
   poolingByeCounts: Record<string, number>;
-} {
+  absenteePairs: Pair[];
+  search: PairingSearch;
+}
+
+/** The bye of the round and the likely absentees that pair together, in standings order. */
+function byeAndAbsentees(field: RankedField, options: SwissPairOptions) {
+  const absentees = absenteesOf(field, options.likelyAbsent ?? new Set<string>());
+  const oddField = (field.ranked.length + field.joiners.length) % 2 !== 0;
+  let byeName: string | null = null;
+  if (oddField && absentees.length % 2 !== 0) byeName = absentees[absentees.length - 1];
+  else if (oddField) byeName = pickBye(without(field, new Set(absentees)), options.state.poolingByeCounts);
+  // The absentees that pair together: all but the bye-taker, and in an even field with an odd number, all but the last.
+  const waiting = absentees.filter((name) => name !== byeName);
+  const together = waiting.slice(0, waiting.length - (waiting.length % 2));
+  return { byeName, absentBye: byeName !== null && absentees.includes(byeName), together };
+}
+
+function swissDraw(options: SwissPairOptions): SwissDraw {
   const { activeNames, throughRoundIndex, roomSize, state } = options;
   if (roomSize.ideal !== 2) {
     throw new Error(
@@ -222,29 +192,53 @@ export function swissPair(options: {
     );
   }
   const field = rankedField(state, activeNames, throughRoundIndex);
+  const meetings = meetingCounts(state, throughRoundIndex, (roundIndex) =>
+    Boolean(state.rounds[roundIndex]?.isSwiss),
+  );
+  const { byeName, absentBye, together } = byeAndAbsentees(field, options);
   const poolingByeCounts = { ...state.poolingByeCounts };
-  const met = metPairs(state, throughRoundIndex, (roundIndex) => Boolean(state.rounds[roundIndex]?.isSwiss));
-  const absentees = absenteesOf(field, options.likelyAbsent ?? new Set<string>());
-  const oddField = (field.ranked.length + field.joiners.length) % 2 !== 0;
-  let byeName: string | null = null;
-  let absentBye = false;
-  if (oddField && absentees.length % 2 !== 0) {
-    byeName = absentees[absentees.length - 1];
-    absentBye = true;
-  } else if (oddField) {
-    byeName = pickBye(without(field, new Set(absentees)), poolingByeCounts);
-  }
   if (byeName) poolingByeCounts[byeName] = (poolingByeCounts[byeName] ?? 0) + 1;
-  // The absentees that pair together: all but the bye-taker, and in an even field with an odd number, all but the last.
-  const waiting = absentees.filter((name) => name !== byeName);
-  const together = waiting.slice(0, waiting.length - (waiting.length % 2));
-  const taken = new Set([...together, ...(byeName ? [byeName] : [])]);
-  const presentField = without(field, taken);
+  const presentField = without(field, new Set([...together, ...(byeName ? [byeName] : [])]));
 
-  const plain = plainPairing(withJoiners(scoreGroups(presentField), presentField.joiners));
-  const pairs = pairsWithoutRematch(plain, met) ?? pairsSwappingRematches(plain, met);
-  const allPairs = [...pairs, ...absenteePairs(together, met)];
+  const groups = withJoiners(scoreGroups(presentField), presentField.joiners);
+  const plain = plainPairing(groups);
+  const search = closestPairing({
+    order: plain.order,
+    preference: (unit, others) => opponentPreference(unit, others, plain),
+    points: pairingPoints(groups, field.points),
+    meetings,
+  });
+  const pairedAbsentees = absenteePairs(together, new Set(meetings.keys()));
+  return { byeName, absentBye, poolingByeCounts, absenteePairs: pairedAbsentees, search };
+}
 
+/** The search behind a Swiss round's draw of the present units: its pairs and whether it stopped at the step cap. */
+export function swissPairingSearch(options: SwissPairOptions): PairingSearch {
+  return swissDraw(options).search;
+}
+
+/**
+ * The draw of an adaptive Swiss round (head-to-head rooms of two). An odd field gives the bye first (the lowest ranked
+ * unit with the fewest byes). The rest are grouped by standing points, best group first. No pair meets twice while a
+ * pairing without a rematch exists, and of those pairings the one with the closest points is drawn: the lowest sum of
+ * the squared points gaps of its pairs (a late joiner counts the points of the score group it is placed in). Of equally
+ * close pairings the one nearest the plain rule wins: each group pairs its top half against its bottom half, and an odd
+ * group sends its lowest unit down to the next. When every pairing has a rematch, the fewest pairs that have met, then
+ * the fewest earlier meetings over them (no third meeting while a second will do), then the closest points. Meetings
+ * are counted in Swiss rounds only. Rooms are numbered in pairing order, the bye comes last without a room.
+ *
+ * With `likelyAbsent` (`absenceVersion` 4, a round after the tournament's first) the likely absentees are kept apart
+ * from the present units: with an odd field and an odd number of them the last takes the bye (flagged `absentBye`),
+ * the others pair among themselves in standings order (a leftover one in an even field joins the normal pairing), the
+ * present units are paired as above over the field without them, and the absentee rooms come after the present ones.
+ */
+export function swissPair(options: SwissPairOptions): {
+  seeded: RoundAssignment[];
+  byeName: string | null;
+  poolingByeCounts: Record<string, number>;
+} {
+  const { byeName, absentBye, poolingByeCounts, absenteePairs: absentPairs, search } = swissDraw(options);
+  const allPairs = [...search.pairs, ...absentPairs];
   const seeded: RoundAssignment[] = allPairs.flatMap(([first, second], index) => [
     { name: first, room: index + 1, isLucky: false },
     { name: second, room: index + 1, isLucky: false },
