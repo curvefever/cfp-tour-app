@@ -46,7 +46,6 @@ import {
   roomFinishOrder,
   roundHasBegun,
   type RoundOutcome,
-  type ScoredUnit,
   scoreRoom,
   type WalkoverKind,
   walkoverOutcome,
@@ -54,12 +53,6 @@ import {
 import { detectTieBreaks, type RoomTieCluster } from './room-ties';
 
 /** What the results decide: lucky losers, the collected ties, the cut-off and band ties, the group exit, the standings tables, who advances and the advancement tiers. */
-
-interface LuckyLoserCandidate {
-  name: string;
-  /** Score relative to the room average (1 = average), so rooms of different sizes compare fairly. */
-  share: number;
-}
 
 interface CutoffTieCluster {
   key: string;
@@ -70,22 +63,6 @@ interface CutoffTieCluster {
   roomShare: number | null;
   rm: null;
   groupLabel?: string;
-}
-
-/** A room's best non-advancing unit and its share relative to the room average; an all-zero room offers none. */
-function luckyLoserCandidate(scored: ScoredUnit[], advPerRoom: number): LuckyLoserCandidate | null {
-  const candidate = scored[advPerRoom];
-  if (!candidate) return null;
-  if (comparableRoomTotal(scored) <= 0) return null;
-  return { name: candidate.name, share: relativeRoomShare(candidate, scored) };
-}
-
-function pickLuckyLosers(candidates: LuckyLoserCandidate[], luckyCount: number): string[] {
-  if (!luckyCount || candidates.length === 0) return [];
-  return [...candidates]
-    .sort((first, second) => second.share - first.share)
-    .slice(0, luckyCount)
-    .map((candidate) => candidate.name);
 }
 
 export function isTieResolved(
@@ -737,28 +714,18 @@ export function roomBasedComputeAdvancement(state: TournamentState, roundIndex: 
     return { advancing, luckyNames };
   }
 
-  const direct: Array<{ name: string; isLucky: boolean }> = [];
-  const luckyPool: LuckyLoserCandidate[] = [];
+  // Every round with lucky spots takes the fair cut above: what is left sends on its places through, or everyone.
+  const advancing: Array<{ name: string; isLucky: boolean }> = [];
   for (let room = 1; room <= round.rooms.length; room += 1) {
-    if (round.isNoElim) {
-      // Nobody is cut, an absentee included: it stays in the draw.
-      direct.push(...roomFinishOrder(state, roundIndex, room).map((name) => ({ name, isLucky: false })));
-      continue;
-    }
-    const scored = orderRoomByScore(scoreRoom(state, roundIndex, room, 0), roundIndex, room, state);
-    for (const entry of scored.slice(0, round.advPerRoom ?? 0)) {
-      direct.push({ name: entry.name, isLucky: false });
-    }
-    if (round.luckyCount > 0 && scored.length > (round.advPerRoom ?? 0)) {
-      const candidate = luckyLoserCandidate(scored, round.advPerRoom ?? 0);
-      if (candidate) luckyPool.push(candidate);
-    }
+    const names = round.isNoElim
+      ? // Nobody is cut, an absentee included: it stays in the draw.
+        roomFinishOrder(state, roundIndex, room)
+      : orderRoomByScore(scoreRoom(state, roundIndex, room, 0), roundIndex, room, state)
+          .slice(0, round.advPerRoom ?? 0)
+          .map(({ name }) => name);
+    advancing.push(...names.map((name) => ({ name, isLucky: false })));
   }
-  const luckyNames = pickLuckyLosers(luckyPool, round.luckyCount);
-  return {
-    advancing: [...direct, ...luckyNames.map((name) => ({ name, isLucky: true }))],
-    luckyNames,
-  };
+  return { advancing, luckyNames: [] };
 }
 
 /**
@@ -889,13 +856,13 @@ export function doubleEliminationComputeAdvancement(
       luckyNames,
     };
   }
-  const direct: Array<{ name: string }> = [];
+  // Every round with lucky spots takes the fair cut above: what is left sends on its places through.
+  const winners: Array<{ name: string }> = [];
   const losers: Array<{ name: string }> = [];
-  const luckyPool: LuckyLoserCandidate[] = [];
   const advancingFromRoom = round.advPerRoom ?? 0;
   for (let room = 1; room <= round.rooms.length; room += 1) {
     const scored = orderRoomByScore(scoreRoom(state, roundIndex, room, 0), roundIndex, room, state);
-    direct.push(...scored.slice(0, advancingFromRoom).map(({ name }) => ({ name })));
+    winners.push(...scored.slice(0, advancingFromRoom).map(({ name }) => ({ name })));
     // The absentees drop with the rest: they never take a spot the cut decides.
     losers.push(
       ...[
@@ -903,18 +870,8 @@ export function doubleEliminationComputeAdvancement(
         ...absentInRoom(state, roundIndex, room),
       ].map((name) => ({ name })),
     );
-    if (round.luckyCount > 0 && scored.length > advancingFromRoom) {
-      const candidate = luckyLoserCandidate(scored, advancingFromRoom);
-      if (candidate) luckyPool.push(candidate);
-    }
   }
-  const luckyNames = pickLuckyLosers(luckyPool, round.luckyCount);
-  const luckySet = new Set(luckyNames);
-  return {
-    winners: [...direct, ...luckyNames.map((name) => ({ name }))],
-    losers: losers.filter((entry) => !luckySet.has(entry.name)),
-    luckyNames,
-  };
+  return { winners, losers, luckyNames: [] };
 }
 
 export interface LuckyLoserStanding {
@@ -928,35 +885,34 @@ export interface LuckyLoserStanding {
 }
 
 /**
- * Live, score-dependent ranking of every room's near-miss "lucky loser" candidate for
- * a room-based round (single-elimination/Semis, or a double-elimination WB/LB round).
- * Returns null for rounds where the lucky-loser mechanism structurally cannot apply.
+ * The live lucky-loser race of a covered round (`usesFairCut`) with one room size: the units at its chance place,
+ * best first, each with its room, score and share, and whether it is among the lucky losers if the round ended now.
+ * Read from `fairCutAdvancement`, so it never disagrees with the advance; a room with no points offers no candidate.
+ * Null for any other round (several sizes show `fairCutRace` instead) and for one with no lucky spot.
  */
 export function computeLuckyLoserStandings(
   state: TournamentState,
   roundIndex: number,
 ): LuckyLoserStanding[] | null {
-  const round = state.rounds[roundIndex];
-  if (!round || round.isNoElim || round.isFinal || round.luckyCount <= 0) return null;
-
-  const advPerRoom = round.advPerRoom ?? 0;
-  const candidates: Omit<LuckyLoserStanding, 'leading'>[] = [];
-  for (let room = 1; room <= round.rooms.length; room += 1) {
-    const scored = orderRoomByScore(scoreRoom(state, roundIndex, room, 0), roundIndex, room, state);
-    const candidate = luckyLoserCandidate(scored, advPerRoom);
-    if (!candidate) continue;
-    candidates.push({
-      name: candidate.name,
-      room,
-      score: comparableScore(scored[advPerRoom]),
-      roomTotal: comparableRoomTotal(scored),
-      share: candidate.share,
+  if (!usesFairCut(state, roundIndex)) return null;
+  const result = fairCutAdvancement(state, roundIndex);
+  const [group] = result.groups;
+  if (result.groups.length !== 1 || group.maxSpots === 0) return null;
+  const leading = new Set(result.luckyNames);
+  return group.candidates
+    .filter((unit) => unit.roomScored)
+    .map((unit) => {
+      const scored = scoreRoom(state, roundIndex, unit.room, 0);
+      const entry = scored.find(({ name }) => name === unit.name);
+      return {
+        name: unit.name,
+        room: unit.room,
+        score: entry ? comparableScore(entry) : 0,
+        roomTotal: comparableRoomTotal(scored),
+        share: unit.relative,
+        leading: leading.has(unit.name),
+      };
     });
-  }
-
-  return [...candidates]
-    .sort((first, second) => second.share - first.share)
-    .map((entry, index) => ({ ...entry, leading: index < round.luckyCount }));
 }
 
 /**

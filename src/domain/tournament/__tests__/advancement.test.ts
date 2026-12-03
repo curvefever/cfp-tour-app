@@ -19,6 +19,7 @@ import {
 import { detectTieBreaks, invalidateStaleTieResolutions } from '../room-ties';
 import { isUncontestedRoom, roomPointsByPlace } from '../room-results';
 import { isLastStandingsRound } from '../cutoff-rounds';
+import { fairCutRace } from '../fair-cut';
 import { sameStanding, samePoints } from '../standing-compare';
 import { generateTournament } from '../generation';
 import { removeRosterUnit } from '../unit-removal';
@@ -856,7 +857,7 @@ describe('computeLuckyLoserStandings', () => {
     expect(standings?.[0].share).toBeCloseTo(1.425); // 95/200 x 3 units
   });
 
-  it('prefers the candidate with the higher share relative to its room average over the higher raw share', () => {
+  it("leaves a round of two room sizes to the fair cut's race, which never disagrees with the advance", () => {
     // Room of 8 (total 400, 5th = 50): raw 12.5%, relative 1.00. Room of 7 (total 380, 5th = 50): raw 13.2%, relative 0.92.
     const roomOf = (prefix: string, room: number, size: number) =>
       Array.from({ length: size }, (_, index) => ({ name: `${prefix}${index + 1}`, room, isLucky: false }));
@@ -870,13 +871,15 @@ describe('computeLuckyLoserStandings', () => {
       ]),
     });
     expect(roomBasedComputeAdvancement(state, 0).luckyNames).toEqual(['A5']);
-    const standings = computeLuckyLoserStandings(state, 0);
-    expect(standings?.map((entry) => [entry.name, entry.leading])).toEqual([
+    expect(computeLuckyLoserStandings(state, 0)).toBeNull();
+    const race = fairCutRace(state, 0);
+    const units = race?.groups.flatMap((group) => group.units) ?? [];
+    expect(units.map((unit) => [unit.name, unit.leading])).toEqual([
       ['A5', true],
       ['B5', false],
     ]);
-    expect(standings?.[0].share).toBeCloseTo(1.0);
-    expect(standings?.[1].share).toBeCloseTo((50 / 380) * 7);
+    expect(units[0].relative).toBeCloseTo(1.0);
+    expect(units[1].relative).toBeCloseTo((50 / 380) * 7);
   });
 
   it('returns null for isNoElim, isFinal, and zero-luckyCount rounds', () => {
