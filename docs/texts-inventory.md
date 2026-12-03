@@ -224,7 +224,7 @@ The Bracket tab. Most sentences here are generated from the tournament's own set
 | Colour key row | [bracket-legend.ts:64](src/features/bracket/bracket-legend.ts:64) | Through = Advances or qualifies · Through to R1B or R2 = A second group of places · Lucky loser = Qualified on a spare spot ★ · Out = Eliminated · Undecided = Not settled yet, or a tie-break pending · Losers bracket = Dropped, still playing · Promoted / Stays / Demoted = Kings Valley: moves up a room / same room / moves down a room (rows shown only where the tournament has such rounds) |
 | Lucky loser race box (one room size) | [RoundNotes.tsx:27](src/features/bracket/RoundNotes.tsx:27) | ★ LUCKY LOSER RACE · 2 SPOTS, then "Room C still playing." / "Rooms B and C still playing." / "Rooms A, B and C still playing." |
 | Lucky loser race box, fair cut with several room sizes | [RoundNotes.tsx:91](src/features/bracket/RoundNotes.tsx:91) | ★ ROOMS OF 4 · 2–3 SPOTS, a list of units, ★ ROOM OF 3 · 0–1 SPOT, then "Spare cut: Team Cedar is in the bottom 14% of rooms of 4 so far, Team Dune in the bottom 21% of rooms of 3. Team Cedar goes out." (… "drops to the losers bracket." in a double-elimination winners round) |
-| Tie banners | [TieBanners.tsx:20](src/features/bracket/TieBanners.tsx:20) | ⚠ Tie-break required — Room B (score 123) · ⚖ Group A qualification tie at the cut-off (45 pts) · ⚖ Qualification tie between 24th and 25th (45 pts) · Ranked so far: A > B — tied: C, D — pick who ranks next |
+| Tie banners | [TieBanners.tsx:20](src/features/bracket/TieBanners.tsx:20) | ⚠ Tie-break required — Room B (score 123) · ⚠ Tie-break required — Round 3 · lucky losers (1 spot) · ⚖ Group A qualification tie at the cut-off (45 pts) · ⚖ Qualification tie between 24th and 25th (45 pts) · Ranked so far: A > B — tied: C, D — pick who ranks next |
 | Slot labels of undrawn rooms | [bracket.ts:167](src/domain/tournament/bracket.ts:167) | Winner of Room 2B · Room 2B, Rank 3 · Qualification #7 · ★ Lucky loser (any room) · Qualifier from standings (seed TBD) |
 
 ### AnnotationsPanel.tsx — Notes panel (organiser notes shown to viewers)
@@ -555,6 +555,7 @@ The Bracket tab. Most sentences here are generated from the tournament's own set
 | --- | --- | --- | --- | --- |
 | `{formatStandingValue} pts` | built | viewer | [TieBanners.tsx:20](src/features/bracket/TieBanners.tsx:20) |  |
 | `⚠ Tie-break required — Room {roomLetter} (score {score})` | built | admin | [TieBanners.tsx:22](src/features/bracket/TieBanners.tsx:22) |  |
+| `⚠ Tie-break required — {round} · lucky losers ({n} spot/spots)` | built | admin | [fair-cut-tie-heading.ts](src/features/bracket/fair-cut-tie-heading.ts) | a fair-cut tie |
 | `⚖ Group {groupLabel} qualification tie at the cut-off ({cutoffValue})` | built | viewer | [TieBanners.tsx:24](src/features/bracket/TieBanners.tsx:24) |  |
 | `⚖ Qualification tie between {boundaryText} ({cutoffValue})` | built | viewer | [TieBanners.tsx:26](src/features/bracket/TieBanners.tsx:26) |  |
 | `⚖ Qualification tie at the cut-off ({cutoffValue})` | built | viewer | [TieBanners.tsx:27](src/features/bracket/TieBanners.tsx:27) |  |
