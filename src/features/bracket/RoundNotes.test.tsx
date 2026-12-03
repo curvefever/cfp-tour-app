@@ -50,7 +50,7 @@ describe('the lucky-loser race under the fair cut', () => {
     expect(stored.container.textContent).toBe(shown);
   });
 
-  it('shows a room with no points last of its size, with a dash for its share', () => {
+  it('shows a room that scored all zeros last of its size, with a dash for its share', () => {
     const scores = WORKED.map((room, roomIndex) => (roomIndex === 2 ? room.map(() => 0) : room));
     const view = render(
       <LuckyLoserStandingsPanel roundIndex={index} state={seatedAndScored(base, index, scores)} />,
@@ -63,7 +63,7 @@ describe('the lucky-loser race under the fair cut', () => {
 });
 
 describe('the lucky-loser race of one room size', () => {
-  it('shows a room with no points after the scored candidates, with a dash for its share', () => {
+  it('shows a room that scored all zeros after the scored candidates, with a dash for its share', () => {
     const base = generate('FFA 32', 32, SE_FFA);
     const index = firstEliminationIndex(base);
     const rooms = base.rounds[index].rooms;

@@ -320,6 +320,17 @@ describe('an all-zero room', () => {
     expect(names(result).has('R1P3')).toBe(false);
   });
 
+  it('puts an all-zero lucky loser after a scored one in the lucky list', () => {
+    const twoSpots = withRoundShape(base, index, { rooms: [4, 4, 4], advTotal: 8 });
+    const state = seatedAndScored(twoSpots, index, [
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+      [50, 30, 15, 5],
+    ]);
+    // R3P3's share is 0.6, below the 1 an all-zero room's units carry: the rank still puts it first.
+    expect(fairCutAdvancement(state, index).luckyNames).toEqual(['R3P3', 'R1P3']);
+  });
+
   it('fills the spot when every candidate room is all zero', () => {
     const state = seatedAndScored(shaped, index, [
       [0, 0, 0, 0],

@@ -1,7 +1,7 @@
 import { absentInRoom } from './absences';
 import { presentUnitCount, relativeRoomShare, scoreRoom } from './room-results';
 import { isStandingsCutoffRound } from './cutoff-rounds';
-import { comparableRoomTotal, orderRoomByScore } from './scoring';
+import { comparableRoomTotal, isRoomScored, orderRoomByScore } from './scoring';
 import type { TournamentRound, TournamentState } from './types';
 
 /**
@@ -428,7 +428,7 @@ export interface FairCutRace {
 
 /**
  * The live lucky-loser race of a covered round with two or more room sizes: per size that has lucky spots, its
- * chance-place units best first, and the spare-cut contests as they stand. Null for any other round. Read from
+ * chance-place units of the scored rooms best first, and the spare-cut contests as they stand. Null for any other round. Read from
  * `fairCutAdvancement`, so it can never disagree with the advance.
  */
 export function fairCutRace(state: TournamentState, roundIndex: number): FairCutRace | null {
@@ -444,14 +444,17 @@ export function fairCutRace(state: TournamentState, roundIndex: number): FairCut
       rooms: group.rooms.length,
       minSpots: group.minSpots,
       maxSpots: group.maxSpots,
-      units: group.candidates.map((unit) => ({
-        name: unit.name,
-        room: unit.room,
-        relative: unit.relative,
-        hasPoints: unit.roomScored,
-        leading: leading.has(unit.name),
-        spareCut: group.mayTakeSpare && inLine.has(unit.name),
-      })),
+      // A room lists its candidate once every unit has a score (typed zeros count); "still playing" covers the rest.
+      units: group.candidates
+        .filter((unit) => isRoomScored(state, roundIndex, unit.room))
+        .map((unit) => ({
+          name: unit.name,
+          room: unit.room,
+          relative: unit.relative,
+          hasPoints: unit.roomScored,
+          leading: leading.has(unit.name),
+          spareCut: group.mayTakeSpare && inLine.has(unit.name),
+        })),
     }));
   return { groups, spareCuts: result.spareCuts };
 }

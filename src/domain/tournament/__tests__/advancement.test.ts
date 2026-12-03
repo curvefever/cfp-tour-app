@@ -437,7 +437,7 @@ describe('computeGroupStandings', () => {
 });
 
 describe('roomBasedComputeAdvancement', () => {
-  it('excludes an all-zero-score room from lucky-loser candidacy even though it structurally qualifies', () => {
+  it("ranks an all-zero-score room's candidate after a scored one at the same place", () => {
     const state = createDefaultTournamentState({
       gameFormat: 'ffa-individual',
       rounds: [
@@ -478,8 +478,7 @@ describe('roomBasedComputeAdvancement', () => {
     });
     const result = roomBasedComputeAdvancement(state, 0);
     // Room 2's candidate (Q7) sits at the boundary too, but its room total is
-    // 0, so it's excluded rather than dividing by zero -- P7 is the only
-    // lucky loser even though both rooms "structurally" have a candidate.
+    // 0, so it ranks after every scored unit at its place: P7 takes the one spot.
     expect(result.luckyNames).toEqual(['P7']);
   });
 
@@ -908,7 +907,7 @@ describe('computeLuckyLoserStandings', () => {
     ).toBeNull();
   });
 
-  it('shows the candidate of a room with zero total score after the scored one, with no share', () => {
+  it('shows the candidate of a room whose zeros are typed after the scored one, with no share', () => {
     const state = createDefaultTournamentState({
       gameFormat: 'ffa-individual',
       rounds: [buildRound({ roundNum: 1, rooms: [2, 2], players: 4, advPerRoom: 1, luckyCount: 1 })],
@@ -932,6 +931,23 @@ describe('computeLuckyLoserStandings', () => {
       ['P4', true, true],
       ['P2', false, false],
     ]);
+  });
+
+  it('lists no candidate for a room with no scores entered yet', () => {
+    const state = createDefaultTournamentState({
+      gameFormat: 'ffa-individual',
+      rounds: [buildRound({ roundNum: 1, rooms: [2, 2], players: 4, advPerRoom: 1, luckyCount: 1 })],
+      assignments: [
+        [
+          { name: 'P1', room: 1, isLucky: false },
+          { name: 'P2', room: 1, isLucky: false },
+          { name: 'P3', room: 2, isLucky: false },
+          { name: 'P4', room: 2, isLucky: false },
+        ],
+      ],
+      scores: { 'r0-rm2-p0': 10, 'r0-rm2-p1': 5 },
+    });
+    expect(computeLuckyLoserStandings(state, 0)?.map((entry) => entry.name)).toEqual(['P4']);
   });
 
   it('applies identically to a double-elimination losers-bracket round — no bracket-side branching needed', () => {
