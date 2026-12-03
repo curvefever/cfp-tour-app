@@ -109,6 +109,35 @@ describe('a tie within a room size', () => {
   });
 });
 
+describe('a longer level run at the keep boundary', () => {
+  it('four mirrored rooms of 4 sending on 10: one card for the four level 3rds, 2 spots, two picks decide it', () => {
+    const base = generate('2v2v2v2 17', 17, SE_2V2V2V2);
+    const index = firstEliminationIndex(base);
+    const shaped = withRoundShape(base, index, { rooms: [4, 4, 4, 4], advTotal: 10 });
+    const state = {
+      ...seatedAndScored(shaped, index, [
+        [40, 30, 20, 10],
+        [40, 30, 20, 10],
+        [40, 30, 20, 10],
+        [40, 30, 20, 10],
+      ]),
+      curRound: index,
+    };
+    const ties = fairCutTiesOf(state, index);
+    expect(ties).toHaveLength(1);
+    expect(ties[0]).toMatchObject({ key: fairCutTieKey(index, 4), spots: 2 });
+    expect(ties[0].players.map((player) => player.name)).toEqual(['R1P3', 'R2P3', 'R3P3', 'R4P3']);
+
+    const onePick = resolveTournamentTie(state, ties[0].key, 'R4P3');
+    expect(hasPendingTies(onePick, index)).toBe(true);
+    const twoPicks = resolveTournamentTie(onePick, ties[0].key, 'R3P3');
+    expect(hasPendingTies(twoPicks, index)).toBe(false);
+    expect(fairCutAdvancement(twoPicks, index).luckyNames.sort()).toEqual(['R3P3', 'R4P3']);
+    expect(advancingNames(twoPicks, index).has('R1P3')).toBe(false);
+    expect(advancingNames(twoPicks, index).has('R2P3')).toBe(false);
+  });
+});
+
 describe('level all-zero candidates', () => {
   it('two rooms of 4 that both scored all zeros, with the keep boundary on their 3rds: one card', () => {
     const base = generate('2v2v2v2 17', 17, SE_2V2V2V2);
@@ -164,6 +193,31 @@ describe('a tie in a spare cut', () => {
     expect(advancingNames(picked, index).has(roomB)).toBe(true);
     expect(advancingNames(picked, index).has(roomA)).toBe(false);
     expect(result.advancing).toHaveLength(4);
+  });
+});
+
+describe('a spare cut between the same share at different percentiles', () => {
+  it('raises no card, and the lower percentile goes out', () => {
+    // Room A (4): shares 1.6, 1.2, 0.8, 0.4; room B (3): 2.0, 0.8, 0.2. The spare cut is between A's 3rd and B's 2nd,
+    // both at 0.8: A's sits at the 37.5th percentile of the rooms of 4, B's at the 50th of the rooms of 3.
+    const base = generate('2v2v2v2 17', 17, SE_2V2V2V2);
+    const index = firstEliminationIndex(base);
+    const shaped = withRoundShape(base, index, { rooms: [4, 3], advTotal: 4 });
+    const state = {
+      ...seatedAndScored(shaped, index, [
+        [40, 30, 20, 10],
+        [50, 20, 5],
+      ]),
+      curRound: index,
+    };
+    const [cut] = fairCutAdvancement(state, index).spareCuts;
+    expect(cut.contenders.map((entry) => [entry.unit.name, entry.unit.relative])).toEqual([
+      ['R1P3', 0.8],
+      ['R2P2', 0.8],
+    ]);
+    expect(cut.contenders.map((entry) => entry.percentile)).toEqual([0.375, 0.5]);
+    expect(fairCutTiesOf(state, index)).toEqual([]);
+    expect(cut.out.unit.name).toBe('R1P3');
   });
 });
 
