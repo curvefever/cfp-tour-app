@@ -1,5 +1,6 @@
 import { absentInRoom } from './absences';
 import { pendingTieNames } from './advancement';
+import { fairCutOutOrder } from './fair-cut';
 import { isUncontestedRoom, isWalkoverRoom, relativeRoomShare, scoreRoom } from './room-results';
 import { isStandingsCutoffRound } from './cutoff-rounds';
 import { compareStandings, sameRoomShare, sameStanding } from './standing-compare';
@@ -17,6 +18,7 @@ import { lateJoinersOf } from './late-joiners';
 import { isMatchRound, isWinsRound, roomMatch } from './match-format';
 import { compareRankScores, getFinalUnitScore, isRoomScored } from './scoring';
 import { rosterKeys, unitDisplay } from './roster';
+import { sharesSeatsBySize } from './rule-versions';
 import { roundDestinations } from './waterfall-best';
 import type {
   RoundAssignment,
@@ -169,6 +171,8 @@ interface RoundElimination {
   seat: number;
   /** It was absent from that room: it ranks below every present unit eliminated in the same round (the Kings Valley room first). */
   absent?: true;
+  /** Its group's position in the fair cut's out order of the round (`fairCutOutOrder`), in a marked tournament: it ranks by that, not by place. */
+  cutOrder?: number;
 }
 
 interface EliminatedEntry extends RoundElimination {
@@ -206,16 +210,25 @@ function sameStandingFallback(first: EliminatedEntry, second: EliminatedEntry, p
   return !first.standing && !second.standing;
 }
 
-/** Two units eliminated in the same round, neither at a standings cut: lower Kings Valley room, a present unit before an absentee, lower place in the room, higher room share, then the pooling standings. Absentees of a round have no place or share to compare: they follow the pooling standings. */
+/**
+ * Two units eliminated in the same round, neither at a standings cut: lower Kings Valley room, a present unit before an
+ * absentee, then the fair cut's out order where it has one (else lower place in the room, then higher room share), then
+ * the pooling standings. Absentees of a round have no place or share to compare: they follow the pooling standings.
+ */
 function compareWithinRound(first: EliminatedEntry, second: EliminatedEntry, perGroup: boolean): number {
   if (first.room !== undefined && second.room !== undefined && first.room !== second.room) {
     return first.room - second.room; // lower room number (closer to the top) ranks higher
   }
   if (Boolean(first.absent) !== Boolean(second.absent)) return first.absent ? 1 : -1;
   if (first.absent) return compareStandingFallback(first, second, perGroup);
+  return compareInRoom(first, second) || compareStandingFallback(first, second, perGroup);
+}
+
+/** Two present units out of one round, by the fair cut's out order when both have a place in it, else by place then room share. 0: level. */
+function compareInRoom(first: RoundElimination, second: RoundElimination): number {
+  if (first.cutOrder !== undefined && second.cutOrder !== undefined) return first.cutOrder - second.cutOrder;
   if (first.place !== second.place) return first.place - second.place;
-  if (!sameRoomShare(first.share, second.share)) return second.share - first.share;
-  return compareStandingFallback(first, second, perGroup);
+  return sameRoomShare(first.share, second.share) ? 0 : second.share - first.share;
 }
 
 /** Later elimination first; at a standings cut by place in the table (a Group Stage: by place in the group, then by standing); else see compareWithinRound. */
@@ -228,7 +241,7 @@ function compareEliminated(perGroup: boolean) {
   };
 }
 
-/** Neighbours in the eliminated order share a rank when nothing separates them: the same standing at a cut, else the same Kings Valley room, place, room share and pooling standing. */
+/** Neighbours in the eliminated order share a rank when nothing separates them: the same standing at a cut, else the same Kings Valley room, place and room share (or group of the fair cut's out order) and pooling standing. */
 function sharesRank(previous: EliminatedEntry, current: EliminatedEntry, perGroup: boolean): boolean {
   if (previous.ri !== current.ri) return false;
   if (previous.cut && current.cut) return sameCutPlacement(previous.cut, current.cut, perGroup);
@@ -236,7 +249,7 @@ function sharesRank(previous: EliminatedEntry, current: EliminatedEntry, perGrou
   return (
     previous.room === current.room &&
     Boolean(previous.absent) === Boolean(current.absent) &&
-    (previous.absent || (previous.place === current.place && sameRoomShare(previous.share, current.share))) &&
+    (previous.absent || compareInRoom(previous, current) === 0) &&
     sameStandingFallback(previous, current, perGroup)
   );
 }
@@ -292,6 +305,12 @@ function survivorNames(state: TournamentState, roundIndex: number, round: Tourna
   );
 }
 
+/** Each present unit's group position in the round's fair-cut out order, in a marked tournament (`sharesSeatsBySize`); empty otherwise. */
+function cutOutPositions(state: TournamentState, roundIndex: number): Map<string, number> {
+  const order = sharesSeatsBySize(state) ? fairCutOutOrder(state, roundIndex) : null;
+  return new Map((order ?? []).flatMap((group, position) => group.map((name) => [name, position] as const)));
+}
+
 /** The units of a round that `isOut` names, each with its place and relative share in its room. */
 function eliminationsInRound(
   state: TournamentState,
@@ -299,6 +318,7 @@ function eliminationsInRound(
   isOut: (name: string) => boolean,
 ): Array<[string, RoundElimination]> {
   const round = state.rounds[roundIndex];
+  const cutPositions = cutOutPositions(state, roundIndex);
   const eliminations: Array<[string, RoundElimination]> = [];
   for (const [roomKey, roomAssignments] of assignmentsByRoom(state.assignments[roundIndex] ?? [])) {
     const room = Number(roomKey);
@@ -311,12 +331,14 @@ function eliminationsInRound(
     for (const unit of scored) {
       const { name } = unit;
       if (!isOut(name)) continue;
+      const cutOrder = cutPositions.get(name);
       eliminations.push([
         name,
         {
           ...entry,
           place: 1 + scored.filter((other) => compareRankScores(other, unit) < 0).length,
           share: relativeRoomShare(unit, scored),
+          ...(cutOrder === undefined ? {} : { cutOrder }),
         },
       ]);
     }

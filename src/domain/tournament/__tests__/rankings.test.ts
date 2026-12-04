@@ -9,6 +9,7 @@ import { createDefaultTournamentState } from '../state-defaults';
 import { advanceTournamentRound } from '../transitions';
 import type { TournamentStanding, TournamentState } from '../types';
 import { answerZerosPlayed, buildState, pressNextRound, scoreCurrentRound } from './play-through';
+import { unmarked } from './custom-fair-cut-fixtures';
 import {
   buildShapedQualWaterfall as buildQualWaterfall,
   describeInBothShapes,
@@ -878,7 +879,7 @@ describe('computeRankings -- order within an elimination round', () => {
     });
   });
 
-  it('37 individual players, first elimination round: sorted by place then share, rank shared only when both match', () => {
+  it('37 individual players, unmarked, first elimination round: sorted by place then share, rank shared only when both match', () => {
     let state = buildState({
       label: 'ffa 37',
       count: 37,
@@ -886,6 +887,9 @@ describe('computeRankings -- order within an elimination round', () => {
       setup: { gameFormat: 'ffa-individual' },
     }) as TournamentState;
     for (let round = 0; round < 3; round += 1) state = pressNextRound(scoreCurrentRound(state, 0));
+    // Without the fair cut's mark: a marked tournament orders the units out of this 8+8+7+7+7 round by the cut
+    // (rankings-fair-cut.test.ts).
+    state = unmarked(state);
     const rankings = computeRankings(state);
     const eliminated = rankings?.eliminatedList ?? [];
     const roundIndex = eliminated[0].ri;

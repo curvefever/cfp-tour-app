@@ -585,6 +585,46 @@ function cutWithSurvivors(
   return { advancing, luckyNames, eliminated, groups, spareCuts, ties };
 }
 
+/**
+ * The present units the fair cut leaves out of a round, best first, in groups of units nothing separates. Within a size,
+ * the size's rank (place, then relative score) with its tie decided; across sizes, the next unit of each size compared as
+ * the spare cut compares them (the higher percentile, then the higher relative score). Units level by that comparison,
+ * or at the same place and score within a size, share a group. Applies to a covered round (`usesFairCut`) and to a
+ * Custom bracket round the cut shares whose rest is out; null for any other round.
+ */
+export function fairCutOutOrder(state: TournamentState, roundIndex: number): string[][] | null {
+  const custom = customFairCut(state, roundIndex);
+  if (custom ? custom.rest !== null : !usesFairCut(state, roundIndex)) return null;
+  const result = fairCutResultOf(state, roundIndex);
+  if (!result) return null;
+  const pools = sizePools(state, roundIndex);
+  const queues = result.groups.map((group) =>
+    group.ranked.slice(group.keep).map((unit) => contender(unit, group.size, pools)),
+  );
+  const order: SpareCutContender[][] = [];
+  for (let next = nextOut(queues); next; next = nextOut(queues)) {
+    const group = order.at(-1);
+    const last = group?.at(-1);
+    if (group && last && levelOut(last, next)) group.push(next);
+    else order.push([next]);
+  }
+  return order.map((group) => group.map((entry) => entry.unit.name));
+}
+
+/** Takes the best next unit over the sizes' queues (the higher percentile, then the higher relative score), or null when all are empty. */
+function nextOut(queues: SpareCutContender[][]): SpareCutContender | null {
+  let best: SpareCutContender[] | null = null;
+  for (const queue of queues) {
+    if (queue.length > 0 && (!best || compareContenders(queue[0], best[0]) > 0)) best = queue;
+  }
+  return best?.shift() ?? null;
+}
+
+/** Two units of the out order nothing separates: within a size, the same place and score; across sizes, level contenders. */
+function levelOut(first: SpareCutContender, second: SpareCutContender): boolean {
+  return first.size === second.size ? levelInSize(first.unit, second.unit) : levelContenders(first, second);
+}
+
 /** Every contested room is scored and has no absence question open: the cut's ties can be settled. */
 function contestedRoomsComplete(state: TournamentState, roundIndex: number): boolean {
   return roundLineUps(state, roundIndex).every(
