@@ -121,6 +121,19 @@ export function presentUnitCount(state: TournamentState, roundIndex: number, roo
 }
 
 /**
+ * A round's line-ups as a cut reads them: the units present in each room once the round is drawn, the planned room
+ * sizes before. `round` is the round as passed (an edited one, in the live edit's replay), `state.rounds[roundIndex]` by default.
+ */
+export function roundLineUps(
+  state: TournamentState,
+  roundIndex: number,
+  round: TournamentRound = state.rounds[roundIndex],
+): number[] {
+  if (!(state.assignments[roundIndex] ?? []).length) return [...round.rooms];
+  return round.rooms.map((_, index) => presentUnitCount(state, roundIndex, index + 1));
+}
+
+/**
  * A room with exactly one assigned unit is not a match (its opponent was
  * removed, or the seeder left an odd unit alone): the standings credit the
  * unit like a bye (a win), with no score and no room share. Counts assigned

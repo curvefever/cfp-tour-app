@@ -1,6 +1,7 @@
 import { absentInRoom } from './absences';
 import { routesAbsenteesByLastPlace } from './rule-versions';
 import { bestPlaceChoice } from './best-place';
+import { customFairCutAdvancement } from './fair-cut';
 import {
   buildAdvancementTiers,
   computeGroupStandings,
@@ -14,6 +15,7 @@ import { swapChain } from './swap-chain';
 import type { PendingBracketSeed, TournamentRound, TournamentStanding, TournamentState } from './types';
 import { roundDestinations } from './waterfall-best';
 import { absenteeDestination, waterfallDestination } from './waterfall-bracket';
+import { customFairCut } from './waterfall-fair-cut';
 
 /**
  * Where the units of the bracket rounds already advanced from sit now, rebuilt from the recorded results:
@@ -101,15 +103,19 @@ export function doubleEliminationContributions(
   return { additions, lucky };
 }
 
-/** Where a unit of `room` at `rank` goes: its rank's destination, or for an absentee of a v2 tournament `absenteeDestination`. */
+/**
+ * Where a unit of `room` at `rank` goes: its rank's destination, or the fair cut's in a round it shares; for an absentee
+ * of a v2 tournament `absenteeDestination`, so the rest's round never receives more than its seats.
+ */
 function memberDestination(
   state: TournamentState,
   roundIndex: number,
   round: TournamentRound,
-): (name: string, room: number, rank: number) => number | null {
-  if (!routesAbsenteesByLastPlace(state)) {
-    return (_name, room, rank) => waterfallDestination(round, room, rank);
-  }
+): MemberDestination {
+  const presentDestination: MemberDestination =
+    fairCutDestination(state, roundIndex, round) ??
+    ((_name, room, rank) => waterfallDestination(round, room, rank));
+  if (!routesAbsenteesByLastPlace(state)) return presentDestination;
   const absentByRoom = new Map<number, Set<string>>();
   const absentIn = (room: number): Set<string> => {
     const absent = absentByRoom.get(room) ?? new Set(absentInRoom(state, roundIndex, room));
@@ -119,7 +125,24 @@ function memberDestination(
   return (name, room, rank) =>
     absentIn(room).has(name)
       ? absenteeDestination(round, room, roomUnitCount(state, roundIndex, room), rank)
-      : waterfallDestination(round, room, rank);
+      : presentDestination(name, room, rank);
+}
+
+type MemberDestination = (name: string, room: number, rank: number) => number | null;
+
+/**
+ * Where a present unit goes from a round the fair cut shares (`customFairCut`, read through `round`): the units it keeps
+ * to the boundary's `on`, every other one to its `rest`. Null for any other round.
+ */
+function fairCutDestination(
+  state: TournamentState,
+  roundIndex: number,
+  round: TournamentRound,
+): MemberDestination | null {
+  const cut = customFairCut(state, roundIndex, round);
+  if (!cut) return null;
+  const kept = new Set(customFairCutAdvancement(state, roundIndex, cut).advancing.map(({ name }) => name));
+  return (name) => (kept.has(name) ? cut.on : cut.rest);
 }
 
 /**
@@ -154,7 +177,9 @@ function roomSeeds(state: TournamentState, roundIndex: number): (room: number) =
  * stored by seat), but each addition carries the unit that holds the seat now (`currentUnit`): a unit removed since is
  * dropped (nobody moves up into its slot), a swapped-out one is its replacement with the seat's `tierRank` and `pct`, so a
  * round sent on again never brings a unit that left back. With `routesAbsenteesByLastPlace`, an absentee goes through
- * `absenteeDestination` (it keeps its rank's seat only where the room's last place goes), not its bare rank.
+ * `absenteeDestination` (it keeps its rank's seat only where the room's last place goes), not its bare rank. A round the
+ * fair cut shares (`customFairCut`) sends the present units the cut keeps on and every other present unit to the rest's
+ * round; its arrivals keep their place's `tierRank` and `pct`, and none is lucky.
  */
 export function routeWaterfallRound(
   state: TournamentState,

@@ -35,6 +35,11 @@ export function hasDependencyPlayVersion(state: WithOptionalConfig): boolean {
   return state.gamemodeConfig?.dependencyPlayVersion === 1;
 }
 
+/** `roomSizeCutVersion` 1: a Custom bracket round of one boundary shares its seats across rooms of different present sizes by the fair cut (`waterfall-fair-cut.ts`). Earlier: every room sends the same places on. */
+export function sharesSeatsBySize(state: WithConfig): boolean {
+  return state.gamemodeConfig.roomSizeCutVersion === 1;
+}
+
 /** `absenceVersion` 1 or more: a typed 0 asks whether the unit was absent. Earlier: no questions, no marks, no per-player weighting. */
 export function usesAbsences(state: WithConfig): boolean {
   return (state.gamemodeConfig.absenceVersion ?? 0) >= 1;

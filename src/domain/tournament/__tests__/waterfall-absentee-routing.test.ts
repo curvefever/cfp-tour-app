@@ -109,7 +109,7 @@ describe('a generated Custom bracket with absentees in a room', () => {
     expect(r1WithFiveAbsent().gamemodeConfig.absenceVersion).toBe(5);
   });
 
-  it('Next Round is not blocked: Semi A arrives one short, Lower is full, the overflow absentee is out', () => {
+  it('Next Round is not blocked: Semi A gets 7 (one short), Lower gets 8 (full), the overflow absentee is out', () => {
     const state = r1WithFiveAbsent();
     const advanced = advanceTournamentRound(state);
     expect(advanced.status).toBe('advanced');
@@ -121,12 +121,15 @@ describe('a generated Custom bracket with absentees in a room', () => {
       advanced.state.assignments[indexOf(advanced.state, label)]
         .filter((entry) => entry.room !== null)
         .map((entry) => entry.name);
+    // The rooms play 3 + 8, so the fair cut shares Semi A's 7 seats (roomSizeCutVersion 1): the present units it does
+    // not keep go to Lower with the absentees ranked 5 to 8, and the absentee ranked 4 (a seat above the last place) is out.
+    const everyone = [...roomA, ...roomB].map((entry) => entry.name);
     expect(arrivals('Semi A')).toHaveLength(7);
-    expect(arrivals('Semi A')).not.toContain(overflow);
-    expect(arrivals('Lower').sort()).toEqual(
-      [...roomA.slice(4), ...roomB.slice(4)].map((entry) => entry.name).sort(),
+    expect(arrivals('Lower')).toHaveLength(8);
+    expect(arrivals('Lower')).toEqual(expect.arrayContaining(roomA.slice(4).map((entry) => entry.name)));
+    expect([...arrivals('Semi A'), ...arrivals('Lower')].sort()).toEqual(
+      everyone.filter((name) => name !== overflow).sort(),
     );
-    expect(arrivals('Lower')).not.toContain(overflow);
   });
 
   it('Rankings lists the overflow absentee as eliminated once the room is scored, the other absentees still in', () => {

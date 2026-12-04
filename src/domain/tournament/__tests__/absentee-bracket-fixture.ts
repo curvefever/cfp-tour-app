@@ -22,6 +22,11 @@ Lower: 1-4->Final, 5-8->eliminated
 
 /** 16 FFA players, no pooling, advanced to R1; room A of R1 has 5 absent (seats 4-8), room B all present. */
 export function r1WithFiveAbsent(): TournamentState {
+  return r1WithAbsentInRoomA([3, 4, 5, 6, 7]);
+}
+
+/** 16 FFA players, no pooling, advanced to R1 and scored; the 0-based `seats` of room A are 0 and answered absent. */
+export function r1WithAbsentInRoomA(seats: number[]): TournamentState {
   const result = generateTournament(
     createDefaultTournamentState({
       confirmedCount: 16,
@@ -40,7 +45,7 @@ export function r1WithFiveAbsent(): TournamentState {
   while (state.rounds[state.curRound].customLabel !== 'R1') {
     state = pressNextRound(scoreCurrentRound(state, 0));
   }
-  const keys = [3, 4, 5, 6, 7].map((seat) => `r${state.curRound}-rm1-p${seat}`);
+  const keys = seats.map((seat) => `r${state.curRound}-rm1-p${seat}`);
   const scored = scoreCurrentRound(state, 0);
   const zeroed = {
     ...scored,

@@ -372,6 +372,8 @@ export interface MaterializedGamemodeConfig {
   cutVersion?: 2;
   /** How a Custom bracket is played. Absent = a column at a time: Next Round sends on the whole column in play. 1 = dependency play: a round is drawn as soon as its own feeders are sent on, several rounds can be in play at once, and Next Round sends on every finished round (`usesDependencyPlay`, `waterfallSteps`, round-columns.ts). generation.ts writes 1 for every new tournament; it only has an effect in a Custom bracket, and a stored tournament without it keeps column play. */
   dependencyPlayVersion?: 1;
+  /** 1 = a Custom bracket round whose rooms all route one boundary (places 1 to k to one round, the rest to one other or out) shares those seats across rooms of different present sizes by the fair cut, and Rankings order the units a fair cut leaves out by the cut (`sharesSeatsBySize`, `waterfall-fair-cut.ts`). Absent = fixed places per room, and Rankings place first. generation.ts writes 1 for every new tournament; a hand edit of an app-written graph keeps it. */
+  roomSizeCutVersion?: 1;
   /** Marks a Custom bracket the app works out itself: the built-in upper and lower bracket (upper-lower.ts). `scheduleLogic` stays 'waterfall-bracket'; this is what `bracketLogicOf` reads. */
   upperLowerVersion?: 1 | 2;
   /** An upper and lower bracket of version 2 only: the units in the roster that its plan in use was made for. Read only in `rule-versions.ts`. */

@@ -1,5 +1,5 @@
 import { absentInRoom, unitsAwaitingAnswer } from './absences';
-import { presentUnitCount, relativeRoomShare, scoreRoom } from './room-results';
+import { presentUnitCount, relativeRoomShare, roundLineUps, scoreRoom } from './room-results';
 import { isStandingsCutoffRound } from './cutoff-rounds';
 import {
   comparableRoomTotal,
@@ -10,6 +10,7 @@ import {
 } from './scoring';
 import { sameRoomShare } from './standing-compare';
 import type { TournamentRound, TournamentState } from './types';
+import { customCutPoolRounds, customFairCut, type CustomFairCut } from './waterfall-fair-cut';
 
 /**
  * The fair elimination cut (`gamemodeConfig.cutVersion` 2): a round that mixes room sizes makes each size of
@@ -194,13 +195,6 @@ export function fairCutSurvivors(round: TournamentRound, lineUps: readonly numbe
   return Math.max(0, round.advTotal - round.byeCount - lone);
 }
 
-/** A covered round's line-ups: the units present in each room once the round is drawn, the planned room sizes before. */
-export function roundLineUps(state: TournamentState, roundIndex: number): number[] {
-  const round = state.rounds[roundIndex];
-  if (!(state.assignments[roundIndex] ?? []).length) return [...round.rooms];
-  return round.rooms.map((_, index) => presentUnitCount(state, roundIndex, index + 1));
-}
-
 /** The cut's shape for a round: from the real line-ups once drawn, from the planned sizes before. */
 export function roundFairCutShape(state: TournamentState, roundIndex: number): FairCutShape {
   const lineUps = roundLineUps(state, roundIndex);
@@ -240,10 +234,22 @@ function percentileOf(pool: readonly number[], value: number): number {
   return (below + equal / 2) / pool.length;
 }
 
-/** The relative scores of every room of each line-up size, in the rounds from the first up to and including `roundIndex`. */
+/**
+ * The relative scores of every room of each line-up size that a round's cut compares against: the rounds from the first
+ * up to and including `roundIndex`, or for a Custom bracket round the cut shares, only the rounds surely played when it
+ * is sent on (`customCutPoolRounds`), so dependency play, column play and a replay all read the same pool.
+ */
 export function sizePools(state: TournamentState, roundIndex: number): Map<number, number[]> {
+  const rounds = customFairCut(state, roundIndex)
+    ? customCutPoolRounds(state.rounds, roundIndex)
+    : Array.from({ length: roundIndex + 1 }, (_, index) => index);
+  return poolsOver(state, rounds);
+}
+
+/** The relative scores of every room of each line-up size, in the `rounds` given. */
+function poolsOver(state: TournamentState, rounds: readonly number[]): Map<number, number[]> {
   const pools = new Map<number, number[]>();
-  for (let index = 0; index <= roundIndex; index += 1) {
+  for (const index of rounds) {
     const rooms = new Set(
       (state.assignments[index] ?? []).flatMap((entry) => (entry.room === null ? [] : [entry.room])),
     );
@@ -442,9 +448,44 @@ function spareCutLoser(
  * place, as today, so the result is live while a round is being played. Percentiles read the rounds up to this one only.
  */
 export function fairCutAdvancement(state: TournamentState, roundIndex: number): FairCutResult {
-  const round = state.rounds[roundIndex];
   const lineUps = roundLineUps(state, roundIndex);
-  const plan = planCut(lineUps, fairCutSurvivors(round, lineUps));
+  return cutWithSurvivors(state, roundIndex, lineUps, fairCutSurvivors(state.rounds[roundIndex], lineUps));
+}
+
+/**
+ * Who goes on from a Custom bracket round the fair cut shares (`customFairCut`): the cut's target, less the lone units,
+ * is what its contested rooms send on.
+ */
+export function customFairCutAdvancement(
+  state: TournamentState,
+  roundIndex: number,
+  cut: CustomFairCut,
+): FairCutResult {
+  const lineUps = roundLineUps(state, roundIndex);
+  const lone = lineUps.filter((size) => size === 1).length;
+  return cutWithSurvivors(state, roundIndex, lineUps, Math.max(0, cut.target - lone));
+}
+
+/** Whether the fair cut decides who goes on from the round: a covered round (`usesFairCut`), or a Custom bracket round it shares (`customFairCut`). */
+export function decidedByFairCut(state: TournamentState, roundIndex: number): boolean {
+  return usesFairCut(state, roundIndex) || customFairCut(state, roundIndex) !== null;
+}
+
+/** The fair cut's result for any round it decides (`decidedByFairCut`). Null for any other round. */
+export function fairCutResultOf(state: TournamentState, roundIndex: number): FairCutResult | null {
+  const custom = customFairCut(state, roundIndex);
+  if (custom) return customFairCutAdvancement(state, roundIndex, custom);
+  return usesFairCut(state, roundIndex) ? fairCutAdvancement(state, roundIndex) : null;
+}
+
+/** The cut itself, for `survivors` of the contested rooms' units. */
+function cutWithSurvivors(
+  state: TournamentState,
+  roundIndex: number,
+  lineUps: readonly number[],
+  survivors: number,
+): FairCutResult {
+  const plan = planCut(lineUps, survivors);
   const shapes = plan.groups.map((_, index) => describeGroup(plan, index));
   const pools = sizePools(state, roundIndex);
 
@@ -522,12 +563,13 @@ function contestedRoomsComplete(state: TournamentState, roundIndex: number): boo
 }
 
 /**
- * The fair-cut ties of a round the organiser has to settle: none for a round outside the fair cut, and none while a
- * contested room is being scored (the room order stands in until then, so no card flickers).
+ * The fair-cut ties of a round the organiser has to settle (a covered round, or a Custom bracket round the cut shares):
+ * none for a round outside the fair cut, and none while a contested room is being scored (the room order stands in
+ * until then, so no card flickers).
  */
 export function fairCutTies(state: TournamentState, roundIndex: number): FairCutTie[] {
-  if (!usesFairCut(state, roundIndex) || !contestedRoomsComplete(state, roundIndex)) return [];
-  return fairCutAdvancement(state, roundIndex).ties;
+  if (!decidedByFairCut(state, roundIndex) || !contestedRoomsComplete(state, roundIndex)) return [];
+  return fairCutResultOf(state, roundIndex)?.ties ?? [];
 }
 
 /** One unit in a group's lucky-loser race. */
