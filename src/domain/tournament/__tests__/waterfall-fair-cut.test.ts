@@ -366,3 +366,34 @@ describe('dependency play: the cut reads only rounds surely played', () => {
     expect(routeWaterfallRound(later, lower, later.rounds[lower])).toEqual(routedAtPress);
   });
 });
+
+describe('the live edit: the cut reads the round it is given', () => {
+  it('a stored round with a room of its own k, edited to one boundary, routes as the state holding the edited round', () => {
+    const entered = playToBracketEntry(upperLower(31, '31'));
+    const [upper, lower] = [indexOf(entered, 'Round 4 - Upper'), indexOf(entered, 'Round 4 - Lower')];
+    const edited = entered.rounds[lower];
+    const boundary = oneBoundaryOf(edited);
+    if (!boundary) throw new Error('expected a one-boundary round');
+    // Room B keeps only 3: the stored round has lines of its own, and the fair cut does not share it.
+    const stored = rerouted(edited, (room, rank) =>
+      rank < (room === 1 ? 3 : 4) ? boundary.on : (boundary.rest ?? 'eliminated'),
+    );
+    expect(oneBoundaryOf(stored)).toBeNull();
+    // Upper (an earlier index of the same column, not an ancestor) scored: its rooms of 8 sit below Lower A's 5th, so a
+    // pool that counted them would rank that 5th higher, and send the 7's 4th out in its place.
+    const upperScored = scoreRooms(entered, upper, [
+      [100, 99, 98, 97, 96, 95, 94, 93],
+      [100, 99, 98, 97, 96, 95, 94, 93],
+    ]);
+    const scored = scoreRooms(upperScored, lower, [
+      [100, 99, 98, 97, 64, 30, 20, 10],
+      [100, 95, 90, 21, 20, 15, 10],
+    ]);
+    const rounds = [...scored.rounds];
+    rounds[lower] = stored;
+    const holdingStored = { ...scored, rounds };
+    expect(routeWaterfallRound(holdingStored, lower, edited)).toEqual(
+      routeWaterfallRound(scored, lower, edited),
+    );
+  });
+});

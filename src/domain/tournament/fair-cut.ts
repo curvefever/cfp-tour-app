@@ -240,10 +240,16 @@ function percentileOf(pool: readonly number[], value: number): number {
  * is sent on (`customCutPoolRounds`), so dependency play, column play and a replay all read the same pool.
  */
 export function sizePools(state: TournamentState, roundIndex: number): Map<number, number[]> {
-  const rounds = customFairCut(state, roundIndex)
-    ? customCutPoolRounds(state.rounds, roundIndex)
-    : Array.from({ length: roundIndex + 1 }, (_, index) => index);
-  return poolsOver(state, rounds);
+  if (customFairCut(state, roundIndex)) return customCutPools(state, roundIndex);
+  return poolsOver(
+    state,
+    Array.from({ length: roundIndex + 1 }, (_, index) => index),
+  );
+}
+
+/** The pool of a Custom bracket round the fair cut shares: its `customCutPoolRounds` only. */
+function customCutPools(state: TournamentState, roundIndex: number): Map<number, number[]> {
+  return poolsOver(state, customCutPoolRounds(state.rounds, roundIndex));
 }
 
 /** The relative scores of every room of each line-up size, in the `rounds` given. */
@@ -449,21 +455,31 @@ function spareCutLoser(
  */
 export function fairCutAdvancement(state: TournamentState, roundIndex: number): FairCutResult {
   const lineUps = roundLineUps(state, roundIndex);
-  return cutWithSurvivors(state, roundIndex, lineUps, fairCutSurvivors(state.rounds[roundIndex], lineUps));
+  return cutWithSurvivors(state, roundIndex, {
+    lineUps,
+    survivors: fairCutSurvivors(state.rounds[roundIndex], lineUps),
+    pools: sizePools(state, roundIndex),
+  });
 }
 
 /**
- * Who goes on from a Custom bracket round the fair cut shares (`customFairCut`): the cut's target, less the lone units,
- * is what its contested rooms send on.
+ * Who goes on from a Custom bracket round the fair cut shares (`customFairCut`, of the same `round`): the cut's target,
+ * less the lone units, is what its contested rooms send on. `round` is the round as passed (an edited one, in the live
+ * edit's replay), so the line-ups and the pool never read a stored round the edit replaces.
  */
 export function customFairCutAdvancement(
   state: TournamentState,
   roundIndex: number,
   cut: CustomFairCut,
+  round: TournamentRound = state.rounds[roundIndex],
 ): FairCutResult {
-  const lineUps = roundLineUps(state, roundIndex);
+  const lineUps = roundLineUps(state, roundIndex, round);
   const lone = lineUps.filter((size) => size === 1).length;
-  return cutWithSurvivors(state, roundIndex, lineUps, Math.max(0, cut.target - lone));
+  return cutWithSurvivors(state, roundIndex, {
+    lineUps,
+    survivors: Math.max(0, cut.target - lone),
+    pools: customCutPools(state, roundIndex),
+  });
 }
 
 /** Whether the fair cut decides who goes on from the round: a covered round (`usesFairCut`), or a Custom bracket round it shares (`customFairCut`). */
@@ -478,16 +494,21 @@ export function fairCutResultOf(state: TournamentState, roundIndex: number): Fai
   return usesFairCut(state, roundIndex) ? fairCutAdvancement(state, roundIndex) : null;
 }
 
-/** The cut itself, for `survivors` of the contested rooms' units. */
+/** What a cut is made of: the round's line-ups, the contested rooms' units that go on, and the pools its percentiles read. */
+interface CutInput {
+  lineUps: readonly number[];
+  survivors: number;
+  pools: Map<number, number[]>;
+}
+
+/** The cut itself. */
 function cutWithSurvivors(
   state: TournamentState,
   roundIndex: number,
-  lineUps: readonly number[],
-  survivors: number,
+  { lineUps, survivors, pools }: CutInput,
 ): FairCutResult {
   const plan = planCut(lineUps, survivors);
   const shapes = plan.groups.map((_, index) => describeGroup(plan, index));
-  const pools = sizePools(state, roundIndex);
 
   const unitsByRoom = new Map<number, FairCutUnit[]>();
   lineUps.forEach((size, index) => {

@@ -141,7 +141,9 @@ function fairCutDestination(
 ): MemberDestination | null {
   const cut = customFairCut(state, roundIndex, round);
   if (!cut) return null;
-  const kept = new Set(customFairCutAdvancement(state, roundIndex, cut).advancing.map(({ name }) => name));
+  const kept = new Set(
+    customFairCutAdvancement(state, roundIndex, cut, round).advancing.map(({ name }) => name),
+  );
   return (name) => (kept.has(name) ? cut.on : cut.rest);
 }
 
