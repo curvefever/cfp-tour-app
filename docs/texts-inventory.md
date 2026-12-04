@@ -225,7 +225,7 @@ The Bracket tab. Most sentences here are generated from the tournament's own set
 | Lucky loser race box (one room size) | [RoundNotes.tsx:27](src/features/bracket/RoundNotes.tsx:27) | ★ LUCKY LOSER RACE · 2 SPOTS, then "Room C still playing." / "Rooms B and C still playing." / "Rooms A, B and C still playing." |
 | Lucky loser race box, fair cut with several room sizes | [RoundNotes.tsx:91](src/features/bracket/RoundNotes.tsx:91) | ★ ROOMS OF 4 · 2–3 SPOTS, a list of units, ★ ROOM OF 3 · 0–1 SPOT, then "Spare cut: Team Cedar is in the bottom 14% of rooms of 4 so far, Team Dune in the bottom 21% of rooms of 3. Team Cedar goes out." (… "drops to the losers bracket." in a double-elimination winners round) |
 | Tie banners | [TieBanners.tsx:20](src/features/bracket/TieBanners.tsx:20) | ⚠ Tie-break required — Room B (score 123) · ⚠ Tie-break required — Round 3 · lucky losers (1 spot) · ⚖ Group A qualification tie at the cut-off (45 pts) · ⚖ Qualification tie between 24th and 25th (45 pts) · Ranked so far: A > B — tied: C, D — pick who ranks next |
-| Slot labels of undrawn rooms | [bracket.ts:167](src/domain/tournament/bracket.ts:167) | Winner of Room 2B · Room 2B, Rank 3 · Qualification #7 · ★ Lucky loser (any room) · Qualifier from standings (seed TBD) |
+| Slot labels of undrawn rooms | [bracket.ts:167](src/domain/tournament/bracket.ts:167) | Winner of Room 2B · Room 2B, Rank 3 · Qualification #7 · ★ Lucky loser (any room) · ★ Round 4 - Lower · lucky loser · ★ Round 4 - Lower · not a lucky loser · Qualifier from standings (seed TBD) |
 
 ### AnnotationsPanel.tsx — Notes panel (organiser notes shown to viewers)
 
@@ -1089,6 +1089,7 @@ Setup of a draft: TOURNAMENT, FORMAT, ROSTER, SCHEDULE PREVIEW panels, the water
 | `route the ranks of every room that go on; the rest are out` | fixed | admin | [WaterfallPanel.tsx:18](src/features/admin/setup/WaterfallPanel.tsx:18) |  |
 | `WATERFALL BRACKET GRAPH` | fixed | admin | [WaterfallPanel.tsx:19](src/features/admin/setup/WaterfallPanel.tsx:19) |  |
 | `Every round, room count/size, and rank routing is set up here, and can still be corrected from the Admin tab while the tournament is running. There's no automatic reseeding beyond that, no automatic bye/lucky-loser handling, and reserves can't be added once a tournament starts on this schedule logic.` | fixed | admin | [WaterfallPanel.tsx:29](src/features/admin/setup/WaterfallPanel.tsx:29) |  |
+| `If the rooms of {round names} play with different numbers, the fair cut shares their seats (★).` | built | admin | [waterfall-fair-cut.ts](src/domain/tournament/waterfall-fair-cut.ts) | under the graph, the rounds `oneBoundaryOf` accepts ("R1", "R1 or X", "R1, X or Y") |
 
 ### SetupView.tsx — Setup page notices
 
