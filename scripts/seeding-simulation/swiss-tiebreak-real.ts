@@ -115,8 +115,11 @@ function auditFailures(result: TiebreakResult, idOf: (name: string) => string): 
   });
 }
 
-/** Prints both tables and fails unless the audit's findings hold with the agreed point. */
-export function checkRealTournament(raw: unknown): void {
+/**
+ * Both tables as markdown lines, and the claims of the audit that fail with the agreed point. `raw` is the stored
+ * state raw from Firebase.
+ */
+export function realTournamentTables(raw: unknown): { lines: string[]; failures: string[] } {
   const state = normalizeLiveTournamentState(unmarshalFromFirebase(raw), {
     tournamentId: () => TOURNAMENT_ID,
   });
@@ -131,15 +134,20 @@ export function checkRealTournament(raw: unknown): void {
     ['as stored', stored],
     [`with the agreed point (${TRACTOR}'s round 1 bye a Win)`, withTractorPoint(stored, idOf(TRACTOR))],
   ];
+  const lines: string[] = [];
   const results = variants.map(([title, ordered]) => {
     const result = tiebreaksOf(state, ordered);
-    console.log(`\n### Tournament ${TOURNAMENT_ID}, ${title}\n`);
-    console.log(ordersTable(result, label).join('\n'));
-    console.log('');
-    console.log(valuesTable(result, label).join('\n'));
+    lines.push(`### Tournament ${TOURNAMENT_ID}, ${title}`, '', ...ordersTable(result, label), '');
+    lines.push(...valuesTable(result, label), '');
     return result;
   });
-  const failures = auditFailures(results[1], idOf);
+  return { lines, failures: auditFailures(results[1], idOf) };
+}
+
+/** Prints both tables and fails unless the audit's findings hold with the agreed point. */
+export function checkRealTournament(raw: unknown): void {
+  const { lines, failures } = realTournamentTables(raw);
+  console.log(`\n${lines.join('\n')}`);
   if (failures.length) throw new Error(`real check failed (with the point):\n  ${failures.join('\n  ')}`);
-  console.log(`\nReal check: the audit's ${AUDIT_CLAIMS.length} findings with the agreed point hold.`);
+  console.log(`Real check: the audit's ${AUDIT_CLAIMS.length} findings with the agreed point hold.`);
 }

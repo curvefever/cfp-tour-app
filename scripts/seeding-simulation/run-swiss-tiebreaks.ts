@@ -8,6 +8,7 @@ import {
   playTiebreakCell,
   type TiebreakCell,
 } from './swiss-tiebreak-cells';
+import { writeTiebreakReport } from './report-swiss-tiebreaks';
 import { runChecks } from './swiss-tiebreak-checks';
 import { tiebreakJobs } from './swiss-tiebreak-jobs';
 import { INVARIANTS } from './swiss-tiebreak-measures';
@@ -25,6 +26,8 @@ import { CANDIDATES } from './swiss-tiebreaks';
  *     pnpm exec tsx scripts/seeding-simulation/run-swiss-tiebreaks.ts --timing <dir>
  *   the invariant counts of saved cells, and tie accuracy per candidate in the cells named by --only:
  *     pnpm exec tsx scripts/seeding-simulation/run-swiss-tiebreaks.ts --summary <dir> [--only 1v1-23-h2h-1v1-main]
+ *   the report (with the real tournament's tables when --state is given):
+ *     pnpm exec tsx scripts/seeding-simulation/run-swiss-tiebreaks.ts --report <dir> <results.md> [--state <state.json>]
  * Not part of `pnpm test`.
  */
 
@@ -125,6 +128,8 @@ function main(args: string[]): void {
   if (timing) return printTiming(timing);
   const summary = option(args, '--summary');
   if (summary) return printSummary(summary, option(args, '--only'));
+  const report = option(args, '--report');
+  if (report) return writeTiebreakReport(report, args[args.indexOf('--report') + 2], option(args, '--state'));
   playShard(args);
 }
 

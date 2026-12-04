@@ -71,17 +71,25 @@ export function loadTiebreakCells(dir: string): Map<string, TiebreakCell> {
 }
 
 /** A candidate's measure less room share's, run by run; runs where the measure does not apply (-1) are skipped. */
-export function differenceFromRS(
+export function differencesFromRS(
   cell: TiebreakCell,
   candidate: Candidate,
   measure: TiebreakMeasure,
-): Estimate {
+): number[] {
   const own = cell.columns[candidate][measure];
   const reference = cell.columns.RS[measure];
-  return estimate(own.flatMap((value, run) => (value < 0 ? [] : [value - reference[run]])));
+  return own.flatMap((value, run) => (value < 0 ? [] : [value - reference[run]]));
 }
 
-/** A candidate's mean of a measure over the runs where it applies. */
-export function meanOf(cell: TiebreakCell, candidate: Candidate, measure: TiebreakMeasure): Estimate {
-  return estimate(cell.columns[candidate][measure].filter((value) => value >= 0));
-}
+/** A candidate's values of a measure over the runs where it applies. */
+export const valuesOf = (cell: TiebreakCell, candidate: Candidate, measure: TiebreakMeasure): number[] =>
+  cell.columns[candidate][measure].filter((value) => value >= 0);
+
+export const differenceFromRS = (
+  cell: TiebreakCell,
+  candidate: Candidate,
+  measure: TiebreakMeasure,
+): Estimate => estimate(differencesFromRS(cell, candidate, measure));
+
+export const meanOf = (cell: TiebreakCell, candidate: Candidate, measure: TiebreakMeasure): Estimate =>
+  estimate(valuesOf(cell, candidate, measure));
