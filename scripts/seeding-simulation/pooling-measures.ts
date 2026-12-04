@@ -69,7 +69,7 @@ const level = (first: number, second: number) => Math.abs(first - second) < 1e-9
 const countIn = (units: string[], set: ReadonlySet<string>) => units.filter((unit) => set.has(unit)).length;
 
 /** The units that play, truly best first: no-shows are no part of the true top. */
-function trueOrder(run: PoolingRun): string[] {
+export function trueOrder(run: PoolingRun): string[] {
   return [...run.strengths]
     .filter(([unit]) => !run.absences.noShows.has(unit))
     .sort(([, first], [, second]) => second - first)
@@ -77,7 +77,7 @@ function trueOrder(run: PoolingRun): string[] {
 }
 
 /** The units seated in the first bracket round, a bye included. */
-function bracketEntrants(run: PoolingRun): string[] {
+export function bracketEntrants(run: PoolingRun): string[] {
   const round = run.poolingRounds;
   return [
     ...new Set([
