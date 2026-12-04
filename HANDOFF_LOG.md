@@ -32,6 +32,8 @@ Implementer session, three stages, work queue item 1 (bundle C2), plan `plans/20
 
 **Out of scope.** Any change to who goes through the group exit, in any mode. The even split or per group becoming size-aware. A minimum-matches rule, make-up matches, a fresh line for a reserve. Rankings of stored tournaments (`1793555835749` stays as it is). Qualification table and Swiss Rankings (no groups). A cluster field to tell same-points exit cards apart in their headings. The general rules version (To do in `docs/open-items.md`).
 
+**Final review (planner).** Lint, format and types clean over the 20 source files of the build. Review correction: two dates removed from `docs/rules.md` (dates belong here). Full suite: passed on `3351373` (362 files, 8583 tests) except one render test, `AppShell.spectator.render.test.tsx` ("the info tab, with a pending 0"), which touches no code of this build and passed alone twice: a load failure like those in `docs/open-items.md`, "Render tests that fail under load", now listed there. **Push condition:** C3a and C2 go to `main` in the same push.
+
 ## The fair cut in Custom bracket rounds, and Rankings by the cut's order (C3a) (done — 2026-12-04)
 
 Implementer session, six stages, work queue item 1 (bundle C3a), plan approved by the organiser on 2026-12-03; the planner reviewed every stage. Stage 1 `343509a` with the review's follow-up `3840f6f`, stage 2 `f3d5f0e`, stage 3 `3b5dffb`, stage 4 `3d71a34` with the review's test follow-up `8b2425d`, stage 5 `e0642f3`, stage 6 (docs) this entry's commit.
