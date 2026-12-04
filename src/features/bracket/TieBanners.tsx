@@ -1,7 +1,7 @@
 import { getAllColumnTies, isTieResolved, qualTieBoundaryText } from '../../domain/tournament/advancement';
 import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
 import { resolveTournamentTie, shareTiedPoints } from '../../domain/tournament/score-edits';
-import { GROUP_EXIT_TIE_KEY } from '../../domain/tournament/group-exit';
+import { isGroupExitCutoffKey } from '../../domain/tournament/group-exit';
 import { isPoolingRound, swissRoutesItsStandings } from '../../domain/tournament/pooling';
 import { unitDisplay } from '../../domain/tournament/roster';
 import { roundsInPlay } from '../../domain/tournament/round-columns';
@@ -45,6 +45,7 @@ export function TieBanners({ state }: { state: TournamentState }) {
     const group = state.groups.find((entry) => entry.members.includes(name))?.label;
     return `${unitDisplay(state, name).label}${group ? ` (Group ${group})` : ''}`;
   };
+  const severalExitTies = Object.keys(ties).filter(isGroupExitCutoffKey).length > 1;
   return Object.entries(ties)
     .filter(([key, tie]) => !isTieResolved(key, tie, state))
     .map(([key, tie]) => {
@@ -56,7 +57,7 @@ export function TieBanners({ state }: { state: TournamentState }) {
       const canShare = !acrossRooms && !isCutoff && poolingRound;
       const boundaryText = 'firstRank' in tie ? qualTieBoundaryText(state, tie) : null;
       const cutoffValue = 'fp' in tie ? cutoffPointsText(tie) : '';
-      const isExitTie = key === GROUP_EXIT_TIE_KEY;
+      const isExitTie = isGroupExitCutoffKey(key);
       const tieHeading = (entry: typeof tie): string => {
         if ('kind' in entry) {
           return entry.kind === 'fair-cut'
@@ -66,7 +67,7 @@ export function TieBanners({ state }: { state: TournamentState }) {
         if ('score' in entry) {
           return `⚠ Tie-break required — ${tiedRoomName(key, entry.rm)} (score ${entry.score})`;
         }
-        return cutoffTieHeading(key, entry, boundaryText, cutoffValue, afterSwiss);
+        return cutoffTieHeading(key, entry, boundaryText, cutoffValue, afterSwiss, severalExitTies);
       };
       const heading = tieHeading(tie);
       const playerLabel = (player: { name: string }): string =>

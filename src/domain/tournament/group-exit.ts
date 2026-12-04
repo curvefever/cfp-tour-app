@@ -3,6 +3,7 @@ import { ordinal } from '../../lib/ordinal';
 import { compareStandings, rankingPoints, sameStanding } from './standing-compare';
 import { fairCutShape, type FairCutChancePlace } from './fair-cut';
 import { groupSizesOf } from './group-settings';
+import { comparesBySize } from './rule-versions';
 import { heldTieDecision } from './scoring';
 import type { GroupExitMode, TournamentState, TournamentStanding } from './types';
 
@@ -15,8 +16,18 @@ import type { GroupExitMode, TournamentState, TournamentStanding } from './types
  * are compared on points per match, then relative score. Rule and examples: `docs/rules.md`, "Group stage exit".
  */
 
-/** The tie-resolution key of a tie at the last chance spot, between teams of different groups. */
+/** The tie-resolution key of a tie at a chance spot, between teams of different groups: the first (or only) one. */
 export const GROUP_EXIT_TIE_KEY = 'group-exit-cutoff';
+
+/** The key of the exit's tie at this index, best level first: `group-exit-cutoff`, then `group-exit-cutoff-2`, `-3`… */
+export function groupExitTieKey(index: number): string {
+  return index === 0 ? GROUP_EXIT_TIE_KEY : `${GROUP_EXIT_TIE_KEY}-${index + 1}`;
+}
+
+/** True for the keys of the group exit's ties between groups (`groupExitTieKey`). */
+export function isGroupExitCutoffKey(key: string): boolean {
+  return key === GROUP_EXIT_TIE_KEY || new RegExp(`^${GROUP_EXIT_TIE_KEY}-[0-9]+$`).test(key);
+}
 
 function groupExitMode(cfg: { groupExit?: GroupExitMode }): GroupExitMode {
   return cfg.groupExit ?? 'per-group';
@@ -137,8 +148,10 @@ interface Candidate {
   entry: TournamentStanding;
 }
 
-/** The units level at the last chance spot, some of which the spot leaves out: the organiser decides. */
+/** The units level at a chance spot, some of which the spot leaves out: the organiser decides. */
 export interface GroupExitTie {
+  /** Its tie-resolution key (`groupExitTieKey`). */
+  key: string;
   /** Level units with the group each belongs to (position in `state.groups`). */
   players: Array<{ entry: TournamentStanding; group: number }>;
   /** How many of them go through. */
@@ -154,7 +167,8 @@ export interface GroupExitSelection {
   throughByGroup: string[][];
   /** Per group, how many rows of its table go through as things stand: its direct places and the chance spots taken so far. */
   cutByGroup: number[];
-  tie: GroupExitTie | null;
+  /** The ties at the chance spots, best level first: one per level in a marked tournament (`comparesBySize`), else at most one merged tie. */
+  ties: GroupExitTie[];
 }
 
 /** Best first: points per match, then relative score, then the organiser's order among level units. */
@@ -187,25 +201,26 @@ function lowestPlaceFirst(
  * fewer units go through than the exit's entry count (a group left too short by removals cannot fill its places),
  * the spots it lost go one at a time to the best next in line of every group, whatever its size or class.
  *
- * The tie at the last chance spot is the one the standings make by themselves; the organiser's picks then order its
- * units, while they hold for it.
+ * The ties at the chance spots are the ones the standings make by themselves; the organiser's picks then order their
+ * units, each tie's while they hold for it. Only level units are compared by the picks, so the picks of several ties
+ * are applied at once.
  */
 export function groupExitSelection(
-  state: Pick<TournamentState, 'groups' | 'cfg' | 'tieResolutions'>,
+  state: Pick<TournamentState, 'groups' | 'cfg' | 'tieResolutions' | 'gamemodeConfig'>,
   tables: ReadonlyArray<readonly TournamentStanding[]>,
   shape: GroupExitShape = groupExitShapeOf(state),
 ): GroupExitSelection {
   const undecided = selectionInOrder(state, tables, shape, []);
-  const { tie } = undecided;
-  if (!tie) return undecided;
-  const tied = { players: tie.players.map((player) => player.entry) };
-  const { ranked } = heldTieDecision(state, GROUP_EXIT_TIE_KEY, tied);
-  return ranked.length === 0 ? undecided : { ...selectionInOrder(state, tables, shape, ranked), tie };
+  const { ties } = undecided;
+  const ranked = ties.flatMap(
+    (tie) => heldTieDecision(state, tie.key, { players: tie.players.map((player) => player.entry) }).ranked,
+  );
+  return ranked.length === 0 ? undecided : { ...selectionInOrder(state, tables, shape, ranked), ties };
 }
 
 /** The selection with level units taken in the order of `picked`, those not in it last. */
 function selectionInOrder(
-  state: Pick<TournamentState, 'groups' | 'cfg'>,
+  state: Pick<TournamentState, 'groups' | 'cfg' | 'gamemodeConfig'>,
   tables: ReadonlyArray<readonly TournamentStanding[]>,
   shape: GroupExitShape,
   picked: readonly string[],
@@ -278,19 +293,21 @@ function selectionInOrder(
       ...picks.filter((pick) => pick.group === group).map((pick) => pick.entry.name),
     ]),
     cutByGroup: direct.map((count, group) => count + picks.filter((pick) => pick.group === group).length),
-    tie: chanceTies(picks, steps),
+    ties: chanceTies(picks, steps, comparesBySize(state)),
   };
 }
 
 /**
  * A chance spot is a tie when, at any step, a unit offered for it was level with the unit it went to and ended up
- * unplaced (its size may be full by the next step, so it is never offered again). Every such tie of the selection is
- * one cluster: the level units of each step, with the picks level with them; `spots` is how many of them go through.
+ * unplaced (its size may be full by the next step, so it is never offered again): the level units of each step, with
+ * the picks level with them. `perLevel` (a marked tournament) makes one tie per level, best first; else every such
+ * tie of the selection is one merged cluster. `spots` is how many of a tie's units go through.
  */
 function chanceTies(
   picks: readonly Candidate[],
   steps: ReadonlyArray<{ picked: Candidate; rivals: Candidate[] }>,
-): GroupExitTie | null {
+  perLevel: boolean,
+): GroupExitTie[] {
   const placed = new Set(picks.map((pick) => pick.entry.name));
   const cluster = new Map<string, Candidate>();
   for (const { picked, rivals } of steps) {
@@ -302,11 +319,26 @@ function chanceTies(
     for (const candidate of level) cluster.set(candidate.entry.name, candidate);
   }
   const players = [...cluster.values()];
-  if (players.length === 0) return null;
-  return {
-    players: players.map((candidate) => ({ entry: candidate.entry, group: candidate.group })),
-    spots: players.filter((candidate) => placed.has(candidate.entry.name)).length,
-  };
+  if (players.length === 0) return [];
+  const levels = perLevel ? levelsOf(players) : [players];
+  return levels.map((level, index) => ({
+    key: groupExitTieKey(index),
+    players: level.map((candidate) => ({ entry: candidate.entry, group: candidate.group })),
+    spots: level.filter((candidate) => placed.has(candidate.entry.name)).length,
+  }));
+}
+
+/** The candidates split into runs level with each other (`sameStanding`), best run first. */
+function levelsOf(candidates: readonly Candidate[]): Candidate[][] {
+  const levels: Candidate[][] = [];
+  for (const candidate of [...candidates].sort((first, second) =>
+    compareStandings(first.entry, second.entry),
+  )) {
+    const level = levels.find((run) => sameStanding(run[0].entry, candidate.entry));
+    if (level) level.push(candidate);
+    else levels.push([candidate]);
+  }
+  return levels;
 }
 
 /** The points per match (or points) the tied units are level on, for the tie cluster. */

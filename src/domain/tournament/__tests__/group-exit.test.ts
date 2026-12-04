@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { getAllTies, hasPendingTies, isTieResolved, selectGroupExit } from '../advancement';
+import {
+  computeGroupStandings,
+  getAllTies,
+  hasPendingTies,
+  isGroupBandKey,
+  isGroupCutoffKey,
+  isTieResolved,
+  selectGroupExit,
+} from '../advancement';
 import { generateTournament } from '../generation';
 import {
   GROUP_EXIT_TIE_KEY,
@@ -8,12 +16,14 @@ import {
   groupExitSelection,
   groupExitShape,
   type GroupExitShape,
+  groupExitTieKey,
+  isGroupExitCutoffKey,
 } from '../group-exit';
 import { groupSizesOf } from '../group-settings';
 import { removeRosterUnit } from '../unit-removal';
 import { resolveTournamentTie } from '../score-edits';
 import { createTournamentRuntime } from '../runtime';
-import { readTieResolution, scoreKeysForPosition } from '../scoring';
+import { readTieResolution, scoreKeysForPosition, tieDecisionList } from '../scoring';
 import { cutTieMarks, describeStandings } from '../standings-display';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import { tieredSeed } from '../wave-draw';
@@ -27,6 +37,8 @@ import type {
   TournamentState,
   TournamentTeam,
 } from '../types';
+import { isGroupExitTieKey } from '../waterfall-live-edit-exit';
+import { LEVEL_SECONDS_OF_THREE, LEVEL_THIRDS_OF_FOUR, twoExitTies } from './group-exit-tie-fixtures';
 import { pressNextRound, scoreCurrentRound } from './play-through';
 import { startedState } from './test-fixtures';
 
@@ -63,15 +75,23 @@ const groupsOf = (sizes: number[]): TournamentGroup[] =>
     members: Array.from({ length: size }, (_, member) => `m${index}-${member}`),
   }));
 
+/** The exit's settings; `marked` adds the mark (`roomSizeCutVersion` 1) that makes one tie per level. */
 function stateOf(
   sizes: number[],
   mode: GroupExitMode,
   amount: number,
   tieResolutions: Record<string, string[]> = {},
+  marked = false,
 ) {
   const cfg: Partial<GeneratedTournamentConfig> =
     mode === 'per-group' ? { qualifiersPerGroup: amount } : { groupExit: mode, qualAdv: amount };
-  return { groups: groupsOf(sizes), cfg, tieResolutions };
+  const { gamemodeConfig } = createDefaultTournamentState();
+  return {
+    groups: groupsOf(sizes),
+    cfg,
+    tieResolutions,
+    gamemodeConfig: marked ? { ...gamemodeConfig, roomSizeCutVersion: 1 as const } : gamemodeConfig,
+  };
 }
 
 const select = (
@@ -374,8 +394,8 @@ describe('a cross-group tie at the last chance spot', () => {
 
   it('is raised for the units level on the last spot, with how many go through', () => {
     const result = select([5, 4, 4], 'fair-cut', 8, level());
-    expect(result.tie?.players.map((player) => player.entry.name).sort()).toEqual(['A4', 'B3']);
-    expect(result.tie?.spots).toBe(1);
+    expect(result.ties[0]?.players.map((player) => player.entry.name).sort()).toEqual(['A4', 'B3']);
+    expect(result.ties[0]?.spots).toBe(1);
   });
 
   it("the organiser's pick decides it", () => {
@@ -388,8 +408,8 @@ describe('a cross-group tie at the last chance spot', () => {
   });
 
   it('is not raised when the level units all go through, or the spot is clear', () => {
-    expect(select([5, 4, 4], 'even-split', 8, groups544(1.0, 0.9, 1.5, 1.2)).tie).toBeNull();
-    expect(select([5, 4, 4], 'fair-cut', 8, groups544(2.0, 1.5, 1.2, 1.0)).tie).toBeNull();
+    expect(select([5, 4, 4], 'even-split', 8, groups544(1.0, 0.9, 1.5, 1.2)).ties).toEqual([]);
+    expect(select([5, 4, 4], 'fair-cut', 8, groups544(2.0, 1.5, 1.2, 1.0)).ties).toEqual([]);
   });
 
   it('even split: three level 3rds for two spots is one tie of three', () => {
@@ -399,8 +419,8 @@ describe('a cross-group tie at the last chance spot', () => {
       table('C', [3, 2.5, 1.5, 0.1]),
     ];
     const result = select([5, 4, 4], 'even-split', 8, tables);
-    expect(result.tie?.players).toHaveLength(3);
-    expect(result.tie?.spots).toBe(2);
+    expect(result.ties[0]?.players).toHaveLength(3);
+    expect(result.ties[0]?.spots).toBe(2);
   });
 
   it('a level unit left out at an earlier step is a tie too, when its size is full by the next step', () => {
@@ -430,8 +450,8 @@ describe('a cross-group tie at the last chance spot', () => {
     const state = stateOf([4, 4, 3], 'fair-cut', 5);
     const result = groupExitSelection(state, tables, shape);
     expect(result.chance).toEqual(['A2', 'C2']);
-    expect(result.tie?.players.map((player) => player.entry.name).sort()).toEqual(['A2', 'B2']);
-    expect(result.tie?.spots).toBe(1);
+    expect(result.ties[0]?.players.map((player) => player.entry.name).sort()).toEqual(['A2', 'B2']);
+    expect(result.ties[0]?.spots).toBe(1);
     const decided = groupExitSelection(
       { ...state, tieResolutions: { [GROUP_EXIT_TIE_KEY]: ['B2'] } },
       tables,
@@ -748,7 +768,7 @@ describe('a group too short to fill its places gives the spot to another group',
     expect(lowerGroup.throughByGroup.map((names) => names.length)).toEqual([3, 4, 5]);
     expect(lowerGroup.cutByGroup).toEqual([4, 4, 5]);
     expect(select([3, 5, 5], 'even-split', 12, tables(0.9, 0.8)).chance).toEqual(['B5']);
-    expect(lowerGroup.tie).toBeNull();
+    expect(lowerGroup.ties).toEqual([]);
   });
 
   it('12 teams 4/4/4, per group 3, two of A removed: 9 go through, the best 4th of B and C among them', () => {
@@ -763,8 +783,8 @@ describe('a group too short to fill its places gives the spot to another group',
   it("with B's and C's 4th level a cross-group tie is raised, and the organiser's pick decides it", () => {
     const tables = [table('A', [3, 2]), table('B', [3, 2.5, 2, 1]), table('C', [3, 2.5, 2, 1])];
     const tied = select([2, 4, 4], 'per-group', 3, tables);
-    expect(tied.tie?.players.map((player) => player.entry.name).sort()).toEqual(['B4', 'C4']);
-    expect(tied.tie?.spots).toBe(1);
+    expect(tied.ties[0]?.players.map((player) => player.entry.name).sort()).toEqual(['B4', 'C4']);
+    expect(tied.ties[0]?.spots).toBe(1);
     const picked = select([2, 4, 4], 'per-group', 3, tables, { [GROUP_EXIT_TIE_KEY]: ['C4'] });
     expect(picked.chance).toEqual(['C4']);
   });
@@ -1014,5 +1034,132 @@ describe('groupExitRankLabels: what each rank of the exit order is', () => {
   it('one chance spot is singular, and a total of 0 has no labels', () => {
     expect(groupExitRankLabels([4, 4, 4], 'fair-cut', 10).slice(9)).toEqual(['Best 4th']);
     expect(groupExitRankLabels([4, 4, 4], 'fair-cut', 0)).toEqual([]);
+  });
+});
+
+describe('group exit: one tie per level (C2), marked tournaments only', () => {
+  /** Two classes of two groups, one chance spot each: A2/B2 level on 2, C2/D2 level on 1. */
+  const shape: GroupExitShape = {
+    mode: 'fair-cut',
+    amount: 6,
+    classes: [4, 3].map((size, index) => ({
+      sizes: [size],
+      groups: [index * 2, index * 2 + 1],
+      direct: 1,
+      chancePlaces: [{ place: 2, minSpots: 1, maxSpots: 1 }],
+      minSpots: 1,
+      maxSpots: 1,
+    })),
+  };
+  const tables = [
+    table('A', [3, 2, 0.2]),
+    table('B', [3, 2, 0.2]),
+    table('C', [3, 1, 0.2]),
+    table('D', [3, 1, 0.2]),
+  ];
+  const selected = (marked: boolean, tieResolutions: Record<string, string[]> = {}) =>
+    groupExitSelection(stateOf([3, 3, 3, 3], 'fair-cut', 6, tieResolutions, marked), tables, shape);
+  const tiesOf = (selection: ReturnType<typeof selected>) =>
+    selection.ties.map((tie) => [tie.key, tie.players.map((player) => player.entry.name).sort(), tie.spots]);
+
+  it('two ties at different levels: marked, two ties under their own keys, each with its spots', () => {
+    expect(tiesOf(selected(true))).toEqual([
+      ['group-exit-cutoff', ['A2', 'B2'], 1],
+      ['group-exit-cutoff-2', ['C2', 'D2'], 1],
+    ]);
+  });
+
+  it('unmarked: one merged tie under the one key, as before', () => {
+    expect(tiesOf(selected(false))).toEqual([['group-exit-cutoff', ['A2', 'B2', 'C2', 'D2'], 2]]);
+  });
+
+  it('each tie is decided by the picks under its own key', () => {
+    expect(selected(true).chance).toEqual(['A2', 'C2']);
+    expect(selected(true, { 'group-exit-cutoff': ['B2'] }).chance).toEqual(['B2', 'C2']);
+    expect(selected(true, { 'group-exit-cutoff-2': ['D2'] }).chance).toEqual(['A2', 'D2']);
+    expect(selected(true, { 'group-exit-cutoff': ['B2'], 'group-exit-cutoff-2': ['D2'] }).chance).toEqual([
+      'B2',
+      'D2',
+    ]);
+  });
+
+  it('one tie: marked and unmarked give the same tie and key', () => {
+    const level = [
+      table('A', [3, 2.5, 2.0, 1.5, 0.2]),
+      table('B', [3, 2.5, 1.5, 0.1]),
+      table('C', [3, 2.5, 1.0, 0.1]),
+    ];
+    const marked = groupExitSelection(stateOf([5, 4, 4], 'fair-cut', 8, {}, true), level);
+    const unmarked = groupExitSelection(stateOf([5, 4, 4], 'fair-cut', 8), level);
+    expect(marked.ties).toEqual(unmarked.ties);
+    expect(marked.ties.map((tie) => tie.key)).toEqual([GROUP_EXIT_TIE_KEY]);
+  });
+
+  it('the keys: group-exit-cutoff, then -2, -3…; none is a group cut-off or band key', () => {
+    expect([0, 1, 2].map(groupExitTieKey)).toEqual([
+      'group-exit-cutoff',
+      'group-exit-cutoff-2',
+      'group-exit-cutoff-3',
+    ]);
+    for (const key of [0, 1, 2].map(groupExitTieKey)) {
+      expect(isGroupExitCutoffKey(key)).toBe(true);
+      expect(isGroupCutoffKey(key) || isGroupBandKey(key)).toBe(false);
+    }
+    expect(['group-cutoff-A', 'group-band-3', 'group-exit-cutoff-x'].some(isGroupExitCutoffKey)).toBe(false);
+  });
+
+  it('the live graph edit keeps or drops the new keys like the old one', () => {
+    for (const key of ['group-exit-cutoff', 'group-exit-cutoff-2']) {
+      expect(isGroupExitTieKey(key, true)).toBe(true);
+      expect(isGroupExitTieKey(key, false)).toBe(false);
+    }
+  });
+
+  describe('through the tournament (groups 4, 4, 4, 4, 3, 3, a fair cut of 13)', () => {
+    const keysOf = (state: TournamentState) =>
+      Object.entries(getAllTies(state, 0))
+        .filter(([key]) => isGroupExitCutoffKey(key))
+        .map(([key, tie]) => [key, tie.players.map((player) => player.name).sort()]);
+
+    it('marked: getAllTies holds both ties under their keys; unmarked: one merged tie', () => {
+      expect(keysOf(twoExitTies())).toEqual([
+        ['group-exit-cutoff', LEVEL_THIRDS_OF_FOUR],
+        ['group-exit-cutoff-2', LEVEL_SECONDS_OF_THREE],
+      ]);
+      expect(keysOf(twoExitTies({ marked: false }))).toEqual([
+        ['group-exit-cutoff', [...LEVEL_THIRDS_OF_FOUR, ...LEVEL_SECONDS_OF_THREE].sort()],
+      ]);
+    });
+
+    it('resolving each card decides its own spots, and no tie is left pending', () => {
+      let state = twoExitTies();
+      expect(hasPendingTies(state, 0)).toBe(true);
+      // A cut-off card ranks every unit but the last: three picks for the four 3rds, one for the two 2nds.
+      for (const [key, name] of [
+        ['group-exit-cutoff', 'd4'],
+        ['group-exit-cutoff', 'c4'],
+        ['group-exit-cutoff', 'b4'],
+        ['group-exit-cutoff-2', 'f2'],
+      ]) {
+        state = resolveTournamentTie(state, key, name);
+      }
+      expect(hasPendingTies(state, 0)).toBe(false);
+      const { chance } = selectGroupExit(state, computeGroupStandings(state));
+      expect([...chance].sort()).toEqual(['c4', 'd4', 'f2']);
+    });
+
+    it('a key shift re-asks: a decision stored under group-exit-cutoff for the 2nds of 3 is not applied to the 3rds of 4', () => {
+      // Stored while the 2nds of 3 were the only tie (key group-exit-cutoff); now the 3rds of 4 hold that key.
+      const stored = tieDecisionList(
+        { ranked: ['f2'], shared: [] },
+        { players: LEVEL_SECONDS_OF_THREE.map((name) => ({ name })) },
+      );
+      const state = twoExitTies({ tieResolutions: { [GROUP_EXIT_TIE_KEY]: stored } });
+      const ties = getAllTies(state, 0);
+      expect(isTieResolved(GROUP_EXIT_TIE_KEY, ties[GROUP_EXIT_TIE_KEY], state)).toBe(false);
+      expect(isTieResolved('group-exit-cutoff-2', ties['group-exit-cutoff-2'], state)).toBe(false);
+      const { chance } = selectGroupExit(state, computeGroupStandings(state));
+      expect(chance).not.toContain('f2');
+    });
   });
 });

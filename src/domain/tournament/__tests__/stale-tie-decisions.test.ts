@@ -16,6 +16,7 @@ import {
   TIED_UNITS_MARK,
 } from '../scoring';
 import { cutTieMarks, describeStandings } from '../standings-display';
+import { createDefaultTournamentState } from '../state-defaults';
 import { advanceTournamentRound } from '../transitions';
 import type { TournamentStanding, TournamentState } from '../types';
 import { buildState, pressNextRound, type SweepConfig } from './play-through';
@@ -277,6 +278,7 @@ describe('a group exit tie whose units changed', () => {
     cfg: { groupExit: 'even-split' as const, qualAdv: 6 },
     tieResolutions,
     rounds: [],
+    gamemodeConfig: createDefaultTournamentState().gamemodeConfig,
   });
   const row = (name: string, totalFP: number): TournamentStanding => ({
     name,
@@ -296,7 +298,7 @@ describe('a group exit tie whose units changed', () => {
   const runnersUp = (level: string[], tieResolutions: TournamentState['tieResolutions']) => {
     const state = exit(tieResolutions);
     const selection = selectGroupExit(state, tables(level));
-    const tied = { players: (selection.tie?.players ?? []).map((player) => player.entry) };
+    const tied = { players: (selection.ties[0]?.players ?? []).map((player) => player.entry) };
     return {
       through: selection.chance,
       tied: tied.players.map((player) => player.name).sort(),

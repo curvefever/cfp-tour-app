@@ -23,7 +23,7 @@ import {
   sameGroupStanding,
 } from './group-standings';
 import { exitGroups } from './exit-groups';
-import { GROUP_EXIT_TIE_KEY, groupExitShapeOf, type GroupExitShape } from './group-exit';
+import { groupExitShapeOf, type GroupExitShape, isGroupExitCutoffKey } from './group-exit';
 import { plainRoundName } from './round-name';
 import { heldTieDecision, isRoomScored } from './scoring';
 import type { TournamentRound, TournamentStanding, TournamentState } from './types';
@@ -316,6 +316,21 @@ function tieKeysOf(ties: Record<string, unknown>, table: StandingsDisplayTable):
   return table.key === 'qual-cutoff' ? Object.keys(ties).filter(isQualCutoffKey) : [table.key];
 }
 
+/** The units of the group exit's ties between groups (one per level, or one merged), as decided or still pending. */
+function exitTieNames(
+  ties: ReturnType<typeof getAllTies>,
+  state: TournamentState,
+): { decided: string[]; pending: string[] } {
+  const decided: string[] = [];
+  const pending: string[] = [];
+  for (const [key, cluster] of Object.entries(ties)) {
+    if (!isGroupExitCutoffKey(key)) continue;
+    const names = cluster.players.map((player) => player.name);
+    (isTieResolved(key, cluster, state) ? decided : pending).push(...names);
+  }
+  return { decided, pending };
+}
+
 /** Tie marks per table key, for the Standings tab. */
 export function cutTieMarks(state: TournamentState, display: StandingsDisplay): Record<string, CutTieMarks> {
   const ties = getAllTies(state, state.curRound);
@@ -328,9 +343,7 @@ export function cutTieMarks(state: TournamentState, display: StandingsDisplay): 
         const cluster = ties[key];
         return cluster && !isTieResolved(key, cluster, state) ? [cluster] : [];
       });
-      const exitTie = ties[GROUP_EXIT_TIE_KEY];
-      const exitNames = exitTie ? exitTie.players.map((player) => player.name) : [];
-      const exitDecided = exitTie ? isTieResolved(GROUP_EXIT_TIE_KEY, exitTie, state) : false;
+      const exit = exitTieNames(ties, state);
       // A Groups line's band-boundary ties sit across the groups' tables, like the tie at the last spot.
       const bandKeys = Object.keys(ties).filter(isGroupBandKey);
       const bandPending = bandKeys.flatMap((key) => {
@@ -341,7 +354,7 @@ export function cutTieMarks(state: TournamentState, display: StandingsDisplay): 
       });
       const pending = [
         ...unresolved.flatMap((cluster) => cluster.players.map((player) => player.name)),
-        ...(exitTie && !exitDecided ? exitNames : []),
+        ...exit.pending,
         ...bandPending,
       ];
       // A cluster still waiting for a pick shows only "pending", never a partial placement.
@@ -352,8 +365,8 @@ export function cutTieMarks(state: TournamentState, display: StandingsDisplay): 
             pickedEntries.some((pickedEntry) => sameGroupStanding(pickedEntry, entry)),
         )
         .map((entry) => entry.name);
-      // A tie at the last chance spot places the units level for it, whichever group's table they are in.
-      const exitPlaced = exitDecided ? table.entries.filter((entry) => exitNames.includes(entry.name)) : [];
+      // A decided tie at a chance spot places the units level for it, whichever group's table they are in.
+      const exitPlaced = table.entries.filter((entry) => exit.decided.includes(entry.name));
       // A band tie decided places every unit it holds; one still being decided places only the picks so far.
       const bandPlacedNames = bandKeys.flatMap((key) => {
         const cluster = ties[key];

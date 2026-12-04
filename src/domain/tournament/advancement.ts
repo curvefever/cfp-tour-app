@@ -3,7 +3,6 @@ import { absentInRoom } from './absences';
 import { type BestPlaceTie, bestPlaceTie } from './best-place';
 import { type FairCutTie, fairCutAdvancement, fairCutTies, usesFairCut } from './fair-cut';
 import {
-  GROUP_EXIT_TIE_KEY,
   groupDirectCounts,
   groupExitSelection,
   groupExitShapeOf,
@@ -118,8 +117,7 @@ export function getAllTies(state: TournamentState, roundIndex: number): Record<s
       const cutoff = detectGroupCutoffTie(group.label, standings);
       if (cutoff) ties[cutoff.key] = cutoff;
     }
-    const exitTie = detectGroupExitTie(standings);
-    if (exitTie) ties[exitTie.key] = exitTie;
+    for (const exitTie of detectGroupExitTies(standings)) ties[exitTie.key] = exitTie;
     for (const bandTie of rankGroupExit(standings, standings.groupStandings).bandTies) {
       ties[bandTie.key] = bandTie;
     }
@@ -364,7 +362,7 @@ export function applyGroupCutoffOrder(
 
 /** Who goes through from the groups, from their standings: each group's table with its cut-off order applied, then the group exit rule. */
 export function selectGroupExit(
-  state: Pick<TournamentState, 'groups' | 'cfg' | 'tieResolutions'>,
+  state: Pick<TournamentState, 'groups' | 'cfg' | 'tieResolutions' | 'gamemodeConfig'>,
   groupStandings: Record<string, TournamentStanding[]>,
 ): GroupExitSelection {
   const withStandings = { ...state, groupStandings };
@@ -374,19 +372,17 @@ export function selectGroupExit(
   return groupExitSelection(state, tables);
 }
 
-/** The cross-group tie at the last chance spot of a total group exit, as a cut-off cluster; null when there is none. */
-function detectGroupExitTie(
-  state: Pick<TournamentState, 'groups' | 'cfg' | 'tieResolutions' | 'groupStandings'>,
-): CutoffTieCluster | null {
-  const { tie } = selectGroupExit(state, state.groupStandings);
-  if (!tie) return null;
-  return {
-    key: GROUP_EXIT_TIE_KEY,
+/** The cross-group ties at the chance spots of a total group exit, as cut-off clusters, each under its own key. */
+function detectGroupExitTies(
+  state: Pick<TournamentState, 'groups' | 'cfg' | 'tieResolutions' | 'groupStandings' | 'gamemodeConfig'>,
+): CutoffTieCluster[] {
+  return selectGroupExit(state, state.groupStandings).ties.map((tie) => ({
+    key: tie.key,
     players: tie.players.map((player) => player.entry),
     fp: groupExitTiePoints(tie),
     roomShare: tie.players[0].entry.roomShare ?? null,
     rm: null,
-  };
+  }));
 }
 
 /** Key prefix of the tie at the cut-off inside one group (a group's last direct place). */
@@ -424,7 +420,7 @@ interface GroupExitRanking {
  * its ranks. Without a Groups line (no `standingsRoutes`) the order is the group exit's own and there are no band ties.
  */
 function rankGroupExit(
-  state: Pick<TournamentState, 'groups' | 'cfg' | 'tieResolutions' | 'rounds'>,
+  state: Pick<TournamentState, 'groups' | 'cfg' | 'tieResolutions' | 'rounds' | 'gamemodeConfig'>,
   groupStandings: Record<string, TournamentStanding[]>,
 ): GroupExitRanking {
   const selection = selectGroupExit(state, groupStandings);
@@ -467,7 +463,7 @@ function rankGroupExit(
 
 /** The group exit order with a Groups line's band-tie picks applied, rank 1 first (what the line routes). */
 export function orderedGroupExit(
-  state: Pick<TournamentState, 'groups' | 'cfg' | 'tieResolutions' | 'rounds'>,
+  state: Pick<TournamentState, 'groups' | 'cfg' | 'tieResolutions' | 'rounds' | 'gamemodeConfig'>,
   groupStandings: Record<string, TournamentStanding[]>,
 ): TournamentStanding[] {
   return rankGroupExit(state, groupStandings).ordered;

@@ -13,6 +13,7 @@ import { resolveTournamentTie } from '../score-edits';
 import { createDefaultTournamentState } from '../state-defaults';
 import { advanceTournamentRound } from '../transitions';
 import type { TournamentState } from '../types';
+import { twoExitTies } from './group-exit-tie-fixtures';
 import { buildState, scoreCurrentRound } from './play-through';
 import { QUAL_GRAPH, buildQualWaterfall, playToQualificationExit, tiedQualExit } from './qual-waterfall';
 
@@ -578,5 +579,32 @@ describe('a qualification table feeding a waterfall graph (Qual source)', () => 
     // The four picked units now hold four different ranks (13-16), not one shared rank.
     const ranks = after.tables[0].entries.slice(12, 16).map((entry) => entry.rank);
     expect(new Set(ranks).size).toBe(4);
+  });
+});
+
+describe('cutTieMarks: the group exit ties between groups, one card per level (C2)', () => {
+  /** Each group's marks, by group label. */
+  const marksOf = (state: TournamentState) => {
+    const display = describeStandings(state);
+    if (!display) throw new Error('no standings');
+    const marks = cutTieMarks(state, display);
+    return Object.fromEntries(display.tables.map((table) => [table.groupLabel, marks[table.key]]));
+  };
+
+  it('both ties pending: every level unit of either tie is pending', () => {
+    const marks = marksOf(twoExitTies());
+    expect([...marks.A.pending].sort()).toEqual(['a4', 'b4', 'c4', 'd4', 'e2', 'f2']);
+    expect(marks.E.placed).toEqual([]);
+  });
+
+  it('one tie decided: its units are placed, the other tie stays pending', () => {
+    let state = twoExitTies();
+    state = resolveTournamentTie(state, 'group-exit-cutoff-2', 'f2');
+    const marks = marksOf(state);
+    // Like the one merged tie before, a pending exit tie's names are listed on every group's table.
+    expect(marks.E.placed).toEqual(['e2']);
+    expect(marks.F.placed).toEqual(['f2']);
+    expect(marks.E.pending).toEqual(['a4', 'b4', 'c4', 'd4']);
+    expect(marks.A).toEqual({ placed: [], pending: ['a4', 'b4', 'c4', 'd4'] });
   });
 });

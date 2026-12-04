@@ -1,6 +1,6 @@
 import { isGroupBandKey, isGroupCutoffKey } from './advancement';
 import { bestPlaceTieKey } from './best-place';
-import { GROUP_EXIT_TIE_KEY, groupsLineExit } from './group-exit';
+import { groupsLineExit, isGroupExitCutoffKey } from './group-exit';
 import { unitLabelPluralLower } from './formats';
 import type { TournamentRound, TournamentState } from './types';
 
@@ -30,7 +30,7 @@ export function standingsRoundIndex(state: TournamentState, firstWaterfallIndex:
 
 /** Whether a tie resolution belongs to the Groups line's exit: a band boundary, or the cut-off the exit total sets. */
 export function isGroupExitTieKey(key: string, includeCutoffs: boolean): boolean {
-  return isGroupBandKey(key) || (includeCutoffs && (key === GROUP_EXIT_TIE_KEY || isGroupCutoffKey(key)));
+  return isGroupBandKey(key) || (includeCutoffs && (isGroupExitCutoffKey(key) || isGroupCutoffKey(key)));
 }
 
 type GroupsLineSettings = { ok: true; cfg: TournamentState['cfg'] } | { ok: false; error: string };
