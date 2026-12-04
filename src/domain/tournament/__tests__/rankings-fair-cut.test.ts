@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { fairCutOutOrder } from '../fair-cut';
+import { fairCutOutOrder, fairCutResultOf } from '../fair-cut';
 import { computeRankings } from '../rankings';
 import type { TournamentState } from '../types';
-import { layered31Lower, roomNames, STRONG_FIFTH, unmarked, WEAK_FOURTH } from './custom-fair-cut-fixtures';
+import {
+  layered31Lower,
+  roomNames,
+  STRONG_FIFTH,
+  unmarked,
+  upperWithAbsentee,
+  WEAK_FOURTH,
+} from './custom-fair-cut-fixtures';
 import { indexOf, pressed, resolveEveryTie, scoreRound } from './dependency-play-fixtures';
 import { generate, scoreRooms, SE_FFA, type Setup } from './fair-cut-fixtures';
 
@@ -62,6 +69,34 @@ function singleElimination37() {
   return { before, after: pressed(before), round, share };
 }
 
+/**
+ * Single elimination 37 with rounds 0 and 1 scored by hand: their rooms of 8 flat (every share near 1), their rooms of 7
+ * spread (shares from 0.01 to 1.9). In round 2, the out 7ths of the rooms of 8 (shares 0.69 and 0.70) then sit at the
+ * bottom of their size's pool (percentiles 5% and 7%), while the out 7ths of the rooms of 7 (shares 0.30 to 0.44) sit
+ * near 20% of theirs: higher share, lower percentile.
+ */
+function sharesAgainstPercentiles() {
+  const flat8 = [57, 56, 55, 54, 53, 52, 51, 50];
+  const spread7 = [100, 90, 80, 70, 60, 5, 1];
+  let state = generate('FFA 37', 37, SE_FFA);
+  for (const round of [0, 1]) {
+    const rooms = state.rounds[round].rooms.map((size) => (size === 8 ? flat8 : spread7));
+    state = pressed(resolveEveryTie(scoreRooms(state, round, rooms), round));
+  }
+  const round = 2;
+  const before = resolveEveryTie(
+    scoreRooms(state, round, [
+      [100, 100, 100, 100, 100, 100, 60, 40],
+      [100, 100, 100, 100, 100, 100, 62, 42],
+      [100, 90, 80, 70, 60, 50, 20],
+      [100, 90, 80, 70, 60, 50, 25],
+      [100, 90, 80, 70, 60, 50, 30],
+    ]),
+    round,
+  );
+  return { before, after: pressed(before), round };
+}
+
 describe('Rankings by the fair cut’s order', () => {
   it('single elimination 37: a strong 8th of a room of 8 ranks above a weak 7th of a room of 7; one size keeps its own order', () => {
     const { before, after, round, share } = singleElimination37();
@@ -78,6 +113,23 @@ describe('Rankings by the fair cut’s order', () => {
       return (a?.place ?? 0) - (b?.place ?? 0) || (b?.share ?? 0) - (a?.share ?? 0);
     });
     expect(ofSeven).toEqual(byPlace);
+  });
+
+  it('across sizes the percentile decides, not the share: the 7ths of the rooms of 7 rank above the 7ths of the rooms of 8', () => {
+    const { before, after, round } = sharesAgainstPercentiles();
+    expect(before.rounds[round].rooms).toEqual([8, 8, 7, 7, 7]);
+    const place = (room: number, rank: number) => roomNames(before, round, room)[rank - 1];
+    const out = outOf(after, round);
+    expect(out.map((entry) => entry.name)).toEqual([
+      place(5, 7), // share 0.44, percentile 23%
+      place(4, 7), // 0.37, 21%
+      place(3, 7), // 0.30, 20%
+      place(2, 7), // 0.70, 7%
+      place(1, 7), // 0.69, 5%
+      place(2, 8), // 0.48, 3%
+      place(1, 8), // 0.46, 1%
+    ]);
+    expect(new Set(out.map((entry) => entry.rank)).size).toBe(out.length);
   });
 
   it('an unmarked tournament keeps place first: the weak 7th ranks above the strong 8th', () => {
@@ -132,8 +184,9 @@ describe('Rankings by the fair cut’s order', () => {
     expect(scoredSevenths.every((name) => position(name) < position(zeroRoom[6]))).toBe(true);
   });
 
-  it('no out order for a Custom bracket round whose rest goes on to a round', () => {
-    const { entered } = layered31Lower();
-    expect(fairCutOutOrder(entered, indexOf(entered, 'Round 4 - Upper'))).toBeNull();
+  it('no out order for a Custom bracket round whose rest goes on to a round (upper and lower 31, Round 4 - Upper)', () => {
+    const { state, upper } = upperWithAbsentee();
+    expect(fairCutResultOf(state, upper)).not.toBeNull();
+    expect(fairCutOutOrder(state, upper)).toBeNull();
   });
 });
