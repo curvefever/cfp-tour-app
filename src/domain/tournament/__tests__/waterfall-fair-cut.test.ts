@@ -9,11 +9,10 @@ import type { TournamentRound, TournamentState } from '../types';
 import { applyWaterfallGraphEdit } from '../waterfall-live-edit';
 import { customFairCut, oneBoundaryOf } from '../waterfall-fair-cut';
 import { isRoundScored } from '../waterfall-steps';
-import { generateTournament } from '../generation';
-import { createTournamentRuntime } from '../runtime';
-import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import { r1WithAbsentInRoomA } from './absentee-bracket-fixture';
 import {
+  atHandRound,
+  HAND_GRAPH,
   layered31Lower,
   roomNames,
   STRONG_FIFTH,
@@ -34,26 +33,8 @@ import {
 } from './dependency-play-fixtures';
 import { scoreRooms } from './fair-cut-fixtures';
 import { built } from './layered-test-support';
-import { pressNextRound, scoreCurrentRound } from './play-through';
+import { pressNextRound } from './play-through';
 import { buildQualWaterfall } from './qual-waterfall';
-
-/** A hand-written round of 8+8+7 whose every room sends places 1-4 to X and the rest to Y. */
-const HAND_GRAPH = `
-ROUNDS:
-R1 = 8+8+7
-X = 2x6
-Y = 6+5
-Final = 8 FINAL
-
-ROUTES:
-R1.A: 1-4->X, 5-8->Y
-R1.B: 1-4->X, 5-8->Y
-R1.C: 1-4->X, 5-7->Y
-X.A: 1-2->Final, 3-6->eliminated
-X.B: 1-2->Final, 3-6->eliminated
-Y.A: 1-2->Final, 3-6->eliminated
-Y.B: 1-2->Final, 3-5->eliminated
-`;
 
 /** A 2x8 round fed by the qualification table's ranks 9 on: 23 registered fit it short, as 8+7. */
 const SHORT_GRAPH = `
@@ -68,29 +49,6 @@ Top: 1-4->Final, 5-8->eliminated
 R1.A: 1-2->Final, 3-8->eliminated
 R1.B: 1-2->Final, 3-8->eliminated
 `;
-
-/** No pooling, `count` FFA players, the graph's round R1 in play. */
-function atHandRound(count: number, graph: string): TournamentState {
-  const result = generateTournament(
-    createDefaultTournamentState({
-      confirmedCount: count,
-      players: Array.from({ length: count }, (_, index) => `P${index + 1}`),
-    }),
-    createDefaultSetup({
-      gameFormat: 'ffa-individual',
-      scheduleLogic: 'waterfall-bracket',
-      poolingPhase: 'none',
-      waterfallGraph: graph,
-    }),
-    createTournamentRuntime(),
-  );
-  if (result.status !== 'generated') throw new Error('generation failed');
-  let state: TournamentState = { ...result.state, started: true };
-  while (state.rounds[state.curRound].customLabel !== 'R1') {
-    state = pressNextRound(scoreCurrentRound(state, 0));
-  }
-  return state;
-}
 
 /** Where each unit of a round goes: destination index (or null) by name. */
 function destinations(state: TournamentState, roundIndex: number): Map<string, number | null> {

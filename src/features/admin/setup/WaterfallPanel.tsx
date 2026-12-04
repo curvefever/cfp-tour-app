@@ -1,5 +1,6 @@
 import { getGameFormat } from '../../../domain/tournament/formats';
-import { finalsMatchOf } from '../../../domain/tournament/waterfall-draft';
+import { finalsMatchOf, parseWaterfallDraft } from '../../../domain/tournament/waterfall-draft';
+import { fairCutNote } from '../../../domain/tournament/waterfall-fair-cut';
 import { parseWaterfallGraph } from '../../../domain/tournament/waterfall-graph-text';
 import { lastResortNote } from '../../../domain/tournament/waterfall-room-sizes';
 import { Alert, SectionPanel } from '../../../components/ui';
@@ -24,6 +25,8 @@ export function WaterfallPanel() {
   if (!isWaterfallBracket || !format || !numbering) return null;
   const graph = parseWaterfallGraph(setup.waterfallGraph, { allowIncomplete: true });
   const roomNote = graph.ok ? lastResortNote(graph.value, derivedRoomSize) : null;
+  const draft = parseWaterfallDraft(setup.waterfallGraph);
+  const cutNote = draft.ok ? fairCutNote(draft.value) : null;
   return (
     <SectionPanel
       hint='route the ranks of every room that go on; the rest are out'
@@ -48,6 +51,11 @@ export function WaterfallPanel() {
       {roomNote ? (
         <p className='mt-3 text-xs text-muted' id='waterfall-room-note'>
           {roomNote}
+        </p>
+      ) : null}
+      {cutNote ? (
+        <p className='mt-3 text-xs text-muted' id='waterfall-fair-cut-note'>
+          {cutNote}
         </p>
       ) : null}
       {numbering.pictureError ? (

@@ -18,6 +18,8 @@ import {
   usesDependencyPlay,
   type ColumnState,
 } from './round-columns';
+import { sharesSeatsBySize } from './rule-versions';
+import { oneBoundaryOf } from './waterfall-fair-cut';
 
 interface BracketRoundLabel {
   label: string;
@@ -295,6 +297,11 @@ export type ProjectedSlotLabel =
   /** A unit the source round's "best of a place" will send on: which of the place's units is not known yet. */
   | { kind: 'best-place'; place: number; sourceRound: number; sourceLabel: string }
   | { kind: 'lucky' }
+  /**
+   * A unit at a chance place of a Custom bracket round the fair cut shares: which room's unit is not known until the
+   * cut. `lucky`: on the side of the round its lucky losers go to (true), or of the round the rest go to (false).
+   */
+  | { kind: 'fair-cut-chance'; sourceLabel: string; lucky: boolean }
   | { kind: 'qualifier-cutoff' }
   | { kind: 'round-edge'; sourceRoundIndex: number; edge: 'advanced' | 'dropped'; label: string };
 
@@ -334,6 +341,8 @@ export function projectedSlotLabelText(slot: ProjectedSlotLabel): string {
       return `★ Best ${ordinal(slot.place)}, ${slot.sourceLabel}`;
     case 'lucky':
       return '★ Lucky loser (any room)';
+    case 'fair-cut-chance':
+      return `★ ${slot.sourceLabel} · ${slot.lucky ? 'lucky loser' : 'not a lucky loser'}`;
     case 'qualifier-cutoff':
       return 'Qualifier from standings (seed TBD)';
     case 'round-edge':
@@ -440,6 +449,8 @@ function tierKeyOf(entry: ProjectedSlotLabel): string {
       return `edge:${entry.sourceRoundIndex}:${entry.edge}`;
     case 'lucky':
       return 'lucky';
+    case 'fair-cut-chance':
+      return `fair-cut:${entry.sourceLabel}:${entry.lucky}`;
     case 'qualifier-cutoff':
       return 'qualifier-cutoff';
   }
@@ -614,18 +625,41 @@ function seatedRoomSizes(
   return planned.map((_, index) => seated.filter((entry) => entry.room === index + 1).length);
 }
 
-/** The room-rank slots a source room sends on under the fair cut, per room (tier-major order is kept by the caller), and the lucky slots left of the round's target. */
+/** A source room under the fair cut: places 1 to `direct` always go on, places past `lastChance` never do. */
+interface CutSlotRoom {
+  direct: number;
+  lastChance: number;
+}
+
+/**
+ * What a source round's rooms send on under the fair cut: each room's direct and chance places, and the lucky losers
+ * left of `target` (the units that go on) once the direct places are counted. `survivors`: the contested rooms' share.
+ */
 function fairCutSlotPlan(
-  source: TournamentRound,
   roomSizes: number[],
-): { directPerRoom: number[]; lucky: number } {
-  const { groups } = fairCutShape(roomSizes, fairCutSurvivors(source, roomSizes));
-  const directPerRoom = roomSizes.map((size, index) => {
+  survivors: number,
+  target: number,
+): { rooms: CutSlotRoom[]; lucky: number } {
+  const { groups } = fairCutShape(roomSizes, survivors);
+  const rooms = roomSizes.map((size, index): CutSlotRoom => {
     const group = groups.find((candidate) => candidate.rooms.includes(index + 1));
-    return group ? group.direct : Math.min(size, 1);
+    if (!group) return { direct: Math.min(size, 1), lastChance: Math.min(size, 1) };
+    const places = group.chancePlaces.map((chance) => chance.place);
+    return { direct: group.direct, lastChance: Math.max(group.direct, ...places) };
   });
-  const lucky = source.advTotal - source.byeCount - directPerRoom.reduce((sum, direct) => sum + direct, 0);
-  return { directPerRoom, lucky: Math.max(0, lucky) };
+  const lucky = target - rooms.reduce((sum, room) => sum + room.direct, 0);
+  return { rooms, lucky: Math.max(0, lucky) };
+}
+
+/** Each room's places `from` to `to` (1-based, inclusive), tier-major: every room's first place, then every room's next. */
+function tierMajorPlaces(ranges: Array<{ from: number; to: number }>): Array<{ room: number; rank: number }> {
+  const places: Array<{ room: number; rank: number }> = [];
+  for (let rank = 1; rank <= Math.max(0, ...ranges.map((range) => range.to)); rank += 1) {
+    for (const [index, range] of ranges.entries()) {
+      if (rank >= range.from && rank <= range.to) places.push({ room: index + 1, rank });
+    }
+  }
+  return places;
 }
 
 /** One feeder of a target round, as the projection reads it. */
@@ -654,20 +688,19 @@ function standingsSlots(
  * The slots a Custom bracket source's rooms send the target, for all of its rooms at once. Each slot is entered in
  * `waterfallSourceIndex`, which the stand-in draw and the projected seeds read.
  */
-function waterfallSlots({
-  feeder,
-  round,
-  targetIndex,
-  predecessors,
-  waterfallSourceIndex,
-}: {
-  feeder: Feeder;
-  round: TournamentRound;
-  targetIndex: number;
-  predecessors: PredecessorEdge[];
-  waterfallSourceIndex: Map<ProjectedSlotLabel, number>;
-}): ProjectedSlotLabel[] {
-  const { source, sourceIndex, sourceLabel, sourceRound, roomKnown } = feeder;
+function waterfallSlots(
+  state: ColumnState & Partial<Pick<TournamentState, 'assignments'>>,
+  { feeder, round, targetIndex, predecessors, waterfallSourceIndex }: WaterfallSlotInput,
+): ProjectedSlotLabel[] {
+  const cutSlots = customFairCutSlots(state, {
+    feeder,
+    round,
+    targetIndex,
+    predecessors,
+    waterfallSourceIndex,
+  });
+  if (cutSlots) return cutSlots;
+  const { source, sourceIndex } = feeder;
   // Several of this source's own rooms can each contribute their own
   // (possibly non-contiguous) rank list to this same target -- handled
   // once per source round (not once per predecessor entry), walking
@@ -685,20 +718,73 @@ function waterfallSlots({
     const sending = edgesForSource.filter((candidate) => candidate.ranks.includes(rank));
     const left = sending.slice(0, sending.length - bestUnitsLeaving(source, rank, targetIndex));
     for (const candidate of left) {
-      const slot: ProjectedSlotLabel = {
-        kind: 'waterfall-rank',
-        room: candidate.room,
-        rank,
-        sourceRound,
-        sourceLabel,
-        sourceRoomCount: source.rooms.length,
-        roomKnown,
-        ...winsNeededFields(round, sourceIndex),
-      };
+      const slot = waterfallRankSlot(feeder, round, candidate.room, rank);
       slots.push(slot);
       waterfallSourceIndex.set(slot, sourceIndex);
     }
   }
+  return slots;
+}
+
+/** What the slots of one Custom bracket source read. */
+interface WaterfallSlotInput {
+  feeder: Feeder;
+  round: TournamentRound;
+  targetIndex: number;
+  predecessors: PredecessorEdge[];
+  waterfallSourceIndex: Map<ProjectedSlotLabel, number>;
+}
+
+/** The slot of place `rank` of a Custom bracket source's room `room`. */
+function waterfallRankSlot(
+  feeder: Feeder,
+  round: TournamentRound,
+  room: number,
+  rank: number,
+): ProjectedSlotLabel {
+  const { source, sourceIndex, sourceLabel, sourceRound, roomKnown } = feeder;
+  return {
+    kind: 'waterfall-rank',
+    room,
+    rank,
+    sourceRound,
+    sourceLabel,
+    sourceRoomCount: source.rooms.length,
+    roomKnown,
+    ...winsNeededFields(round, sourceIndex),
+  };
+}
+
+/**
+ * The slots a Custom bracket source the fair cut shares (`oneBoundaryOf`, under `roomSizeCutVersion` 1) gives the
+ * target, from its seated sizes: on its `on` side, each room's direct places then the lucky losers; on its `rest` side,
+ * each room's places past its last chance place then the chance units the cut does not take. Null for any other source.
+ */
+function customFairCutSlots(
+  state: ColumnState & Partial<Pick<TournamentState, 'assignments'>>,
+  { feeder, round, targetIndex, waterfallSourceIndex }: WaterfallSlotInput,
+): ProjectedSlotLabel[] | null {
+  const { source, sourceIndex, sourceLabel } = feeder;
+  const boundary = sharesSeatsBySize(state) ? oneBoundaryOf(source) : null;
+  if (!boundary) return null;
+  const sizes = seatedRoomSizes(state, sourceIndex);
+  const target = sizes.reduce((sum, size) => sum + Math.min(boundary.keep, size), 0);
+  const lone = sizes.filter((size) => size === 1).length;
+  const { rooms, lucky } = fairCutSlotPlan(sizes, Math.max(0, target - lone), target);
+  const onSide = targetIndex === boundary.on;
+  const ranges = rooms.map((room, index) =>
+    onSide ? { from: 1, to: room.direct } : { from: room.lastChance + 1, to: sizes[index] },
+  );
+  const chanceUnits = rooms.reduce((sum, room) => sum + room.lastChance - room.direct, 0);
+  const slots = [
+    ...tierMajorPlaces(ranges).map(({ room, rank }) => waterfallRankSlot(feeder, round, room, rank)),
+    ...Array.from({ length: onSide ? lucky : chanceUnits - lucky }, (): ProjectedSlotLabel => ({
+      kind: 'fair-cut-chance',
+      sourceLabel,
+      lucky: onSide,
+    })),
+  ];
+  for (const slot of slots) waterfallSourceIndex.set(slot, sourceIndex);
   return slots;
 }
 
@@ -775,22 +861,23 @@ function fairCutSlots(
 ): ProjectedSlotLabel[] {
   const { source, sourceIndex, sourceLabel, sourceRound, roomKnown } = feeder;
   // The fair cut: each room size sends its own number of places on, the rest of the target are lucky losers.
-  const { directPerRoom, lucky } = fairCutSlotPlan(source, seatedRoomSizes(state, sourceIndex));
-  const slots: ProjectedSlotLabel[] = [];
-  for (let rank = 1; rank <= Math.max(0, ...directPerRoom); rank += 1) {
-    for (const [index, direct] of directPerRoom.entries()) {
-      if (rank <= direct)
-        slots.push({
-          kind: 'room-rank',
-          room: index + 1,
-          rank,
-          advPerRoom: direct,
-          sourceRound,
-          sourceLabel,
-          roomKnown,
-        });
-    }
-  }
+  const sizes = seatedRoomSizes(state, sourceIndex);
+  const { rooms, lucky } = fairCutSlotPlan(
+    sizes,
+    fairCutSurvivors(source, sizes),
+    source.advTotal - source.byeCount,
+  );
+  const slots = tierMajorPlaces(rooms.map((room) => ({ from: 1, to: room.direct }))).map(
+    ({ room, rank }): ProjectedSlotLabel => ({
+      kind: 'room-rank',
+      room,
+      rank,
+      advPerRoom: rooms[room - 1].direct,
+      sourceRound,
+      sourceLabel,
+      roomKnown,
+    }),
+  );
   for (let i = 0; i < lucky; i += 1) slots.push({ kind: 'lucky' });
   return slots;
 }
@@ -915,7 +1002,9 @@ export function projectFutureRoundSlots(
       if (edge === 'waterfall') {
         if (resolvedWaterfallSources.has(sourceIndex)) continue;
         resolvedWaterfallSources.add(sourceIndex);
-        pool.push(...waterfallSlots({ feeder, round, targetIndex, predecessors, waterfallSourceIndex }));
+        pool.push(
+          ...waterfallSlots(state, { feeder, round, targetIndex, predecessors, waterfallSourceIndex }),
+        );
         continue;
       }
       if (edge === 'losers') {

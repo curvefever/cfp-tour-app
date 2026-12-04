@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bracketRoundLabels, projectFutureRoundSlots, type ProjectedSlotLabel } from '../bracket';
 import type { TournamentState } from '../types';
 import { graphText } from './best-place-fixtures';
+import { unmarked } from './custom-fair-cut-fixtures';
 import { generated } from './test-fixtures';
 
 /** A Custom bracket round's projected rooms, or an error naming the round when it has none. */
@@ -152,13 +153,15 @@ describe('the built-in upper and lower bracket keeps its slots and room sizes', 
         qualAdv: '32',
       });
       const projected = projectFutureRoundSlots(state);
+      // The fixed places of every route: without the fair cut's mark (rooms of 8+7 at 31 share their seats by it).
+      const fixed = projectFutureRoundSlots(unmarked(state));
       const bracketRounds = state.rounds.flatMap((round, index) => (round.isWaterfall ? [index] : []));
       expect(bracketRounds.length).toBeGreaterThan(0);
       for (const index of bracketRounds) {
         const rooms = projected[index];
         expect(rooms, state.rounds[index].customLabel).not.toBeNull();
         expect(rooms?.map((room) => room.length)).toEqual(state.rounds[index].rooms);
-        expect(projectedKeys(rooms ?? [])).toEqual(sentByRoutes(state, index));
+        expect(projectedKeys(fixed[index] ?? [])).toEqual(sentByRoutes(state, index));
       }
     },
   );

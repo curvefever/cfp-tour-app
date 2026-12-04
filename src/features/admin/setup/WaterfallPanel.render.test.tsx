@@ -55,3 +55,19 @@ describe('the Custom bracket panel and rooms of a last-resort size', () => {
     expect(note(panel(oneRoomOf(8)).container)).toBeNull();
   });
 });
+
+const cutNote = (container: HTMLElement) =>
+  container.querySelector('#waterfall-fair-cut-note')?.textContent ?? null;
+
+describe('the Custom bracket panel and the fair cut', () => {
+  it('lists the rounds whose rooms share one boundary', () => {
+    const graph = `ROUNDS:\nR1 = 2x8\nFinal = 8 FINAL\n\nROUTES:\nR1.A: 1-4->Final, 5-8->eliminated\nR1.B: 1-4->Final, 5-8->eliminated`;
+    expect(cutNote(panel(graph).container)).toBe(
+      'If the rooms of R1 play with different numbers, the fair cut shares their seats (★).',
+    );
+  });
+
+  it('shows no note for a graph of one-room rounds', () => {
+    expect(cutNote(panel(oneRoomOf(8)).container)).toBeNull();
+  });
+});

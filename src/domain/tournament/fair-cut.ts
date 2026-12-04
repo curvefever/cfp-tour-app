@@ -633,14 +633,13 @@ export interface FairCutRace {
 }
 
 /**
- * The live lucky-loser race of a covered round with two or more room sizes: per size that has lucky spots, its
- * chance-place units of the scored rooms best first, and the spare-cut contests as they stand. Null for any other round. Read from
- * `fairCutAdvancement`, so it can never disagree with the advance.
+ * The live lucky-loser race of a round the fair cut decides (`decidedByFairCut`) with two or more room sizes: per size
+ * that has lucky spots, its chance-place units of the scored rooms best first, and the spare-cut contests as they stand.
+ * Null for any other round. Read from `fairCutResultOf`, so it can never disagree with the advance.
  */
 export function fairCutRace(state: TournamentState, roundIndex: number): FairCutRace | null {
-  if (!usesFairCut(state, roundIndex)) return null;
-  const result = fairCutAdvancement(state, roundIndex);
-  if (result.groups.length < 2) return null;
+  const result = fairCutResultOf(state, roundIndex);
+  if (!result || result.groups.length < 2) return null;
   const leading = new Set(result.luckyNames);
   const inLine = new Set(result.spareCuts.flatMap((cut) => cut.contenders.map((entry) => entry.unit.name)));
   const groups = result.groups

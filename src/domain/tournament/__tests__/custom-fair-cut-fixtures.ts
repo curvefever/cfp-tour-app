@@ -1,7 +1,11 @@
 import { answerAbsence } from '../absence-answers';
+import { generateTournament } from '../generation';
+import { createTournamentRuntime } from '../runtime';
+import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import type { TournamentState } from '../types';
 import { indexOf, playToBracketEntry } from './dependency-play-fixtures';
 import { scoreRooms } from './fair-cut-fixtures';
+import { pressNextRound, scoreCurrentRound } from './play-through';
 import { built } from './layered-test-support';
 import { generated } from './test-fixtures';
 
@@ -63,4 +67,45 @@ export function upperWithAbsentee(): { state: TournamentState; upper: number; ab
   ]);
   const state = answerAbsence({ ...scored, curRound: upper }, [`r${upper}-rm2-p7`], 'absent');
   return { state, upper, absentee: roomNames(state, upper, 2)[7] };
+}
+
+/** A hand-written round of 8+8+7 whose every room sends places 1-4 to X and the rest to Y. */
+export const HAND_GRAPH = `
+ROUNDS:
+R1 = 8+8+7
+X = 2x6
+Y = 6+5
+Final = 8 FINAL
+
+ROUTES:
+R1.A: 1-4->X, 5-8->Y
+R1.B: 1-4->X, 5-8->Y
+R1.C: 1-4->X, 5-7->Y
+X.A: 1-2->Final, 3-6->eliminated
+X.B: 1-2->Final, 3-6->eliminated
+Y.A: 1-2->Final, 3-6->eliminated
+Y.B: 1-2->Final, 3-5->eliminated
+`;
+
+/** No pooling, `count` FFA players, the graph's round R1 in play. */
+export function atHandRound(count: number, graph: string): TournamentState {
+  const result = generateTournament(
+    createDefaultTournamentState({
+      confirmedCount: count,
+      players: Array.from({ length: count }, (_, index) => `P${index + 1}`),
+    }),
+    createDefaultSetup({
+      gameFormat: 'ffa-individual',
+      scheduleLogic: 'waterfall-bracket',
+      poolingPhase: 'none',
+      waterfallGraph: graph,
+    }),
+    createTournamentRuntime(),
+  );
+  if (result.status !== 'generated') throw new Error('generation failed');
+  let state: TournamentState = { ...result.state, started: true };
+  while (state.rounds[state.curRound].customLabel !== 'R1') {
+    state = pressNextRound(scoreCurrentRound(state, 0));
+  }
+  return state;
 }
