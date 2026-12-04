@@ -27,7 +27,7 @@ interface BestCandidate {
   hasPoints: boolean;
 }
 
-/** Candidates with exactly the same share straddling the cut: the organiser picks `spots` of them. */
+/** Candidates nothing separates (the same share, or no points in either room) straddling the cut: the organiser picks `spots` of them. */
 export interface BestPlaceTie {
   kind: 'best-place';
   key: string;
@@ -76,15 +76,21 @@ function compareCandidates(first: BestCandidate, second: BestCandidate): number 
   return first.room - second.room || first.name.localeCompare(second.name);
 }
 
-/** Where, in `ordered`, the run of equal shares that the cut after `count` units falls inside begins and ends. */
+/** Two candidates nothing separates: both with points and the same share, or both from rooms with no points. */
+function levelCandidates(first: BestCandidate, second: BestCandidate): boolean {
+  if (first.hasPoints !== second.hasPoints) return false;
+  return !first.hasPoints || sameRoomShare(first.share, second.share);
+}
+
+/** Where, in `ordered`, the run of level candidates (`levelCandidates`) that the cut after `count` units falls inside begins and ends. */
 function straddlingRun(ordered: BestCandidate[], count: number): { start: number; end: number } | null {
   const first = ordered[count - 1];
   const next = ordered[count];
-  if (!first?.hasPoints || !next?.hasPoints || !sameRoomShare(first.share, next.share)) return null;
+  if (!first || !next || !levelCandidates(first, next)) return null;
   let start = count - 1;
-  while (start > 0 && sameRoomShare(ordered[start - 1].share, first.share)) start -= 1;
+  while (start > 0 && levelCandidates(ordered[start - 1], first)) start -= 1;
   let end = count;
-  while (end + 1 < ordered.length && sameRoomShare(ordered[end + 1].share, first.share)) end += 1;
+  while (end + 1 < ordered.length && levelCandidates(ordered[end + 1], first)) end += 1;
   return { start, end: end + 1 };
 }
 

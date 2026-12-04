@@ -16,6 +16,7 @@ import { nextRoundPlan } from '../waterfall-steps';
 import { expectConsistent, removeChecked } from './consistency';
 import { A, B, C, EXAMPLE, WITH_LOWER, ZEROS, namesIn, scoreRooms, seatOf } from './best-place-fixtures';
 import { atEntry, indexOf, pressed } from './dependency-play-fixtures';
+import { answerZerosPlayed } from './play-through';
 import { withDependencyPlay } from './qual-waterfall';
 import { buildAssignments, buildRound } from './test-fixtures';
 
@@ -118,7 +119,7 @@ describe('who the best of a place sends on', () => {
     expect(chosenOf(threeRooms([A, B, null]))).toEqual([sixth(2)]);
   });
 
-  it('settles two rooms with no points by room order, with no card', () => {
+  it('settles rooms with no points by room order while their 0s are not answered, with no card', () => {
     const choice = bestPlaceChoice(threeRooms([ZEROS, ZEROS, ZEROS]), 0);
     expect(choice?.chosen).toEqual([sixth(1)]);
     expect(choice?.tie).toBeNull();
@@ -293,18 +294,51 @@ describe('the tie card waits for a room to be complete', () => {
     expect(cardOf(asking)).toBeUndefined();
     expect(hasPendingTies(asking, 0)).toBe(false);
   });
+});
 
-  it('settles rooms with no points by room order, with no card, however many spots they hold', () => {
-    const zeroSeats = (room: number) =>
-      Array.from({ length: 8 }, (_, position) => `r0-rm${room}-p${position}`);
-    const asked = threeRooms([A, ZEROS, ZEROS], { count: 2 });
-    const state = answerAbsence(asked, [...zeroSeats(2), ...zeroSeats(3)], 'played');
-    expect(unitsAwaitingAnswer(state, 0, 2).size).toBe(0);
-    const choice = bestPlaceChoice(state, 0);
-    expect(choice?.chosen).toEqual([sixth(1), sixth(2)]);
-    expect(choice?.rest).toEqual([sixth(3)]);
+/** The room cards of a round settled in seat order (an all-zero room's level scores raise one), the best-place card left. */
+function roomTiesSettled(state: TournamentState, roundIndex: number): TournamentState {
+  let next = state;
+  for (const [key, cluster] of Object.entries(getAllTies(state, roundIndex))) {
+    if (key === bestPlaceTieKey(roundIndex)) continue;
+    for (const player of cluster.players) next = resolveTournamentTie(next, key, player.name);
+  }
+  return next;
+}
+
+/** The keys of the round's cards the organiser has not settled. */
+const openCards = (state: TournamentState, roundIndex: number) =>
+  Object.entries(getAllTies(state, roundIndex))
+    .filter(([key, cluster]) => !isTieResolved(key, cluster, state))
+    .map(([key]) => key);
+
+describe('a tie card between candidates from rooms with no points', () => {
+  const cardOf = (state: TournamentState) => getAllTies(state, 0)[bestPlaceTieKey(0)];
+  const zeroSeats = (room: number) => Array.from({ length: 8 }, (_, position) => `r0-rm${room}-p${position}`);
+  /** The rooms scored, the 0s of the all-zero rooms answered as played. */
+  const answered = (rooms: RoomScores[], zeroRooms: number[], built: Built = {}) =>
+    roomTiesSettled(answerAbsence(threeRooms(rooms, built), zeroRooms.flatMap(zeroSeats), 'played'), 0);
+
+  it('two all-zero rooms whose 6ths straddle the 2nd spot: one card for one spot, Next Round waits, and the pick decides', () => {
+    const state = answered([A, ZEROS, ZEROS], [2, 3], { count: 2 });
+    expect(openCards(state, 0)).toEqual([bestPlaceTieKey(0)]);
+    expect(cardOf(state)).toMatchObject({ spots: 1, players: [{ name: sixth(2) }, { name: sixth(3) }] });
+    expect(hasPendingTies(state, 0)).toBe(true);
+    const picked = resolveTournamentTie(state, bestPlaceTieKey(0), sixth(3));
+    expect(hasPendingTies(picked, 0)).toBe(false);
+    expect(bestPlaceChoice(picked, 0)).toMatchObject({ chosen: [sixth(1), sixth(3)], rest: [sixth(2)] });
+  });
+
+  it('a scored candidate still goes before an all-zero one: no card when the cut falls between them', () => {
+    const choice = bestPlaceChoice(answered([ZEROS, A, ZEROS], [1, 3]), 0);
+    expect(choice?.chosen).toEqual([sixth(2)]);
     expect(choice?.tie).toBeNull();
+  });
+
+  it('no card while a room is not scored yet: room order stands in', () => {
+    const state = answered([A, ZEROS, null], [2], { count: 2 });
     expect(cardOf(state)).toBeUndefined();
+    expect(bestPlaceChoice(state, 0)?.chosen).toEqual([sixth(1), sixth(2)]);
   });
 });
 
@@ -400,6 +434,16 @@ describe('Next Round with a best place in dependency play', () => {
     const r5 = namesIn(pressed(picked), 'R5');
     expect(r5).toContain(second);
     expect(r5).not.toContain(first);
+  });
+
+  it('is blocked by a card between all-zero rooms (0s answered as played) until the organiser picks', () => {
+    const zeros = roomTiesSettled(answerZerosPlayed(scoreRooms(entry, r4, [ZEROS, ZEROS, ZEROS])), r4);
+    expect(openCards(zeros, r4)).toEqual([bestPlaceTieKey(r4)]);
+    expect(nextRoundPlan(zeros).blocked).toBe('pending-ties');
+    const pick = seatOf(zeros, 3, 5);
+    const picked = resolveTournamentTie(zeros, bestPlaceTieKey(r4), pick);
+    expect(nextRoundPlan(picked).blocked).toBeNull();
+    expect(namesIn(pressed(picked), 'R5')).toContain(pick);
   });
 
   it('is not blocked while the tied rooms are still being scored', () => {
