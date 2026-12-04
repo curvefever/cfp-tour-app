@@ -3,7 +3,13 @@ import { compareStandings } from '../../src/domain/tournament/standing-compare';
 import type { TournamentStanding, TournamentState, TournamentTeam } from '../../src/domain/tournament/types';
 import { unmarshalFromFirebase } from '../../src/features/sync/firebase-marshal';
 import { normalizeLiveTournamentState } from '../../src/lib/persistence/live-state';
-import { CANDIDATES, tiebreaksOf, type TiebreakResult, type UnitValues } from './swiss-tiebreaks';
+import {
+  CANDIDATES,
+  tiebreaksOf,
+  type Candidate,
+  type TiebreakResult,
+  type UnitValues,
+} from './swiss-tiebreaks';
 
 /**
  * The real check: tournament 1795369383748 (3v3 Save your Buddy, a Swiss of 6 rounds), its stored state raw from
@@ -77,26 +83,63 @@ function ordersTable(result: TiebreakResult, label: (unit: string) => string): s
   ];
 }
 
-export function printRealTournament(raw: unknown): void {
+/**
+ * The audit's findings with the agreed point (`HANDOFF_LOG.md`, "Audit of the first Swiss on production"), as pairs
+ * level on points: each candidate listed puts the first team above the second. On 9 points the three did not all meet,
+ * so head to head keeps room share's order though pudding beat line game.
+ */
+const AUDIT_CLAIMS: Array<[Candidate[], string, string]> = [
+  [['RS'], TRACTOR, "Waky's Angels"],
+  [['BH', 'BH-C1', 'BH-M', 'SB', 'OMW'], "Waky's Angels", TRACTOR],
+  [['RS', 'H2H'], 'Big Rusty Zombies', 'line game'],
+  [['RS', 'H2H'], 'line game', 'save your pudding'],
+  [['BH', 'SB'], 'line game', 'Big Rusty Zombies'],
+  [['RS'], 'Anti Champ Curse', 'barca'],
+  [['SB', 'OMW', 'H2H'], 'barca', 'Anti Champ Curse'],
+];
+
+/** The claims that do not hold, by team names. */
+function auditFailures(result: TiebreakResult, idOf: (name: string) => string): string[] {
+  const points = new Map(result.units.map((unit) => [unit.name, unit.points]));
+  return AUDIT_CLAIMS.flatMap(([candidates, higher, lower]) => {
+    const [first, second] = [idOf(higher), idOf(lower)];
+    if (points.get(first) === undefined || points.get(first) !== points.get(second)) {
+      return [`${higher} and ${lower} are not level on points`];
+    }
+    return candidates
+      .filter((candidate) => {
+        const order = result.orders[candidate];
+        return order.indexOf(first) > order.indexOf(second);
+      })
+      .map((candidate) => `${candidate} puts ${lower} above ${higher}`);
+  });
+}
+
+/** Prints both tables and fails unless the audit's findings hold with the agreed point. */
+export function checkRealTournament(raw: unknown): void {
   const state = normalizeLiveTournamentState(unmarshalFromFirebase(raw), {
     tournamentId: () => TOURNAMENT_ID,
   });
   const names = teamNames(state);
+  const idOf = (name: string) => [...names].find(([, teamName]) => teamName === name)?.[0] ?? name;
   const label = (unit: string) => {
     const [short, tier] = TEAMS[names.get(unit) ?? ''] ?? [names.get(unit) ?? unit, '?'];
     return `${short} (${tier})`;
   };
-  const tractor = [...names].find(([, name]) => name === TRACTOR)?.[0] ?? '';
   const stored = orderedQualificationTable(state).ordered;
   const variants: Array<[string, TournamentStanding[]]> = [
     ['as stored', stored],
-    [`with the agreed point (${TRACTOR}'s round 1 bye a Win)`, withTractorPoint(stored, tractor)],
+    [`with the agreed point (${TRACTOR}'s round 1 bye a Win)`, withTractorPoint(stored, idOf(TRACTOR))],
   ];
-  for (const [title, ordered] of variants) {
+  const results = variants.map(([title, ordered]) => {
     const result = tiebreaksOf(state, ordered);
     console.log(`\n### Tournament ${TOURNAMENT_ID}, ${title}\n`);
     console.log(ordersTable(result, label).join('\n'));
     console.log('');
     console.log(valuesTable(result, label).join('\n'));
-  }
+    return result;
+  });
+  const failures = auditFailures(results[1], idOf);
+  if (failures.length) throw new Error(`real check failed (with the point):\n  ${failures.join('\n  ')}`);
+  console.log(`\nReal check: the audit's ${AUDIT_CLAIMS.length} findings with the agreed point hold.`);
 }
