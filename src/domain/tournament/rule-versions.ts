@@ -35,8 +35,13 @@ export function hasDependencyPlayVersion(state: WithOptionalConfig): boolean {
   return state.gamemodeConfig?.dependencyPlayVersion === 1;
 }
 
-/** `roomSizeCutVersion` 1: a Custom bracket round of one boundary shares its seats across rooms of different present sizes by the fair cut (`waterfall-fair-cut.ts`). Earlier: every room sends the same places on. */
-export function sharesSeatsBySize(state: WithOptionalConfig): boolean {
+/**
+ * `roomSizeCutVersion` 1: rooms and groups of different sizes are compared by the fair cut's rule. A Custom bracket round of one boundary
+ * shares its seats across rooms of different present sizes by the fair cut (`waterfall-fair-cut.ts`); units out of a group stage rank by
+ * group size, place first within a size (`groupOutOrder`), and the group exit's cross-group ties are one card per level.
+ * Earlier: every room sends the same places on, Rankings put place first, and the group exit's ties merge into one card.
+ */
+export function comparesBySize(state: WithOptionalConfig): boolean {
   return state.gamemodeConfig?.roomSizeCutVersion === 1;
 }
 

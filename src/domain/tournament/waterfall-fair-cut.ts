@@ -1,5 +1,5 @@
 import { roundLineUps } from './room-results';
-import { sharesSeatsBySize } from './rule-versions';
+import { comparesBySize } from './rule-versions';
 import type { TournamentRound, TournamentState } from './types';
 import { roundDestinations } from './waterfall-best';
 import { waterfallDestination } from './waterfall-bracket';
@@ -99,7 +99,7 @@ export function customFairCut(
   roundIndex: number,
   round: TournamentRound | undefined = state.rounds[roundIndex],
 ): CustomFairCut | null {
-  if (!round || !sharesSeatsBySize(state)) return null;
+  if (!round || !comparesBySize(state)) return null;
   const boundary = oneBoundaryOf(round);
   if (!boundary) return null;
   const target = roundLineUps(state, roundIndex, round).reduce(

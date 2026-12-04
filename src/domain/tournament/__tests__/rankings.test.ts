@@ -501,6 +501,9 @@ describe('computeRankings -- eliminated at a standings cut', () => {
       },
     }) as TournamentState;
     state = pressNextRound(scoreCurrentRound(playToCutoffRound(state, 0), 0));
+    // Without the mark: a marked tournament ranks the units out of groups of different sizes (here seven 4s and a 3)
+    // by size, place first only within a size (rankings-group-sizes.test.ts).
+    state = unmarked(state);
     const rankings = computeRankings(state);
     const placed = new Map<string, { place: number; standing: TournamentStanding }>();
     for (const table of describeStandings(state)?.tables ?? []) {

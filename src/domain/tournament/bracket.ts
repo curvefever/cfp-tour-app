@@ -18,7 +18,7 @@ import {
   usesDependencyPlay,
   type ColumnState,
 } from './round-columns';
-import { sharesSeatsBySize } from './rule-versions';
+import { comparesBySize } from './rule-versions';
 import { oneBoundaryOf } from './waterfall-fair-cut';
 
 interface BracketRoundLabel {
@@ -765,7 +765,7 @@ function customFairCutSlots(
   { feeder, round, targetIndex, waterfallSourceIndex }: WaterfallSlotInput,
 ): ProjectedSlotLabel[] | null {
   const { source, sourceIndex, sourceLabel } = feeder;
-  const boundary = sharesSeatsBySize(state) ? oneBoundaryOf(source) : null;
+  const boundary = comparesBySize(state) ? oneBoundaryOf(source) : null;
   if (!boundary) return null;
   const sizes = seatedRoomSizes(state, sourceIndex);
   const target = sizes.reduce((sum, size) => sum + Math.min(boundary.keep, size), 0);

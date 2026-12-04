@@ -1,6 +1,7 @@
 import { absentInRoom } from './absences';
 import { pendingTieNames } from './advancement';
 import { fairCutOutOrder } from './fair-cut';
+import { groupOutOrder } from './group-out-order';
 import { isUncontestedRoom, isWalkoverRoom, relativeRoomShare, scoreRoom } from './room-results';
 import { isStandingsCutoffRound } from './cutoff-rounds';
 import { compareStandings, sameRoomShare, sameStanding } from './standing-compare';
@@ -18,7 +19,7 @@ import { lateJoinersOf } from './late-joiners';
 import { isMatchRound, isWinsRound, roomMatch } from './match-format';
 import { compareRankScores, getFinalUnitScore, isRoomScored } from './scoring';
 import { rosterKeys, unitDisplay } from './roster';
-import { sharesSeatsBySize } from './rule-versions';
+import { comparesBySize } from './rule-versions';
 import { roundDestinations } from './waterfall-best';
 import type {
   RoundAssignment,
@@ -143,6 +144,8 @@ interface CutPlacement {
   standing: TournamentStanding;
   /** The organiser picked this unit in a cut-off tie, so it never shares a rank. */
   resolved: boolean;
+  /** Out at a group stage, in a marked tournament: its level in the group out order (`groupOutOrder`), which ranks it before its place does. */
+  sizeOrder?: number;
 }
 
 /** Each unit's placement in the standings tables, for ordering the units a standings cut eliminates. */
@@ -183,18 +186,21 @@ interface EliminatedEntry extends RoundElimination {
   standing?: CutPlacement;
 }
 
+/** By the group out order's level when both have one, else by place (a Group Stage: then by standing). */
 function compareCutPlacement(first: CutPlacement, second: CutPlacement, perGroup: boolean): number {
   const byPlace = first.place - second.place;
+  if (first.sizeOrder !== undefined && second.sizeOrder !== undefined) {
+    return first.sizeOrder - second.sizeOrder || byPlace;
+  }
   return perGroup && byPlace === 0 ? compareStandings(first.standing, second.standing) : byPlace;
 }
 
+/** Level: the same group out order level when both have one, else the same standing (a Group Stage: at the same place); never a unit the organiser picked. */
 function sameCutPlacement(first: CutPlacement, second: CutPlacement, perGroup: boolean): boolean {
-  return (
-    sameStanding(first.standing, second.standing) &&
-    !(perGroup && first.place !== second.place) &&
-    !first.resolved &&
-    !second.resolved
-  );
+  if (first.resolved || second.resolved) return false;
+  if (first.sizeOrder !== undefined && second.sizeOrder !== undefined)
+    return first.sizeOrder === second.sizeOrder;
+  return sameStanding(first.standing, second.standing) && !(perGroup && first.place !== second.place);
 }
 
 /** The earlier pooling placement, compared the way the cut compares it; a unit with a placement comes before one without, and neither having one is level. */
@@ -231,7 +237,10 @@ function compareInRoom(first: RoundElimination, second: RoundElimination): numbe
   return sameRoomShare(first.share, second.share) ? 0 : second.share - first.share;
 }
 
-/** Later elimination first; at a standings cut by place in the table (a Group Stage: by place in the group, then by standing); else see compareWithinRound. */
+/**
+ * Later elimination first; at a standings cut by place in the table (a Group Stage: by place in the group, then by
+ * standing; a marked Group Stage by the group out order, place first only within a group size); else see compareWithinRound.
+ */
 function compareEliminated(perGroup: boolean) {
   return (first: EliminatedEntry, second: EliminatedEntry): number => {
     if (second.ri !== first.ri) return second.ri - first.ri;
@@ -241,7 +250,7 @@ function compareEliminated(perGroup: boolean) {
   };
 }
 
-/** Neighbours in the eliminated order share a rank when nothing separates them: the same standing at a cut, else the same Kings Valley room, place and room share (or group of the fair cut's out order) and pooling standing. */
+/** Neighbours in the eliminated order share a rank when nothing separates them: the same standing at a cut (a marked Group Stage: the same level of the group out order), else the same Kings Valley room, place and room share (or group of the fair cut's out order) and pooling standing. */
 function sharesRank(previous: EliminatedEntry, current: EliminatedEntry, perGroup: boolean): boolean {
   if (previous.ri !== current.ri) return false;
   if (previous.cut && current.cut) return sameCutPlacement(previous.cut, current.cut, perGroup);
@@ -305,9 +314,9 @@ function survivorNames(state: TournamentState, roundIndex: number, round: Tourna
   );
 }
 
-/** Each present unit's group position in the round's fair-cut out order, in a marked tournament (`sharesSeatsBySize`); empty otherwise. */
+/** Each present unit's group position in the round's fair-cut out order, in a marked tournament (`comparesBySize`); empty otherwise. */
 function cutOutPositions(state: TournamentState, roundIndex: number): Map<string, number> {
-  const order = sharesSeatsBySize(state) ? fairCutOutOrder(state, roundIndex) : null;
+  const order = comparesBySize(state) ? fairCutOutOrder(state, roundIndex) : null;
   return new Map((order ?? []).flatMap((group, position) => group.map((name) => [name, position] as const)));
 }
 
@@ -645,6 +654,26 @@ function stillInOrWaiting({
   return { active, waiting };
 }
 
+/** In a marked tournament with per-group standings, each unit out at the group cut gets its level in the group out order (`groupOutOrder`). */
+function withGroupOutOrder(
+  state: TournamentState,
+  standings: StandingsDisplay | null,
+  entries: EliminatedEntry[],
+): EliminatedEntry[] {
+  if (!standings?.perGroup || !comparesBySize(state)) return entries;
+  const out = new Set(entries.flatMap((entry) => (entry.cut ? [entry.name] : [])));
+  const levels = groupOutOrder(
+    standings.tables.map((table) => table.entries),
+    state.groups.map((group) => group.members.length),
+    out,
+  );
+  const levelOf = new Map(levels.flatMap((names, level) => names.map((name) => [name, level] as const)));
+  return entries.map((entry) => {
+    const sizeOrder = levelOf.get(entry.name);
+    return entry.cut && sizeOrder !== undefined ? { ...entry, cut: { ...entry.cut, sizeOrder } } : entry;
+  });
+}
+
 /** The eliminated units in ranking order, each with its rank: every unit neither still in or waiting nor a finalist. */
 function rankEliminated({
   state,
@@ -669,7 +698,7 @@ function rankEliminated({
   const finalistNames = new Set(finalistValues.map(({ name }) => name));
   const placements = cutPlacements(state, standings);
   const perGroup = Boolean(standings?.perGroup);
-  const eliminatedValues: EliminatedEntry[] = roster
+  const entries: EliminatedEntry[] = roster
     .filter((name) => !activeNames.has(name) && !finalistNames.has(name))
     .flatMap((name) => {
       const info = eliminated.get(name);
@@ -678,8 +707,8 @@ function rankEliminated({
       return [
         { name, ...info, standing, cut: isStandingsCutoffRound(state, info.ri) ? standing : undefined },
       ];
-    })
-    .sort(compareEliminated(perGroup));
+    });
+  const eliminatedValues = withGroupOutOrder(state, standings, entries).sort(compareEliminated(perGroup));
 
   // Eliminated units always rank below every unit that is not eliminated (still active, in the Final, finalists).
   const offset = roster.length - eliminatedValues.length;
