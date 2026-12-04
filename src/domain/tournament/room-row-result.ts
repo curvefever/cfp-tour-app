@@ -1,4 +1,4 @@
-import { exitBandAtRank, type RoomExitBand, type RoundExitRule } from './room-exits';
+import { exitBandAtRank, type FairCutRest, type RoomExitBand, type RoundExitRule } from './room-exits';
 import type { TournamentRound } from './types';
 
 export type RowResult =
@@ -82,21 +82,25 @@ function bandResult(
     case 'best-place':
       if (!roundDecided) return { result: 'candidate', star: 'candidate' };
       if (lucky) return { result: advanceResult(band), star: 'lucky' };
-      return restOfBestPlace(band);
+      return restResult(band.otherwise);
     case 'lucky-chance':
       if (!roundDecided) return { result: 'candidate', star: 'candidate' };
-      if (lucky) return { result: 'lucky', star: 'lucky' };
-      return { result: band.otherwise === 'eliminate' ? 'eliminate' : 'drop', star: null };
+      if (lucky) return { result: band.to ? advanceResult(band.to) : 'lucky', star: 'lucky' };
+      return restResult(band.otherwise);
     default:
       // drop, eliminate, promote, stay and demote read as their own kinds.
       return { result: band.kind, star: null };
   }
 }
 
-/** A unit of a best place that was not chosen: out, or in the colour of the round its room's line sends it to. */
-function restOfBestPlace(band: Extract<RoomExitBand, { kind: 'best-place' }>): RoomRowResult {
-  if (band.otherwise === 'eliminate') return { result: 'eliminate', star: null };
-  return { result: advanceResult(band.otherwise), star: null };
+/**
+ * A unit of a best place or a lucky place that was not taken: out, dropped to the losers bracket, or in the colour of
+ * the round its room's line (a Custom bracket's rest) sends it to.
+ */
+function restResult(otherwise: FairCutRest): RoomRowResult {
+  if (otherwise === 'eliminate') return { result: 'eliminate', star: null };
+  if ('drop' in otherwise) return { result: 'drop', star: null };
+  return { result: advanceResult(otherwise), star: null };
 }
 
 /**
@@ -117,7 +121,9 @@ export function roomRowResult(input: RoomRowInput): RoomRowResult {
   }
   if (pendingTie) return { result: 'pending', star: null };
   const band = exitBandAtRank(bands, rank);
-  // An absentee that falls on the best place follows its room's own line, as it does everywhere.
-  if (input.absentee && band?.kind === 'best-place') return restOfBestPlace(band);
+  // An absentee that falls on a best or lucky place follows its room's own line (a Custom bracket's rest), as it does everywhere.
+  if (input.absentee && (band?.kind === 'best-place' || band?.kind === 'lucky-chance')) {
+    return restResult(band.otherwise);
+  }
   return bandResult(band, input);
 }

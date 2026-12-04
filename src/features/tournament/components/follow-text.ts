@@ -1,6 +1,12 @@
 import { type BracketFollowStatus, bracketRoundLabels } from '../../../domain/tournament/bracket';
 import { bestPlaceChoice } from '../../../domain/tournament/best-place';
-import { exitBandAtRank, roundExitRule, type RoomExitBand } from '../../../domain/tournament/room-exits';
+import {
+  exitBandAtRank,
+  otherwiseDestination,
+  roundExitRule,
+  type RoomExitBand,
+} from '../../../domain/tournament/room-exits';
+import { fairCutResultOf } from '../../../domain/tournament/fair-cut';
 import { rosterKeys, unitDisplay } from '../../../domain/tournament/roster';
 import {
   standingFor,
@@ -76,7 +82,7 @@ function placeDestination(
     case 'eliminate':
       return 'out';
     case 'lucky-chance':
-      return isRoundDone(state, roundIndex) ? null : '· lucky loser?';
+      return luckyChanceDestination(state, roundIndex, band, labels, key);
     case 'best-place':
       return bestPlaceDestination(state, roundIndex, band, labels, key);
   }
@@ -96,7 +102,28 @@ function bestPlaceDestination(
   if (bestPlaceChoice(state, roundIndex)?.chosen.includes(key)) {
     return `→ ${destinationLabel(band.destination, labels)}`;
   }
-  return band.otherwise === 'eliminate' ? 'out' : `→ ${destinationLabel(band.otherwise.advance, labels)}`;
+  const to = otherwiseDestination(band.otherwise);
+  return to === null ? 'out' : `→ ${destinationLabel(to, labels)}`;
+}
+
+/**
+ * "· lucky loser?" while the round is not sent on. Then, in a Custom bracket round the fair cut shares, where this unit
+ * went: the boundary's round as a lucky loser, else where the units not taken go; elsewhere nothing (the next room says it).
+ */
+function luckyChanceDestination(
+  state: TournamentState,
+  roundIndex: number,
+  band: Extract<RoomExitBand, { kind: 'lucky-chance' }>,
+  labels: Labels,
+  key: string,
+): string | null {
+  if (!isRoundDone(state, roundIndex)) return '· lucky loser?';
+  if (!band.to) return null;
+  if (fairCutResultOf(state, roundIndex)?.luckyNames.includes(key)) {
+    return `→ ${destinationLabel(band.to.advance, labels)}`;
+  }
+  const to = otherwiseDestination(band.otherwise);
+  return to === null ? 'out' : `→ ${destinationLabel(to, labels)}`;
 }
 
 /** The room a unit is drawn into next: its title, or the round where that is the round's one room without a name. */

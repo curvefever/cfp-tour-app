@@ -195,10 +195,23 @@ export function fairCutSurvivors(round: TournamentRound, lineUps: readonly numbe
   return Math.max(0, round.advTotal - round.byeCount - lone);
 }
 
-/** The cut's shape for a round: from the real line-ups once drawn, from the planned sizes before. */
+/** The units of a Custom bracket round's contested rooms that go on: the cut's target less the lone units. */
+function customFairCutSurvivors(cut: CustomFairCut, lineUps: readonly number[]): number {
+  const lone = lineUps.filter((size) => size === 1).length;
+  return Math.max(0, cut.target - lone);
+}
+
+/**
+ * The cut's shape for a round (a covered round, or a Custom bracket round the cut shares): from the real line-ups once
+ * drawn, from the planned sizes before.
+ */
 export function roundFairCutShape(state: TournamentState, roundIndex: number): FairCutShape {
   const lineUps = roundLineUps(state, roundIndex);
-  return fairCutShape(lineUps, fairCutSurvivors(state.rounds[roundIndex], lineUps));
+  const custom = customFairCut(state, roundIndex);
+  return fairCutShape(
+    lineUps,
+    custom ? customFairCutSurvivors(custom, lineUps) : fairCutSurvivors(state.rounds[roundIndex], lineUps),
+  );
 }
 
 /**
@@ -474,10 +487,9 @@ export function customFairCutAdvancement(
   round: TournamentRound = state.rounds[roundIndex],
 ): FairCutResult {
   const lineUps = roundLineUps(state, roundIndex, round);
-  const lone = lineUps.filter((size) => size === 1).length;
   return cutWithSurvivors(state, roundIndex, {
     lineUps,
-    survivors: Math.max(0, cut.target - lone),
+    survivors: customFairCutSurvivors(cut, lineUps),
     pools: customCutPools(state, roundIndex),
   });
 }

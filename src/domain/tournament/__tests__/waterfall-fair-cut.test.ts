@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { answerAbsence } from '../absence-answers';
 import { getAllTies } from '../advancement';
 import { routeWaterfallRound } from '../bracket-replay';
 import { customFairCutAdvancement, fairCutTieKey } from '../fair-cut';
@@ -15,6 +14,17 @@ import { createTournamentRuntime } from '../runtime';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import { r1WithAbsentInRoomA } from './absentee-bracket-fixture';
 import {
+  layered31Lower,
+  roomNames,
+  STRONG_FIFTH,
+  STRONG_FOURTH,
+  unmarked,
+  upperLower,
+  upperWithAbsentee,
+  WEAK_FIFTH,
+  WEAK_FOURTH,
+} from './custom-fair-cut-fixtures';
+import {
   indexOf,
   playDependency,
   playToBracketEntry,
@@ -26,7 +36,6 @@ import { scoreRooms } from './fair-cut-fixtures';
 import { built } from './layered-test-support';
 import { pressNextRound, scoreCurrentRound } from './play-through';
 import { buildQualWaterfall } from './qual-waterfall';
-import { generated } from './test-fixtures';
 
 /** A hand-written round of 8+8+7 whose every room sends places 1-4 to X and the rest to Y. */
 const HAND_GRAPH = `
@@ -81,23 +90,6 @@ function atHandRound(count: number, graph: string): TournamentState {
     state = pressNextRound(scoreCurrentRound(state, 0));
   }
   return state;
-}
-
-const unmarked = (state: TournamentState): TournamentState => {
-  const { roomSizeCutVersion: _mark, ...gamemodeConfig } = state.gamemodeConfig;
-  return { ...state, gamemodeConfig };
-};
-
-const upperLower = (count: number, qualAdv: string): TournamentState => ({
-  ...generated(count, { scheduleLogic: 'upper-lower', qualAdv }),
-  started: true,
-});
-
-/** The names seated in a room, in seat order (seat p scored with `scores[room - 1][p]`). */
-function roomNames(state: TournamentState, roundIndex: number, room: number): string[] {
-  return (state.assignments[roundIndex] ?? [])
-    .filter((entry) => entry.room === room)
-    .map((entry) => entry.name);
 }
 
 /** Where each unit of a round goes: destination index (or null) by name. */
@@ -219,14 +211,7 @@ describe('equal rooms change nothing', () => {
 });
 
 describe('the layered bracket at 31: Round 4 - Lower is 8+7, the top 4 of each to go on', () => {
-  const entered = playToBracketEntry(built(31));
-  const lower = indexOf(entered, 'Round 4 - Lower');
-  const next = indexOf(entered, 'Round 5 - Lower');
-  const [roomA, roomB] = [roomNames(entered, lower, 1), roomNames(entered, lower, 2)];
-  const STRONG_FIFTH = [100, 90, 80, 70, 60, 10, 5, 1];
-  const WEAK_FIFTH = [100, 90, 80, 70, 2, 1.5, 1.2, 1];
-  const STRONG_FOURTH = [100, 95, 90, 85, 4, 3, 2];
-  const WEAK_FOURTH = [100, 95, 90, 5, 4, 3, 2];
+  const { entered, lower, next, roomA, roomB } = layered31Lower();
 
   it.each([
     [
@@ -265,15 +250,7 @@ describe('the layered bracket at 31: Round 4 - Lower is 8+7, the top 4 of each t
 });
 
 describe('the upper and lower bracket at 31: an absentee makes Upper play 8+7', () => {
-  const entered = playToBracketEntry(upperLower(31, '31'));
-  const upper = indexOf(entered, 'Round 4 - Upper');
-  const key = `r${upper}-rm2-p7`;
-  const scored = scoreRooms(entered, upper, [
-    [100, 90, 80, 70, 60, 50, 40, 30],
-    [100, 90, 80, 70, 60, 50, 40, 0],
-  ]);
-  const state = answerAbsence({ ...scored, curRound: upper }, [key], 'absent');
-  const absentee = roomNames(state, upper, 2)[7];
+  const { state, upper, absentee } = upperWithAbsentee();
 
   it('Semi-Final A receives 8, and the rest go to Round 5 - Lower, the absentee with them', () => {
     expect(customFairCut(state, upper)?.target).toBe(8);

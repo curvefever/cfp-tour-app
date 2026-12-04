@@ -1,6 +1,6 @@
 import { roundExitGroups } from '../../domain/tournament/exit-groups';
 import { roundExitRule } from '../../domain/tournament/room-exits';
-import { usesFairCut } from '../../domain/tournament/fair-cut';
+import { decidedByFairCut } from '../../domain/tournament/fair-cut';
 import { roundDestinations } from '../../domain/tournament/waterfall-best';
 import type { TournamentState } from '../../domain/tournament/types';
 import type { StripeTone } from '../tournament/components/result-row';
@@ -62,7 +62,7 @@ export function bracketLegend(state: TournamentState): BracketLegend {
   const luckyLosers =
     bestOfPlace ||
     state.rounds.some((round, index) =>
-      usesFairCut(state, index) ? hasLuckyChance(state, index) : round.luckyCount > 0 && !round.isNoElim,
+      decidedByFairCut(state, index) ? hasLuckyChance(state, index) : round.luckyCount > 0 && !round.isNoElim,
     );
   const doubleElimination = state.rounds.some(
     (round) => round.bracket === 'winners' || round.bracket === 'losers',

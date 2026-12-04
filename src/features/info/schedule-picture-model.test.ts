@@ -6,6 +6,7 @@ import { roundExitRule } from '../../domain/tournament/room-exits';
 import type { TournamentState } from '../../domain/tournament/types';
 import { built } from '../../domain/tournament/__tests__/layered-test-support';
 import { buildQualWaterfall } from '../../domain/tournament/__tests__/qual-waterfall';
+import { unmarked } from '../../domain/tournament/__tests__/custom-fair-cut-fixtures';
 import { generated } from '../../domain/tournament/__tests__/test-fixtures';
 import { roomExitLines } from '../tournament/components/exit-lines';
 import { schedulePictureModel } from './schedule-picture-model';
@@ -51,7 +52,10 @@ describe.each([31, 37, 43, 53])('the layered bracket at %i players', (count) => 
     const declared = declaredSchedule(state);
     const labels = bracketRoundLabels(declared);
     for (const card of model.cards) {
-      const drawn = card.groups.map((group) => group.blocks.map((block) => block.tones[0]));
+      // A ★ place (a lucky or best place) is a two-tone block where the exit line draws a dashed ★.
+      const drawn = card.groups.map((group) =>
+        group.blocks.map((block) => (block.tones.length === 2 ? 'dashed' : block.tones[0])),
+      );
       for (const index of card.rounds) {
         const rule = roundExitRule(declared, index);
         if (rule.kind !== 'per-room') continue;
@@ -76,10 +80,19 @@ describe('the colours and words of the layered bracket', () => {
   it('31 players: the Final plays for places, the lower round says its rooms and games', () => {
     const model = modelOf(built(31));
     expect(cardNamed(model, 'Final').groups[0].blocks[0].lines).toEqual(['Places 1st–8th']);
-    expect(cardNamed(model, 'Round 4 - Lower')).toMatchObject({ tag: '×2', sub: '8p and 7p · 1 game' });
-    expect(blockLines(cardNamed(model, 'Round 4 - Lower'))).toEqual([
+    // Rooms of 8 and 7 share Round 5 - Lower's 8 seats by the fair cut: each room has its own ★ place.
+    const lower = cardNamed(model, 'Round 4 - Lower');
+    expect(lower).toMatchObject({ tag: '×2', sub: '1 game' });
+    expect(lower.groups.map((group) => group.label)).toEqual(['Room A · 8p', 'Room B · 7p']);
+    expect(blockLines(lower)).toEqual([
       '1st–4th → Round 5 - Lower',
-      '5th–last out',
+      '5th: the best 0–1 → Round 5 - Lower',
+      'the others out',
+      '6th–8th out',
+      '1st–3rd → Round 5 - Lower',
+      '4th: the best 0–1 → Round 5 - Lower',
+      'the others out',
+      '5th–7th out',
     ]);
   });
 
@@ -92,10 +105,12 @@ describe('the colours and words of the layered bracket', () => {
 });
 
 describe('a Custom bracket', () => {
-  const model = modelOf(buildQualWaterfall(55, MOCKUP_GRAPH, { qualAdv: '37' }, { columns: true }));
+  const mockup = buildQualWaterfall(55, MOCKUP_GRAPH, { qualAdv: '37' }, { columns: true });
+  const model = modelOf(mockup);
 
   it('rooms of 7 and 6 that exit alike are one group, written to the last place', () => {
-    const card = cardNamed(model, 'Round 5 Middle');
+    // A tournament without the rule-version mark: rooms of different sizes send the same places on.
+    const card = cardNamed(modelOf(unmarked(mockup)), 'Round 5 Middle');
     expect(card).toMatchObject({ tag: '×2', sub: '7p and 6p · 1 game' });
     expect(card.groups).toHaveLength(1);
     expect(blockLines(card)).toEqual(['1st–3rd → Round 6 Middle', '4th–last → Round 6 Lower']);

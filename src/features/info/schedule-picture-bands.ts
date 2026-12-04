@@ -1,5 +1,9 @@
 import { roomLetter } from '../../domain/tournament/bracket';
-import type { RoomExitBand } from '../../domain/tournament/room-exits';
+import {
+  otherwiseDestination,
+  type FairCutRest,
+  type RoomExitBand,
+} from '../../domain/tournament/room-exits';
 import { advanceResult, type RowResult } from '../../domain/tournament/room-row-result';
 import { ordinal } from '../../lib/ordinal';
 import { destinationLabel } from '../tournament/components/exit-text';
@@ -44,13 +48,25 @@ function bestSpots(spots: number, minSpots: number | undefined): string {
 /** "the other" when one unit of the place is left over, else "the others". */
 const others = (left: number) => (left === 1 ? 'the other' : 'the others');
 
+/** "out", or "→ Round 5 - Lower": where the units of a place that are not taken go. */
+function restText(otherwise: FairCutRest, context: BlockContext): string {
+  const to = otherwiseDestination(otherwise);
+  return to === null ? 'out' : `→ ${destinationLabel(to, context.labels)}`;
+}
+
+/** The stripe of the units of a place that are not taken: red out, purple dropped, else their round's colour. */
+function restTone(otherwise: FairCutRest): PictureTone {
+  if (otherwise === 'eliminate') return 'red';
+  if ('drop' in otherwise) return 'purple';
+  return toneOfResult(advanceResult(otherwise));
+}
+
 function luckyBlock(band: LuckyBand, context: BlockContext): PictureBlock {
   const destination = destinationLabel(context.luckyDestination, context.labels);
   const left = context.luckyRooms(band.rank) - band.spots;
-  const rest =
-    band.otherwise === 'eliminate' ? 'out' : `→ ${destinationLabel(band.otherwise.drop, context.labels)}`;
+  const rest = restText(band.otherwise, context);
   return {
-    tones: ['green', band.otherwise === 'eliminate' ? 'red' : 'purple'],
+    tones: [band.to ? toneOfResult(advanceResult(band.to)) : 'green', restTone(band.otherwise)],
     lines: [
       `${ordinal(band.rank)}: the best ${bestSpots(band.spots, band.minSpots)} → ${destination}`,
       `${others(left)} ${rest}`,
@@ -59,13 +75,9 @@ function luckyBlock(band: LuckyBand, context: BlockContext): PictureBlock {
 }
 
 function bestPlaceBlock(band: BestBand, context: BlockContext): PictureBlock {
-  const otherwise = band.otherwise;
-  const rest = otherwise === 'eliminate' ? 'out' : `→ ${destinationLabel(otherwise.advance, context.labels)}`;
+  const rest = restText(band.otherwise, context);
   return {
-    tones: [
-      toneOfResult(advanceResult(band)),
-      otherwise === 'eliminate' ? 'red' : toneOfResult(advanceResult(otherwise)),
-    ],
+    tones: [toneOfResult(advanceResult(band)), restTone(band.otherwise)],
     lines: [
       `${ordinal(band.rank)}: the best ${bestSpots(band.spots, undefined)} → ${destinationLabel(band.destination, context.labels)}`,
       `${others(band.rooms - band.spots)} ${rest}`,

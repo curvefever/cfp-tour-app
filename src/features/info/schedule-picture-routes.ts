@@ -1,4 +1,4 @@
-import type { RoomExitBand, RoundExitRule } from '../../domain/tournament/room-exits';
+import type { FairCutRest, RoomExitBand, RoundExitRule } from '../../domain/tournament/room-exits';
 import { advanceResult } from '../../domain/tournament/room-row-result';
 import type { TournamentRound } from '../../domain/tournament/types';
 import { toneOfResult } from './schedule-picture-bands';
@@ -50,6 +50,12 @@ export function roundRoutes(
     if (known) known.count += count;
     else routes.set(key, { to, tone, count, ...(drop ? { drop: true as const } : {}) });
   };
+  // The units of a lucky or best place that are not taken: dropped (purple), or to their round in its colour.
+  const addRest = (otherwise: FairCutRest, count: number) => {
+    if (otherwise === 'eliminate') return;
+    if ('drop' in otherwise) add(otherwise.drop, 'purple', count, true);
+    else add(otherwise.advance, toneOfResult(advanceResult(otherwise)), count);
+  };
   const luckyRooms = luckyRoomsAt(rule.rooms);
   const counted = new Set<string>();
   for (const bands of rule.rooms) {
@@ -63,16 +69,14 @@ export function roundRoutes(
         const key = `lucky|${band.rank}|${band.size ?? ''}`;
         if (counted.has(key)) continue;
         counted.add(key);
-        add(luckyDestinationOf(round, roundIndex, bands), 'green', band.spots);
-        if (band.otherwise !== 'eliminate')
-          add(band.otherwise.drop, 'purple', luckyRooms(band.rank) - band.spots, true);
+        const luckyTone = band.to ? toneOfResult(advanceResult(band.to)) : 'green';
+        add(luckyDestinationOf(round, roundIndex, bands), luckyTone, band.spots);
+        addRest(band.otherwise, luckyRooms(band.rank) - band.spots);
       } else if (band.kind === 'best-place') {
         if (counted.has('best')) continue;
         counted.add('best');
         add(band.destination, toneOfResult(advanceResult(band)), band.spots);
-        if (band.otherwise !== 'eliminate') {
-          add(band.otherwise.advance, toneOfResult(advanceResult(band.otherwise)), band.rooms - band.spots);
-        }
+        addRest(band.otherwise, band.rooms - band.spots);
       }
     }
   }

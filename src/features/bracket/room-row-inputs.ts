@@ -1,12 +1,15 @@
 import { bestPlaceChoice } from '../../domain/tournament/best-place';
+import { fairCutResultOf } from '../../domain/tournament/fair-cut';
+import { customFairCut } from '../../domain/tournament/waterfall-fair-cut';
 import { isWinsRound, roomMatch, unneededGames } from '../../domain/tournament/match-format';
 import { getUnitScore, getUnitScoreForGame } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
 
-/** The units named lucky losers of the round that follows `roundIndex` (known once that round is advanced); in a Custom bracket round with a best of a place, the units that place sends on. */
+/** The units named lucky losers of the round that follows `roundIndex` (known once that round is advanced); in a Custom bracket round with a best of a place, the units that place sends on; in one the fair cut shares, the cut's lucky losers. */
 export function luckyLoserNames(state: TournamentState, roundIndex: number): string[] {
   const round = state.rounds[roundIndex];
   if (round.waterfallBest) return bestPlaceChoice(state, roundIndex)?.chosen ?? [];
+  if (customFairCut(state, roundIndex)) return fairCutResultOf(state, roundIndex)?.luckyNames ?? [];
   return state.luckyLosers[round.winnersTo ?? roundIndex + 1] ?? [];
 }
 

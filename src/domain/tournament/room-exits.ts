@@ -6,6 +6,7 @@ import { roundFairCutShape, usesFairCut, type FairCutGroup } from './fair-cut';
 import { kingsValleyRoundMoves, type KingsValleyRoomBandCounts } from './kings-valley';
 import type { RoundAssignment, TournamentRound, TournamentState } from './types';
 import { waterfallDestination } from './waterfall-bracket';
+import { customFairCut, type CustomFairCut } from './waterfall-fair-cut';
 
 /**
  * One structural description of "what happens to this rank in this room,"
@@ -20,6 +21,13 @@ import { waterfallDestination } from './waterfall-bracket';
  * describes what the real transition (transitions.ts) and advancement
  * (advancement.ts) already compute.
  */
+/** A Custom bracket destination as an advance band carries it: the round, its exit group and its ranking-round flag. */
+export interface ExitAdvance {
+  advance: number;
+  group?: number;
+  placement?: true;
+}
+
 export type RoomExitBand =
   | {
       kind: 'advance';
@@ -44,14 +52,17 @@ export type RoomExitBand =
       group?: number;
       placement?: true;
       /** Where the other units of the place go: out, or the round their own room's line names. */
-      otherwise: 'eliminate' | { advance: number; group?: number; placement?: true };
+      otherwise: 'eliminate' | ExitAdvance;
     }
   | {
       kind: 'lucky-chance';
       rank: number;
       /** The most units that can advance from this place, over all rooms of the group (today's `luckyCount` without the fair cut). */
       spots: number;
-      otherwise: 'eliminate' | { drop: number };
+      /** Where the units not taken go: out, the losers bracket (double elimination), or a Custom bracket round's rest. */
+      otherwise: FairCutRest;
+      /** A Custom bracket round only: where the lucky losers go, with its exit group and ranking flag (their row's colour). */
+      to?: ExitAdvance;
       /** The fair cut with two or more room sizes only: the fewest spots, and the group of rooms the spots are shared over. */
       minSpots?: number;
       size?: number;
@@ -88,6 +99,15 @@ export type RoundExitRule =
       bands?: StandingsExitBand[];
     }
   | { kind: 'none' }; // Final, grand final
+
+/** Where a fair cut sends the units it does not keep: out, the losers bracket, or a Custom bracket round's rest. */
+export type FairCutRest = 'eliminate' | { drop: number } | ExitAdvance;
+
+/** The round a band's `otherwise` sends its units to, or null when they are out. */
+export function otherwiseDestination(otherwise: FairCutRest): number | null {
+  if (otherwise === 'eliminate') return null;
+  return 'drop' in otherwise ? otherwise.drop : otherwise.advance;
+}
 
 /** A run of final standings (1-based ranks, inclusive) that share a destination; `to: null` is the open-ended tail past the last routed rank. */
 interface StandingsExitBand {
@@ -165,23 +185,32 @@ function cutRoomBands(
   return bands;
 }
 
+/** The band of the ranks a fair cut does not keep: out, dropped to the losers bracket, or on to a Custom bracket round's rest. */
+function restBand(rest: FairCutRest, fromRank: number, toRank: number): RoomExitBand {
+  if (rest === 'eliminate') return { kind: 'eliminate', fromRank, toRank };
+  if ('drop' in rest) return { kind: 'drop', fromRank, toRank, destination: rest.drop };
+  const { advance, ...stamps } = rest;
+  return { kind: 'advance', fromRank, toRank, destination: advance, ...stamps };
+}
+
 /**
  * A room's bands under the fair cut: its group's always-through places, then a lucky-chance band for each place
- * with spots (two in a row only when the cap pushes several spare cuts onto one size), the rest out or dropped.
- * With several room sizes the lucky bands carry their range and group, which the pop-up names.
+ * with spots (two in a row only when the cap pushes several spare cuts onto one size), the rest out, dropped or on to
+ * a Custom bracket round's rest. With several room sizes the lucky bands carry their range and group, which the
+ * pop-up names. `on` is where the kept units go, with a Custom bracket destination's group and flag; `luckyTo`, given
+ * in a Custom bracket round, is carried by the lucky bands (their lucky losers' colour).
  */
 function fairCutRoomBands(
   group: FairCutGroup,
   sizes: number,
   actualSize: number,
-  advanceDestination: number,
-  rest: 'eliminate' | { drop: number },
+  on: ExitAdvance,
+  rest: FairCutRest,
+  luckyTo?: ExitAdvance,
 ): RoomExitBand[] {
   const bands: RoomExitBand[] = [];
   const advanceTo = Math.min(group.direct, actualSize);
-  if (advanceTo > 0) {
-    bands.push({ kind: 'advance', fromRank: 1, toRank: advanceTo, destination: advanceDestination });
-  }
+  if (advanceTo > 0) bands.push(restBand(on, 1, advanceTo));
   let rank = advanceTo + 1;
   for (const place of group.chancePlaces) {
     if (place.maxSpots <= 0 || place.place > actualSize) continue;
@@ -190,16 +219,12 @@ function fairCutRoomBands(
       rank: place.place,
       spots: place.maxSpots,
       otherwise: rest,
+      ...(luckyTo ? { to: luckyTo } : {}),
       ...(sizes > 1 ? { minSpots: place.minSpots, size: group.size, rooms: group.rooms.length } : {}),
     });
     rank = place.place + 1;
   }
-  if (rank > actualSize) return bands;
-  bands.push(
-    rest === 'eliminate'
-      ? { kind: 'eliminate', fromRank: rank, toRank: actualSize }
-      : { kind: 'drop', fromRank: rank, toRank: actualSize, destination: rest.drop },
-  );
+  if (rank <= actualSize) bands.push(restBand(rest, rank, actualSize));
   return bands;
 }
 
@@ -377,7 +402,35 @@ function fairCutRule(
         ? [{ kind: 'advance', fromRank: 1, toRank: 1, destination: advanceDestination }]
         : [];
     }
-    return fairCutRoomBands(group, groups.length, actualSize, advanceDestination, rest);
+    return fairCutRoomBands(group, groups.length, actualSize, { advance: advanceDestination }, rest);
+  });
+}
+
+/**
+ * A Custom bracket round the fair cut shares (`customFairCut`): the fair cut's bands in every room of a size group, the
+ * kept places to the boundary's round, the rest to its rest round or out, each with its exit group and ranking flag. A
+ * room in no group (one present unit or none) keeps its own lines.
+ */
+function customFairCutRule(
+  state: TournamentState,
+  roundIndex: number,
+  cut: CustomFairCut,
+  fixedBands: (roomIndex: number, actualSize: number) => RoomExitBand[],
+): RoundExitRule {
+  const round = state.rounds[roundIndex];
+  const groups = roundExitGroups(state, roundIndex);
+  const { groups: sizes } = roundFairCutShape(state, roundIndex);
+  const stamped = (destination: number): ExitAdvance => ({
+    advance: destination,
+    ...stampedGroup(groups.get(destination)),
+    ...(state.rounds[destination]?.waterfallRanking ? { placement: true as const } : {}),
+  });
+  const rest: FairCutRest = cut.rest === null ? 'eliminate' : stamped(cut.rest);
+  return perRoomRule(round, state.assignments[roundIndex], (roomIndex, actualSize) => {
+    const group = sizes.find((candidate) => candidate.rooms.includes(roomIndex + 1));
+    if (!group) return fixedBands(roomIndex, actualSize);
+    const on = stamped(cut.on);
+    return fairCutRoomBands(group, sizes.length, actualSize, on, rest, on);
   });
 }
 
@@ -435,9 +488,11 @@ export function roundExitRule(state: TournamentState, roundIndex: number): Round
     const bestRooms = round.rooms.filter(
       (size, index) => actualRoomSize(assignments, index, size) >= place,
     ).length;
-    return perRoomRule(round, assignments, (roomIndex, actualSize) =>
-      waterfallRoomBands(round, state.rounds, roomIndex, actualSize, groups, bestRooms),
-    );
+    const fixedBands = (roomIndex: number, actualSize: number) =>
+      waterfallRoomBands(round, state.rounds, roomIndex, actualSize, groups, bestRooms);
+    const cut = customFairCut(state, roundIndex);
+    if (cut) return customFairCutRule(state, roundIndex, cut, fixedBands);
+    return perRoomRule(round, assignments, fixedBands);
   }
 
   if (usesFairCut(state, roundIndex)) {

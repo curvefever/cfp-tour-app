@@ -121,7 +121,7 @@ function expectedOutcomes(
           outcomes.set(name, { kind: 'advance', destination: advanceDestination });
         } else if (band.otherwise === 'eliminate') {
           outcomes.set(name, { kind: 'eliminate' });
-        } else {
+        } else if ('drop' in band.otherwise) {
           outcomes.set(name, { kind: 'drop', destination: band.otherwise.drop });
         }
       }
