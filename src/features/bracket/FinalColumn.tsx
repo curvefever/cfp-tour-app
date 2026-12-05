@@ -4,6 +4,7 @@ import { getGameFormat } from '../../domain/tournament/formats';
 import { isMatchRound, unneededGames } from '../../domain/tournament/match-format';
 import { flagFinalGameAnonymous, unflagFinalGameAnonymous } from '../../domain/tournament/score-edits';
 import { buildTeamMap, unitDisplay } from '../../domain/tournament/roster';
+import { seedOrder } from '../../domain/tournament/room-seed-order';
 import { scoredTeamSize } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
 import { Button, ButtonRow } from '../../components/ui';
@@ -123,9 +124,14 @@ export function FinalColumn({
     );
   const entering = editable && tab !== 0;
   const inputsPerTeam = entering && !isActiveGameAnonymous ? scoredTeamSize(state) : undefined;
+  // Best seed first until the Final is complete (as a room before its scores), then by result.
   const names = progress.complete
     ? progress.order.filter((name): name is string => Boolean(name))
-    : assignments.map((entry) => entry.name);
+    : seedOrder(
+        state,
+        roundIndex,
+        assignments.map((entry) => entry.name),
+      );
   return (
     <div className='flex flex-col gap-3'>
       {progress.race ? <RaceLine race={progress.race} state={state} /> : null}

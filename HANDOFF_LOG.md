@@ -6,6 +6,50 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## I5: the higher seed at the top of every room (done — 2026-12-05)
+
+Implementer session, two stages, work queue item 1 (placed first by the organiser on 2026-12-05), plan `plans/2026-12-05-i5-seed-order-in-rooms.md`, approved by the organiser on 2026-12-05 and amended the same day (decision 5); the planner reviewed every stage. Stage 1 `149a5b2` with the review's follow-up `7221b4c`, stage 2 the Final, its render tests and these close-out docs.
+
+**Context.** A room listed its units in seat order until every unit was scored, then by result (`roomRows`). The seats are the seed in some draws (the snake out of a pooling exit, a Custom bracket's seed lines, a Swiss from round 2, an elimination round drawn by waves) and not in others: a qualification table's and a group stage's schedule are written once from roster order, the circle method rotates who is listed first (tournament `1795796414590`, group A round 3 listed team 17 before team 9), and the `random` override, a Swiss round 1, hand swaps and line-up edits keep no seed order. The organiser wanted the best seed on top of every room before its scores, in every format and room size.
+
+**Organiser decisions (2026-12-05).**
+1. **Sort when shown.** Draws and stored seats stay as they are; the rows are sorted at display time, so stored tournaments, hand swaps, line-up edits and the `random` override are covered. A row keeps its seat (`position`), so score keys and inputs are untouched.
+2. **The seed is the standing going into the round**: the table before the round in a table or Swiss round, the group table before it in a group round, the exit order in the first round after a pooling phase, the stored seed of a Custom bracket round, else the place in the unit's last room then its relative share.
+3. **Where nothing tells the units apart, the draw's order stays** (a stable sort). The roster order is never read as a seed.
+4. **Order only**: no seed number on the rows.
+5. **A Grand Final lists the winners-bracket side first** (added after the plan was sent): the bracket side, the rule's third key.
+
+**The rule** (`seedOrder`, `room-seed-order.ts`), keys in turn: the stored seed (`RoundAssignment.seed`); the table going in (a qualification or Swiss round: `computeQualificationStandings` with `beforeRound`, ranked by `rankStandings`; a group round: its group's table the same way; the first round after `isStandingsCutoffRound`: the index in `orderedQualificationTable(state).ordered` or `orderedGroupExit(state, computeGroupStandings(state))`, the orders the draws read); the bracket side, outside a losers-bracket round (latest round `winners` 0, `losers` 1); the last result (`buildAdvancementTiers` once per source round: tier rank, then higher `pct`); the seat. Only rounds before the shown one are read, so rows never move while scores are typed.
+
+**Planner decisions (open to correction).**
+- *One domain function*, `seedOrder(state, roundIndex, names)`, computed per call with no cache (20 domain tests run in about 0.1 s; no slow render seen).
+- *`beforeRound` on `StandingsOptions`*: `computeQualificationStandings` and `computeGroupStandings` skip every round at or after it (`countsBefore`), and the group stage's absent-opponent wins are filtered the same way (`winsBefore`). Undefined keeps the tables exactly as before; only `seedOrder` passes it.
+- *A key that some units of the room lack is skipped for the whole room* (ruling at the stage 1 review): it keeps the order consistent between any two units. A unit with no counted round (`totalFP` null) lacks the table key, a unit whose latest round has no `bracket` lacks the side key. Example: a late joiner in a qualification round has no place in the table, so that room is listed by the last result for everyone.
+- *The latest round* of a unit is the latest earlier round where it has an assignment (room or bye) or is in `state.byes`; a unit with none takes the round before when `lateJoinersOf` lists it there (the average unit), else it has no last result.
+- *`roomRows` applies it in its no-order branch, whatever `ordered` says*, so an unreached round with units (an expected draw, a round left by Previous) is listed by seed too. An unscored row's `rank` stays its index + 1 in the new order; nothing reads it before the room is complete (`roomRowResult` is `undecided` until then; Rankings and `placeInRoom` read complete rooms only).
+- *The Final* (`FinalColumn.tsx`) lists its units in `seedOrder` until the Final is complete, then by result. Final scores are keyed by name, so the order changes no input.
+- *The shared Final* of `double-elimination-shared-final` follows the side key as the race Grand Final does: decision 5 read as a rule, not a round name.
+- *Comparison*: the keys of a unit are flattened into one list of numbers (every key has a fixed length) and compared entry by entry.
+
+**Stage 1, the seed order and the room rows** (`149a5b2`, follow-up `7221b4c`). `advancement.ts`: `beforeRound`, `countsBefore`, `winsBefore`. `room-seed-order.ts` (new): `seedOrder` with `storedSeedKey`, `tableKey`, `bracketSideKey`, `lastResultKey`, `sourceRoundOf`. `room-rows.ts`: the no-order branch in `seedOrder`.
+
+**Stage 2, the Final and the close-out.** `FinalColumn.tsx`: `names` in `seedOrder` before `progress.complete`. `docs/views.md` ("Room cards", the Final), `docs/seeding.md` (one paragraph after "Seeds"), `HANDOFF.md`'s code map, `docs/open-items.md` (the To do removed, I5 out of the queue and bundle I).
+
+**Testing.** Lint, format, types and `vitest related` at each stage (stage 1: 295 files, 7734 passed, two render files failing under load, `SessionExpired.render.test.tsx` and `AppShell.sweep-2.render.test.tsx`, that passed alone, 148/148; stage 2: 35 files, 639 passed). New `room-seed-order.test.ts`, 20 tests on built states:
+- A **qualification table of 37** (rooms 8, 8, 7, 7, 7): round 3's rooms follow the table after rounds 1 and 2, at least one room differs from its seats; units level in the table and in their last room keep their seat order. Half a room's scores in: the rows don't move; every score in: by result.
+- `beforeRound`: the qualification table and a group table before round 2 equal the tables of round 1's scores alone and differ from the whole ones; `{}` changes nothing. A group with an absent-opponent win in rounds 1 and 2: the table before round 2 counts one match, the whole table two.
+- A **1v1 Swiss of 31**: round 1 in seat order; round 3 in seat order, each pair's first at least as high in the table, the bye in no room.
+- A **group stage of 20 teams in 2v2**: round 1 in seat order; round 3 by each group's table, at least one room reordered against the circle method's seats.
+- The first bracket round after a **qualification table of 43**, with a cut-off tie picked against the natural order: rows in the exit order, the picked unit above its level partner. After a **group stage**: rows in `orderedGroupExit` order.
+- **No pooling, 53**: the second elimination round by place in the last room, then relative share; two room winners seated low share first are listed high share first; a bye listed above a runner-up, a late joiner in the middle tier, then a last place.
+- The **13-team Custom bracket** (`docs/seeding.md`, "Seeds"): in the Quarter-finals Q1 above the Q9 upset winner, every room by stored seed.
+- **Double elimination**: the race Grand Final lists the winners-bracket champion (51-49) above the losers-bracket champion (100-1); a losers-bracket round with winners-bracket drops lists the losers-bracket survivor first (last result only); the **shared Final of 31** lists every winners-bracket arrival above every losers-bracket arrival.
+- Render (`RoomCardOrdered.render.test.tsx`, 2 new): a room of the round in play of the 37-unit table shows its rows in seed order, not seat order, with no place, then by result once every score is in; the Grand Final, seated with the losers-bracket champion first, shows the winners-bracket champion first (fails without the `FinalColumn.tsx` change). The existing unreached-round test is retitled: its rows are the seed order, which there equals the seats.
+
+Full suite: left for the reviewer's final review.
+
+**Out of scope.** Any change to a draw, the stored seats or the score keys (the draws writing seed order was rejected). A seed number or mark on the rows (rejected). Roster order or skill seeds as a seed (rejected; "Skill seeds for a Swiss" stays an Idea). The bracket side in a losers-bracket round: winners-bracket drops against losers-bracket survivors are ordered by the last result only. A group-stage bye (`round.groupByes`) is not read as a unit's latest round (a void match, not a win; it matters only where the group table is skipped for the room). A fairer spread of who is listed first in a round robin or a fixed draw. The line-up editor, Copy players, Rankings, the folded column summary and the draw preview before the start keep the seat order.
+
 ## E2: head to head first in a Swiss and a head-to-head qualification table (done — 2026-12-05)
 
 Implementer session, three stages, work queue item 1 (the first half of bundle E2), plan `plans/2026-12-04-e2-head-to-head-first.md`, approved by the organiser on 2026-12-04; the planner reviewed every stage. Stage 1 `88d6277` with the review's follow-up `712e2fa`, stage 2 `c62060e`, stage 3 the close-out docs.

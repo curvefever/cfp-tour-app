@@ -7,6 +7,7 @@ import { generated } from '../../domain/tournament/__tests__/test-fixtures';
 import { isRoundReached } from '../../domain/tournament/round-columns';
 import type { TournamentState } from '../../domain/tournament/types';
 import { goBack } from '../../domain/tournament/go-back';
+import { roomRows } from '../../domain/tournament/room-rows';
 import { roomRowsOnPage, unfoldEverything } from '../../test-support/bracket-rows';
 import { renderApp } from '../../test-support/test-app';
 
@@ -83,7 +84,7 @@ describe('a room with every score entered, in a round that is reached or not', (
     expect(lines.map(stripeOf)).toEqual(Array(6).fill('green').concat(['dashed', 'red']));
   });
 
-  it('keeps the seat order, with no place, in a round after the one in play (Previous keeps its scores), every row undecided', () => {
+  it('lists by seed (here the seats, as the wave draw seats them), with no place, in a round after the one in play (Previous keeps its scores), every row undecided', () => {
     const state = goBack(roundThreeScored());
     expect(state.curRound).toBe(1);
     expect(isRoundReached(state, 2)).toBe(false);
@@ -92,5 +93,94 @@ describe('a room with every score entered, in a round that is reached or not', (
     expect(lines.map(nameOf)).toEqual(seats);
     expect(lines.map(placeOf)).toEqual(Array(8).fill(''));
     expect(lines.map(stripeOf)).toEqual(Array(8).fill('dashed'));
+  });
+});
+
+/** The rows of every card on the Bracket page, as viewers see it. */
+function cardsOnPage(state: TournamentState): string[][] {
+  const view = renderApp(
+    { id: 'seeded', state, status: 'published', tabs: ['Bracket'] },
+    { role: 'viewer', tab: 'bracket' },
+  );
+  unfoldEverything(view.container);
+  expect(consoleError).not.toHaveBeenCalled();
+  return roomRowsOnPage(view.container).map((card) => card.split('\n'));
+}
+
+const seatsOf = (state: TournamentState, roundIndex: number, room: number) =>
+  state.assignments[roundIndex].filter((entry) => entry.room === room).map((entry) => entry.name);
+
+/** The card whose rows hold exactly these names, in any order. */
+const cardOf = (cards: string[][], names: string[]) =>
+  cards.find((card) => {
+    const shown = card.slice(1).map(nameOf);
+    return shown.length === names.length && names.every((name) => shown.includes(name));
+  });
+
+describe('a room before its scores: best seed first', () => {
+  /** FFA 37 in a qualification table: rounds 1 and 2 scored, round 3 drawn. */
+  function roundThreeDrawn(): TournamentState {
+    let state: TournamentState = { ...generated(37), started: true };
+    for (let press = 0; press < 2; press += 1) state = pressNextRound(scoreCurrentRound(state, 0));
+    return state;
+  }
+
+  it('lists a room of the round in play by seed, not by seat, and by result once every score is in', () => {
+    const state = roundThreeDrawn();
+    const room = state.rounds[2].rooms
+      .map((_, index) => index + 1)
+      .find((candidate) => {
+        const seeded = roomRows(state, 2, candidate).rows.map((row) => row.name);
+        return seeded.join() !== seatsOf(state, 2, candidate).join();
+      });
+    expect(room).toBeDefined();
+    const seats = seatsOf(state, 2, room ?? 1);
+    const seeded = roomRows(state, 2, room ?? 1).rows.map((row) => row.name);
+    const before = cardOf(cardsOnPage(state), seats) ?? [];
+    expect(before.slice(1).map(nameOf)).toEqual(seeded);
+    expect(before.slice(1).map(placeOf)).toEqual(Array(seats.length).fill(''));
+
+    const scores = seats.map((_, seat) => seat + 1);
+    const scored = scoreRooms(
+      state,
+      2,
+      state.rounds[2].rooms.map((size, index) => (index + 1 === room ? scores : Array(size).fill(1))),
+    );
+    const after = cardOf(cardsOnPage(scored), seats) ?? [];
+    expect(after.slice(1).map(nameOf)).toEqual([...seats].reverse());
+  });
+});
+
+describe('the Final before its first game: best seed first', () => {
+  it('a Grand Final lists the winners-bracket champion first, though the losers-bracket champion won bigger and is seated first', () => {
+    let state: TournamentState = {
+      ...generated(16, {
+        gameFormat: 'individual-1v1',
+        poolingPhase: 'none',
+        scheduleLogic: 'double-elimination',
+        oddCountStrategy: 'bye',
+      }),
+      started: true,
+    };
+    while (!state.rounds[state.curRound + 2]?.isFinal) state = pressNextRound(scoreCurrentRound(state, 0));
+    const winnersFinal = state.curRound;
+    state = pressNextRound(scoreRooms(state, winnersFinal, [[51, 49]]));
+    state = pressNextRound(scoreRooms(state, winnersFinal + 1, [[100, 1]]));
+    const grandFinal = state.curRound;
+    expect(state.rounds[grandFinal].bracket).toBe('grand-final');
+    const winnersChampion = seatsOf(state, winnersFinal, 1)[0];
+    const losersChampion = seatsOf(state, winnersFinal + 1, 1)[0];
+    // The losers-bracket champion seated first (as the draw or a line-up edit can leave it): the order shown is not the seats'.
+    const assignments = [...state.assignments];
+    assignments[grandFinal] = [losersChampion, winnersChampion].flatMap(
+      (name) => assignments[grandFinal].find((entry) => entry.name === name) ?? [],
+    );
+    expect(assignments[grandFinal].map((entry) => entry.name)).toEqual([losersChampion, winnersChampion]);
+    // The last card holding the two finalists is the Final (the winners-bracket final can hold the same two).
+    const final =
+      cardsOnPage({ ...state, assignments })
+        .filter((card) => cardOf([card], [winnersChampion, losersChampion]))
+        .at(-1) ?? [];
+    expect(final.slice(1).map(nameOf)).toEqual([winnersChampion, losersChampion]);
   });
 });
