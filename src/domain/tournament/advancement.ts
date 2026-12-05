@@ -15,7 +15,6 @@ import {
   groupRoomOutcomes,
   groupSeats,
   playedMatchOf,
-  sameGroupStanding,
   withHeadToHead,
 } from './group-standings';
 import { kingsValleyRoundMoves } from './kings-valley';
@@ -29,13 +28,13 @@ import {
   orderRoomByScore,
   orderRoomWithPlaces,
 } from './scoring';
-import { forfeitWinIsTieWin } from './rule-versions';
+import { forfeitWinIsTieWin, ranksHeadToHeadFirst } from './rule-versions';
 import { rosterKeys } from './roster';
 import { plainRoundName } from './round-name';
 import type { TournamentRound, TournamentStanding, TournamentState } from './types';
 import { isCurrentRound, roundsInPlay } from './round-columns';
 import { isLastGroupStageRound, isLastStandingsRound, isStandingsCutoffRound } from './cutoff-rounds';
-import { compareStandings, rankingPoints, sameStanding } from './standing-compare';
+import { compareStandings, rankingPoints, sameStanding, sameTableStanding } from './standing-compare';
 import {
   activeGroupByes,
   isAbsentBye,
@@ -217,7 +216,7 @@ function detectQualBandTies(
 ): CutoffTieCluster[] {
   const destinationAt = (rank: number) => routes[rank - 1] ?? 'eliminated';
   const clusters: CutoffTieCluster[] = [];
-  for (const { first, last } of levelRuns(table, sameStanding)) {
+  for (const { first, last } of levelRuns(table, sameTableStanding)) {
     const firstRank = first + 1;
     const lastRank = last + 1;
     const straddles = Array.from({ length: lastRank - firstRank }, (_, offset) => firstRank + offset).some(
@@ -243,7 +242,7 @@ function detectQualCutoffTies(
   const qualifiers = state.cfg.qualAdv;
   if (!qualifiers || qualifiers >= table.length) return [];
   const boundary = table[qualifiers - 1];
-  const players = table.filter((entry) => sameStanding(entry, boundary));
+  const players = table.filter((entry) => sameTableStanding(entry, boundary));
   return players.length < 2 ? [] : [cutoffCluster(QUAL_CUTOFF_KEY, players)];
 }
 
@@ -275,7 +274,7 @@ function detectGroupCutoffTie(
   const qualifiers = groupDirectCount(state, label);
   if (!qualifiers || qualifiers >= table.length) return null;
   const boundary = table[qualifiers - 1];
-  const players = table.filter((entry) => sameGroupStanding(entry, boundary));
+  const players = table.filter((entry) => sameTableStanding(entry, boundary));
   if (players.length < 2) return null;
   return {
     key: groupCutoffKey(label),
@@ -291,11 +290,10 @@ function applyCutoffOrder(
   table: TournamentStanding[],
   tie: CutoffTieCluster | null,
   state: Pick<TournamentState, 'tieResolutions'>,
-  same: (first: TournamentStanding, second: TournamentStanding) => boolean = sameStanding,
 ): TournamentStanding[] {
   if (!tie) return table;
   const output = [...table];
-  const start = output.findIndex((entry) => same(entry, tie.players[0]));
+  const start = output.findIndex((entry) => sameTableStanding(entry, tie.players[0]));
   if (start < 0) return table;
   // The tie's own units, each once, over the tie's own rows: nothing outside the tie is ever overwritten.
   const inOrder = picksFirst(tie.players, heldTieDecision(state, tie.key, tie).ranked);
@@ -357,7 +355,7 @@ export function applyGroupCutoffOrder(
   table: TournamentStanding[],
   state: Pick<TournamentState, 'groupStandings' | 'groups' | 'cfg' | 'tieResolutions'>,
 ): TournamentStanding[] {
-  return applyCutoffOrder(table, detectGroupCutoffTie(label, state), state, sameGroupStanding);
+  return applyCutoffOrder(table, detectGroupCutoffTie(label, state), state);
 }
 
 /** Who goes through from the groups, from their standings: each group's table with its cut-off order applied, then the group exit rule. */
@@ -470,20 +468,18 @@ export function orderedGroupExit(
 }
 
 /**
- * Competition ranking by standing -- units with equal points and equal room
- * share (`sameStanding`) share one rank, and the next distinct standing's
+ * Competition ranking by standing -- units level in the table (equal points,
+ * head-to-head level and room share: `sameTableStanding`) share one rank, and the next distinct standing's
  * rank skips ahead by the tie's size (a three-way tie at rank 2 is followed by
  * rank 5, not rank 3). A unit the organiser placed in a cut-off tie
  * (`resolvedNames`) never shares a rank with its neighbour: A, B, C tied with
  * only A picked gives A its own rank and B and C a shared one; with A then B
  * picked all three are distinct. An entrant with no rounds played yet
  * (totalFP === null) gets rank: null rather than a misleading sequential number.
- * `same` is what makes two neighbours level: `sameStanding`, or `sameGroupStanding` for one group's table.
  */
 export function rankStandings(
   entries: readonly TournamentStanding[],
   resolvedNames: ReadonlySet<string> = new Set(),
-  same: (first: TournamentStanding, second: TournamentStanding) => boolean = sameStanding,
 ): Array<TournamentStanding & { rank: number | null }> {
   let rank = 0;
   return entries.map((entry, index) => {
@@ -491,7 +487,7 @@ export function rankStandings(
     const previous = entries[index - 1];
     const sharesRank =
       previous !== undefined &&
-      same(previous, entry) &&
+      sameTableStanding(previous, entry) &&
       !resolvedNames.has(previous.name) &&
       !resolvedNames.has(entry.name);
     if (!sharesRank) rank = index + 1;
@@ -586,6 +582,28 @@ export const SOLO_WIN: WalkoverKind = { roomSize: 1, bye: true, walkover: false 
  */
 const POOLING_BYE: WalkoverKind = { ...SOLO_WIN, tieWin: true };
 
+/** The label the matches of a Swiss or qualification table carry for the head-to-head engine (one table, no groups). */
+const QUAL_TABLE_MATCHES = 'qual';
+
+/**
+ * The match a counted room of a Swiss or qualification table records: a room of exactly two units, both present and
+ * both with a place. A bye, a walkover and a room both missed are not matches.
+ */
+function qualMatchOf(
+  state: TournamentState,
+  roundIndex: number,
+  room: number,
+  outcomes: ReturnType<typeof playedOutcomes>,
+): GroupMatchPoints | null {
+  const seated = (state.assignments[roundIndex] ?? []).filter((entry) => entry.room === room);
+  return seated.length === 2 ? playedMatchOf(QUAL_TABLE_MATCHES, outcomes) : null;
+}
+
+/**
+ * The cumulative standings of the Swiss or qualification rounds, best first. From `pointsVersion` 5, in a Swiss or a
+ * head-to-head qualification table (`ranksHeadToHeadFirst`), units level on points that all played each other are
+ * ordered by head to head before room share.
+ */
 export function computeQualificationStandings(
   state: TournamentState,
   options?: StandingsOptions,
@@ -593,14 +611,18 @@ export function computeQualificationStandings(
   const accumulators = new Map<string, StandingAccumulator>(
     rosterKeys(state.players).map((name) => [name, { name, rounds: [] }]),
   );
+  const matches: GroupMatchPoints[] = [];
   for (const [roundIndex, round] of state.rounds.entries()) {
     if (!(round.isQual || round.isSwiss) || round.excludeFromStandings) continue;
     for (let room = 1; room <= round.rooms.length; room += 1) {
       if (isWalkoverRoom(state, roundIndex, room) || isHeldBackLiveRoom(state, roundIndex, room, options))
         continue;
-      for (const { name, ...outcome } of playedOutcomes(state, roundIndex, room)) {
+      const outcomes = playedOutcomes(state, roundIndex, room);
+      for (const { name, ...outcome } of outcomes) {
         accumulators.get(name)?.rounds.push(outcome);
       }
+      const match = qualMatchOf(state, roundIndex, room, outcomes);
+      if (match) matches.push(match);
     }
     const { byes, lone } = walkoverNames(state, roundIndex, round);
     for (const name of byes) {
@@ -612,7 +634,8 @@ export function computeQualificationStandings(
     const loneWin = forfeitWinIsTieWin(state) ? POOLING_BYE : SOLO_WIN;
     for (const name of lone) accumulators.get(name)?.rounds.push(walkoverOutcome(state, roundIndex, loneWin));
   }
-  return materializeStandings([...accumulators.values()]);
+  const table = materializeStandings([...accumulators.values()]);
+  return ranksHeadToHeadFirst(state) ? withHeadToHead(table, matches, { everyPairMet: true }) : table;
 }
 
 export function computeGroupStandings(

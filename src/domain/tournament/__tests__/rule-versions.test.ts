@@ -9,6 +9,7 @@ import {
   ladderPlayOf,
   layeredKeptPlayOf,
   layeredPlayOf,
+  ranksHeadToHeadFirst,
   routesAbsenteesByLastPlace,
   scalesLargerRooms,
   tracksLikelyAbsentees,
@@ -25,7 +26,7 @@ import {
   withUpperLowerKept,
   withUpperLowerPlay,
 } from '../rule-versions';
-import type { TournamentState } from '../types';
+import type { GameFormatKey, PoolingPhaseKey, TournamentState } from '../types';
 
 function withConfig(config: Record<string, unknown>): Pick<TournamentState, 'gamemodeConfig'> {
   return { gamemodeConfig: config };
@@ -183,5 +184,33 @@ describe('an upper and lower bracket that asks first (version 2)', () => {
     expect(kept.upperLowerKeptPlay).toBe(32);
     expect(withUpperLowerPlay(kept, 33)).toEqual({ upperLowerVersion: 2, upperLowerPlay: 33 });
     expect(withoutAppWrittenMark(kept)).toEqual({});
+  });
+});
+
+describe('head to head first (pointsVersion 5)', () => {
+  const read = (
+    poolingPhase: PoolingPhaseKey,
+    gameFormat: GameFormatKey,
+    gamemodeConfig: Record<string, unknown> = { pointsVersion: 5 },
+  ) => ranksHeadToHeadFirst({ cfg: { poolingPhase }, gameFormat, gamemodeConfig });
+
+  it('holds in a Swiss and in a qualification table of head-to-head rooms', () => {
+    expect(read('swiss', 'individual-1v1')).toBe(true);
+    expect(read('qual-table', 'individual-1v1')).toBe(true);
+    expect(read('qual-table', 'team-3v3', { pointsVersion: 5, oddCountStrategy: 'bye' })).toBe(true);
+  });
+
+  it('holds in a Swiss with Flex (its rounds are always rooms of two), not in a qualification table with Flex', () => {
+    const flex = { pointsVersion: 5, oddCountStrategy: 'flex' };
+    expect(read('swiss', 'team-3v3', flex)).toBe(true);
+    expect(read('qual-table', 'team-3v3', flex)).toBe(false);
+  });
+
+  it('does not hold in an FFA or team-room table, a group stage, or before version 5', () => {
+    expect(read('qual-table', 'ffa-individual')).toBe(false);
+    expect(read('qual-table', 'team-2v2v2v2')).toBe(false);
+    expect(read('group-stage', 'individual-1v1')).toBe(false);
+    expect(read('swiss', 'individual-1v1', { pointsVersion: 4 })).toBe(false);
+    expect(read('swiss', 'individual-1v1', {})).toBe(false);
   });
 });

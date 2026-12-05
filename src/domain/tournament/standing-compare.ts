@@ -28,6 +28,15 @@ export function sameStanding(first: TournamentStanding, second: TournamentStandi
   return sameRoomShare(first.roomShare ?? null, second.roomShare ?? null);
 }
 
+/**
+ * Level within one table (a group's, or a Swiss or qualification table's): equal points, the same final head-to-head
+ * level, and equal room share. A unit with no head-to-head level (none was worked out) reads null on it, so such tables
+ * compare as `sameStanding`. Across tables, where the levels of different groups mean nothing, use `sameStanding`.
+ */
+export function sameTableStanding(first: TournamentStanding, second: TournamentStanding): boolean {
+  return sameStanding(first, second) && (first.headToHeadLevel ?? null) === (second.headToHeadLevel ?? null);
+}
+
 /** Best-first order: unplayed (null points) last, then more points, then higher average room share. Both scoring systems are higher-is-better sums, and every table downstream of materializeStandings()'s own sort assumes an already-sorted, best-first table. */
 export function compareStandings(first: TournamentStanding, second: TournamentStanding): number {
   const firstPoints = rankingPoints(first);

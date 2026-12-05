@@ -5,6 +5,7 @@
  * stored fields. Two stamps are written and no longer read: `cutVersion` and `groupAverageVersion` (their earlier
  * rules, and the switches that told them apart, are in `legacy/earlier-rules.ts`).
  */
+import { matchResultsAllowed } from './match-results';
 import type { TournamentState } from './types';
 
 type GamemodeConfig = TournamentState['gamemodeConfig'];
@@ -28,6 +29,24 @@ export function scalesLargerRooms(state: WithConfig): boolean {
 /** `pointsVersion` 4: under match results, a win against an absent or removed opponent in a Swiss or qualification table is a Tie Win for each game, like a bye. Earlier: the bye is a Tie Win and such a win a full Win. */
 export function forfeitWinIsTieWin(state: WithConfig): boolean {
   return (state.gamemodeConfig.pointsVersion ?? 0) >= 4;
+}
+
+/**
+ * `pointsVersion` 5: in a Swiss, and in a qualification table whose rooms are always two units (a head-to-head format
+ * without Flex), units level on points are ordered by head to head first, when every one of them played every other,
+ * then by room share. Earlier: room share alone. A Swiss is always rooms of two, whatever the odd-count strategy. The
+ * group stage has its own head to head, whatever the version.
+ */
+export function ranksHeadToHeadFirst(
+  state: WithConfig & Pick<TournamentState, 'cfg' | 'gameFormat'>,
+): boolean {
+  if ((state.gamemodeConfig.pointsVersion ?? 0) < 5) return false;
+  const { poolingPhase } = state.cfg;
+  if (poolingPhase === 'swiss') return true;
+  return (
+    poolingPhase === 'qual-table' &&
+    matchResultsAllowed(poolingPhase, state.gameFormat, state.gamemodeConfig.oddCountStrategy)
+  );
 }
 
 /** `dependencyPlayVersion` 1: a Custom bracket plays by dependency play. Earlier: a column at a time, Next Round sends on the whole column in play. */

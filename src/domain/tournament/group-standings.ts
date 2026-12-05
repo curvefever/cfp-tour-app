@@ -45,7 +45,7 @@ export function groupSeats(state: Pick<TournamentState, 'withdrawnUnits' | 'roun
   return { holderOf, isRemoved: (name) => removed.has(holderOf(name)) };
 }
 
-/** A match played in a group: the points each of its two units took. Voided matches, no-shows and byes are not matches played. */
+/** A match played in a group (or in a Swiss or qualification table): the points each of its two units took. Voided matches, no-shows and byes are not matches played. */
 export interface GroupMatchPoints {
   group: string;
   points: Record<string, number>;
@@ -55,15 +55,6 @@ export interface GroupMatchPoints {
 export function playedMatchOf(group: string, outcomes: readonly NamedOutcome[]): GroupMatchPoints | null {
   if (outcomes.length !== 2 || outcomes.some((outcome) => outcome.rank === null)) return null;
   return { group, points: Object.fromEntries(outcomes.map((outcome) => [outcome.name, outcome.points])) };
-}
-
-/** Equal within a group: level on points per match, on the final head-to-head level, and on room share. */
-export function sameGroupStanding(first: TournamentStanding, second: TournamentStanding): boolean {
-  return (
-    samePoints(rankingPoints(first), rankingPoints(second)) &&
-    (first.headToHeadLevel ?? null) === (second.headToHeadLevel ?? null) &&
-    sameRoomShare(first.roomShare ?? null, second.roomShare ?? null)
-  );
 }
 
 /** The points each unit of a run took from the matches among the run's units only. */
@@ -126,23 +117,58 @@ function orderByHeadToHead(
   });
 }
 
+/** Whether every two units of a run played a match against each other. */
+function everyPairMet(run: readonly { name: string }[], matches: readonly GroupMatchPoints[]): boolean {
+  const met = new Set(
+    matches.flatMap((match) => {
+      const [first, second] = Object.keys(match.points);
+      return [
+        `${first}
+${second}`,
+        `${second}
+${first}`,
+      ];
+    }),
+  );
+  return run.every((first, index) =>
+    run.slice(index + 1).every((second) =>
+      met.has(`${first.name}
+${second.name}`),
+    ),
+  );
+}
+
+export interface HeadToHeadOptions {
+  /**
+   * A run of level units is split by head to head only when every two of its units played each other (a Swiss or a
+   * qualification table); otherwise it keeps its room-share order, with no head-to-head points or level. A smaller
+   * group of such a run met in full too, so the splits inside it need no check of their own.
+   */
+  everyPairMet?: boolean;
+}
+
 /**
- * A group's table (ordered by points per match) with each run of units level on it ordered by the head-to-head points
- * of the matches they played against each other: two units by their own match, three or more by a mini-table of only
- * those matches (both legs of a double round robin), and a smaller group still level on it by a mini-table of only its
- * own matches, and so on. Units still level on head to head are ordered by room share; units level on that too stay
- * level, for the organiser. `matches` are the group's played matches.
+ * A table (ordered by its points: per match in a group) with each run of units level on them ordered by the
+ * head-to-head points of the matches they played against each other: two units by their own match, three or more by a
+ * mini-table of only those matches (both legs of a double round robin, every meeting summed), and a smaller group still
+ * level on it by a mini-table of only its own matches, and so on. Units still level on head to head are ordered by
+ * room share; units level on that too stay level, for the organiser. `matches` are the table's played matches.
  */
 export function withHeadToHead(
   table: TournamentStanding[],
   matches: readonly GroupMatchPoints[],
+  options: HeadToHeadOptions = {},
 ): TournamentStanding[] {
   const output: TournamentStanding[] = [];
   for (const { first, last } of levelRuns(table, (entry, start) =>
     samePoints(rankingPoints(entry), rankingPoints(start)),
   )) {
     const run = table.slice(first, last + 1);
-    output.push(...(run.length < 2 || table[first].totalFP === null ? run : orderByHeadToHead(run, matches)));
+    const split =
+      run.length >= 2 &&
+      table[first].totalFP !== null &&
+      (!options.everyPairMet || everyPairMet(run, matches));
+    output.push(...(split ? orderByHeadToHead(run, matches) : run));
   }
   return output;
 }

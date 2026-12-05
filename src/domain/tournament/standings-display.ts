@@ -15,14 +15,9 @@ import {
   rankStandings,
 } from './advancement';
 import { isUncontestedRoom } from './room-results';
-import {
-  type GroupRoundMisses,
-  type GroupSeats,
-  groupRoundMisses,
-  groupSeats,
-  sameGroupStanding,
-} from './group-standings';
+import { type GroupRoundMisses, type GroupSeats, groupRoundMisses, groupSeats } from './group-standings';
 import { exitGroups } from './exit-groups';
+import { sameTableStanding } from './standing-compare';
 import { groupExitShapeOf, type GroupExitShape, isGroupExitCutoffKey } from './group-exit';
 import { plainRoundName } from './round-name';
 import { heldTieDecision, isRoomScored } from './scoring';
@@ -216,11 +211,7 @@ function groupTables(state: TournamentState): StandingsDisplayTable[] {
       key,
       label: `Group ${group.label}`,
       groupLabel: group.label,
-      entries: withRoundMarks(
-        state,
-        rankStandings(ordered, new Set(picked), sameGroupStanding),
-        groupSeats(state),
-      ),
+      entries: withRoundMarks(state, rankStandings(ordered, new Set(picked)), groupSeats(state)),
       cut: cut && cut < ordered.length ? cut : null,
     };
   });
@@ -362,7 +353,7 @@ export function cutTieMarks(state: TournamentState, display: StandingsDisplay): 
         .filter(
           (entry) =>
             !pending.includes(entry.name) &&
-            pickedEntries.some((pickedEntry) => sameGroupStanding(pickedEntry, entry)),
+            pickedEntries.some((pickedEntry) => sameTableStanding(pickedEntry, entry)),
         )
         .map((entry) => entry.name);
       // A decided tie at a chance spot places the units level for it, whichever group's table they are in.

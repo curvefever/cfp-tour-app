@@ -4,7 +4,7 @@ import { fairCutOutOrder } from './fair-cut';
 import { groupOutOrder } from './group-out-order';
 import { isUncontestedRoom, isWalkoverRoom, relativeRoomShare, scoreRoom } from './room-results';
 import { isStandingsCutoffRound } from './cutoff-rounds';
-import { compareStandings, sameRoomShare, sameStanding } from './standing-compare';
+import { compareStandings, sameRoomShare, sameStanding, sameTableStanding } from './standing-compare';
 import {
   describeStandings,
   isStandingsRowOut,
@@ -195,12 +195,17 @@ function compareCutPlacement(first: CutPlacement, second: CutPlacement, perGroup
   return perGroup && byPlace === 0 ? compareStandings(first.standing, second.standing) : byPlace;
 }
 
-/** Level: the same group out order level when both have one, else the same standing (a Group Stage: at the same place); never a unit the organiser picked. */
+/**
+ * Level: the same group out order level when both have one, else the same standing: in a Group Stage at the same place
+ * of different groups (`sameStanding`, no head to head across groups), in one Swiss or qualification table level in it
+ * (`sameTableStanding`); never a unit the organiser picked.
+ */
 function sameCutPlacement(first: CutPlacement, second: CutPlacement, perGroup: boolean): boolean {
   if (first.resolved || second.resolved) return false;
   if (first.sizeOrder !== undefined && second.sizeOrder !== undefined)
     return first.sizeOrder === second.sizeOrder;
-  return sameStanding(first.standing, second.standing) && !(perGroup && first.place !== second.place);
+  if (perGroup) return first.place === second.place && sameStanding(first.standing, second.standing);
+  return sameTableStanding(first.standing, second.standing);
 }
 
 /** The earlier pooling placement, compared the way the cut compares it; a unit with a placement comes before one without, and neither having one is level. */

@@ -20,7 +20,7 @@ export type PoolingPhaseKey = 'none' | 'qual-table' | 'swiss' | 'group-stage';
 
 export type ScoringSystemKey = 'fairpoints' | 'positional-points' | 'match-results';
 /** The versions of the points rule a tournament can store (`gamemodeConfig.pointsVersion`). */
-export type PointsVersion = 2 | 3 | 4;
+export type PointsVersion = 2 | 3 | 4 | 5;
 
 /** The result of one game of a head-to-head match under match-result scoring: Win, Tie Win, Tie Loss, Loss, or Tie (equal scores). */
 export type MatchResultCode = 'W' | 'TW' | 'TL' | 'L' | 'T';
@@ -254,9 +254,9 @@ export interface TournamentStanding {
   matches?: number;
   /** Group stage with `groupAverageVersion` 2 only: `totalFP` ÷ `matches`, set once the unit has a counted match. Groups are ranked by it (`rankingPoints`, standing-compare.ts). */
   averagePoints?: number;
-  /** Group stage with `groupAverageVersion` 2 only, on a unit level with others on points per match: the points it took from its matches against those units (a mini-table, group-standings.ts). The first tie-break, before the room share; units still level after both are the organiser's to place. */
+  /** On a unit level with others on points: the points it took from its matches against those units (a mini-table, group-standings.ts). The first tie-break, before the room share; units still level after both are the organiser's to place. Set in a group stage with `groupAverageVersion` 2 (points per match), and from `pointsVersion` 5 in a Swiss or a head-to-head qualification table when every unit of the run played every other (`ranksHeadToHeadFirst`). */
   headToHead?: number;
-  /** Set with `headToHead`: the position, within the run of level units, where the unit's final level starts. Units still level after every head-to-head split (a cycle) share it; `sameGroupStanding` reads it. */
+  /** Set with `headToHead`: the position, within the run of level units, where the unit's final level starts. Units still level after every head-to-head split (a cycle) share it; `sameTableStanding` reads it. */
   headToHeadLevel?: number;
 }
 
