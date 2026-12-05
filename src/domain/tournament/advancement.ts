@@ -42,6 +42,7 @@ import {
   playedOutcomes,
   relativeRoomShare,
   roomFinishOrder,
+  roomUnitCount,
   roundHasBegun,
   type RoundOutcome,
   scoreRoom,
@@ -595,8 +596,7 @@ function qualMatchOf(
   room: number,
   outcomes: ReturnType<typeof playedOutcomes>,
 ): GroupMatchPoints | null {
-  const seated = (state.assignments[roundIndex] ?? []).filter((entry) => entry.room === room);
-  return seated.length === 2 ? playedMatchOf(QUAL_TABLE_MATCHES, outcomes) : null;
+  return roomUnitCount(state, roundIndex, room) === 2 ? playedMatchOf(QUAL_TABLE_MATCHES, outcomes) : null;
 }
 
 /**

@@ -117,24 +117,19 @@ function orderByHeadToHead(
   });
 }
 
+/** One key for a pair of units, whichever comes first (a unit name never holds a line break). */
+const pairKey = (first: string, second: string) => [first, second].sort().join('\n');
+
 /** Whether every two units of a run played a match against each other. */
 function everyPairMet(run: readonly { name: string }[], matches: readonly GroupMatchPoints[]): boolean {
   const met = new Set(
-    matches.flatMap((match) => {
+    matches.map((match) => {
       const [first, second] = Object.keys(match.points);
-      return [
-        `${first}
-${second}`,
-        `${second}
-${first}`,
-      ];
+      return pairKey(first, second);
     }),
   );
   return run.every((first, index) =>
-    run.slice(index + 1).every((second) =>
-      met.has(`${first.name}
-${second.name}`),
-    ),
+    run.slice(index + 1).every((second) => met.has(pairKey(first.name, second.name))),
   );
 }
 

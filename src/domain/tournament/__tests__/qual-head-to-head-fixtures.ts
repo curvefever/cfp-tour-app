@@ -1,6 +1,7 @@
 import { rosterKeys } from '../roster';
 import { scoreKey } from '../scoring';
 import type { RoundAssignment, TournamentState } from '../types';
+import { swiss } from './swiss-source-fixtures';
 import { generated } from './test-fixtures';
 
 /**
@@ -24,6 +25,11 @@ const MATCH_RESULTS = {
 /** A generated 1v1 Swiss of `count` with `rounds` rounds, as yet unplayed. */
 export function swissOf(count: number, rounds: number): TournamentState {
   return generated(count, { ...MATCH_RESULTS, poolingPhase: 'swiss', swissRoundsOverride: String(rounds) });
+}
+
+/** A 1v1 Swiss of `count` with `rounds` rounds feeding the Custom bracket `SWISS_QUAL_GRAPH` (Qual: 1-4 to U, 5-8 to L), as yet unplayed. */
+export function swissIntoBracketOf(count: number, rounds: number): TournamentState {
+  return swiss(count, { ...MATCH_RESULTS, swissRoundsOverride: String(rounds) });
 }
 
 /** A generated 1v1 qualification table of `count` with `rounds` rounds, as yet unplayed. */

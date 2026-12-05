@@ -16,6 +16,7 @@ import {
   type Meeting,
   playedRounds,
   qualTableOf,
+  swissIntoBracketOf,
   swissOf,
   withPointsVersion4,
 } from './qual-head-to-head-fixtures';
@@ -288,6 +289,56 @@ describe('ties and ranks follow head to head', () => {
         .sort(),
     ).toEqual([A, B]);
     expect(ranksOf(level, [A, B])).toEqual([9, 9]);
+  });
+});
+
+describe('a band boundary of a Swiss feeding a Custom bracket follows head to head', () => {
+  /**
+   * C (30), G (26) and E (24) above; A and B on 20 with the same room share, 4th and 5th, on the boundary between U
+   * (ranks 1-4) and L (5-8). A: W 60-40 v B, L 40-60 v C, W 60-40 v F; B: L, then W 60-40 v D and H.
+   */
+  const rounds: Meeting[][] = [
+    [
+      [A, 60, B, 40],
+      [C, 100, D, 1],
+      [E, 100, F, 1],
+      [G, 100, H, 1],
+    ],
+    [
+      [A, 40, C, 60],
+      [B, 60, D, 40],
+      [E, 100, F, 1],
+      [G, 100, H, 1],
+    ],
+    [
+      [A, 60, F, 40],
+      [B, 60, H, 40],
+      [C, 100, D, 1],
+      [G, 55, E, 50],
+    ],
+  ];
+  const state = playedRounds(swissIntoBracketOf(17, 3), rounds);
+  const bandTies = (played: TournamentState) =>
+    Object.entries(getAllTies(played, 2)).filter(([key]) => key.startsWith('qual-band-'));
+
+  it('raises no band tie card and sends the winner of the meeting to the better destination', () => {
+    expect(levelWith(state, A)).toEqual([A, B]);
+    expect(standingOf(state, A).roomShare).toBeCloseTo(standingOf(state, B).roomShare as number, 9);
+    expect(bandTies(state)).toEqual([]);
+    const next = pressNextRound(state);
+    const seatedIn = (label: string) => {
+      const index = next.rounds.findIndex((round) => round.customLabel === label);
+      return next.assignments[index].map((entry) => entry.name);
+    };
+    expect(seatedIn('U')).toContain(A);
+    expect(seatedIn('L')).toContain(B);
+  });
+
+  it('raises the band tie card under pointsVersion 4', () => {
+    const ties = bandTies(withPointsVersion4(state));
+    expect(ties.map(([key, cluster]) => [key, cluster.players.map((entry) => entry.name).sort()])).toEqual([
+      ['qual-band-4', [A, B]],
+    ]);
   });
 });
 
