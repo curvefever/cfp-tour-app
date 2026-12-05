@@ -1,6 +1,7 @@
 import { absentInRoom, absenteeLeavesCustomBracket } from './absences';
 import { unitRankScore } from './match-format';
 import { absenteeFate, type AbsenteeFate } from './room-row-result';
+import { seedOrder } from './room-seed-order';
 import { orderRoomWithPlaces } from './scoring';
 import type { TournamentState } from './types';
 
@@ -19,14 +20,14 @@ export interface RoomRowUnit {
   shared: boolean;
   /** The unit was absent from the room: it has no place and comes after every unit that was present. */
   absent: boolean;
-  /** The row's rank for the room's exit bands: its place, or after every present unit for an absentee; its seat order while the room has no order. */
+  /** The row's rank for the room's exit bands: its place, or after every present unit for an absentee; its row order while the room has no order. */
   rank: number;
   /** What becomes of an absentee (`absenteeFate`); undefined for a unit that was present. */
   fate?: AbsenteeFate;
 }
 
 export interface RoomRows {
-  /** The units that were present best first, then the absentees; in seat order while the room has no order. */
+  /** The units that were present best first, then the absentees; best seed first while the room has no order (`seedOrder`). */
   rows: RoomRowUnit[];
   /** Every unit of the room has a score. */
   complete: boolean;
@@ -34,8 +35,9 @@ export interface RoomRows {
 
 /**
  * The rows of a room, in the order the Bracket draws them, each with its place and what becomes of it: the units that
- * were present by score, then the absentees. The room keeps its seat order until every unit is scored (so rows do not
- * jump while a score is typed), and also when `ordered` is false (a round not reached yet).
+ * were present by score, then the absentees. Until every unit is scored, and also when `ordered` is false (a round not
+ * reached yet), the room is listed best seed first (`seedOrder`, read from the rounds before this one only, so rows do
+ * not jump while a score is typed).
  */
 export function roomRows(
   state: TournamentState,
@@ -72,7 +74,13 @@ export function roomRows(
     };
   };
   if (!ordered || !complete) {
-    return { rows: scored.map((entry, index) => rowOf(entry, index, null, false)), complete };
+    const order = seedOrder(
+      state,
+      roundIndex,
+      scored.map((entry) => entry.name),
+    );
+    const bySeed = order.flatMap((name) => scored.filter((entry) => entry.name === name));
+    return { rows: bySeed.map((entry, index) => rowOf(entry, index, null, false)), complete };
   }
   const placed = orderRoomWithPlaces(
     present as Array<{ name: string; position: number; score: number; tiebreak?: number }>,

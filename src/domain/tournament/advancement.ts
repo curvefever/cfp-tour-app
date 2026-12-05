@@ -529,9 +529,19 @@ export function materializeStandings(entries: StandingAccumulator[], averaged = 
     .sort(compareStandings);
 }
 
-/** Display option: `liveRound` is the round still being played; its partly scored rooms are left out of the standings until their last score lands. Advancement and mutations omit it. */
+/**
+ * Display options. `liveRound` is the round still being played; its partly scored rooms are left out of the standings
+ * until their last score lands. `beforeRound` keeps only the rounds before it (the table going into that round, for
+ * the order of its rooms' rows). Advancement and mutations omit both.
+ */
 export interface StandingsOptions {
   liveRound?: number;
+  beforeRound?: number;
+}
+
+/** Whether the standings read this round: every round, or only those before `beforeRound`. */
+function countsBefore(roundIndex: number, options: StandingsOptions | undefined): boolean {
+  return options?.beforeRound === undefined || roundIndex < options.beforeRound;
 }
 
 export function isHeldBackLiveRoom(
@@ -613,7 +623,8 @@ export function computeQualificationStandings(
   );
   const matches: GroupMatchPoints[] = [];
   for (const [roundIndex, round] of state.rounds.entries()) {
-    if (!(round.isQual || round.isSwiss) || round.excludeFromStandings) continue;
+    if (!(round.isQual || round.isSwiss) || round.excludeFromStandings || !countsBefore(roundIndex, options))
+      continue;
     for (let room = 1; room <= round.rooms.length; room += 1) {
       if (isWalkoverRoom(state, roundIndex, room) || isHeldBackLiveRoom(state, roundIndex, room, options))
         continue;
@@ -651,7 +662,7 @@ export function computeGroupStandings(
   const playedMatches: GroupMatchPoints[] = [];
 
   for (const [roundIndex, round] of state.rounds.entries()) {
-    if (!round.isGroupStage) continue;
+    if (!round.isGroupStage || !countsBefore(roundIndex, options)) continue;
     for (let room = 1; room <= round.rooms.length; room += 1) {
       const groupLabel = round.roomGroups?.[room - 1];
       if (!groupLabel) continue;
@@ -670,7 +681,7 @@ export function computeGroupStandings(
     }
   }
 
-  countAbsentOpponentWins([...byGroup.values()], absentOpponentWins(state, seats));
+  countAbsentOpponentWins([...byGroup.values()], winsBefore(absentOpponentWins(state, seats), options));
 
   return Object.fromEntries(
     [...byGroup].map(([label, entries]) => {
@@ -678,6 +689,19 @@ export function computeGroupStandings(
       const groupMatches = playedMatches.filter((match) => match.group === label);
       return [label, withHeadToHead(table, groupMatches)];
     }),
+  );
+}
+
+/** The absent-opponent wins of the rounds the standings read (`countsBefore`). */
+function winsBefore(
+  wins: ReadonlyMap<string, RoundOutcome[]>,
+  options: StandingsOptions | undefined,
+): ReadonlyMap<string, RoundOutcome[]> {
+  return new Map(
+    [...wins].map(([name, outcomes]) => [
+      name,
+      outcomes.filter((outcome) => countsBefore(outcome.roundIndex, options)),
+    ]),
   );
 }
 
