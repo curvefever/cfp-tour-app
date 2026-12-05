@@ -14,7 +14,9 @@ import { scoreKeysForPosition } from '../scoring';
 import type { TournamentState } from '../types';
 import { pressNextRound } from './play-through';
 import { teamSizeOf } from './spread-play';
+import { buildRound } from './test-fixtures';
 import { atSwissExit, exitOrder, favouritesWin, indexOfLabel, roomNames } from './seed-lines-fixtures';
+import { createDefaultTournamentState } from '../state-defaults';
 import { generated } from './test-fixtures';
 
 /** The names of a room as seated. */
@@ -302,6 +304,22 @@ describe('seedOrder: no pooling phase (53 units)', () => {
     }
   });
 
+  it('two winners of their last rooms are listed by relative share, the higher first whatever their seats', () => {
+    const state = play(start(), 3);
+    const score = hashScore(2);
+    const shareOf = (name: string): number => {
+      const roommates = seats(state, 2, roomOf(state, 2, name));
+      return score(name) / (roommates.reduce((total, mate) => total + score(mate), 0) / roommates.length);
+    };
+    const winners = roomNumbers(state, 2)
+      .map((room) => seats(state, 2, room).reduce((best, name) => (score(name) > score(best) ? name : best)))
+      .sort((first, second) => shareOf(first) - shareOf(second));
+    const lower = winners[0];
+    const higher = winners[winners.length - 1];
+    expect(shareOf(lower)).toBeLessThan(shareOf(higher));
+    expect(rows(withRoom(state, 3, 1, [lower, higher]), 3, 1)).toEqual([higher, lower]);
+  });
+
   it('a bye counts as a win and a late joiner sits in the middle tier', () => {
     let state = play(start(), 2);
     const roomB = seats(state, 1, 2);
@@ -409,5 +427,53 @@ describe('seedOrder: double elimination, the bracket side', () => {
     expect(sides).toContain('winners');
     expect(sides).toContain('losers');
     expect(sides.slice(0, sides.lastIndexOf('winners') + 1).every((side) => side === 'winners')).toBe(true);
+  });
+});
+
+describe('StandingsOptions.beforeRound: the absent-opponent wins of a group stage', () => {
+  /** Group A of A, B and C, head to head: A's opponent is absent in both rounds (B in round 1, C in round 2). */
+  const state = createDefaultTournamentState({
+    gameFormat: 'individual-1v1',
+    started: true,
+    curRound: 1,
+    groups: [{ label: 'A', members: ['A', 'B', 'C'] }],
+    gamemodeConfig: {
+      roomSize: { min: 2, max: 2, ideal: 2 },
+      pointsVersion: 2,
+      absenceVersion: 1,
+      groupAverageVersion: 2,
+    },
+    rounds: [
+      ['A', 'B'],
+      ['A', 'C'],
+    ].map((pair, index) =>
+      buildRound({
+        roundNum: index + 1,
+        isGroupStage: true,
+        rooms: [2],
+        roomGroups: ['A'],
+        players: 2,
+        matches: [{ group: 'A', pair: [pair[0], pair[1]] }],
+      }),
+    ),
+    assignments: [
+      [
+        { name: 'A', room: 1, isLucky: false },
+        { name: 'B', room: 1, isLucky: false },
+      ],
+      [
+        { name: 'A', room: 1, isLucky: false },
+        { name: 'C', room: 1, isLucky: false },
+      ],
+    ],
+    scores: { 'r0-rm1-p0': 300, 'r0-rm1-p1': 0, 'r1-rm1-p0': 300, 'r1-rm1-p1': 0 },
+    absences: { 'r0-rm1-p1': 'absent', 'r1-rm1-p1': 'absent' },
+  });
+  const matchesOfA = (table: ReturnType<typeof computeGroupStandings>) =>
+    table.A.find((entry) => entry.name === 'A')?.matches;
+
+  it('the table before round 2 takes the win of round 1 only; the whole table takes both', () => {
+    expect(matchesOfA(computeGroupStandings(state))).toBe(2);
+    expect(matchesOfA(computeGroupStandings(state, { beforeRound: 1 }))).toBe(1);
   });
 });
