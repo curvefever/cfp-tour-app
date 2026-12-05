@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { StandingsDisplay } from '../../../domain/tournament/standings-display';
-import { buildRound } from '../../../domain/tournament/__tests__/test-fixtures';
+import { describeStandings, type StandingsDisplay } from '../../../domain/tournament/standings-display';
+import { scoreCurrentRound } from '../../../domain/tournament/__tests__/play-through';
+import {
+  A_BEAT_B,
+  playedRounds,
+  qualTableOf,
+  swissOf,
+  withPointsVersion4,
+} from '../../../domain/tournament/__tests__/qual-head-to-head-fixtures';
+import { buildRound, generated } from '../../../domain/tournament/__tests__/test-fixtures';
 import { createDefaultTournamentState } from '../../../domain/tournament/state-defaults';
 import type { TournamentState } from '../../../domain/tournament/types';
 import {
@@ -8,6 +16,7 @@ import {
   formatTieBreakPrecise,
   roundCells,
   standingsExplanation,
+  standingsHeads,
   standingsProgressSentence,
   sharesWholePercent,
 } from './standings-text';
@@ -386,5 +395,42 @@ describe('roundCells: a round the unit was absent from', () => {
 
   it('still reads — for a round the unit missed without being absent (a late joiner)', () => {
     expect(roundCells(undefined)).toEqual({ score: '—', rank: '—', points: '—' });
+  });
+});
+
+describe('the tie-break text of a table that ranks head to head first (pointsVersion 5)', () => {
+  const HEAD_TO_HEAD_FIRST =
+    "On equal points: first your results against each other, when all of you have played each other, then your relative score (Rel. score: how you scored compared with your rooms' average, 100% = average), then the organiser's decision.";
+  const ROOM_SHARE_ALONE =
+    "On equal points, the tie-break is how you scored compared with your rooms' average (100% = an average score in your room).";
+
+  /** The tie-break column head and the explanation's tie-break sentence, as the Standings tab shows them. */
+  function tieBreakText(state: TournamentState) {
+    const shown = describeStandings(state);
+    if (!shown) throw new Error('no standings');
+    return [standingsHeads(state, shown).tieBreak, standingsExplanation(state, shown).at(-1)];
+  }
+
+  it('a 1v1 Swiss of 17 heads the column "Rel. score" and puts head to head first', () => {
+    expect(tieBreakText(playedRounds(swissOf(17, 3), A_BEAT_B))).toEqual(['Rel. score', HEAD_TO_HEAD_FIRST]);
+  });
+
+  it('so does a 1v1 qualification table of 23', () => {
+    expect(tieBreakText(playedRounds(qualTableOf(23, 3), A_BEAT_B))).toEqual([
+      'Rel. score',
+      HEAD_TO_HEAD_FIRST,
+    ]);
+  });
+
+  it('a Swiss stored under pointsVersion 4 keeps "Tie-break" and room share alone', () => {
+    const earlier = withPointsVersion4(playedRounds(swissOf(17, 3), A_BEAT_B));
+    expect(tieBreakText(earlier)).toEqual(['Tie-break', ROOM_SHARE_ALONE]);
+  });
+
+  it('an FFA qualification table of 37 keeps them under pointsVersion 5 too', () => {
+    const base = generated(37, { poolingPhase: 'qual-table', nonCountingRounds: '0' });
+    const ffa = scoreCurrentRound({ ...base, started: true }, 0);
+    expect(ffa.gamemodeConfig.pointsVersion).toBe(5);
+    expect(tieBreakText(ffa)).toEqual(['Tie-break', ROOM_SHARE_ALONE]);
   });
 });

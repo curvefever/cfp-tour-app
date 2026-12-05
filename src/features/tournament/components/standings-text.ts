@@ -2,6 +2,7 @@ import { largestRoomSize, roomPointsByPlace } from '../../../domain/tournament/r
 import { rankingPoints } from '../../../domain/tournament/standing-compare';
 import {
   forfeitWinIsTieWin,
+  ranksHeadToHeadFirst,
   scalesLargerRooms,
   usesScaledPoints,
 } from '../../../domain/tournament/rule-versions';
@@ -138,10 +139,20 @@ export function standingsExplanation(state: TournamentState, display: StandingsD
     perMatch
       ? `Most points per match ranks first. ${cutSentence(display)}`
       : `Points are added up; most points ranks first. ${cutSentence(display)}`,
-    perMatch
-      ? "On equal points per match: first your results against each other, then your relative score (Rel. score: how you scored compared with your rooms' average, 100% = average), then the organiser's decision."
-      : "On equal points, the tie-break is how you scored compared with your rooms' average (100% = an average score in your room).",
+    tieBreakSentence(state, display),
   ];
+}
+
+const REL_SCORE =
+  "your relative score (Rel. score: how you scored compared with your rooms' average, 100% = average), then the organiser's decision.";
+
+/** How units on equal points are ordered: head to head first in a group stage, and from `pointsVersion` 5 in a Swiss or a head-to-head qualification table (only when all of them played each other); room share alone otherwise. */
+function tieBreakSentence(state: TournamentState, display: StandingsDisplay): string {
+  if (display.perGroup)
+    return `On equal points per match: first your results against each other, then ${REL_SCORE}`;
+  if (ranksHeadToHeadFirst(state))
+    return `On equal points: first your results against each other, when all of you have played each other, then ${REL_SCORE}`;
+  return "On equal points, the tie-break is how you scored compared with your rooms' average (100% = an average score in your room).";
 }
 
 export interface StandingsHeads {
@@ -153,10 +164,17 @@ export interface StandingsHeads {
 
 /**
  * The column heads of a standings table. A group stage with per-match standings ranks by points per match and
- * breaks a tie by head to head first, so its tie-break column holds only the relative score.
+ * breaks a tie by head to head first, so its tie-break column holds only the relative score; so does a Swiss or a
+ * head-to-head qualification table from `pointsVersion` 5 (`ranksHeadToHeadFirst`).
  */
 export function standingsHeads(state: TournamentState, display: StandingsDisplay): StandingsHeads {
-  if (!display.perGroup) return { rank: 'Rank', points: 'Points', tieBreak: 'Tie-break' };
+  if (!display.perGroup) {
+    return {
+      rank: 'Rank',
+      points: 'Points',
+      tieBreak: ranksHeadToHeadFirst(state) ? 'Rel. score' : 'Tie-break',
+    };
+  }
   return {
     rank: matchResultSettings(state) ? 'Result' : 'Rank',
     points: 'Pts / match',
