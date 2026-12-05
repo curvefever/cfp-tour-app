@@ -39,6 +39,8 @@ Implementer session, three stages, work queue item 1 (the first half of bundle E
 - `rule-versions.test.ts`: the switch for Swiss and qualification tables, Flex, FFA, 2v2v2v2, group stage, versions 4 and none. `standings-text.test.ts`: the head and the sentence for the Swiss of 17 and the table of 23 under version 5, unchanged for the version 4 Swiss and the FFA table of 37.
 - Updated: the tests that pinned the generated `pointsVersion` at 4 (`generation`, `large-room-points`, `bye-tie-win`), and `group-standings.test.ts` for the rename. `old-tournaments.test.ts` and the group-stage tests pass unchanged.
 
+**Final review (planner).** Lint, format and types clean over the 17 source and test files of the build; the docs read against the code (`D5` filed under bundle D, `HANDOFF.md`, `docs/texts-inventory.md` and `docs/roadmap.md` updated beyond the plan's list, all kept). Full suite: passed on `0c9bb96` (363 files, 8606 tests).
+
 **Out of scope.** FIDE's full Swiss rule (6.3) and "head to head always first" (the new Decision pending). Averaging repeat meetings (FIDE 6.1.2). Head to head in an FFA or team-room table, a Custom bracket round, or across groups. Any change to the group stage's rule. Re-ranking stored tournaments. The Swiss for the whole tournament (E2's second half) and B3. The simulation scripts (`scripts/seeding-simulation/`, A1 and E2) generate new tournaments, so they now carry `pointsVersion` 5: a re-run of E2 would trip its "RS = engine" invariant, and A1's Swiss figures would include head to head. The scripts are unchanged.
 
 ## The Swiss tie-break compared (simulation, report only) (done — 2026-12-04)
