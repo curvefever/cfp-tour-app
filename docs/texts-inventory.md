@@ -584,7 +584,7 @@ The Standings tab. Its tab name, heading label and explanation title are chosen 
 | Points sentence (custom table / 1v1) | [standings-text.ts:22](src/features/tournament/components/standings-text.ts:22) | Each counted round, your place in your room earns points from the organiser's table: 1st = 10, 2nd = 8, … · Each counted round, a win earns 3 points and a loss 1. |
 | Non-counting rounds | [standings-text.ts:36](src/features/tournament/components/standings-text.ts:36) | A bye counts as a win (a tie win in a Swiss or qualification table under match results; from `pointsVersion` 4 the sentence reads "A bye or a win against an absent opponent counts as a tie win;"); a missed round earns 0. Round 1 doesn't count. / Rounds 1–2 don't count. |
 | Cut sentence | [standings-text.ts:44](src/features/tournament/components/standings-text.ts:44) | Points are added up; most points ranks first. The top 16 go through. (final: qualified; groups: "The top 2 of each group go through."; none: "Everyone goes through." / "Everyone qualified.") |
-| Tie-break | [standings-text.ts:62](src/features/tournament/components/standings-text.ts:62) | On equal points, the tie-break is how you scored compared with your rooms' average (100% = an average score in your room). |
+| Tie-break | [standings-text.ts:155](src/features/tournament/components/standings-text.ts:155) | On equal points, the tie-break is how you scored compared with your rooms' average (100% = an average score in your room). · (a Swiss or head-to-head qualification table from `pointsVersion` 5) On equal points: first your results against each other, when all of you have played each other, then your relative score (Rel. score: how you scored compared with your rooms' average, 100% = average), then the organiser's decision. |
 | Table cells | [standings-text.ts:75](src/features/tournament/components/standings-text.ts:75) | Bye · 147% · — · 0 (a missed round) |
 
 ### standings-names.ts — The three names of the Standings tab (tab, heading, explanation title, inline)
@@ -625,7 +625,8 @@ The Standings tab. Its tab name, heading label and explanation title are chosen 
 | `A bye counts as a {win / tie win}; a missed round earns 0.` | built | viewer | [standings-text.ts:59](src/features/tournament/components/standings-text.ts:59) |  |
 | `A bye or a win against an absent opponent counts as a tie win; a missed round earns 0.` | built | viewer | [standings-text.ts:97](src/features/tournament/components/standings-text.ts:97) | `pointsVersion` 4 under match results (Swiss or qualification table) |
 | `Points are added up; most points ranks first. {cutSentence}` | built | viewer | [standings-text.ts:60](src/features/tournament/components/standings-text.ts:60) |  |
-| `On equal points, the tie-break is how you scored compared with your rooms' average (100% = an average score in your room).` | fixed | viewer | [standings-text.ts:61](src/features/tournament/components/standings-text.ts:61) |  |
+| `On equal points, the tie-break is how you scored compared with your rooms' average (100% = an average score in your room).` | fixed | viewer | [standings-text.ts:155](src/features/tournament/components/standings-text.ts:155) |  |
+| `On equal points: first your results against each other, when all of you have played each other, then your relative score (Rel. score: how you scored compared with your rooms' average, 100% = average), then the organiser's decision.` | built | viewer | [standings-text.ts:154](src/features/tournament/components/standings-text.ts:154) | a Swiss or head-to-head qualification table from `pointsVersion` 5 (`ranksHeadToHeadFirst`) |
 | `Bye` | fixed | viewer | [standings-text.ts:77](src/features/tournament/components/standings-text.ts:77) |  |
 | `{percent}%` | built | viewer | [standings-text.ts:87](src/features/tournament/components/standings-text.ts:87) |  |
 
@@ -639,7 +640,7 @@ The Standings tab. Its tab name, heading label and explanation title are chosen 
 | `Pos` | fixed | viewer | [StandingsTable.tsx:55](src/features/standings/StandingsTable.tsx:55) | CSS caps (table header) |
 | `Round` | fixed | viewer | [StandingsTable.tsx:63](src/features/standings/StandingsTable.tsx:63) | CSS caps (table header) |
 | `Points` | fixed | viewer | [StandingsTable.tsx:68](src/features/standings/StandingsTable.tsx:68) | CSS caps (table header) |
-| `Tie-break` | fixed | viewer | [StandingsTable.tsx:71](src/features/standings/StandingsTable.tsx:71) | CSS caps (table header) |
+| `Tie-break` | fixed | viewer | [StandingsTable.tsx:71](src/features/standings/StandingsTable.tsx:71) | CSS caps (table header); `Rel. score` in a group stage and, from `pointsVersion` 5, a Swiss or head-to-head qualification table (`standingsHeads`, standings-text.ts) |
 | `Score` | fixed | viewer | [StandingsTable.tsx:76](src/features/standings/StandingsTable.tsx:76) | CSS caps (table header) |
 | `Rank` | fixed | viewer | [StandingsTable.tsx:76](src/features/standings/StandingsTable.tsx:76) | CSS caps (table header) |
 | `Pts` | fixed | viewer | [StandingsTable.tsx:76](src/features/standings/StandingsTable.tsx:76) | CSS caps (table header) |
