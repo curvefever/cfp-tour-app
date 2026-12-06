@@ -92,7 +92,6 @@ Every To do, Decision pending and Gap of this file and every entry of `docs/road
 - **Limitation — Three levels above 48 in the bracket are built and tested by invariants only.** Their brackets have not been seen by the organiser.
 - **Idea — Typing a ladder's moves.** The organiser types who is expected to play, how many are in the ladder, the bracket rounds and the number out of a round; how many go up and down in each room stays the app's.
 - **Limitation — A large ladder cuts hard, and from 79 registered there is none.** At 10 bracket rounds, the most, some rounds still cut more than half of the bottom room from 61 registered (1 round at 61, 4 at 70, all 7 at 75); accepted by the organiser for fields that justify it. With 9 in 10 expected to play, 78 registered is the largest with a ladder.
-- **Gap — The Next Round warning for a ladder's waiting plan was not tried on a deployed site.** `next-round-warning.test.ts` covers it.
 - **Limitation — A hand-written Custom graph can have a round no one reaches.** A round fed only by ranks past the last places of short rooms (`docs/rules.md`, "Waterfall bracket", the short entry round) keeps its declared shape, sends nobody on and blocks at runtime with `too-few-units`. The built-in upper and lower bracket never produces one.
 - **Idea — Waterfall graph editor** (current editor: click-to-route table):
   - a list of named, saved templates independent of a past tournament ("Copy settings from a past tournament" copies a past tournament's whole graph text and settings);
