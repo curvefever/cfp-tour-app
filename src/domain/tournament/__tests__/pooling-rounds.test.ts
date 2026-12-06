@@ -160,6 +160,29 @@ describe('generation plays the pooling numbers of its rule', () => {
   });
 });
 
+describe('an entry round: no pooling phase before a Custom bracket, a layered bracket or a ladder', () => {
+  const none: Setup = { poolingPhase: 'none', qualRoundsOverride: '7', nonCountingRounds: '3' };
+
+  it.each(['waterfall-bracket', 'layered', 'ladder'] as const)(
+    'is a warm-up and an entry round for %s, whatever is typed in the hidden fields',
+    (scheduleLogic) => {
+      const form = createDefaultSetup({ ...none, scheduleLogic });
+      expect(poolingRoundsOf(form, 37)).toEqual({ rounds: app(2), nonCounting: app(1) });
+      expect(roundsBeforeBracket(form, 37)).toBe(2);
+    },
+  );
+
+  it.each(['single-elimination', 'upper-lower', 'kings-valley'] as const)(
+    'stays the 2 warm-ups, none uncounted, for %s',
+    (scheduleLogic) => {
+      expect(poolingRoundsOf(createDefaultSetup({ ...none, scheduleLogic }), 37)).toEqual({
+        rounds: app(2),
+        nonCounting: app(0),
+      });
+    },
+  );
+});
+
 describe('parsePoolingRoundsOverride', () => {
   it('reads a whole number from 1 to the ceiling, undefined for no override, null for anything else', () => {
     expect(parsePoolingRoundsOverride('')).toBeUndefined();

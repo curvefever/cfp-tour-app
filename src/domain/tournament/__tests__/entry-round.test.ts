@@ -117,6 +117,15 @@ describe('an entry round: no pooling phase before a Custom bracket', () => {
     expect(new Set(entryRoomOfWinner).size).toBe(winners.size);
   });
 
+  it('draws the entry round from the warm-up even when a fixed draw was left in the form', () => {
+    const state = started(37, NO_QUAL_LINE_GRAPH, { ...NONE, drawPublication: 'fixed' });
+    expect(state.gamemodeConfig.drawPublication).toBe('adaptive');
+    expect(pooledRounds(state).some((round) => round.fixedRoomAssignments !== undefined)).toBe(false);
+    expect(state.assignments[1] ?? []).toEqual([]);
+    const next = pressNextRound(scoreCurrentRound(state, 0));
+    expect((next.assignments[1] ?? []).filter((entry) => entry.room !== null)).toHaveLength(37);
+  });
+
   it('seats a joiner during the warm-up in the entry round', () => {
     const state = started(37, NO_QUAL_LINE_GRAPH);
     const added = addWalkUpIndividual(state, 'Late');
