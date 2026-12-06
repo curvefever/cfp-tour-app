@@ -41,6 +41,13 @@ describe('the summary of a ladder', () => {
     });
   });
 
+  it('with no pooling phase, counts the warm-up and the entry round in the games, not the table', () => {
+    const summary = ready(37, { poolingPhase: 'none' });
+    expect(numbers(summary).find(([label]) => label === 'Games')?.[2]).toBe(
+      'the whole tournament, the warm-up and the entry round included, as the formats count them',
+    );
+  });
+
   it('31 registered: the heading and the five numbers, each with who set it and why', () => {
     const summary = ready(31);
     expect(summary.heading).toBe(
