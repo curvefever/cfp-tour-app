@@ -13,6 +13,9 @@ export const ENTRY_ROUND_TABLE = { rounds: 2, nonCounting: 1 } as const;
 export const ENTRY_ROUND_SETUP_NOTE =
   'Round 1 is a warm-up and Round 2 the entry round: its results place everyone in the bracket.';
 
+/** The "None" choice of the pooling select where it plays a warm-up and an entry round. */
+export const ENTRY_ROUND_NONE_LABEL = 'None — a warm-up and an entry round, then the bracket';
+
 /** What the running Admin's recap says for the pooling phase of a tournament with an entry round. */
 export const ENTRY_ROUND_RECAP = 'No pooling phase: a warm-up, then the entry round';
 

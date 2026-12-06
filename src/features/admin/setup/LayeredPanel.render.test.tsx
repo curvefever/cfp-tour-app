@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rosterFor } from '../../../domain/tournament/__tests__/test-fixtures';
+import { ENTRY_ROUND_NONE_LABEL } from '../../../domain/tournament/entry-round';
 import { createDefaultSetup, createDefaultTournamentState } from '../../../domain/tournament/state-defaults';
 import type { PersistedSetup } from '../../../domain/tournament/types';
 import { FormatPanel } from './FormatPanel';
@@ -40,6 +41,41 @@ function atCount(count: number | null, setup: Partial<PersistedSetup> = {}) {
 }
 
 const formatPanel = () => render(<FormatPanel error='' onGenerate={() => {}} />);
+
+describe('the Setup panel of a layered bracket with no pooling phase', () => {
+  it('37 registered: everyone who plays is in the bracket, and there is no figure for the table', () => {
+    atCount(37, { poolingPhase: 'none' });
+    render(<LayeredPanel />);
+    expect(
+      screen.getByText('37 registered · 33 expected to play · 33 in the bracket · 9 games'),
+    ).toBeTruthy();
+    expect(document.getElementById('layered-numbers')?.textContent).toContain(
+      'everyone who plays goes on after the entry round',
+    );
+  });
+
+  it('words its fields for the entry round, not for a table', () => {
+    atCount(37, { poolingPhase: 'none' });
+    formatPanel();
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('a smaller number sends the rest out after the entry round');
+    expect(text).toContain('The rounds after the entry round, Semi-Final B and the Final included.');
+    expect(text).not.toContain('the table sends the rest out');
+  });
+
+  it('names the pooling choice for its warm-up and entry round', () => {
+    atCount(37, { poolingPhase: 'none' });
+    formatPanel();
+    expect(screen.getByRole('option', { name: ENTRY_ROUND_NONE_LABEL })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'None — warm-up rounds, then the bracket' })).toBeNull();
+  });
+
+  it('leaves the words of a single elimination as they were', () => {
+    atCount(37, { poolingPhase: 'none', scheduleLogic: 'single-elimination' });
+    formatPanel();
+    expect(screen.getByRole('option', { name: 'None — warm-up rounds, then the bracket' })).toBeTruthy();
+  });
+});
 
 describe('the Setup panel of a layered bracket', () => {
   it('shows nothing for another schedule logic', () => {

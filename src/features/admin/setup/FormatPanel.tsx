@@ -8,7 +8,11 @@ import {
   resolveOddCountStrategy,
 } from '../../../domain/tournament/formats';
 import { clampAdvanceToBracket } from '../../../domain/tournament/bracket-entry';
-import { ENTRY_ROUND_SETUP_NOTE, formHasEntryRound } from '../../../domain/tournament/entry-round';
+import {
+  ENTRY_ROUND_NONE_LABEL,
+  ENTRY_ROUND_SETUP_NOTE,
+  formHasEntryRound,
+} from '../../../domain/tournament/entry-round';
 import { parseAdvanceToBracket } from '../../../domain/tournament/bracket-entry-default';
 import { defaultTieMargin, matchResultsAllowed } from '../../../domain/tournament/match-results';
 import { SCORING_SYSTEM_OPTION_LABELS } from '../../../domain/tournament/scoring';
@@ -171,7 +175,7 @@ export function FormatPanel({
   const headToHeadOnly = isHeadToHead(format);
   const poolingPhaseOptions = useMemo(
     () => [
-      { value: 'none', label: POOLING_PHASE_WORDS.none.setup },
+      { value: 'none', label: entryRound ? ENTRY_ROUND_NONE_LABEL : POOLING_PHASE_WORDS.none.setup },
       { value: 'qual-table', label: POOLING_PHASE_WORDS['qual-table'].setup },
       ...(headToHeadOnly
         ? [
@@ -180,7 +184,7 @@ export function FormatPanel({
           ]
         : []),
     ],
-    [headToHeadOnly],
+    [headToHeadOnly, entryRound],
   );
 
   function changeOddCountStrategy(value: string) {

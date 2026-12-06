@@ -47,6 +47,28 @@ const element = (id: string) => document.getElementById(id) as HTMLElement;
 const box = (name: string) => document.querySelector(`[data-box="${name}"]`) as HTMLElement;
 const outOf = (round: string) => screen.getByLabelText<HTMLInputElement>(`The number out of ${round}`);
 
+describe('the Setup panel of a ladder with no pooling phase', () => {
+  it('37 registered: everyone who plays is in the ladder, and there is no figure for the table', () => {
+    atCount(37, { poolingPhase: 'none' });
+    render(<LadderPanel />);
+    expect(
+      screen.getByText(/^37 registered · 33 expected to play · 33 in the ladder · \d+ games$/),
+    ).toBeTruthy();
+    const numbers = element('ladder-numbers').textContent ?? '';
+    expect(numbers).not.toContain('Out at the table');
+    expect(numbers).toContain('everyone who plays goes on after the entry round');
+  });
+
+  it('words its fields for the entry round, not for a table', () => {
+    atCount(37, { poolingPhase: 'none' });
+    formatPanel();
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('a smaller number sends the rest out after the entry round');
+    expect(text).toContain('The rounds after the entry round: the ladder rounds');
+    expect(text).not.toContain('the table sends the rest out');
+  });
+});
+
 describe('the Setup panel of a ladder', () => {
   it('shows nothing for another schedule logic', () => {
     atCount(31, { scheduleLogic: 'layered' });

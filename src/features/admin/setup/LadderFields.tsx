@@ -1,3 +1,4 @@
+import { formHasEntryRound } from '../../../domain/tournament/entry-round';
 import type { PersistedSetup } from '../../../domain/tournament/types';
 import { ladderPlaceholders } from './ladder-summary';
 import { PlanNumberField } from './PlanParts';
@@ -30,6 +31,7 @@ export function LadderFields({
   firstRoundNumber?: number;
 }) {
   const placeholders = ladderPlaceholders(form, registered, firstRoundNumber);
+  const entryRound = formHasEntryRound(form);
   const number = (key: LadderFieldKey, id: string, label: string, placeholder: string, help: string) =>
     hide.includes(key) ? null : (
       <PlanNumberField
@@ -55,14 +57,18 @@ export function LadderFields({
         'ladder-in-ladder',
         'In the ladder (optional)',
         placeholders.inLadder,
-        'How many of those who play are in the ladder; the table sends the rest out.',
+        entryRound
+          ? 'How many of those who play are in the ladder. Empty, everyone who plays; a smaller number sends the rest out after the entry round.'
+          : 'How many of those who play are in the ladder; the table sends the rest out.',
       )}
       {number(
         'ladderRounds',
         'ladder-rounds',
         'Bracket rounds (optional)',
         placeholders.bracketRounds,
-        'The rounds after the table: the ladder rounds, the two-room stage, Semi-Final B and the Final.',
+        entryRound
+          ? 'The rounds after the entry round: the ladder rounds, the two-room stage, Semi-Final B and the Final.'
+          : 'The rounds after the table: the ladder rounds, the two-room stage, Semi-Final B and the Final.',
       )}
     </>
   );

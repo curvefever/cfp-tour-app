@@ -213,7 +213,9 @@ function noLongerApplyOf(plan: LayeredPlan, firstRound: number, orphans: TopCoun
 
 /** The one line over a plan: who plays, the bracket, who is out at the table, and the games. Setup puts the registered before it. */
 export function planHeading(plan: LayeredPlan): string {
-  return `${plan.play.value} expected to play · ${plan.inBracket.value} in the bracket · ${plan.outAtTable} out at the table · ${plan.games} games`;
+  // Nobody out at the table (no pooling phase, everyone who plays goes on) is not worth a figure.
+  const out = plan.outAtTable > 0 ? ` · ${plan.outAtTable} out at the table` : '';
+  return `${plan.play.value} expected to play · ${plan.inBracket.value} in the bracket${out} · ${plan.games} games`;
 }
 
 /** The summary of the layered bracket for this form and head count (null before a roster is loaded). */

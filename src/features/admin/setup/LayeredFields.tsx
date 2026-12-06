@@ -1,5 +1,6 @@
 import { Select } from '../../../components/ui';
 import type { PersistedSetup } from '../../../domain/tournament/types';
+import { formHasEntryRound } from '../../../domain/tournament/entry-round';
 import { PresenceField } from '../../presence/PresenceField';
 import { layeredPlaceholders } from './layered-summary';
 import { PlanNumberField } from './PlanParts';
@@ -30,6 +31,7 @@ export function LayeredFields({
   idPrefix?: string;
 }) {
   const placeholders = layeredPlaceholders(form, registered);
+  const entryRound = formHasEntryRound(form);
   const number = (key: NumberKey, id: string, label: string, placeholder: string, help: string) =>
     hide.includes(key) ? null : (
       <PlanNumberField
@@ -55,14 +57,18 @@ export function LayeredFields({
         'layered-in-bracket',
         'In the bracket (optional)',
         placeholders.inBracket,
-        'How many of those who play are in the bracket; the table sends the rest out.',
+        entryRound
+          ? 'How many of those who play are in the bracket. Empty, everyone who plays; a smaller number sends the rest out after the entry round.'
+          : 'How many of those who play are in the bracket; the table sends the rest out.',
       )}
       {number(
         'layeredRounds',
         'layered-rounds',
         'Bracket rounds (optional)',
         placeholders.bracketRounds,
-        'The rounds after the table, Semi-Final B and the Final included.',
+        entryRound
+          ? 'The rounds after the entry round, Semi-Final B and the Final included.'
+          : 'The rounds after the table, Semi-Final B and the Final included.',
       )}
       <PresenceField htmlFor={`${idPrefix}-layered-levels`} label='Levels (optional)'>
         <Select

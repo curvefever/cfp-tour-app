@@ -192,6 +192,18 @@ describe('"Games in all"', () => {
     ]);
   });
 
+  it('after a table reaches for 11 or more bracket rounds when only they make the games asked for', () => {
+    // The app's own plan at 53 takes 9 bracket rounds and makes 16 games: the search stops at 10, "Games in all" does not.
+    const [none, ten, eleven, twelve] = ['', '17', '18', '19'].map((target) => shapeOf(53, target));
+    expect(none).toEqual([16, 9, 36]);
+    expect(ten[1]).toBe(10);
+    expect(eleven[1]).toBe(11);
+    expect(twelve[1]).toBe(12);
+    expect(planOf(53, { gamesTarget: '19' }).bracketRounds.reason).toBe(
+      '12 bracket rounds make 19 games, your games in all',
+    );
+  });
+
   it('says why the bracket rounds were taken: the games met, or the closest', () => {
     expect(planOf(43, { gamesTarget: '14' }).bracketRounds).toEqual({
       value: 7,

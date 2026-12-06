@@ -70,7 +70,9 @@ export type LadderSummary =
 
 /** The one line over a plan: who plays, the ladder, who is out at the table, and the games. Setup puts the registered before it. */
 export function ladderHeading(plan: LadderPlan): string {
-  return `${plan.play.value} expected to play · ${plan.inLadder.value} in the ladder · ${plan.outAtTable} out at the table · ${plan.games} games`;
+  // Nobody out at the table (no pooling phase, everyone who plays goes on) is not worth a figure.
+  const out = plan.outAtTable > 0 ? ` · ${plan.outAtTable} out at the table` : '';
+  return `${plan.play.value} expected to play · ${plan.inLadder.value} in the ladder${out} · ${plan.games} games`;
 }
 
 function numbersOf(plan: LadderPlan, gamesTarget: string): LadderNumber[] {
@@ -82,12 +84,16 @@ function numbersOf(plan: LadderPlan, gamesTarget: string): LadderNumber[] {
       value: `${plan.inLadder.value}`,
       source: sourceOf(plan.inLadder),
     },
-    {
-      key: 'outAtTable',
-      label: 'Out at the table',
-      value: `${plan.outAtTable}`,
-      source: `the ${plan.play.value} who play less the ${plan.inLadder.value} in the ladder`,
-    },
+    ...(plan.outAtTable > 0
+      ? [
+          {
+            key: 'outAtTable' as const,
+            label: 'Out at the table',
+            value: `${plan.outAtTable}`,
+            source: `the ${plan.play.value} who play less the ${plan.inLadder.value} in the ladder`,
+          },
+        ]
+      : []),
     {
       key: 'bracketRounds',
       label: 'Bracket rounds',
