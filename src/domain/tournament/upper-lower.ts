@@ -347,6 +347,7 @@ export function upperLowerGraphText(
 export type UpperLowerForm = Pick<
   PersistedSetup,
   | 'poolingPhase'
+  | 'scheduleLogic'
   | 'poolingDefaultsVersion'
   | 'qualRoundsOverride'
   | 'swissRoundsOverride'

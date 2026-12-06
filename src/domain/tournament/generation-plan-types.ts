@@ -34,6 +34,8 @@ export interface PlanAfterRoster {
   schedule: ScheduleLogicKey;
   /** The format's room size with no odd-count strategy applied. */
   formatRoomSize: RoomSize;
+  /** The form held no pooling phase before a Custom bracket, a layered bracket or a ladder: it plays a warm-up and an entry round (`entry-round.ts`). */
+  entryRound: boolean;
   floorMin: number;
   unitPlural: string;
 }

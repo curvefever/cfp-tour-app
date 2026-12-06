@@ -56,6 +56,7 @@ export type LadderForm = Pick<
   PersistedSetup,
   | 'gameFormat'
   | 'poolingPhase'
+  | 'scheduleLogic'
   | 'poolingDefaultsVersion'
   | 'qualRoundsOverride'
   | 'swissRoundsOverride'

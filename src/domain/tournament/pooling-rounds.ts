@@ -1,3 +1,4 @@
+import { ENTRY_ROUND_TABLE, formHasEntryRound } from './entry-round';
 import { groupSettingsOf, groupSizesOf } from './group-settings';
 import { QUALIFICATION_ROUNDS, computeSwissRoundCount, groupStageRoundCount, WARMUP_ROUNDS } from './pooling';
 import type { PersistedSetup } from './types';
@@ -32,6 +33,7 @@ export const usesAppPoolingDefaults = (setup: Pick<PersistedSetup, 'poolingDefau
 type PoolingRoundsSetup = Pick<
   PersistedSetup,
   | 'poolingPhase'
+  | 'scheduleLogic'
   | 'poolingDefaultsVersion'
   | 'qualRoundsOverride'
   | 'swissRoundsOverride'
@@ -89,6 +91,13 @@ function fixedRounds(rounds: number): PoolingRounds {
  * refuse counts as empty here: the refusal is generation's.
  */
 export function poolingRoundsOf(setup: PoolingRoundsSetup, entrantCount: number): PoolingRounds {
+  // No pooling phase before a Custom bracket, a layered bracket or a ladder: a warm-up, then the entry round. No field to type either number in.
+  if (formHasEntryRound(setup)) {
+    return {
+      rounds: { value: ENTRY_ROUND_TABLE.rounds, typed: false },
+      nonCounting: { value: ENTRY_ROUND_TABLE.nonCounting, typed: false },
+    };
+  }
   const appDefaults = usesAppPoolingDefaults(setup);
   switch (setup.poolingPhase) {
     case 'qual-table':

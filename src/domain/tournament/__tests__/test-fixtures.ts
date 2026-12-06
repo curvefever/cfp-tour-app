@@ -203,3 +203,22 @@ export function oneRoomState(options: OneRoomOptions = {}): TournamentState {
     started: true,
   });
 }
+
+/**
+ * The state as a Custom bracket stored before entry rounds holds it: no pooling phase (two warm-ups, no table, no
+ * mark, nothing routed from standings). Generation no longer writes this shape; a test of what a stored one still does
+ * starts from it.
+ */
+export function withoutEntryRound(state: TournamentState): TournamentState {
+  const { entryRoundVersion: _mark, ...gamemodeConfig } = state.gamemodeConfig;
+  return {
+    ...state,
+    cfg: { ...state.cfg, poolingPhase: 'none' },
+    gamemodeConfig,
+    rounds: state.rounds.map((round) => {
+      if (!round.isQual) return round;
+      const { excludeFromStandings: _excluded, standingsRoutes: _routes, isQual: _qual, ...warmUp } = round;
+      return { ...warmUp, isQual: false, isNoElim: true };
+    }),
+  };
+}

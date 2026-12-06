@@ -1,4 +1,5 @@
 import { isAppWrittenLogic } from './app-written-bracket';
+import { entryRoundForm, formHasEntryRound } from './entry-round';
 import { getGameFormat, deriveRoomSize } from './formats';
 import { groupExitRefusal } from './group-exit';
 import { GROUP_SIZE_BOUNDS, groupSettingsOf } from './group-settings';
@@ -95,7 +96,16 @@ function planRoster(form: GenerationForm, current: TournamentState): Planned<Pla
 
   return {
     ok: true,
-    plan: { unitCount, format, chosen, schedule, formatRoomSize, floorMin, unitPlural },
+    plan: {
+      unitCount,
+      format,
+      chosen,
+      schedule,
+      formatRoomSize,
+      entryRound: formHasEntryRound(form),
+      floorMin,
+      unitPlural,
+    },
   };
 }
 
@@ -217,23 +227,25 @@ function planPoolingRounds(
 export function planTournament(form: GenerationForm, current: TournamentState): Planned<TournamentPlan> {
   const roster = planRoster(form, current);
   if (!roster.ok) return roster;
-  const pooling = planPoolingSettings(form, roster.plan);
+  // "None" before a Custom bracket, a layered bracket or a ladder plays as the qualification table it is the entry round of.
+  const planForm = entryRoundForm(form);
+  const pooling = planPoolingSettings(planForm, roster.plan);
   if (!pooling.ok) return pooling;
-  const shape = planBracketShape(form, pooling.plan);
+  const shape = planBracketShape(planForm, pooling.plan);
   if (!shape.ok) return shape;
-  const poolingRounds = planPoolingRounds(form, shape.plan);
+  const poolingRounds = planPoolingRounds(planForm, shape.plan);
   if (!poolingRounds.ok) return poolingRounds;
   const entry = planBracketEntry(poolingRounds.plan);
   if (!entry.ok) return entry;
-  const scoring = planScoring(form, entry.plan);
+  const scoring = planScoring(planForm, entry.plan);
   if (!scoring.ok) return scoring;
   const gates = checkFormatGates(scoring.plan);
   if (!gates.ok) return gates;
-  const sizes = planSizeOverrides(form, gates.plan);
+  const sizes = planSizeOverrides(planForm, gates.plan);
   if (!sizes.ok) return sizes;
-  const finals = planFinalTargets(form, sizes.plan);
+  const finals = planFinalTargets(planForm, sizes.plan);
   if (!finals.ok) return finals;
-  const eliminations = planEliminationOverrides(form, finals.plan);
+  const eliminations = planEliminationOverrides(planForm, finals.plan);
   if (!eliminations.ok) return eliminations;
-  return planStoredSettings(form, eliminations.plan);
+  return planStoredSettings(planForm, eliminations.plan);
 }

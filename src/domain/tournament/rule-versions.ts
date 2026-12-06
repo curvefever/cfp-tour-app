@@ -125,6 +125,11 @@ export function withUpperLowerKept(gamemodeConfig: GamemodeConfig, units: number
   return { ...gamemodeConfig, upperLowerKeptPlay: units };
 }
 
+/** `entryRoundVersion`: the table in front of the bracket is a warm-up and an entry round (`entry-round.ts`). It changes the words and lets a short field at the entry exit through; the rest is the table it is. */
+export function hasEntryRound(state: WithConfig): boolean {
+  return Boolean(state.gamemodeConfig.entryRoundVersion);
+}
+
 /** `layeredVersion`: the Custom bracket is the layered bracket the app writes (`layered-graph.ts`). Like the upper and lower mark it marks a format, not an earlier rule. */
 export function isLayeredBracket(state: WithConfig): boolean {
   return Boolean(state.gamemodeConfig.layeredVersion);

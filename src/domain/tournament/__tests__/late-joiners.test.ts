@@ -19,7 +19,7 @@ import { advanceTournamentRound } from '../transitions';
 import type { TournamentState, TournamentTeam } from '../types';
 import { buildState, scoreCurrentRound, scoreThenPress } from './play-through';
 import { buildQualWaterfall } from './qual-waterfall';
-import { fixedIdSource, startedState } from './test-fixtures';
+import { fixedIdSource, startedState, withoutEntryRound } from './test-fixtures';
 
 type Setup = Parameters<typeof createDefaultSetup>[0];
 
@@ -218,7 +218,7 @@ describe('a late joiner in a waterfall with a Qual source', () => {
     expect(joined.rounds[firstWaterfall(start)].customLabel).toMatch(/-edited$/);
   });
 
-  it('without a pooling phase a waterfall still refuses a joiner', () => {
+  it('a Custom bracket stored without a pooling phase still refuses a joiner', () => {
     const graph = `
 ROUNDS:
 R1 = 2x8
@@ -230,7 +230,7 @@ R1.A: 1-4->R2, 5-8->eliminated
 R1.B: 1-4->R2, 5-8->eliminated
 R2: 1-6->Final, 7-8->eliminated
 `;
-    const start = buildQualWaterfall(16, graph, { poolingPhase: 'none' });
+    const start = withoutEntryRound(buildQualWaterfall(16, graph, { poolingPhase: 'none' }));
     expect(addWalkUpIndividual(start, 'Late')).toMatchObject({
       status: 'benched',
       reason: 'waterfall-bracket',

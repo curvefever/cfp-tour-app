@@ -108,20 +108,16 @@ describe('adding a reserve before Confirm & Start redraws the schedule', () => {
     expect(seatedCount(joined, 0)).toBe(38);
   });
 
-  it("a waterfall without pooling, built for the exact count: refused with generation's own message", () => {
+  it('a waterfall without pooling, built for the exact count: the joiner plays the entry round and the graph keeps its first 16', () => {
     const start = generated(16, {
       scheduleLogic: 'waterfall-bracket',
       poolingPhase: 'none',
       waterfallGraph: EXACT_COUNT_GRAPH,
     });
-    const result = addWalkUpIndividual(start, 'Late', {}, testRuntime());
-    expect(result).toMatchObject({ status: 'blocked', reason: 'generation' });
-    const regenerated = regenerateForRoster(
-      { ...start, players: [...(start.players as string[]), 'Late'] },
-      testRuntime(),
-    );
-    if (regenerated.status !== 'invalid') throw new Error(JSON.stringify(regenerated));
-    expect(result).toEqual({ status: 'blocked', reason: 'generation', message: regenerated.message });
+    const joined = added(addWalkUpIndividual(start, 'Late', {}, testRuntime()));
+    expect(joined.rounds[0].players).toBe(17);
+    expect(joined.rounds.filter((round) => round.isQual)).toHaveLength(2);
+    expect(joined.rounds[1].standingsRoutes).toHaveLength(16);
   });
 
   it('once started, the joiner still sits out the round in play', () => {

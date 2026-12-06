@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildState, scoreCurrentRound } from '../../domain/tournament/__tests__/play-through';
 import { buildQualWaterfall } from '../../domain/tournament/__tests__/qual-waterfall';
+import { withoutEntryRound } from '../../domain/tournament/__tests__/test-fixtures';
 import { addWalkUpIndividual, addWalkUpTeam, benchReasonOf } from '../../domain/tournament/reserves';
 import { advanceTournamentRound } from '../../domain/tournament/transitions';
 import type { PersistedSetup, TournamentState, TournamentTeam } from '../../domain/tournament/types';
@@ -26,10 +27,12 @@ const groupPlayers = () =>
   built(13, false, { gameFormat: 'individual-1v1', poolingPhase: 'group-stage', oddCountStrategy: 'bye' });
 const fixedDraw = () =>
   built(37, false, { poolingPhase: 'qual-table', qualAdv: '16', drawPublication: 'fixed' });
+/** A Custom bracket stored before entry rounds: with no pooling phase a walk-up waits on the bench. */
 const customBracket = () =>
-  buildQualWaterfall(
-    16,
-    `
+  withoutEntryRound(
+    buildQualWaterfall(
+      16,
+      `
 ROUNDS:
 R1 = 2x8
 R2 = 8
@@ -40,7 +43,8 @@ R1.A: 1-4->R2, 5-8->eliminated
 R1.B: 1-4->R2, 5-8->eliminated
 R2: 1-6->Final, 7-8->eliminated
 `,
-    { poolingPhase: 'none' },
+      { poolingPhase: 'none' },
+    ),
   );
 
 describe('the line under the reserve bench', () => {

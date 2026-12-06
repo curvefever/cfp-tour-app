@@ -1357,7 +1357,8 @@ SemiB: 1-4->Final, 5-8->eliminated
     });
     const result = generateTournament(state, form, createTournamentRuntime());
     expect(result.status).toBe('invalid');
-    if (result.status === 'invalid') expect(result.message).toContain('must match exactly');
+    // With no pooling phase the entry round is the source: its ranks are what the graph's first round takes.
+    if (result.status === 'invalid') expect(result.message).toContain('only 30 players are registered');
   });
 
   it('tells the organiser where to write the graph when the box is empty or whitespace-only', () => {
@@ -1816,13 +1817,13 @@ SemiB: 1-2->Final, 3-8->eliminated
   });
 
   // A Swiss feeds a graph with a Qual line like a qualification table does (`waterfall-swiss-source.test.ts`).
-  it('refuses a Qual line with no pooling phase', () => {
+  it('takes a Qual line with no pooling phase: the warm-up and the entry round are its table', () => {
     const result = generateQual(32, QUAL_GRAPH, { poolingPhase: 'none' });
-    expect(result).toEqual({
-      status: 'invalid',
-      message:
-        'The Qual line routes the qualification table, but this tournament has no qualification table — remove the Qual line.',
-    });
+    expect(result.status).toBe('generated');
+    if (result.status !== 'generated') return;
+    expect(result.state.cfg.poolingPhase).toBe('qual-table');
+    expect(result.state.gamemodeConfig.entryRoundVersion).toBe(1);
+    expect(result.state.rounds[1].standingsRoutes).toHaveLength(24);
   });
 
   it.each([

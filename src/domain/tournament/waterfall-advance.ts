@@ -10,6 +10,7 @@ import {
 } from './round-advance-tools';
 import { currentColumn, roundColumn } from './round-columns';
 import { unitCount } from './formats';
+import { hasEntryRound } from './rule-versions';
 import type {
   GameFormatKey,
   PendingBracketSeed,
@@ -153,7 +154,9 @@ export function advanceFromStandings(
   const state = cloneForTransition(input);
   const ordered = standingsExitOf(state, round);
   const highestRoutedRank = round.standingsRoutes?.length ?? 0;
-  if (ordered.length < highestRoutedRank) {
+  // Under an entry round everyone who plays is routed, so a withdrawal leaves the last ranks missing: the rounds they
+  // fed arrive short (`fitWaterfallRoundAt`, as after a withdrawal later on) instead of blocking.
+  if (ordered.length < highestRoutedRank && !hasEntryRound(input)) {
     return {
       status: 'blocked',
       reason: 'too-few-units',

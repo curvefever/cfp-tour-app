@@ -376,6 +376,8 @@ export interface MaterializedGamemodeConfig {
   roomSizeCutVersion?: 1;
   /** Marks a Custom bracket the app works out itself: the built-in upper and lower bracket (upper-lower.ts). `scheduleLogic` stays 'waterfall-bracket'; this is what `bracketLogicOf` reads. */
   upperLowerVersion?: 1 | 2;
+  /** 1 = the qualification table in front of the bracket is an entry round: the Setup form held no pooling phase, and the tournament plays one warm-up and one entry round, whose results place everyone who plays (`entry-round.ts`). It changes wording only (`hasEntryRound`) and lets a short field at the entry exit through (`advanceFromStandings`); the rest is the table it is. Read only in `rule-versions.ts`. */
+  entryRoundVersion?: 1;
   /** An upper and lower bracket of version 2 only: the units in the roster that its plan in use was made for. Read only in `rule-versions.ts`. */
   upperLowerPlay?: number;
   /** An upper and lower bracket of version 2 only: the units in the roster at which the organiser pressed "Keep the current plan". Read only in `rule-versions.ts`. */

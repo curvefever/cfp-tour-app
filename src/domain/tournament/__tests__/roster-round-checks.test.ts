@@ -4,7 +4,7 @@ import { inheritedAbsences } from '../likely-absentees';
 import { addReserveUnit, benchReasonOf } from '../reserves';
 import { setTeamDefender } from '../roster-edits';
 import type { TournamentState } from '../types';
-import { generated } from './test-fixtures';
+import { generated, withoutEntryRound } from './test-fixtures';
 
 const started = (state: TournamentState): TournamentState => ({ ...state, started: true, reserveOpen: true });
 
@@ -39,14 +39,16 @@ describe('a draw that cannot take a newcomer: one answer for the bench and for t
       'fixed-draw',
     ],
     [
-      'Custom bracket with no pooling',
+      'Custom bracket stored with no pooling',
       started(
-        generated(32, {
-          scheduleLogic: 'waterfall-bracket',
-          poolingPhase: 'none',
-          waterfallGraph:
-            'ROUNDS:\nR1 = 4x8\nF = 8 FINAL\nROUTES:\nR1.A: 1-2->F\nR1.B: 1-2->F\nR1.C: 1-2->F\nR1.D: 1-2->F',
-        }),
+        withoutEntryRound(
+          generated(32, {
+            scheduleLogic: 'waterfall-bracket',
+            poolingPhase: 'none',
+            waterfallGraph:
+              'ROUNDS:\nR1 = 4x8\nF = 8 FINAL\nROUTES:\nR1.A: 1-2->F\nR1.B: 1-2->F\nR1.C: 1-2->F\nR1.D: 1-2->F',
+          }),
+        ),
       ),
       'waterfall-bracket',
     ],

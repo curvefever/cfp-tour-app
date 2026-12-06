@@ -52,6 +52,7 @@ export type LayeredForm = Pick<
   PersistedSetup,
   | 'gameFormat'
   | 'poolingPhase'
+  | 'scheduleLogic'
   | 'poolingDefaultsVersion'
   | 'qualRoundsOverride'
   | 'swissRoundsOverride'
