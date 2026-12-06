@@ -133,7 +133,7 @@ export function planBracketShape(
   }
   let ladderPlay: number | undefined;
   if (chosen === 'ladder') {
-    const derived = ladderGraphFor(form, unitCount);
+    const derived = ladderGraphFor({ ...form, entryRound: plan.entryRound }, unitCount);
     if (!derived.ok) return refuse(derived.message);
     graphText = derived.text;
     ladderPlay = derived.play;

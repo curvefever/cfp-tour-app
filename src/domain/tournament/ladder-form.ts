@@ -10,6 +10,7 @@ import {
   type AppGate,
   type TypedLine,
 } from './app-plan-form';
+import { formHasEntryRound } from './entry-round';
 import { deriveRoomSize, getGameFormat } from './formats';
 import { ladderGraphText } from './ladder-graph';
 import {
@@ -35,8 +36,11 @@ import { isHeadToHeadRoom } from './upper-lower-wins';
 /** The game formats a ladder is written for: free-for-all rooms. */
 export const LADDER_FORMATS: readonly GameFormatKey[] = ['ffa-individual'];
 
-/** The pooling phases a ladder can follow: a qualification table, which ranks the players for its first rooms. */
-export const LADDER_POOLING_PHASES: readonly PoolingPhaseKey[] = ['qual-table'];
+/**
+ * The pooling phases a ladder can follow: a qualification table, which ranks the players for its first rooms, and no
+ * pooling phase, whose warm-up and entry round are such a table (`entry-round.ts`).
+ */
+export const LADDER_POOLING_PHASES: readonly PoolingPhaseKey[] = ['qual-table', 'none'];
 
 /** What to pick instead: Kings Valley where it plays the format (never head to head), and the others. */
 function alternatives(gameFormat: GameFormatKey): string {
@@ -79,7 +83,13 @@ export type LadderForm = Pick<
   | 'ladderRounds'
   | 'ladderOutCounts'
   | 'gamesTarget'
->;
+> & {
+  /** The form is generated as the table its entry round is (`entryRoundForm`): everyone who plays is in the ladder. */
+  entryRound?: boolean;
+};
+
+/** Whether everyone who plays is in the ladder: no pooling phase, so a warm-up and an entry round and no cut. */
+const everyoneInOf = (form: LadderForm): boolean => form.entryRound === true || formHasEntryRound(form);
 
 /** Why a ladder is not offered for this game format and pooling phase, or null when it is. */
 export const ladderGateRefusal = (form: Pick<LadderForm, 'gameFormat' | 'poolingPhase'>): string | null =>
@@ -179,6 +189,7 @@ export function planLadderForUncached(
     firstRound,
     games: layeredGamesOf(form, roomSize, registered),
     typed: typed.typed,
+    everyoneIn: everyoneInOf(form),
   };
   const planned = ladderToGames(input, games.target);
   if (!planned.ok) return planned;

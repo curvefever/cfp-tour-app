@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deriveRoomSize } from '../formats';
 import {
-  LADDER_MAX_BRACKET_ROUNDS,
+  LADDER_RECOMMENDED_BRACKET_ROUNDS,
   LADDER_MIN_IN_LADDER,
   planLadder,
   type LadderInput,
@@ -143,7 +143,7 @@ describe('every field from 21 to 75 registered', () => {
       expect(made.lastResortRooms).toBe(0);
       expect(made.outAtTable).toBeGreaterThanOrEqual(1);
       expect(made.inLadder.value).toBeGreaterThanOrEqual(LADDER_MIN_IN_LADDER);
-      expect(made.bracketRounds.value).toBeLessThanOrEqual(LADDER_MAX_BRACKET_ROUNDS);
+      expect(made.bracketRounds.value).toBeLessThanOrEqual(LADDER_RECOMMENDED_BRACKET_ROUNDS);
       expect(made.bracketRounds.value).toBe(made.rounds.length + 3);
     }
   });
@@ -263,11 +263,11 @@ describe('refusals', () => {
     [{ inLadder: 29 }, '29 in the ladder is outside what a ladder takes: from 18 up to the 28 who play.'],
     [
       { bracketRounds: 3 },
-      'A ladder has from 4 to 10 bracket rounds (the two-room stage, Semi-Final B and the Final included).',
+      'A ladder has from 4 to 16 bracket rounds (the two-room stage, Semi-Final B and the Final included).',
     ],
     [
-      { bracketRounds: 11 },
-      'A ladder has from 4 to 10 bracket rounds (the two-room stage, Semi-Final B and the Final included).',
+      { bracketRounds: 17 },
+      'A ladder has from 4 to 16 bracket rounds (the two-room stage, Semi-Final B and the Final included).',
     ],
   ] as Array<[LadderTyped, string]>)('refuses %j at 31 registered', (typed, message) => {
     expect(refusal(31, typed)).toBe(message);

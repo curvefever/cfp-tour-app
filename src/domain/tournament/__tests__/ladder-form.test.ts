@@ -22,18 +22,22 @@ const OTHERS =
 describe('where a ladder is offered', () => {
   it('is written for free-for-all rooms after a qualification table, in two lists', () => {
     expect(LADDER_FORMATS).toEqual(['ffa-individual']);
-    expect(LADDER_POOLING_PHASES).toEqual(['qual-table']);
+    expect(LADDER_POOLING_PHASES).toEqual(['qual-table', 'none']);
     expect(ladderGateRefusal({ gameFormat: 'ffa-individual', poolingPhase: 'qual-table' })).toBeNull();
   });
 
   it.each([
     ['swiss', 'after a Swiss'],
     ['group-stage', 'after a group stage'],
-    ['none', 'without a pooling phase'],
   ] as const)('refuses the pooling phase "%s" in words that name the alternatives', (poolingPhase, where) => {
-    const message = `A ladder cannot be written ${where} yet: it follows the qualification table. Choose a qualification table, or pick Kings Valley, ${OTHERS}.`;
+    const message = `A ladder cannot be written ${where} yet: it follows the qualification table or no pooling phase. Choose a qualification table or no pooling phase, or pick Kings Valley, ${OTHERS}.`;
     expect(ladderGateRefusal({ gameFormat: 'ffa-individual', poolingPhase })).toBe(message);
     expect(generateLadder(31, { poolingPhase })).toEqual({ status: 'invalid', message });
+  });
+
+  it('accepts no pooling phase: its warm-up and entry round are a table', () => {
+    expect(ladderGateRefusal({ gameFormat: 'ffa-individual', poolingPhase: 'none' })).toBeNull();
+    expect(generateLadder(31, { poolingPhase: 'none' }).status).toBe('generated');
   });
 
   it('refuses a team format, naming Kings Valley, which plays it', () => {

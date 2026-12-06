@@ -41,9 +41,14 @@ describe('when there are versions to compare', () => {
     ['FFA after a Swiss', { poolingPhase: 'swiss' }],
     ['2v2v2v2 after a table', { gameFormat: 'team-2v2v2v2' }],
     ['1v1 after groups', { gameFormat: 'individual-1v1', poolingPhase: 'group-stage' }],
-    ['FFA with no pooling phase', { poolingPhase: 'none' }],
   ])('is nothing for %s, which allows at most one bracket the app writes', (_name, setup) => {
     expect(bracketVersions(formOf(setup), 31)).toBeNull();
+  });
+
+  it('compares the layered bracket and the ladder for FFA with no pooling phase, which has no upper and lower bracket', () => {
+    const versions = bracketVersions(formOf({ poolingPhase: 'none' }), 31);
+    if (versions?.kind !== 'ready') throw new Error(JSON.stringify(versions));
+    expect(versions.lines.map((line) => line.logic)).toEqual(['layered', 'ladder']);
   });
 
   it('waits for a head count in the words of the panels', () => {

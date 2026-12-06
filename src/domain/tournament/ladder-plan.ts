@@ -25,7 +25,10 @@ export const LADDER_MIN_IN_LADDER = 18;
 export const ROUNDS_AFTER_THE_LADDER = 3;
 export const LADDER_MIN_BRACKET_ROUNDS = ROUNDS_AFTER_THE_LADDER + 1;
 export const LADDER_USUAL_BRACKET_ROUNDS = 6;
-export const LADDER_MAX_BRACKET_ROUNDS = 10;
+/** The most bracket rounds the app's own search uses after a table: the organiser-approved shapes. */
+export const LADDER_RECOMMENDED_BRACKET_ROUNDS = 10;
+/** The most bracket rounds a ladder may have: what may be typed, and the app's own search under no pooling phase (everyone in). */
+export const LADDER_MAX_BRACKET_ROUNDS = 16;
 /** How many sizes the range widens by, at each end, before a room of a last-resort size is accepted. */
 const WIDENINGS = 3;
 
@@ -55,6 +58,8 @@ export interface LadderInput {
   typed?: LadderTyped;
   /** The typed bracket rounds are a number "Games in all" is trying, not the organiser's: for the words of a reason. */
   roundsFromGames?: boolean;
+  /** No pooling phase: everyone who plays is in the ladder (after the entry round), and the app's own search may go past the recommended rounds. */
+  everyoneIn?: boolean;
 }
 
 export interface LadderPlan {
@@ -90,6 +95,8 @@ interface Basis {
   typed: LadderTyped;
   /** See `LadderInput.roundsFromGames`. */
   roundsFromGames?: boolean;
+  /** See `LadderInput.everyoneIn`. */
+  everyoneIn: boolean;
   search: (players: number, rounds: number) => Ladder | null;
 }
 
@@ -132,8 +139,9 @@ function bestSize(sizes: number[], bracketRounds: number, basis: Basis): Sized |
   return best;
 }
 
-/** The sizes from 75% to 85% of those who play, widened by `widened` at each end: never under 18, and always one player out at the table. */
-function sizesWithin(play: number, widened: number): number[] {
+/** The sizes from 75% to 85% of those who play, widened by `widened` at each end: never under 18, and always one player out at the table. Everyone in: the number who play. */
+function sizesWithin(play: number, widened: number, everyoneIn: boolean): number[] {
+  if (everyoneIn) return [play];
   const share = shareOf(play);
   const from = Math.max(LADDER_MIN_IN_LADDER, share.from - widened);
   const to = Math.min(play - 1, share.to + widened);
@@ -148,8 +156,8 @@ function planAt(bracketRounds: number, basis: Basis): Sized | null {
   const typedSize = basis.typed.inLadder;
   if (typedSize !== undefined) return ladderOfSize(typedSize, bracketRounds, basis);
   let best: Sized | null = null;
-  for (let widened = 0; widened <= WIDENINGS; widened += 1) {
-    best = bestSize(sizesWithin(basis.play, widened), bracketRounds, basis);
+  for (let widened = 0; widened <= (basis.everyoneIn ? 0 : WIDENINGS); widened += 1) {
+    best = bestSize(sizesWithin(basis.play, widened, basis.everyoneIn), bracketRounds, basis);
     if (best && best.ladder.cost[0] === 0) return best;
   }
   return best;
@@ -165,7 +173,8 @@ interface Rounded {
 
 /**
  * The bracket rounds and the ladder: the typed number, else the usual one, with one more while there is no ladder or a
- * bottom room loses more than half. A further round is kept when there was no ladder or it has fewer such rounds.
+ * bottom room loses more than half. A further round is kept when there was no ladder or it has fewer such rounds. The
+ * search stops at the recommended rounds, and under no pooling phase (everyone in) at the most a ladder may have.
  */
 function chooseBracketRounds(basis: Basis): Rounded {
   const typed = basis.typed.bracketRounds;
@@ -173,7 +182,8 @@ function chooseBracketRounds(basis: Basis): Rounded {
   let rounds = LADDER_USUAL_BRACKET_ROUNDS;
   let sized = planAt(rounds, basis);
   let fewerHadALadder = false;
-  while (rounds < LADDER_MAX_BRACKET_ROUNDS && (!sized || overHalfRounds(sized.ladder) > 0)) {
+  const ceiling = basis.everyoneIn ? LADDER_MAX_BRACKET_ROUNDS : LADDER_RECOMMENDED_BRACKET_ROUNDS;
+  while (rounds < ceiling && (!sized || overHalfRounds(sized.ladder) > 0)) {
     const more = planAt(rounds + 1, basis);
     if (sized && !(more && overHalfRounds(more.ladder) < overHalfRounds(sized.ladder))) break;
     fewerHadALadder = sized !== null;
@@ -204,6 +214,16 @@ function bracketRoundsNumber(sized: Sized, fewerHadALadder: boolean, basis: Basi
       `${value} bracket rounds, fewer than the usual ${LADDER_USUAL_BRACKET_ROUNDS}: ${sized.size} in the ladder are enough for only ${counted(ladderRounds, 'ladder round')} with two or more out`,
     );
   }
+  if (basis.everyoneIn && value > LADDER_RECOMMENDED_BRACKET_ROUNDS) {
+    const long = `${value} bracket rounds, more than the ${LADDER_RECOMMENDED_BRACKET_ROUNDS} recommended, so that everyone who plays is in the ladder`;
+    const over = overHalfRounds(sized.ladder);
+    return app(
+      value,
+      over === 0
+        ? `${long} with no bottom room losing more than half`
+        : `${long} with as few bottom rooms losing more than half as it can make: ${counted(over, 'round')} still do`,
+    );
+  }
   const need = `${sized.size} in the ladder need ${value} bracket rounds`;
   if (overHalfRounds(sized.ladder) === 0)
     return app(value, `${need} so that no bottom room loses more than half`);
@@ -215,9 +235,13 @@ function bracketRoundsNumber(sized: Sized, fewerHadALadder: boolean, basis: Basi
   );
 }
 
+/** Why everyone who plays is in the ladder when there is no pooling phase. */
+const EVERYONE_IN_REASON = 'everyone who plays goes on after the entry round';
+
 /** Why the app chose this size. A typed cut or number of rounds is named when it is among what took the size out of the range. */
 function inLadderReason(size: number, basis: Basis): string {
   const { play, typed } = basis;
+  if (basis.everyoneIn) return EVERYONE_IN_REASON;
   const share = shareOf(play);
   if (share.to < LADDER_MIN_IN_LADDER) {
     return `${size}: a ladder needs at least ${LADDER_MIN_IN_LADDER}, more than 85% of the ${play} who play`;
@@ -266,12 +290,14 @@ function limitRefusal(input: LadderInput, play: number): string | null {
   if (play > registered) return `${play} are expected to play, but only ${registered} are registered.`;
   const size = typed.inLadder;
   // The app keeps at least one player out at the table; a typed number in the ladder may be everyone who plays.
-  if (play < LADDER_MIN_IN_LADDER || (size === undefined && play === LADDER_MIN_IN_LADDER)) {
+  const outAtTable = !input.everyoneIn;
+  if (play < LADDER_MIN_IN_LADDER || (outAtTable && size === undefined && play === LADDER_MIN_IN_LADDER)) {
     const field =
       typed.play === undefined
         ? `${registered} registered expect ${play} to play`
         : `${play} are expected to play`;
-    return `A ladder needs at least ${LADDER_MIN_IN_LADDER} in it and a player out at the table: ${field}. ${ALTERNATIVES}`;
+    const needs = outAtTable ? ' and a player out at the table' : '';
+    return `A ladder needs at least ${LADDER_MIN_IN_LADDER} in it${needs}: ${field}. ${ALTERNATIVES}`;
   }
   if (size !== undefined && (size < LADDER_MIN_IN_LADDER || size > play)) {
     return `${size} in the ladder is outside what a ladder takes: from ${LADDER_MIN_IN_LADDER} up to the ${play} who play.`;
@@ -389,7 +415,7 @@ function noLadderRefusal(input: LadderInput, play: number): string {
   }
   return fields.length > 1
     ? 'The numbers you typed cannot be used together. Clear one of them.'
-    : `No ladder brings ${play} who play down to ${afterTheLadder(input.roomSize)} in ${LADDER_MAX_BRACKET_ROUNDS} bracket rounds. ${ALTERNATIVES}`;
+    : `No ladder brings ${play} who play down to ${afterTheLadder(input.roomSize)} in ${input.everyoneIn ? LADDER_MAX_BRACKET_ROUNDS : LADDER_RECOMMENDED_BRACKET_ROUNDS} bracket rounds. ${ALTERNATIVES}`;
 }
 
 /**
@@ -427,6 +453,7 @@ function planWithin(input: LadderInput, diagnose: boolean): LadderResult {
     play: play.value,
     typed,
     roundsFromGames: input.roundsFromGames,
+    everyoneIn: input.everyoneIn === true,
     search: createLadderSearch(
       input.roomSize,
       new Map((typed.outCounts ?? []).map((entry) => [entry.round, entry.out])),
