@@ -1,5 +1,6 @@
 import { Alert, Button, ButtonRow, SectionPanel } from '../../../components/ui';
-import { USUAL_FORM_VALUES, layeredByHand } from '../../../domain/tournament/layered-form';
+import { formHasEntryRound } from '../../../domain/tournament/entry-round';
+import { layeredByHand, usualValuesOf } from '../../../domain/tournament/layered-form';
 import { loadedUnitCount } from '../../../domain/tournament/roster';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
 import { LayeredGrids } from './LayeredGrid';
@@ -32,7 +33,7 @@ export function LayeredPanel({ appPlan = NO_TYPED_COUNT }: { appPlan?: Pick<AppP
   }
 
   function useUsualValues() {
-    updateSetup((current) => ({ ...current, ...USUAL_FORM_VALUES }));
+    updateSetup((current) => ({ ...current, ...usualValuesOf(current) }));
   }
 
   return (
@@ -73,7 +74,13 @@ export function LayeredPanel({ appPlan = NO_TYPED_COUNT }: { appPlan?: Pick<AppP
             </ul>
           ) : null}
           <LayeredGrids grid={summary.grid} id='layered-grid' />
-          {summary.differsFromUsual ? <UsualValuesNote id='layered-usual' onUse={useUsualValues} /> : null}
+          {summary.differsFromUsual ? (
+            <UsualValuesNote
+              entryRound={formHasEntryRound(setup)}
+              id='layered-usual'
+              onUse={useUsualValues}
+            />
+          ) : null}
           {/* The graph it writes is for the roster's count: with only a typed count there is none to write it for. */}
           {roster === null ? null : (
             <ButtonRow>

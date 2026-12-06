@@ -177,6 +177,26 @@ describe('the line about the usual values', () => {
   });
 });
 
+describe('the line about the usual values with no pooling phase', () => {
+  it('is for the Semi-Finals and the Final only, and its button leaves the table rounds alone', () => {
+    atCount(37, { poolingPhase: 'none' });
+    render(<LayeredPanel />);
+    expect(
+      screen.getByText(/^The usual tournament has two games for the Semi-Finals and the Final/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Use the usual values' }));
+    expect(setups[0]).toMatchObject({ semisGames: '2', finalsGames: '2' });
+    expect(setups[0].qualRoundsOverride).toBe(current.setup.qualRoundsOverride);
+    expect(setups[0].nonCountingRounds).toBe(current.setup.nonCountingRounds);
+  });
+
+  it('is not shown once those games are the usual ones', () => {
+    atCount(37, { poolingPhase: 'none', semisGames: '2', finalsGames: '2' });
+    render(<LayeredPanel />);
+    expect(screen.queryByText(/The usual tournament has/)).toBeNull();
+  });
+});
+
 describe('"Adjust rounds by hand"', () => {
   const asked = (answer: boolean) => vi.spyOn(window, 'confirm').mockReturnValue(answer);
 

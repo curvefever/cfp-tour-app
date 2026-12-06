@@ -195,13 +195,25 @@ export const USUAL_FORM_VALUES = {
   finalsBestOf: '',
 } as const satisfies Partial<PersistedSetup>;
 
-/** Whether the form's table rounds, non-counting rounds, Semis or Finals format differ from the usual values. */
+/** The usual values a form is set to: with an entry round it has no table rounds to set, only the Semis and Finals formats. */
+export function usualValuesOf(
+  form: Pick<PersistedSetup, 'poolingPhase' | 'scheduleLogic'>,
+): Partial<PersistedSetup> {
+  if (!formHasEntryRound(form)) return USUAL_FORM_VALUES;
+  const { qualRoundsOverride: _rounds, nonCountingRounds: _nonCounting, ...gamesOnly } = USUAL_FORM_VALUES;
+  return gamesOnly;
+}
+
+/** Whether the form's table rounds, non-counting rounds, Semis or Finals format differ from the usual values. An entry round has fixed rounds. */
 export function differsFromUsualValues(form: PlanGamesForm, registered: number): boolean {
   const games = layeredGamesOf(form, { min: 1, ideal: 8, max: 8 }, registered);
   const { rounds, nonCounting } = poolingRoundsOf(form, registered);
+  const tableDiffers =
+    !formHasEntryRound(form) &&
+    (rounds.value !== Number(USUAL_FORM_VALUES.qualRoundsOverride) ||
+      nonCounting.value !== Number(USUAL_FORM_VALUES.nonCountingRounds));
   return (
-    rounds.value !== Number(USUAL_FORM_VALUES.qualRoundsOverride) ||
-    nonCounting.value !== Number(USUAL_FORM_VALUES.nonCountingRounds) ||
+    tableDiffers ||
     games.semis !== USUAL_GAMES.semis ||
     games.final !== USUAL_GAMES.final ||
     form.semisBestOf !== '' ||

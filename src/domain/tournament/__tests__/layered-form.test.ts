@@ -8,6 +8,7 @@ import {
   layeredTypedOf,
   planLayeredFor,
   planLayeredForUncached,
+  usualValuesOf,
 } from '../layered-form';
 import { bracketGames, USUAL_GAMES } from '../layered-plan';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
@@ -154,6 +155,25 @@ describe('the usual values', () => {
     const empty = { ...USUAL_FORM_VALUES, qualRoundsOverride: '', nonCountingRounds: '' };
     expect(differsFromUsualValues(formOf({ ...empty, poolingDefaultsVersion: '1' }), 31)).toBe(false);
     expect(differsFromUsualValues(formOf(empty), 31)).toBe(true);
+  });
+});
+
+describe('the usual values with an entry round', () => {
+  const none = { poolingPhase: 'none', semisGames: '2', finalsGames: '2' } as const;
+
+  it('have no table rounds to differ: only the games of the Semi-Finals and the Final can', () => {
+    expect(differsFromUsualValues(formOf(none), 37)).toBe(false);
+    expect(differsFromUsualValues(formOf({ ...none, semisGames: '1' }), 37)).toBe(true);
+  });
+
+  it('set only those games, and never the table rounds of a form that has none', () => {
+    expect(usualValuesOf(formOf(none))).toEqual({
+      semisGames: '2',
+      semisBestOf: '',
+      finalsGames: '2',
+      finalsBestOf: '',
+    });
+    expect(usualValuesOf(formOf())).toBe(USUAL_FORM_VALUES);
   });
 });
 

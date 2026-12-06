@@ -5,6 +5,9 @@ import { PresenceField } from '../../presence/PresenceField';
 
 const USUAL_LINE =
   'The usual tournament has 4 table rounds with the first not counted, and two games for the Semi-Finals and the Final. The form has other values.';
+/** With an entry round the table rounds are fixed: only the games of the Semi-Finals and the Final can differ. */
+const USUAL_LINE_ENTRY_ROUND =
+  'The usual tournament has two games for the Semi-Finals and the Final. The form has other values.';
 
 /** The numbers of a plan, each with who set it and why. */
 export function PlanNumberList({
@@ -106,10 +109,18 @@ export function TypedLinesToClear({
 }
 
 /** Said when the form's table rounds, Semis or Finals format differ from the usual values, with the button that sets them. */
-export function UsualValuesNote({ id, onUse }: { id: string; onUse: () => void }) {
+export function UsualValuesNote({
+  id,
+  onUse,
+  entryRound = false,
+}: {
+  id: string;
+  onUse: () => void;
+  entryRound?: boolean;
+}) {
   return (
     <div className='flex flex-col gap-2' id={id}>
-      <p className='text-sm text-muted'>{USUAL_LINE}</p>
+      <p className='text-sm text-muted'>{entryRound ? USUAL_LINE_ENTRY_ROUND : USUAL_LINE}</p>
       <ButtonRow>
         <Button onClick={onUse}>Use the usual values</Button>
       </ButtonRow>

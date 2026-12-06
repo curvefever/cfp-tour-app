@@ -1,7 +1,8 @@
 import { Alert, Button, ButtonRow, SectionPanel } from '../../../components/ui';
 import { withTypedLine } from '../../../domain/tournament/app-plan-form';
+import { formHasEntryRound } from '../../../domain/tournament/entry-round';
 import { ladderByHand } from '../../../domain/tournament/ladder-form';
-import { USUAL_FORM_VALUES } from '../../../domain/tournament/layered-form';
+import { usualValuesOf } from '../../../domain/tournament/layered-form';
 import { loadedUnitCount } from '../../../domain/tournament/roster';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
 import { ladderSummary } from './ladder-summary';
@@ -40,7 +41,7 @@ export function LadderPanel({ appPlan = NO_TYPED_COUNT }: { appPlan?: Pick<AppPl
   const clearOutCount = (round: string) => setOutCount(round, '');
 
   function useUsualValues() {
-    updateSetup((current) => ({ ...current, ...USUAL_FORM_VALUES }));
+    updateSetup((current) => ({ ...current, ...usualValuesOf(current) }));
   }
 
   return (
@@ -85,7 +86,9 @@ export function LadderPanel({ appPlan = NO_TYPED_COUNT }: { appPlan?: Pick<AppPl
               ))}
             </ul>
           ) : null}
-          {summary.differsFromUsual ? <UsualValuesNote id='ladder-usual' onUse={useUsualValues} /> : null}
+          {summary.differsFromUsual ? (
+            <UsualValuesNote entryRound={formHasEntryRound(setup)} id='ladder-usual' onUse={useUsualValues} />
+          ) : null}
           {/* The graph it writes is for the roster's count: with only a typed count there is none to write it for. */}
           {roster === null ? null : (
             <ButtonRow>
