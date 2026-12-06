@@ -177,13 +177,18 @@ describe('the Format panel', () => {
 
   it.each([
     ['a Swiss', { poolingPhase: 'swiss' as const, gameFormat: 'individual-1v1' as const }],
-    ['no pooling phase', { poolingPhase: 'none' as const }],
     ['a head-to-head format', { gameFormat: 'individual-1v1' as const }],
     ['a team format', { gameFormat: 'team-2v2v2v2' as const }],
   ])('hides it after %s', (_what, setup) => {
     atCount(31, { scheduleLogic: 'single-elimination', ...setup });
     formatPanel();
     expect(screen.queryByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeNull();
+  });
+
+  it('offers it after no pooling phase: its warm-up and entry round are a table', () => {
+    atCount(31, { scheduleLogic: 'single-elimination', poolingPhase: 'none' });
+    formatPanel();
+    expect(screen.getByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeTruthy();
   });
 
   it('keeps the option while it is the chosen one, so the refusal can be read', () => {

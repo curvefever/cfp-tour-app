@@ -39,19 +39,20 @@ describe('the Setup panel of a layered bracket', () => {
     });
   });
 
-  it('is refused in the words of the gate: a Swiss, no pooling phase, a head-to-head format', () => {
+  it('is refused in the words of the gate: a Swiss, a head-to-head format', () => {
     expect(layeredSummary(form({ poolingPhase: 'swiss' }), 31)).toMatchObject({
       kind: 'refused',
       message: expect.stringMatching(/^A layered bracket cannot be written after a Swiss yet/),
-    });
-    expect(layeredSummary(form({ poolingPhase: 'none' }), 31)).toMatchObject({
-      kind: 'refused',
-      message: expect.stringMatching(/^A layered bracket cannot be written without a pooling phase yet/),
     });
     expect(layeredSummary(form({ gameFormat: 'individual-1v1' }), 31)).toMatchObject({
       kind: 'refused',
       message: expect.stringMatching(/^A layered bracket is not available for/),
     });
+  });
+
+  it('is planned with no pooling phase: everyone who plays is in the bracket', () => {
+    const ready = readyOf(layeredSummary(form({ poolingPhase: 'none' }), 37));
+    expect(ready.numbers.find((number) => number.key === 'inBracket')?.value).toBe('33');
   });
 
   it('is refused in the words of the plan under 18 registered', () => {

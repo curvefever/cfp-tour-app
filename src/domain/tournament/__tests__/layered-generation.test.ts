@@ -267,21 +267,19 @@ describe('a hand edit of a layered bracket', () => {
 describe('where a layered bracket is offered', () => {
   it('is written for free-for-all rooms after a qualification table, in two lists', () => {
     expect(LAYERED_FORMATS).toEqual(['ffa-individual']);
-    expect(LAYERED_POOLING_PHASES).toEqual(['qual-table']);
+    expect(LAYERED_POOLING_PHASES).toEqual(['qual-table', 'none']);
     expect(layeredGateRefusal({ gameFormat: 'ffa-individual', poolingPhase: 'qual-table' })).toBeNull();
   });
 
   it('refuses a Swiss in words that name the alternatives', () => {
     expect(layeredGateRefusal({ gameFormat: 'ffa-individual', poolingPhase: 'swiss' })).toBe(
-      'A layered bracket cannot be written after a Swiss yet: it follows the qualification table. Choose a qualification table, or pick the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead.',
+      'A layered bracket cannot be written after a Swiss yet: it follows the qualification table or no pooling phase. Choose a qualification table or no pooling phase, or pick the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead.',
     );
   });
 
-  it('refuses no pooling phase ("None") in words that name the alternatives', () => {
-    const message =
-      'A layered bracket cannot be written without a pooling phase yet: it follows the qualification table. Choose a qualification table, or pick the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead.';
-    expect(layeredGateRefusal({ gameFormat: 'ffa-individual', poolingPhase: 'none' })).toBe(message);
-    expect(generate(31, { ...FFA_QUAL, poolingPhase: 'none' })).toEqual({ status: 'invalid', message });
+  it('accepts no pooling phase ("None"): its warm-up and entry round are a table', () => {
+    expect(layeredGateRefusal({ gameFormat: 'ffa-individual', poolingPhase: 'none' })).toBeNull();
+    expect(generate(31, { ...FFA_QUAL, poolingPhase: 'none' }).status).toBe('generated');
   });
 
   it('refuses a group stage and a head-to-head or team format', () => {

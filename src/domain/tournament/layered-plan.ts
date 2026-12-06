@@ -86,6 +86,8 @@ export interface LayeredInput {
   typed?: LayeredTyped;
   /** The typed bracket rounds are a number "Games in all" is trying, not the organiser's: for the words of a reason. */
   roundsFromGames?: boolean;
+  /** No pooling phase: everyone who plays is in the bracket (after the entry round), not the share a table sends on. */
+  everyoneIn?: boolean;
 }
 
 export type LayeredNumber = PlanNumber;
@@ -210,15 +212,15 @@ interface Basis {
   typed?: LayeredTyped;
   /** See `LayeredInput.roundsFromGames`. */
   roundsFromGames?: boolean;
-  /** One bracket round more than the usual: tried when the usual number cannot seat the share of those who play. */
-  extraRound: boolean;
+  /** Bracket rounds more than the usual: one when the usual number cannot seat the share of those who play, more when everyone plays on and rooms lose more than half. */
+  extraRounds: number;
   /** The search of each number of levels, made when first asked for: a plan asks it for many sizes and shapes. */
   searches: Map<LevelCount, (entry: EntryLevel[]) => Bracket | null>;
 }
 
 /** The bracket rounds a bracket with `levelCount` levels is designed with: what the organiser typed, else the usual (one more when asked for). */
 const wantedRounds = (basis: Basis, levelCount: LevelCount): number =>
-  basis.typed?.bracketRounds ?? ROUNDS_BY_LEVELS[levelCount] + (basis.extraRound ? 1 : 0);
+  basis.typed?.bracketRounds ?? ROUNDS_BY_LEVELS[levelCount] + basis.extraRounds;
 
 const searchSettings = (basis: Basis, levelCount: LevelCount): SearchSettings => ({
   roomSize: basis.roomSize,
@@ -314,10 +316,8 @@ function chooseSize(play: number, registered: number, basis: Basis): Chosen | nu
   return found;
 }
 
-/** A bracket designed with one round more than the usual, and the size the usual number gave. */
-interface ExtraRound {
-  usualSize: number;
-}
+/** A bracket designed with more rounds than the usual: for a share of those who play, the size the usual number gave; for everyone in, only that it is longer. */
+type ExtraRound = { usualSize: number } | { everyone: true };
 
 /**
  * The size of the bracket, with one more bracket round than usual when the usual number cannot seat the share: the size
@@ -333,7 +333,7 @@ function chooseSizeAndRounds(
   if (!usual) return null;
   const share75 = Math.ceil((3 * play) / 4);
   if (basis.typed?.bracketRounds !== undefined || usual.size >= share75) return { chosen: usual, basis };
-  const longer: Basis = { ...basis, extraRound: true, searches: new Map() };
+  const longer: Basis = { ...basis, extraRounds: 1, searches: new Map() };
   const more = chooseSize(play, registered, longer);
   const fits =
     more &&
@@ -342,6 +342,45 @@ function chooseSizeAndRounds(
     more.bracket.key[0] <= usual.bracket.key[0] &&
     more.bracket.key[1] <= usual.bracket.key[1];
   return fits ? { chosen: more, basis: longer, extra: { usualSize: usual.size } } : { chosen: usual, basis };
+}
+
+/** Why everyone who plays is in the bracket when there is no pooling phase. */
+const EVERYONE_IN_REASON = 'everyone who plays goes on after the entry round';
+
+/**
+ * The bracket when everyone who plays is in it (no pooling phase): the whole number who play, with the usual bracket
+ * rounds, then one more round at a time (up to the most a bracket may have) while that lowers the rooms where more than
+ * half do not stay and adds no room of a last-resort size. A typed number of rounds turns this off.
+ */
+function chooseEveryoneIn(
+  play: number,
+  basis: Basis,
+): { chosen: Chosen; basis: Basis; extra?: ExtraRound } | null {
+  if (play < LAYERED_MIN_IN_BRACKET) return null;
+  let current = bracketForSize(play, basis);
+  if (!current) return null;
+  let best = { chosen: { size: play, bracket: current, widened: 0, underShare: false }, basis } as {
+    chosen: Chosen;
+    basis: Basis;
+    extra?: ExtraRound;
+  };
+  if (basis.typed?.bracketRounds !== undefined) return best;
+  for (let extraRounds = 1; ; extraRounds += 1) {
+    const longer: Basis = { ...basis, extraRounds, searches: new Map() };
+    const bracket = bracketForSize(play, longer);
+    const lowers =
+      bracket !== null &&
+      bracket.rounds.length + ROUNDS_AFTER_THE_BRACKET_ROUNDS <= MAX_BRACKET_ROUNDS &&
+      bracket.key[0] <= current.key[0] &&
+      bracket.key[1] < current.key[1];
+    if (!bracket || !lowers) return best;
+    current = bracket;
+    best = {
+      chosen: { size: play, bracket, widened: 0, underShare: false },
+      basis: longer,
+      extra: { everyone: true },
+    };
+  }
 }
 
 function topLevelNumber(bracket: Bracket, roomSize: RoomSize, typed: boolean): LayeredNumber {
@@ -368,11 +407,17 @@ function bracketRoundsNumber(
   bracket: Bracket,
   typed: number | undefined,
   levelCount: LevelCount,
-  extra: { usualSize: number; play: number } | undefined,
+  extra: ({ usualSize: number; play: number } | { everyone: true }) | undefined,
 ): LayeredNumber {
   const value = bracket.rounds.length + ROUNDS_AFTER_THE_BRACKET_ROUNDS;
   if (typed === undefined) {
     const usual = ROUNDS_BY_LEVELS[levelCount];
+    if (extra && 'everyone' in extra) {
+      return app(
+        value,
+        `${value} bracket rounds, more than the usual ${usual} for ${levelWords(levelCount)} levels, so that no room loses more than half`,
+      );
+    }
     if (extra) {
       const held = `with ${usual}, only ${extra.usualSize} of the ${extra.play} who play would be in the bracket (under 75%)`;
       return app(
@@ -454,7 +499,7 @@ function planOf(
       bracket,
       basis.typed?.bracketRounds,
       levelCount,
-      extra && { usualSize: extra.usualSize, play: play.value },
+      extra && ('everyone' in extra ? extra : { usualSize: extra.usualSize, play: play.value }),
     ),
     games: bracketGames(basis.games, bracket.rounds.length),
     levelCount: levelCountNumber(bracket, inBracket.value, basis),
@@ -583,7 +628,7 @@ function planWithin(input: LayeredInput, diagnose: boolean): LayeredResult {
     games: input.games ?? USUAL_GAMES,
     typed,
     roundsFromGames: input.roundsFromGames,
-    extraRound: false,
+    extraRounds: 0,
     searches: new Map(),
   };
   if (typed?.inBracket !== undefined) {
@@ -598,7 +643,9 @@ function planWithin(input: LayeredInput, diagnose: boolean): LayeredResult {
     }
     return settled(input, planOf(input, basis, play, yours(typed.inBracket), bracket), diagnose);
   }
-  const sized = chooseSizeAndRounds(play.value, registered, basis);
+  const sized = input.everyoneIn
+    ? chooseEveryoneIn(play.value, basis)
+    : chooseSizeAndRounds(play.value, registered, basis);
   if (!sized) {
     return {
       ok: false,
@@ -608,6 +655,8 @@ function planWithin(input: LayeredInput, diagnose: boolean): LayeredResult {
     };
   }
   const { chosen, extra } = sized;
-  const inBracket = app(chosen.size, inBracketReason(chosen, play.value));
+  const inBracket = input.everyoneIn
+    ? app(chosen.size, EVERYONE_IN_REASON)
+    : app(chosen.size, inBracketReason(chosen, play.value));
   return settled(input, planOf(input, sized.basis, play, inBracket, chosen.bracket, extra), diagnose);
 }

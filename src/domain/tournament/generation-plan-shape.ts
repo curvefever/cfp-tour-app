@@ -126,7 +126,7 @@ export function planBracketShape(
   }
   let layeredPlay: number | undefined;
   if (chosen === 'layered') {
-    const derived = layeredGraphFor(form, unitCount);
+    const derived = layeredGraphFor({ ...form, entryRound: plan.entryRound }, unitCount);
     if (!derived.ok) return refuse(derived.message);
     graphText = derived.text;
     layeredPlay = derived.play;

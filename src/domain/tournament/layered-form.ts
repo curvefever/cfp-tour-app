@@ -11,6 +11,7 @@ import {
   withTypedLine,
   type AppGate,
 } from './app-plan-form';
+import { formHasEntryRound } from './entry-round';
 import { deriveRoomSize, getGameFormat } from './formats';
 import { layeredGraphText } from './layered-graph';
 import {
@@ -37,8 +38,11 @@ import type { GameFormatKey, PersistedSetup, PoolingPhaseKey, RoomSize } from '.
 /** The game formats a layered bracket is written for: free-for-all rooms. */
 export const LAYERED_FORMATS: readonly GameFormatKey[] = ['ffa-individual'];
 
-/** The pooling phases a layered bracket can follow: a qualification table, which ranks the players into levels. */
-export const LAYERED_POOLING_PHASES: readonly PoolingPhaseKey[] = ['qual-table'];
+/**
+ * The pooling phases a layered bracket can follow: a qualification table, which ranks the players into levels, and no
+ * pooling phase, whose warm-up and entry round are such a table (`entry-round.ts`).
+ */
+export const LAYERED_POOLING_PHASES: readonly PoolingPhaseKey[] = ['qual-table', 'none'];
 
 const GATE: AppGate = {
   name: 'A layered bracket',
@@ -78,7 +82,13 @@ export type LayeredForm = Pick<
   | 'layeredTopCounts'
   | 'layeredSemiOthers'
   | 'gamesTarget'
->;
+> & {
+  /** The form is generated as the table its entry round is (`entryRoundForm`): everyone who plays is in the bracket. */
+  entryRound?: boolean;
+};
+
+/** Whether everyone who plays is in the bracket: no pooling phase, so a warm-up and an entry round and no cut. */
+const everyoneInOf = (form: LayeredForm): boolean => form.entryRound === true || formHasEntryRound(form);
 
 /** Why a layered bracket is not offered for this game format and pooling phase, or null when it is. */
 export const layeredGateRefusal = (form: Pick<LayeredForm, 'gameFormat' | 'poolingPhase'>): string | null =>
@@ -257,6 +267,7 @@ export function planLayeredForUncached(
     firstRound,
     games: layeredGamesOf(form, roomSize, registered),
     typed: typed.typed,
+    everyoneIn: everyoneInOf(form),
   };
   const planned = layeredToGames(input, games.target);
   if (!planned.ok) return planned;

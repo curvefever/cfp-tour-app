@@ -45,8 +45,13 @@ export function appGateRefusal(
     return `${gate.name} is not available for ${label} yet: it is written for ${written}. Please ${alternatives}.`;
   }
   if (!gate.phases.includes(form.poolingPhase)) {
-    const follows = gate.phases.map((phase) => POOLING_PHASE_WORDS[phase].recap.toLowerCase());
-    return `${gate.name} cannot be written ${POOLING_PHASE_WHERE[form.poolingPhase]} yet: it follows the ${follows.join(' or the ')}. Choose a qualification table, or ${alternatives}.`;
+    const follows = gate.phases.map((phase) =>
+      phase === 'none' ? 'no pooling phase' : `the ${POOLING_PHASE_WORDS[phase].recap.toLowerCase()}`,
+    );
+    const choices = gate.phases.map((phase) =>
+      phase === 'none' ? 'no pooling phase' : 'a qualification table',
+    );
+    return `${gate.name} cannot be written ${POOLING_PHASE_WHERE[form.poolingPhase]} yet: it follows ${follows.join(' or ')}. Choose ${choices.join(' or ')}, or ${alternatives}.`;
   }
   return null;
 }
