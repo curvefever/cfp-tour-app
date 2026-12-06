@@ -1,4 +1,5 @@
 import { isAppWrittenLogic } from '../../../domain/tournament/app-written-bracket';
+import { formHasEntryRound } from '../../../domain/tournament/entry-round';
 import { unitLabelPluralLower } from '../../../domain/tournament/formats';
 import type { GenerationForm } from '../../../domain/tournament/generation-plan-types';
 import { groupExitIsTotal } from '../../../domain/tournament/group-exit';
@@ -41,13 +42,15 @@ function notCountedText(count: number): string {
 
 /** The table's or the Swiss's rounds and uncounted rounds, or the group sizes; nothing with no pooling phase. */
 function poolingDecisions(form: GenerationForm, { state, plan }: GeneratedPreview): PlanDecision[] {
-  if (form.poolingPhase === 'none') return [];
+  const entryRound = formHasEntryRound(form);
+  if (form.poolingPhase === 'none' && !entryRound) return [];
   if (form.poolingPhase === 'group-stage') {
     const sizes = state.groups.map((group) => group.members.length);
     return [decision('Group stage', groupSizesText(sizes), false)];
   }
   const { rounds, nonCounting } = poolingRoundsOf(form, plan.unitCount);
-  const phase = form.poolingPhase === 'swiss' ? 'Swiss' : 'Qualification';
+  const phase =
+    form.poolingPhase === 'swiss' ? 'Swiss' : entryRound ? 'Warm-up and entry round' : 'Qualification';
   return [
     decision(phase, plural(rounds.value, 'round'), rounds.typed),
     decision('Not counted', notCountedText(nonCounting.value), nonCounting.typed),

@@ -8,6 +8,7 @@ import {
   resolveOddCountStrategy,
 } from '../../../domain/tournament/formats';
 import { clampAdvanceToBracket } from '../../../domain/tournament/bracket-entry';
+import { ENTRY_ROUND_SETUP_NOTE, formHasEntryRound } from '../../../domain/tournament/entry-round';
 import { parseAdvanceToBracket } from '../../../domain/tournament/bracket-entry-default';
 import { defaultTieMargin, matchResultsAllowed } from '../../../domain/tournament/match-results';
 import { SCORING_SYSTEM_OPTION_LABELS } from '../../../domain/tournament/scoring';
@@ -147,6 +148,7 @@ export function FormatPanel({
   const bracketCount = writtenBracketCount(loadedUnitCount(state), appPlan);
   const format = getGameFormat(setup.gameFormat);
   const shown = visibleFormatFields(setup);
+  const entryRound = formHasEntryRound(setup);
   const layeredOffered = layeredGateRefusal(setup) === null;
   const ladderOffered = ladderGateRefusal(setup) === null;
   const exitHelp = groupExitHelpLine(setup, registered, (format?.unitLabelPlural ?? 'players').toLowerCase());
@@ -311,6 +313,7 @@ export function FormatPanel({
               </option>
             ))}
           </Select>
+          {entryRound ? <p className='mt-1 text-xs text-muted'>{ENTRY_ROUND_SETUP_NOTE}</p> : null}
         </PresenceField>
         {shown.has('drawPublication') ? (
           <PresenceField htmlFor='cfg-draw-publication' label='Draw publication'>
@@ -526,7 +529,7 @@ export function FormatPanel({
             </Select>
           </PresenceField>
         ) : null}
-        {setup.poolingPhase !== 'none' ? (
+        {setup.poolingPhase !== 'none' || entryRound ? (
           <>
             <PresenceField htmlFor='cfg-scoring' label='Scoring system'>
               <Select
@@ -536,7 +539,11 @@ export function FormatPanel({
               >
                 <option value='fairpoints'>{SCORING_SYSTEM_OPTION_LABELS.fairpoints}</option>
                 <option value='positional-points'>{SCORING_SYSTEM_OPTION_LABELS['positional-points']}</option>
-                {matchResultsAllowed(setup.poolingPhase, setup.gameFormat, setup.oddCountStrategy) ? (
+                {matchResultsAllowed(
+                  entryRound ? 'qual-table' : setup.poolingPhase,
+                  setup.gameFormat,
+                  setup.oddCountStrategy,
+                ) ? (
                   <option value='match-results'>{SCORING_SYSTEM_OPTION_LABELS['match-results']}</option>
                 ) : null}
               </Select>

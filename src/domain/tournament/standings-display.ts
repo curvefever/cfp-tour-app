@@ -21,6 +21,7 @@ import { sameTableStanding } from './standing-compare';
 import { groupExitShapeOf, type GroupExitShape, isGroupExitCutoffKey } from './group-exit';
 import { plainRoundName } from './round-name';
 import { heldTieDecision, isRoomScored } from './scoring';
+import { hasEntryRound } from './rule-versions';
 import type { TournamentRound, TournamentStanding, TournamentState } from './types';
 
 /**
@@ -78,8 +79,8 @@ export interface StandingsDisplay {
   tables: StandingsDisplayTable[];
 }
 
-/** The pooling phase that keeps standings: a qualification table, Swiss, or a group stage. */
-export type StandingsKind = 'qualification' | 'swiss' | 'groups';
+/** The pooling phase that keeps standings: a qualification table, Swiss, a group stage, or the entry round of a tournament with no pooling phase. */
+export type StandingsKind = 'qualification' | 'swiss' | 'groups' | 'entry-round';
 
 function isStandingsRound(round: TournamentRound): boolean {
   return Boolean(round.isQual || round.isSwiss || round.isGroupStage);
@@ -91,10 +92,13 @@ export function isCountedRound(round: TournamentRound): boolean {
 }
 
 /** Which kind of standings the schedule has; null without a standings phase (no pooling: warm-ups only). */
-export function standingsKind(state: Pick<TournamentState, 'rounds'>): StandingsKind | null {
+export function standingsKind(
+  state: Pick<TournamentState, 'rounds'> & Partial<Pick<TournamentState, 'gamemodeConfig'>>,
+): StandingsKind | null {
   if (state.rounds.some((round) => round.isGroupStage)) return 'groups';
   if (state.rounds.some((round) => round.isSwiss)) return 'swiss';
-  if (state.rounds.some((round) => round.isQual)) return 'qualification';
+  if (state.rounds.some((round) => round.isQual))
+    return hasEntryRound(state) ? 'entry-round' : 'qualification';
   return null;
 }
 

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { groupExitRankLabels } from '../../../domain/tournament/group-exit';
+import type { QualTableKind } from '../../../domain/tournament/qual-table-kind';
 import type { GroupExitMode, RoomSize } from '../../../domain/tournament/types';
 import {
   normalizeRoundLabel,
@@ -58,8 +59,8 @@ interface EditorProps {
   standingsSource?: boolean;
   /** Which of the two feeds the graph when `standingsSource` is set: 'qual' (the default) or 'groups'. */
   standingsKind?: StandingsSourceKind;
-  /** The Qual line follows a Swiss, not a qualification table: only the wording changes ("Swiss standings"). */
-  afterSwiss?: boolean;
+  /** The Qual line follows a Swiss or an entry round, not a qualification table: only the wording changes ("Swiss standings", "Entry round"). */
+  qualTable?: QualTableKind;
   /** After a group stage: the sizes of the groups the roster splits into, null while no roster is loaded. */
   groupSizes?: readonly number[] | null;
   /** After a group stage: how many go through, per group, an even split or a fair cut (the labels of the ranks follow it). */
@@ -162,7 +163,7 @@ function DraftEditor({
   allowReplace = true,
   standingsSource = false,
   standingsKind,
-  afterSwiss = false,
+  qualTable,
   groupSizes,
   groupExit = 'per-group',
   finalsMatch,
@@ -314,7 +315,7 @@ function DraftEditor({
       blankWaterfallDraft(entrantCount, roomSize, {
         standingsSource,
         standingsKind,
-        afterSwiss,
+        qualTable,
         firstRoundNumber,
       }),
     );
@@ -429,7 +430,7 @@ export function WaterfallGraphEditor({
   allowReplace = true,
   standingsSource = false,
   standingsKind,
-  afterSwiss = false,
+  qualTable,
   groupSizes,
   groupExit,
   finalsMatch,
@@ -443,11 +444,11 @@ export function WaterfallGraphEditor({
       parseWaterfallDraft(text, {
         standingsSource,
         standingsKind,
-        afterSwiss,
+        qualTable,
         rankCount: entrantCount ?? undefined,
         padRanks: max + extraRanks,
       }),
-    [text, standingsSource, standingsKind, afterSwiss, entrantCount, max, extraRanks],
+    [text, standingsSource, standingsKind, qualTable, entrantCount, max, extraRanks],
   );
   const raw = useMemo(() => parseWaterfallGraph(text, { allowIncomplete: true }), [text]);
   const status = useMemo<GraphStatus>(() => {
@@ -530,7 +531,7 @@ export function WaterfallGraphEditor({
                     blankWaterfallDraft(entrantCount, roomSize, {
                       standingsSource,
                       standingsKind,
-                      afterSwiss,
+                      qualTable,
                       firstRoundNumber,
                     }),
                   ),
@@ -579,7 +580,7 @@ export function WaterfallGraphEditor({
         groupExit={groupExit}
         groupSizes={groupSizes}
         showColumns={showColumns}
-        afterSwiss={afterSwiss}
+        qualTable={qualTable}
         standingsKind={standingsKind}
         standingsSource={standingsSource}
         startedColumns={startedColumns}

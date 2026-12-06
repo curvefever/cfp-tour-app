@@ -33,6 +33,7 @@ import {
   roomSizesField,
   roomSizesSummary,
   fieldLabelClass,
+  QUAL_TABLE_END,
   standingsSourceName,
   slotKey,
 } from './waterfall-format';
@@ -590,7 +591,7 @@ export function QualificationTableEditor({
 }) {
   const slots = draft.qualRoutes ?? [];
   const afterGroups = draft.standingsKind === 'groups';
-  const name = standingsSourceName(draft.standingsKind, draft.afterSwiss);
+  const name = standingsSourceName(draft.standingsKind, draft.qualTable);
   return (
     <div>
       <div className='flex flex-wrap items-center gap-3'>
@@ -598,7 +599,7 @@ export function QualificationTableEditor({
         <span className='text-sm text-muted'>
           {afterGroups
             ? 'Where each rank of the group exit goes: every group\'s winner first, then the runners-up, and so on. A rank left as "out" is eliminated when the groups end.'
-            : `Where each final standing goes. Rank 1 is the top of the table; a rank left as "out" is eliminated when ${draft.afterSwiss ? 'the Swiss' : 'qualification'} ends.`}
+            : `Where each final standing goes. Rank 1 is the top of the table; a rank left as "out" is eliminated when ${QUAL_TABLE_END[draft.qualTable ?? 'qualification']} ends.`}
         </span>
       </div>
       {afterGroups ? (

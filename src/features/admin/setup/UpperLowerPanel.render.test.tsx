@@ -187,7 +187,7 @@ describe('"Adjust rounds by hand" after a Swiss', () => {
     if (!text.ok) throw new Error(text.message);
     render(
       <WaterfallGraphEditor
-        afterSwiss
+        qualTable='swiss'
         entrantCount={9}
         finalsMatch={finalsMatchOf(3, undefined)}
         firstRoundNumber={4}

@@ -10,56 +10,8 @@ import type { TournamentState } from '../types';
 import { indexOf } from './dependency-play-fixtures';
 import { pressNextRound, scoreCurrentRound } from './play-through';
 import { playerNames } from './qual-waterfall';
-import { generatedState, rosterFor, startedState, testRuntime, type Setup } from './test-fixtures';
-
-/** Two rooms of 8 into R1 and the rest into R1C, then the Final. */
-const EVERYONE_GRAPH = `
-ROUNDS:
-R1 = 2x8
-R1C = 3x7
-Final = 8 FINAL
-
-ROUTES:
-Qual: 1-16->R1, 17-37->R1C
-R1.A: 1-3->Final, 4-8->eliminated
-R1.B: 1-3->Final, 4-8->eliminated
-R1C.A: 1-1->Final, 2-7->eliminated
-R1C.B: 1-1->Final, 2-7->eliminated
-R1C.C: 1-7->eliminated
-`;
-
-/** No Qual line: the graph's first round takes the top of the entry round, as a table's does. */
-const NO_QUAL_LINE_GRAPH = `
-ROUNDS:
-R1 = 3x8
-R2 = 2x6
-Final = 6 FINAL
-
-ROUTES:
-R1.A: 1-4->R2, 5-8->eliminated
-R1.B: 1-4->R2, 5-8->eliminated
-R1.C: 1-4->R2, 5-8->eliminated
-R2.A: 1-3->Final, 4-6->eliminated
-R2.B: 1-3->Final, 4-6->eliminated
-`;
-
-const NONE: Setup = {
-  gameFormat: 'ffa-individual',
-  scheduleLogic: 'waterfall-bracket',
-  poolingPhase: 'none',
-};
-
-function generate(count: number, graph: string, setup: Setup = NONE) {
-  const form = createDefaultSetup({ ...setup, waterfallGraph: graph });
-  return generateTournament(
-    createDefaultTournamentState({ confirmedCount: count, players: rosterFor(form.gameFormat, count) }),
-    form,
-    testRuntime(),
-  );
-}
-
-const started = (count: number, graph: string, setup: Setup = NONE): TournamentState =>
-  startedState(generate(count, graph, setup));
+import { EVERYONE_GRAPH, NO_QUAL_LINE_GRAPH, NONE, generate, started } from './entry-round-fixtures';
+import { generatedState, startedState, testRuntime } from './test-fixtures';
 
 const pooledRounds = (state: TournamentState) => state.rounds.filter((round) => round.isQual);
 

@@ -1,4 +1,5 @@
 import { ordinal } from '../../../lib/ordinal';
+import type { QualTableKind } from '../../../domain/tournament/qual-table-kind';
 import {
   ELIMINATED,
   QUAL_LABEL,
@@ -123,18 +124,31 @@ const QUAL_DISPLAY_NAME = 'Qualification table';
 /** The name shown for the Groups source of a graph. */
 const GROUPS_DISPLAY_NAME = 'Groups';
 
-/** The name shown for the Qual source of a graph that follows a Swiss. */
-const SWISS_DISPLAY_NAME = 'Swiss standings';
+/** How the Qual line's help text names the end of the table behind it. */
+export const QUAL_TABLE_END: Record<QualTableKind | 'qualification', string> = {
+  qualification: 'qualification',
+  swiss: 'the Swiss',
+  'entry-round': 'the entry round',
+};
 
-/** The name of the pooling exit a graph is fed by: the qualification table, the Swiss standings, or the groups. */
-export function standingsSourceName(kind: StandingsSourceKind | undefined, afterSwiss?: boolean): string {
+/** The names shown for the Qual source of a graph that follows a Swiss or an entry round. */
+const QUAL_TABLE_DISPLAY_NAMES: Record<QualTableKind, string> = {
+  swiss: 'Swiss standings',
+  'entry-round': 'Entry round',
+};
+
+/** The name of the pooling exit a graph is fed by: the qualification table, the Swiss standings, the entry round, or the groups. */
+export function standingsSourceName(
+  kind: StandingsSourceKind | undefined,
+  qualTable?: QualTableKind,
+): string {
   if (kind === 'groups') return GROUPS_DISPLAY_NAME;
-  return afterSwiss ? SWISS_DISPLAY_NAME : QUAL_DISPLAY_NAME;
+  return qualTable ? QUAL_TABLE_DISPLAY_NAMES[qualTable] : QUAL_DISPLAY_NAME;
 }
 
 /** A flow edge's source: a round label, or the pooling exit (the qualification table or the groups). */
-export function sourceName(source: string, kind?: StandingsSourceKind, afterSwiss?: boolean): string {
-  return source === QUAL_LABEL ? standingsSourceName(kind, afterSwiss) : source;
+export function sourceName(source: string, kind?: StandingsSourceKind, qualTable?: QualTableKind): string {
+  return source === QUAL_LABEL ? standingsSourceName(kind, qualTable) : source;
 }
 
 /** Consecutive ranks with the same label, as "1–3 Group winners · 4–6 Runners-up" (blank labels left out). */

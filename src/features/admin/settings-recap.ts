@@ -7,6 +7,7 @@ import {
   getGameFormat,
   resolveOddCountStrategy,
 } from '../../domain/tournament/formats';
+import { ENTRY_ROUND_RECAP, formHasEntryRound } from '../../domain/tournament/entry-round';
 import { matchResultSettings } from '../../domain/tournament/match-results';
 import { scoringSystemLabel } from '../../domain/tournament/scoring';
 import { groupExitIsTotal } from '../../domain/tournament/group-exit';
@@ -124,7 +125,7 @@ function scoringText(
     return `Match results: ${results.points.join(' / ')}, tie margin ${results.tieMargin}`;
   }
   return scoringSystemLabel(
-    settings.poolingPhase === 'none' ? 'fairpoints' : settings.scoring,
+    settings.poolingPhase === 'none' && !formHasEntryRound(settings) ? 'fairpoints' : settings.scoring,
     pointsVersion,
   );
 }
@@ -188,7 +189,8 @@ const RECAP: Record<RecapField, RecapEntry> = {
   poolingPhase: {
     group: 'POOLING',
     label: 'Pooling phase',
-    value: (settings) => POOLING_PHASE_LABELS[settings.poolingPhase],
+    value: (settings) =>
+      formHasEntryRound(settings) ? ENTRY_ROUND_RECAP : POOLING_PHASE_LABELS[settings.poolingPhase],
   },
   qualAdv: {
     group: 'POOLING',

@@ -290,7 +290,7 @@ describe('"Edit graph" on a Swiss with a Qual line', () => {
     '%s: the graph is read back with its Qual routes, and saving it changes nothing',
     (_when, state) => {
       const draft = waterfallDraftFromRounds(state.rounds, { rankCount: 11 });
-      expect(draft.afterSwiss).toBe(true);
+      expect(draft.qualTable).toBe('swiss');
       expect(draft.qualRoutes).toEqual(['U', 'U', 'U', 'U', 'L', 'L', 'L', 'L', null, null, null]);
       const text = editedText(state);
       expect(text).toContain('Qual: 1-4->U, 5-8->L');

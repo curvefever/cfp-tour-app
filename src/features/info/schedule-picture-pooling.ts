@@ -2,6 +2,7 @@ import { bracketRoundLabels, roundGameCount } from '../../domain/tournament/brac
 import { roundExitGroups } from '../../domain/tournament/exit-groups';
 import { POOLING_PHASE_WORDS } from '../../domain/tournament/formats';
 import { groupExitIsTotal, groupExitShapeOf } from '../../domain/tournament/group-exit';
+import { hasEntryRound } from '../../domain/tournament/rule-versions';
 import type { RoundExitRule } from '../../domain/tournament/room-exits';
 import { destinationGroupResult } from '../../domain/tournament/room-row-result';
 import { roundSettingsByRound } from '../../domain/tournament/round-notes';
@@ -209,7 +210,9 @@ export function poolingPicture(
   const cut = cutAfter(state, declared, indices[last], rules[last], bracketRoundLabels(state));
   return {
     block: {
-      title: POOLING_PHASE_WORDS[state.cfg.poolingPhase ?? 'none']?.list ?? 'Warm-up',
+      title: hasEntryRound(state)
+        ? 'Warm-up and entry round'
+        : (POOLING_PHASE_WORDS[state.cfg.poolingPhase ?? 'none']?.list ?? 'Warm-up'),
       ...plainLines(state, declared, indices, rules, units),
       afterLast: cut.blocks,
     },

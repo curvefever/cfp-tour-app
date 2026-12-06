@@ -1,4 +1,5 @@
 import { getGameFormat } from '../../../domain/tournament/formats';
+import { qualTableKindOfSetup } from '../../../domain/tournament/qual-table-kind';
 import { finalsMatchOf, parseWaterfallDraft } from '../../../domain/tournament/waterfall-draft';
 import { fairCutNote } from '../../../domain/tournament/waterfall-fair-cut';
 import { parseWaterfallGraph } from '../../../domain/tournament/waterfall-graph-text';
@@ -43,7 +44,7 @@ export function WaterfallPanel() {
         firstRoundNumber={numbering.firstRoundNumber}
         onChange={numbering.changeGraph}
         roomSize={derivedRoomSize}
-        afterSwiss={setup.poolingPhase === 'swiss'}
+        qualTable={qualTableKindOfSetup(setup)}
         standingsKind={waterfallStandingsKind ?? undefined}
         standingsSource={waterfallStandingsSource}
         text={setup.waterfallGraph}

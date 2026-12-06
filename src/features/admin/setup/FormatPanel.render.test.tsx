@@ -7,6 +7,7 @@ import {
   newTournamentSetup,
 } from '../../../domain/tournament/state-defaults';
 import type { PersistedSetup } from '../../../domain/tournament/types';
+import { ENTRY_ROUND_SETUP_NOTE } from '../../../domain/tournament/entry-round';
 import { FormatPanel } from './FormatPanel';
 import { appValueOf } from './plan-decisions';
 import { useAppPlan } from './useAppPlan';
@@ -208,6 +209,39 @@ describe('the FORMAT panel of a new tournament', () => {
   it('says nothing under a typed number', () => {
     const { text } = draw({ ...newTournamentSetup(), qualAdv: '20' }, 37);
     expect(text).not.toContain('Empty:');
+  });
+});
+
+describe('the FORMAT panel under no pooling phase', () => {
+  const draw = (overrides: Partial<PersistedSetup>) => {
+    current = { state: createDefaultTournamentState({ confirmedCount: 37 }), setup: form(overrides) };
+    render(<FormatPanel error='' onGenerate={() => {}} />);
+    return {
+      note: document.body.textContent?.includes(ENTRY_ROUND_SETUP_NOTE),
+      scoring: document.getElementById('cfg-scoring'),
+    };
+  };
+
+  it.each(['waterfall-bracket', 'layered', 'ladder'] as const)(
+    'says Round 1 is a warm-up and Round 2 the entry round, and asks for the scoring system, before %s',
+    (scheduleLogic) => {
+      const { note, scoring } = draw({ poolingPhase: 'none', scheduleLogic });
+      expect(note).toBe(true);
+      expect(scoring?.hasAttribute('disabled')).toBe(false);
+    },
+  );
+
+  it.each(['single-elimination', 'kings-valley'] as const)(
+    'says nothing of an entry round, and has a fixed scoring system, before %s',
+    (scheduleLogic) => {
+      const { note, scoring } = draw({ poolingPhase: 'none', scheduleLogic });
+      expect(note).toBe(false);
+      expect(scoring?.hasAttribute('disabled')).toBe(true);
+    },
+  );
+
+  it('says nothing of an entry round after a qualification table', () => {
+    expect(draw({ poolingPhase: 'qual-table', scheduleLogic: 'waterfall-bracket' }).note).toBe(false);
   });
 });
 

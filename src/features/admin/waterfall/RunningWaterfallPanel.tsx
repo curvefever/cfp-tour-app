@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { swissRoutesItsStandings } from '../../../domain/tournament/pooling';
+import { qualTableKindOf } from '../../../domain/tournament/qual-table-kind';
 import { rosterKeys } from '../../../domain/tournament/roster';
 import type { TournamentState } from '../../../domain/tournament/types';
 import type { StandingsSourceKind } from '../../../domain/tournament/waterfall-graph-text';
@@ -74,7 +75,11 @@ function finalsMatchOfState(state: TournamentState) {
 function savedText(state: TournamentState): string {
   const rankCount = rosterKeys(state.players).length;
   return serializeWaterfallDraft(
-    waterfallDraftFromRounds(state.rounds, { rankCount, finalsMatch: finalsMatchOfState(state) }),
+    waterfallDraftFromRounds(state.rounds, {
+      rankCount,
+      finalsMatch: finalsMatchOfState(state),
+      qualTable: qualTableKindOf(state),
+    }),
   );
 }
 
@@ -99,7 +104,7 @@ export function RunningWaterfallPanel({ state }: { state: TournamentState }) {
   // What the editor needs to name the source and label the ranks of a Groups line.
   const sourceProps = {
     standingsKind: standingsKind ?? undefined,
-    afterSwiss: swissRoutesItsStandings(state),
+    qualTable: qualTableKindOf(state),
     groupSizes: standingsKind === 'groups' ? state.groups.map((group) => group.members.length) : null,
     groupExit: state.cfg.groupExit ?? ('per-group' as const),
   };

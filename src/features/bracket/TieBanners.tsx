@@ -2,7 +2,8 @@ import { getAllColumnTies, isTieResolved, qualTieBoundaryText } from '../../doma
 import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
 import { resolveTournamentTie, shareTiedPoints } from '../../domain/tournament/score-edits';
 import { isGroupExitCutoffKey } from '../../domain/tournament/group-exit';
-import { isPoolingRound, swissRoutesItsStandings } from '../../domain/tournament/pooling';
+import { isPoolingRound } from '../../domain/tournament/pooling';
+import { qualTableKindOf } from '../../domain/tournament/qual-table-kind';
 import { unitDisplay } from '../../domain/tournament/roster';
 import { roundsInPlay } from '../../domain/tournament/round-columns';
 import { formatStandingValue, heldTieDecision } from '../../domain/tournament/scoring';
@@ -39,8 +40,8 @@ export function TieBanners({ state }: { state: TournamentState }) {
     return several && roundName ? `${roundName} · ${roomName}` : roomName;
   };
   const poolingRound = round ? isPoolingRound(round) : false;
-  // A Swiss whose graph has a Qual line routes its standings like a qualification table.
-  const afterSwiss = swissRoutesItsStandings(state);
+  // A Swiss whose graph has a Qual line, or an entry round, routes its standings like a qualification table.
+  const qualTable = qualTableKindOf(state);
   const tiedLabel = (name: string): string => {
     const group = state.groups.find((entry) => entry.members.includes(name))?.label;
     return `${unitDisplay(state, name).label}${group ? ` (Group ${group})` : ''}`;
@@ -67,7 +68,7 @@ export function TieBanners({ state }: { state: TournamentState }) {
         if ('score' in entry) {
           return `⚠ Tie-break required — ${tiedRoomName(key, entry.rm)} (score ${entry.score})`;
         }
-        return cutoffTieHeading(key, entry, boundaryText, cutoffValue, afterSwiss, severalExitTies);
+        return cutoffTieHeading(key, entry, boundaryText, cutoffValue, qualTable, severalExitTies);
       };
       const heading = tieHeading(tie);
       const playerLabel = (player: { name: string }): string =>

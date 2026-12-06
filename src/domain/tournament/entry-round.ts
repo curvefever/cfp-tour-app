@@ -9,6 +9,13 @@ import type { PersistedSetup } from './types';
 /** The rounds of the table an entry round is: a warm-up that does not count, then the entry round. */
 export const ENTRY_ROUND_TABLE = { rounds: 2, nonCounting: 1 } as const;
 
+/** What Setup says under the pooling select when "None" gets an entry round. */
+export const ENTRY_ROUND_SETUP_NOTE =
+  'Round 1 is a warm-up and Round 2 the entry round: its results place everyone in the bracket.';
+
+/** What the running Admin's recap says for the pooling phase of a tournament with an entry round. */
+export const ENTRY_ROUND_RECAP = 'No pooling phase: a warm-up, then the entry round';
+
 /** The bracket styles that follow a pooling phase through the table's standings (all but the built-in eliminations and upper and lower). */
 const ENTRY_ROUND_LOGICS: ReadonlySet<PersistedSetup['scheduleLogic']> = new Set([
   'waterfall-bracket',

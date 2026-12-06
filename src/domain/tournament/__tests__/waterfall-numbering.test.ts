@@ -57,10 +57,13 @@ describe('waterfallFirstRoundNumber', () => {
 });
 
 describe('standingsKindOfSetup', () => {
-  it('is the Qual line after a qualification table, the Groups line after a group stage, none otherwise', () => {
+  it('is the Qual line after a qualification table or with no pooling phase (its entry round), the Groups line after a group stage, none otherwise', () => {
     expect(standingsKindOfSetup(setupOf({}))).toBe('qual');
     expect(standingsKindOfSetup(setupOf({ poolingPhase: 'group-stage' }))).toBe('groups');
-    expect(standingsKindOfSetup(setupOf({ poolingPhase: 'none' }))).toBeNull();
+    expect(standingsKindOfSetup(setupOf({ poolingPhase: 'none' }))).toBe('qual');
+    expect(
+      standingsKindOfSetup(setupOf({ poolingPhase: 'none', scheduleLogic: 'single-elimination' })),
+    ).toBeNull();
     expect(standingsKindOfSetup(setupOf({ scheduleLogic: 'single-elimination' }))).toBeNull();
   });
 });

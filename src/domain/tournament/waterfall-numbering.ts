@@ -1,3 +1,4 @@
+import { formHasEntryRound } from './entry-round';
 import { roundsBeforeBracket } from './pooling-rounds';
 import type { PersistedSetup } from './types';
 import type { StandingsSourceKind } from './waterfall-graph-text';
@@ -25,14 +26,17 @@ type NumberingSetup = Pick<
 >;
 
 /**
- * Which pooling exit feeds a Custom bracket graph: a qualification table or a Swiss (Qual line; a graph without the line
+ * Which pooling exit feeds a Custom bracket graph: a qualification table, a Swiss or an entry round (Qual line; a graph without the line
  * is read as the top N into the entry round), a group stage (Groups line), or neither (or not a Custom bracket).
  */
 export function standingsKindOfSetup(
   setup: Pick<PersistedSetup, 'scheduleLogic' | 'poolingPhase'>,
 ): StandingsSourceKind | null {
   if (setup.scheduleLogic !== 'waterfall-bracket') return null;
-  if (setup.poolingPhase === 'qual-table' || setup.poolingPhase === 'swiss') return 'qual';
+  // With no pooling phase the warm-up and the entry round are the table the Qual line routes.
+  if (setup.poolingPhase === 'qual-table' || setup.poolingPhase === 'swiss' || formHasEntryRound(setup)) {
+    return 'qual';
+  }
   return setup.poolingPhase === 'group-stage' ? 'groups' : null;
 }
 

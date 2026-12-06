@@ -13,6 +13,11 @@ const NAMES: Record<StandingsKind, StandingsNames> = {
   qualification: { title: 'Qualification', inline: 'qualification', explainer: 'How qualification works' },
   swiss: { title: 'Swiss', inline: 'Swiss', explainer: 'How the Swiss stage works' },
   groups: { title: 'Groups', inline: 'groups', explainer: 'How the group stage works' },
+  'entry-round': {
+    title: 'Entry round',
+    inline: 'entry round',
+    explainer: 'How the entry round works',
+  },
 };
 
 /** What the standings are called, after the pooling phase that keeps them. */

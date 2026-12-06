@@ -18,6 +18,7 @@ import {
   type StandingsSourceKind,
 } from './waterfall-graph-text';
 import { declaredWaterfallRooms } from './waterfall-bracket';
+import type { QualTableKind } from './qual-table-kind';
 import { assignWaterfallColumns } from './waterfall-graph-order';
 import {
   SOURCE_RANK,
@@ -109,8 +110,8 @@ export interface WaterfallDraft {
   wins?: WaterfallDraftWins;
   /** Which line `qualRoutes` is: the Qual line (the default) or, after a group stage, the Groups line. */
   standingsKind?: StandingsSourceKind;
-  /** The Qual line follows a Swiss, not a qualification table: only its wording differs ("Swiss standings"). */
-  afterSwiss?: true;
+  /** The Qual line follows a Swiss or an entry round, not a qualification table: only its wording differs ("Swiss standings", "Entry round"). */
+  qualTable?: QualTableKind;
 }
 
 export interface WaterfallDraftParseOptions {
@@ -118,8 +119,8 @@ export interface WaterfallDraftParseOptions {
   standingsSource?: boolean;
   /** Which line feeds the graph when `standingsSource` is set: 'qual' (the default) or 'groups'. */
   standingsKind?: StandingsSourceKind;
-  /** The Qual line follows a Swiss (`standingsSource` set, kind 'qual'): the draft says so, for the wording. */
-  afterSwiss?: boolean;
+  /** The Qual line follows a Swiss or an entry round (`standingsSource` set, kind 'qual'): the draft says so, for the wording. */
+  qualTable?: QualTableKind;
   /** How many standings ranks to show (the registered head count), when known. */
   rankCount?: number;
   /** Ranks to show beyond the highest routed one while `rankCount` isn't known. */
@@ -355,7 +356,7 @@ export function parseWaterfallDraft(
       routes,
       qualRoutes: qualRoutes.value,
       ...(kind === 'groups' ? { standingsKind: kind } : {}),
-      ...(kind === 'qual' && options.afterSwiss ? { afterSwiss: true as const } : {}),
+      ...(kind === 'qual' && options.qualTable ? { qualTable: options.qualTable } : {}),
     }),
   );
 }
@@ -553,7 +554,9 @@ function matchOfRound(
  */
 export function waterfallDraftFromRounds(
   rounds: TournamentRound[],
-  options: Pick<WaterfallDraftParseOptions, 'rankCount'> & { finalsMatch?: WaterfallMatch } = {},
+  options: Pick<WaterfallDraftParseOptions, 'rankCount' | 'qualTable'> & {
+    finalsMatch?: WaterfallMatch;
+  } = {},
 ): WaterfallDraft {
   const labelByIndex = new Map(rounds.map((round, index) => [index, round.customLabel]));
   const waterfallRounds = rounds.filter((round) => round.isWaterfall);
@@ -588,8 +591,9 @@ export function waterfallDraftFromRounds(
   );
   const standingsRound = rounds.find((round) => round.standingsRoutes);
   const afterGroups = Boolean(standingsRound?.isGroupStage);
-  const afterSwiss = Boolean(standingsRound?.isSwiss);
-  if (!afterGroups && !afterSwiss && !rounds.some((round) => round.isQual)) return draft;
+  // A Swiss shows in its own rounds; an entry round only the tournament knows.
+  const qualTable: QualTableKind | undefined = standingsRound?.isSwiss ? 'swiss' : options.qualTable;
+  if (!afterGroups && !standingsRound?.isSwiss && !rounds.some((round) => round.isQual)) return draft;
   const standingsRoutes = standingsRound?.standingsRoutes;
   const routed: WaterfallSlotDestination[] = standingsRoutes
     ? standingsRoutes.map((destination) =>
@@ -602,7 +606,7 @@ export function waterfallDraftFromRounds(
     ...draft,
     qualRoutes: Array.from({ length: shown }, (_, index) => routed[index] ?? null),
     ...(afterGroups ? { standingsKind: 'groups' as const } : {}),
-    ...(afterSwiss ? { afterSwiss: true as const } : {}),
+    ...(qualTable ? { qualTable } : {}),
   };
 }
 
@@ -782,7 +786,7 @@ export function hasDefaultRoundNames(draft: WaterfallDraft): boolean {
 export function blankWaterfallDraft(
   entrantCount: number | null,
   roomSize: RoomSize,
-  options: Pick<WaterfallDraftParseOptions, 'standingsSource' | 'standingsKind' | 'afterSwiss'> & {
+  options: Pick<WaterfallDraftParseOptions, 'standingsSource' | 'standingsKind' | 'qualTable'> & {
     firstRoundNumber: number;
   },
 ): WaterfallDraft {
@@ -808,8 +812,8 @@ export function blankWaterfallDraft(
     routes: reshapeRoutes(rounds, {}),
     qualRoutes,
     ...(qualRoutes && options.standingsKind === 'groups' ? { standingsKind: options.standingsKind } : {}),
-    ...(qualRoutes && options.standingsKind !== 'groups' && options.afterSwiss
-      ? { afterSwiss: true as const }
+    ...(qualRoutes && options.standingsKind !== 'groups' && options.qualTable
+      ? { qualTable: options.qualTable }
       : {}),
   };
 }

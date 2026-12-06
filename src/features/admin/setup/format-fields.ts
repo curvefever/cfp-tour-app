@@ -1,4 +1,5 @@
 import { isAppWrittenLogic } from '../../../domain/tournament/app-written-bracket';
+import { formHasEntryRound } from '../../../domain/tournament/entry-round';
 import { getGameFormat } from '../../../domain/tournament/formats';
 import { matchResultsAllowed } from '../../../domain/tournament/match-results';
 import type { MatchSettings, RoundStage } from '../../../domain/tournament/round-match-formats';
@@ -96,6 +97,8 @@ export function matchFromSelectValue(value: string): { games?: string; bestOf: s
  */
 export function visibleFormatFields(choices: FormatChoices): ReadonlySet<FormatField> {
   const { poolingPhase } = choices;
+  // The entry round is a scored table: the scoring fields apply as they do after a qualification table.
+  const scoredPhase = formHasEntryRound(choices) ? 'qual-table' : poolingPhase;
   const format = getGameFormat(choices.gameFormat);
   const isRace = choices.scheduleLogic === 'double-elimination';
   const isSingle = choices.scheduleLogic === 'single-elimination';
@@ -141,10 +144,10 @@ export function visibleFormatFields(choices: FormatChoices): ReadonlySet<FormatF
     'ladderOutCounts',
   );
   add((format?.supportedOddCountStrategies?.length ?? 0) > 1, 'oddCountStrategy');
-  add(poolingPhase !== 'none' && choices.scoring === 'positional-points', 'positionalPointsTable');
+  add(scoredPhase !== 'none' && choices.scoring === 'positional-points', 'positionalPointsTable');
   add(
     choices.scoring === 'match-results' &&
-      matchResultsAllowed(poolingPhase, choices.gameFormat, choices.oddCountStrategy),
+      matchResultsAllowed(scoredPhase, choices.gameFormat, choices.oddCountStrategy),
     'matchResultPoints',
     'tieMargin',
   );
