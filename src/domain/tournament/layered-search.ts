@@ -169,11 +169,11 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
 
   /**
    * The numbers of best `(k+1)`-th places across the rooms tried with the top `k` (full rooms only): 0, and 1 to rooms − 1
-   * in a level of two or more rooms where `k + 1` is under the smallest room, except the top level before the first
-   * semi-final, which comes down to one full room.
+   * in a level of two or more rooms where `k + 1` is under the full room (so in a room one short, its last place can
+   * be one of them), except the top level before the first semi-final, which comes down to one full room.
    */
   function bestCounts(k: number, rooms: number[], topBeforeSemi: boolean): number[] {
-    const allowed = roomSize.fullRooms && !topBeforeSemi && rooms.length > 1 && k + 1 < Math.min(...rooms);
+    const allowed = roomSize.fullRooms && !topBeforeSemi && rooms.length > 1 && k + 1 < full;
     return Array.from({ length: allowed ? rooms.length : 1 }, (_, count) => count);
   }
 

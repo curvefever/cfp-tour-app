@@ -84,6 +84,22 @@ describe('the layered search with full rooms', () => {
     expect(search(4, 9)).toBeNull();
   });
 
+  it('[4, 9] with everyone in over 6 rounds does not seat: rooms one short only in the first round', () => {
+    expect(search(4, 9, { everyoneIn: true, wantRounds: 6 })).toBeNull();
+  });
+
+  it('[8, 9] with everyone in: the 2 best 3rd places of rooms of three go on (model "none 17")', () => {
+    const bracket = found(8, 9, { everyoneIn: true });
+    expect(roundsText(bracket)).toEqual([
+      ['Upper 4,4 2+0', 'Lower 3,3,3 2+2'],
+      ['Lower 4,4,4 2+0'],
+      ['Lower 4,4 2+0'],
+    ]);
+    expect(bracket.rounds.map((round) => round.out)).toEqual([1, 6, 4]);
+    expect(bracket.key[0]).toBe(3);
+    expect(bracket.key[3]).toBe(1);
+  });
+
   it('a top level of four rooms [16, 16]: no best of a place in the Upper', () => {
     const bracket = found(16, 16, { wantRounds: 6 });
     expect(roundsText(bracket)).toEqual([
