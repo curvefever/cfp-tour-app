@@ -8,7 +8,15 @@ import type { RoomSize } from './types';
  * the best `(k+1)`-th places across the rooms, whether the first semi-final's others play on or wait, whether the
  * highest level sends its top `k` through), and what seats is compared in a fixed order, each line looked at only when
  * the lines above are equal. Pure.
+ *
+ * In head to head (`headToHeadRooms`: rooms of two, one match each) every match's winner stays and its loser drops a
+ * level, so the levels are a double elimination entered by pooling place: the top `k` is 1 in every level, a level may
+ * keep some of its best losers, the highest level left after the first semi-final sends its last match's winner
+ * through, somebody may wait in up to two rounds, and a bracket is as long as its shape makes it.
  */
+
+/** Whether the rooms are head to head: rooms of two, one match each. Every head-to-head rule of the search reads it. */
+export const headToHeadRooms = (roomSize: RoomSize): boolean => roomSize.ideal === 2;
 
 export type LevelName = 'Upper' | 'Middle' | 'Lower';
 
@@ -30,9 +38,15 @@ export interface SearchSettings {
   semiOthers?: 'play-on' | 'wait';
   /**
    * Everyone who plays is in the bracket (no pooling phase). With full rooms, the Lower level's first bracket round may
-   * then seat rooms one short.
+   * then seat rooms one short (not in head to head, where the bracket is even).
    */
   everyoneIn?: boolean;
+  /**
+   * In head to head, where `wantRounds` is not read: a typed number of bracket rounds (Semi-Final B and the Final
+   * included). The search then takes only brackets of exactly that length; without it, a bracket is as long as its
+   * shape makes it.
+   */
+  exactRounds?: number;
 }
 
 /** The key of a level in a bracket round (0 is the first bracket round) in `SearchSettings.fixedTop`. */
@@ -92,11 +106,20 @@ export interface Bracket {
  * not stay; 2 seats missing from full rooms; 3 levels in a round that use the best of a place; 4 bracket rounds off the
  * number wanted; 5 the square of the players out, summed over the rounds (the evenness of the cut); 6 rounds in which
  * somebody waits; 7 seats missing counted again by the level's height above the Lower level.
+ *
+ * In head to head entries 0 to 2 and 7 are 0 (no room of two is a last resort, a long shot or short), and 3 to 6 are:
+ * 3 the best losers' lateness (each counts the bracket round it comes from, the first counting 0); 4 the number of
+ * best losers; 5 the bracket rounds; 6 rounds in which somebody waits.
  */
 const KEY_LENGTH = 8;
 /** The key's entry of the bracket rounds off the number wanted. */
 export const ROUNDS_OFF_INDEX = 4;
+/** In head to head, the key's entries of the best losers' lateness, their number and the bracket rounds. */
+export const HEAD_TO_HEAD_KEY = { lateness: 3, bestLosers: 4, rounds: 5, waits: 6 } as const;
 const MAX_ROUNDS = 6;
+/** In head to head: the rounds before the last semi-final a bracket may have, and the rounds somebody may wait in. */
+const HEAD_TO_HEAD_MAX_ROUNDS = 12;
+const HEAD_TO_HEAD_MAX_WAITED = 2;
 
 export function compareKeys(first: number[], second: number[]): number {
   for (let index = 0; index < first.length; index += 1) {
@@ -150,32 +173,74 @@ const positionId = (position: Position): string =>
  * whichever shape led to it), so asking for many shapes costs little more than asking for one.
  */
 export function createBracketSearch(settings: SearchSettings): (entry: EntryLevel[]) => Bracket | null {
-  const { roomSize, wantRounds, fixedTop, semiOthers, everyoneIn } = settings;
+  const { roomSize, wantRounds, fixedTop, semiOthers, everyoneIn, exactRounds } = settings;
   const full = roomSize.ideal;
   const half = Math.floor(full / 2);
+  const headToHead = headToHeadRooms(roomSize);
+  const maxRounds = headToHead ? HEAD_TO_HEAD_MAX_ROUNDS : MAX_ROUNDS;
+  const maxWaited = headToHead ? HEAD_TO_HEAD_MAX_WAITED : 1;
   const memo = new Map<string, Tail | null>();
 
   /** Once the first semi-final is played and exactly a full room is left (the waiting ones included), they are the last semi-final. */
   function lastSemiFinal(depth: number): Tail | null {
     const rounds = depth + ROUNDS_AFTER_THE_BRACKET_ROUNDS;
+    if (headToHead) return headToHeadLastSemiFinal(rounds);
     if (rounds > wantRounds || rounds < wantRounds - 1) return null;
     return { key: [0, 0, 0, 0, wantRounds - rounds, 0, 0, 0], rounds: [] };
+  }
+
+  /** The last semi-final in head to head: any length, or exactly the typed one; the key counts the bracket rounds. */
+  function headToHeadLastSemiFinal(rounds: number): Tail | null {
+    if (exactRounds !== undefined && rounds !== exactRounds) return null;
+    const key = zeroKey();
+    key[HEAD_TO_HEAD_KEY.rounds] = rounds;
+    return { key, rounds: [] };
   }
 
   /** How a level of a bracket round (0 is the first) is seated: full rooms only when the room size asks for them. */
   function seat(level: EntryLevel, depth: number): Seating | null {
     if (!roomSize.fullRooms) return seatLevel(level.players, roomSize);
-    const oneShortAllowed = everyoneIn === true && depth === 0 && level.name === 'Lower';
+    const oneShortAllowed = everyoneIn === true && !headToHead && depth === 0 && level.name === 'Lower';
     return seatInFullRooms(level.players, roomSize, oneShortAllowed);
+  }
+
+  /** The tops `k` of each room tried in a level: 1 in head to head, else from about half the smallest room (2 in the bottom level) to two under it. */
+  function topRange(rooms: number[], bottom: boolean): { lowest: number; highest: number } {
+    if (headToHead) return { lowest: 1, highest: 1 };
+    const smallest = Math.min(...rooms);
+    const lowest = bottom ? 2 : Math.max(1, Math.ceil(smallest / 2) - 1);
+    return { lowest, highest: Math.max(lowest, smallest - 2) };
+  }
+
+  /** What a level adds to the key: see `compareKeys` above, and `HEAD_TO_HEAD_KEY`. */
+  function levelKey(level: LevelRound, depth: number, height: number): number[] {
+    if (headToHead) {
+      const key = zeroKey();
+      key[HEAD_TO_HEAD_KEY.lateness] = level.best * depth;
+      key[HEAD_TO_HEAD_KEY.bestLosers] = level.best;
+      return key;
+    }
+    const { lastResortRooms, longShotRooms, missingSeats: missing, best } = level;
+    return [lastResortRooms, longShotRooms, missing, best > 0 ? 1 : 0, 0, 0, 0, missing * height];
+  }
+
+  /** What a round adds to the key beyond its levels: the evenness of its cut (not in head to head), and whether somebody waits. */
+  function roundKey(out: number, waiting: number): number[] {
+    const key = zeroKey();
+    if (!headToHead) key[5] = out * out;
+    key[headToHead ? HEAD_TO_HEAD_KEY.waits : 6] = waiting > 0 ? 1 : 0;
+    return key;
   }
 
   /**
    * The numbers of best `(k+1)`-th places across the rooms tried with the top `k` (full rooms only): 0, and 1 to rooms − 1
    * in a level of two or more rooms where `k + 1` is under the full room (so in a room one short, its last place can
-   * be one of them), except the top level before the first semi-final, which comes down to one full room.
+   * be one of them; in head to head the best losers, place 2 of a room of two), except the top level before the first
+   * semi-final, which comes down to one full room.
    */
   function bestCounts(k: number, rooms: number[], topBeforeSemi: boolean): number[] {
-    const allowed = roomSize.fullRooms && !topBeforeSemi && rooms.length > 1 && k + 1 < full;
+    const placeLeft = headToHead || k + 1 < full;
+    const allowed = roomSize.fullRooms && !topBeforeSemi && rooms.length > 1 && placeLeft;
     return Array.from({ length: allowed ? rooms.length : 1 }, (_, count) => count);
   }
 
@@ -191,11 +256,11 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
     const { levels, firstSemiPlayed, waiting, depth } = position;
     const left = waiting + sum(levels.map((level) => level.players));
     if (firstSemiPlayed && left === full) return lastSemiFinal(depth);
-    if (levels.length === 0 || depth >= MAX_ROUNDS || (firstSemiPlayed && left < full)) return null;
+    if (levels.length === 0 || depth >= maxRounds || (firstSemiPlayed && left < full)) return null;
     if (!firstSemiPlayed && levels.length === 1) return null;
     const seatings = levels.map((level) => seat(level, depth));
     const waitedRounds = position.waitedRounds + (waiting > 0 ? 1 : 0);
-    if (waitedRounds > 1 || seatings.some((seating) => seating === null)) return null;
+    if (waitedRounds > maxWaited || seatings.some((seating) => seating === null)) return null;
     // Only the Lower level may have rooms of different sizes: every room of the others is as big as its neighbours.
     const unequalAbove = levels.some(
       (level, index) => level.name !== 'Lower' && new Set(seatings[index]?.rooms).size > 1,
@@ -221,8 +286,7 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
         depth: depth + 1,
       });
       if (!tail) return;
-      const roundKey = [0, 0, 0, 0, 0, draft.out * draft.out, waiting > 0 ? 1 : 0, 0];
-      const key = addKeys(addKeys(draft.key, roundKey), tail.key);
+      const key = addKeys(addKeys(draft.key, roundKey(draft.out, waiting)), tail.key);
       if (top && compareKeys(key, top.key) >= 0) return;
       const firstSemiFinal = firstSemi
         ? { others: mode === 'wait' ? ('wait' as const) : ('play-on' as const) }
@@ -243,11 +307,11 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
         return walk(mode, 1, { ...draft, next, waitingNext });
       }
       const { rooms, lastResortRooms } = seatings[index] as NonNullable<(typeof seatings)[number]>;
-      const smallest = Math.min(...rooms);
       const bottom = index === lowest && (levels.length > 1 || firstSemiPlayed);
-      const lowestTop = bottom ? 2 : Math.max(1, Math.ceil(smallest / 2) - 1);
-      const highestTop = Math.max(lowestTop, smallest - 2);
+      const { lowest: lowestTop, highest: highestTop } = topRange(rooms, bottom);
       const through = index === 0 && mode === 'through';
+      // In head to head only the last match of the highest level sends its winner through.
+      if (through && headToHead && rooms.length > 1) return;
       const missing = missingSeats(rooms, roomSize);
       const typedTop = fixedTop?.get(topKey(depth, levels[index].name));
       const topBeforeSemi = index === 0 && !firstSemiPlayed;
@@ -273,21 +337,10 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
             longShotRooms,
             missingSeats: missing,
           };
-          const usesBest = best > 0 ? 1 : 0;
-          const levelKey = [
-            lastResortRooms,
-            longShotRooms,
-            missing,
-            usesBest,
-            0,
-            0,
-            0,
-            missing * (lowest - index),
-          ];
           walk(mode, index + 1, {
             next,
             waitingNext: draft.waitingNext + (through ? stay : 0),
-            key: addKeys(draft.key, levelKey),
+            key: addKeys(draft.key, levelKey(level, depth, lowest - index)),
             levels: [...draft.levels, level],
             out: draft.out + (bottom ? rest : 0),
           });
