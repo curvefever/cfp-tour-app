@@ -35,8 +35,8 @@ import type { GameFormatKey, PersistedSetup, PoolingPhaseKey, RoomSize } from '.
  * that says where it is offered: widening it means adding entries.
  */
 
-/** The game formats a layered bracket is written for: free-for-all rooms. */
-export const LAYERED_FORMATS: readonly GameFormatKey[] = ['ffa-individual'];
+/** The game formats a layered bracket is written for: free-for-all rooms, and rooms of four teams (full rooms). */
+export const LAYERED_FORMATS: readonly GameFormatKey[] = ['ffa-individual', 'team-2v2v2v2'];
 
 /**
  * The pooling phases a layered bracket can follow: a qualification table, which ranks the players into levels, and no
@@ -44,13 +44,27 @@ export const LAYERED_FORMATS: readonly GameFormatKey[] = ['ffa-individual'];
  */
 export const LAYERED_POOLING_PHASES: readonly PoolingPhaseKey[] = ['qual-table', 'none'];
 
+const ALTERNATIVES =
+  'pick the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead';
+
 const GATE: AppGate = {
   name: 'A layered bracket',
   formats: LAYERED_FORMATS,
   phases: LAYERED_POOLING_PHASES,
-  alternatives: () =>
-    'pick the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead',
+  alternatives: () => ALTERNATIVES,
 };
+
+/** A team format of several teams a room that the layered bracket is not written for yet (three or five teams a room). */
+function otherTeamRooms(gameFormat: GameFormatKey): boolean {
+  const teamsPerRoom = getGameFormat(gameFormat)?.teamsPerRoom ?? 0;
+  return teamsPerRoom >= 3 && !LAYERED_FORMATS.includes(gameFormat);
+}
+
+/** The refusal of a team format whose rooms are not of four teams: the formats it takes, by their labels. */
+function otherTeamRoomsRefusal(): string {
+  const labels = LAYERED_FORMATS.map((key) => getGameFormat(key)?.label ?? key).join(' or ');
+  return `A layered bracket takes ${labels} for now (rooms of four teams); for this format ${ALTERNATIVES}.`;
+}
 
 export type LayeredForm = Pick<
   PersistedSetup,
@@ -92,7 +106,7 @@ const everyoneInOf = (form: LayeredForm): boolean => form.entryRound === true ||
 
 /** Why a layered bracket is not offered for this game format and pooling phase, or null when it is. */
 export const layeredGateRefusal = (form: Pick<LayeredForm, 'gameFormat' | 'poolingPhase'>): string | null =>
-  appGateRefusal(GATE, form);
+  otherTeamRooms(form.gameFormat) ? otherTeamRoomsRefusal() : appGateRefusal(GATE, form);
 
 export type LayeredFormPlan =
   | {

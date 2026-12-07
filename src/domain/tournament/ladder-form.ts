@@ -22,7 +22,7 @@ import {
   type LadderResult,
   type LadderTyped,
 } from './ladder-plan';
-import { layeredGamesOf } from './layered-form';
+import { LAYERED_FORMATS, layeredGamesOf } from './layered-form';
 import { roundsBeforeBracket } from './pooling-rounds';
 import type { GameFormatKey, PersistedSetup, PoolingPhaseKey, RoomSize } from './types';
 import { isHeadToHeadRoom } from './upper-lower-wins';
@@ -42,11 +42,18 @@ export const LADDER_FORMATS: readonly GameFormatKey[] = ['ffa-individual'];
  */
 export const LADDER_POOLING_PHASES: readonly PoolingPhaseKey[] = ['qual-table', 'none'];
 
-/** What to pick instead: Kings Valley where it plays the format (never head to head), and the others. */
+/**
+ * What to pick instead: Kings Valley where it plays the format (never head to head), the layered bracket where it is
+ * written for a format the ladder is not, and the others.
+ */
 function alternatives(gameFormat: GameFormatKey): string {
   const format = getGameFormat(gameFormat);
   const kingsValley = format && !isHeadToHeadRoom(deriveRoomSize(format)) ? 'Kings Valley, ' : '';
-  return `pick ${kingsValley}the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead`;
+  const layered =
+    LAYERED_FORMATS.includes(gameFormat) && !LADDER_FORMATS.includes(gameFormat)
+      ? 'the layered bracket, '
+      : '';
+  return `pick ${kingsValley}${layered}the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead`;
 }
 
 const GATE: AppGate = {

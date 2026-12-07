@@ -265,8 +265,8 @@ describe('a hand edit of a layered bracket', () => {
 });
 
 describe('where a layered bracket is offered', () => {
-  it('is written for free-for-all rooms after a qualification table, in two lists', () => {
-    expect(LAYERED_FORMATS).toEqual(['ffa-individual']);
+  it('is written for free-for-all rooms and rooms of four teams after a qualification table, in two lists', () => {
+    expect(LAYERED_FORMATS).toEqual(['ffa-individual', 'team-2v2v2v2']);
     expect(LAYERED_POOLING_PHASES).toEqual(['qual-table', 'none']);
     expect(layeredGateRefusal({ gameFormat: 'ffa-individual', poolingPhase: 'qual-table' })).toBeNull();
   });
@@ -289,8 +289,21 @@ describe('where a layered bracket is offered', () => {
     expect(layeredGateRefusal({ gameFormat: 'individual-1v1', poolingPhase: 'qual-table' })).toMatch(
       /is not available for .* yet: it is written for .*\. Please pick the upper and lower bracket/,
     );
-    expect(layeredGateRefusal({ gameFormat: 'team-2v2v2v2', poolingPhase: 'qual-table' })).toMatch(
-      /is not available for/,
+    expect(layeredGateRefusal({ gameFormat: 'team-2v2v2v2', poolingPhase: 'qual-table' })).toBeNull();
+  });
+
+  it.each(['team-2v2v2', 'team-3v3v3', 'team-2v2v2v2v2'] as const)(
+    'refuses %s, a team format of three or five teams a room, naming the formats it takes',
+    (gameFormat) => {
+      expect(layeredGateRefusal({ gameFormat, poolingPhase: 'qual-table' })).toBe(
+        'A layered bracket takes FFA or 2v2v2v2 for now (rooms of four teams); for this format pick the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead.',
+      );
+    },
+  );
+
+  it('keeps the refusal of a head-to-head team format, naming both formats it is written for', () => {
+    expect(layeredGateRefusal({ gameFormat: 'team-2v2', poolingPhase: 'qual-table' })).toBe(
+      'A layered bracket is not available for 2v2 yet: it is written for FFA or 2v2v2v2. Please pick the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead.',
     );
   });
 

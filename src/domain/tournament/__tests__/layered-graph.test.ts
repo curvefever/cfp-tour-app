@@ -71,3 +71,40 @@ Semi-Final B: 1-4->Final
     expect(text).toContain('Round 8 - Lower.A: 1-3->Semi-Final B');
   });
 });
+
+describe('the graph text of a layered bracket for 2v2v2v2', () => {
+  const teams = createDefaultSetup({
+    scheduleLogic: 'layered',
+    gameFormat: 'team-2v2v2v2',
+    poolingPhase: 'qual-table',
+  });
+
+  it('26 registered (23 play, 20 in the bracket): rooms of four, place 3 routed with the rest, one BEST line', () => {
+    const graph = layeredGraphFor(teams, 26);
+    expect(graph.ok && graph.text).toBe(`ROUNDS:
+Round 4 - Upper = 2x4
+Round 4 - Lower = 3x4
+Semi-Final A = 4
+Round 5 - Lower = 3x4
+Round 6 - Lower = 2x4
+Semi-Final B = 4
+Final = 4 FINAL
+
+ROUTES:
+Qual: 1-8->Round 4 - Upper, 9-20->Round 4 - Lower
+Round 4 - Upper.A: 1-2->Semi-Final A, 3-4->Round 5 - Lower
+Round 4 - Upper.B: 1-2->Semi-Final A, 3-4->Round 5 - Lower
+Round 4 - Lower.A: 1-2->Round 5 - Lower
+Round 4 - Lower.B: 1-2->Round 5 - Lower
+Round 4 - Lower.C: 1-2->Round 5 - Lower
+Round 4 - Lower.BEST: 2 OF 3->Round 5 - Lower
+Semi-Final A: 1-2->Final, 3-4->Round 6 - Lower
+Round 5 - Lower.A: 1-2->Round 6 - Lower
+Round 5 - Lower.B: 1-2->Round 6 - Lower
+Round 5 - Lower.C: 1-2->Round 6 - Lower
+Round 6 - Lower.A: 1-2->Semi-Final B
+Round 6 - Lower.B: 1-2->Semi-Final B
+Semi-Final B: 1-2->Final
+`);
+  });
+});

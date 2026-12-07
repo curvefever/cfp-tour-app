@@ -234,7 +234,7 @@ describe('the Format panel', () => {
   it.each([
     ['a Swiss', { poolingPhase: 'swiss' as const, gameFormat: 'individual-1v1' as const }],
     ['a head-to-head format', { gameFormat: 'individual-1v1' as const }],
-    ['a team format', { gameFormat: 'team-2v2v2v2' as const }],
+    ['a team format of three teams a room', { gameFormat: 'team-2v2v2' as const }],
   ])('hides it after %s', (_what, setup) => {
     atCount(31, { scheduleLogic: 'single-elimination', ...setup });
     formatPanel();

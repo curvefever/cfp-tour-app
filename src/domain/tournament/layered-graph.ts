@@ -6,7 +6,7 @@ import { roomIndexToLetter } from './waterfall-graph-text';
 /**
  * The layered bracket as Custom bracket graph text (`ROUNDS:` / `ROUTES:`), the form the Custom bracket engine plays
  * (`docs/rules.md`, "Layered bracket"). Pure: the plan says every room and who goes where; this file only names the
- * rounds and writes the lines. `formatOf` gives the match format token of a round ("BO3", "GAMES 2", or none): the text
+ * rounds and writes the lines, a BEST line for a level that sends the best of a place. `formatOf` gives the match format token of a round ("BO3", "GAMES 2", or none): the text
  * the app derives has none, the text "Adjust rounds by hand" writes carries the formats the Setup selects said. Names: "Round n - Upper", "Round n - Middle", "Round n - Lower" (n counted on from the
  * rounds played before the bracket), "Semi-Final A" for the top level's full room, "Semi-Final B" and "Final".
  */
@@ -43,7 +43,14 @@ class RoundNames {
   }
 }
 
-/** Where the top `k` of each room and the rest go: the top half to the same level (or the last semi-final), the rest a level down, or out. */
+/** Where the top `k` of each room go: the same level next round, or the last semi-final. */
+const topDestination = (level: LevelRound, index: number, names: RoundNames): string =>
+  level.topGoes === 'stay' ? names.of(index + 1, level.level) : SEMI_FINAL_B;
+
+/**
+ * Where the top `k` of each room and the rest go: the top half to the same level (or the last semi-final), the rest a
+ * level down, or out. Place `k + 1` goes with the rest, also when the level sends the best of that place.
+ */
 function levelBands(
   level: LevelRound,
   index: number,
@@ -52,8 +59,7 @@ function levelBands(
   below: LevelName | undefined,
 ): Band[] {
   const seats = level.rooms[roomIndex];
-  const top = level.topGoes === 'stay' ? names.of(index + 1, level.level) : SEMI_FINAL_B;
-  const bands = [{ first: 1, last: level.top, to: top }];
+  const bands = [{ first: 1, last: level.top, to: topDestination(level, index, names) }];
   if (below !== undefined) bands.push({ first: level.top + 1, last: seats, to: names.of(index + 1, below) });
   return bands;
 }
@@ -105,6 +111,12 @@ export function layeredGraphText(
           level.rooms.map((_, room) => levelBands(level, index, room, names, below)),
         ),
       );
+      if (level.best > 0) {
+        // The best of place k + 1 across the rooms go where the top k go ("Best of a place", docs/rules.md).
+        routes.push(
+          `${name}.BEST: ${level.best} OF ${level.top + 1}->${topDestination(level, index, names)}`,
+        );
+      }
     });
   });
   roundLines.push(roundLine(SEMI_FINAL_B, `${full}`, formatOf), `${FINAL} = ${full} FINAL`);

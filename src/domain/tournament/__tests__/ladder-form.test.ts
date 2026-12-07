@@ -42,7 +42,7 @@ describe('where a ladder is offered', () => {
 
   it('refuses a team format, naming Kings Valley, which plays it', () => {
     expect(ladderGateRefusal({ gameFormat: 'team-2v2v2v2', poolingPhase: 'qual-table' })).toBe(
-      `A ladder is not available for 2v2v2v2 yet: it is written for FFA. Please pick Kings Valley, ${OTHERS}.`,
+      `A ladder is not available for 2v2v2v2 yet: it is written for FFA. Please pick Kings Valley, the layered bracket, ${OTHERS}.`,
     );
   });
 

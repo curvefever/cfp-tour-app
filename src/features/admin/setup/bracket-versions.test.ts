@@ -39,7 +39,7 @@ describe('when there are versions to compare', () => {
 
   it.each<[string, Setup]>([
     ['FFA after a Swiss', { poolingPhase: 'swiss' }],
-    ['2v2v2v2 after a table', { gameFormat: 'team-2v2v2v2' }],
+    ['2v2v2 after a table', { gameFormat: 'team-2v2v2' }],
     ['1v1 after groups', { gameFormat: 'individual-1v1', poolingPhase: 'group-stage' }],
   ])('is nothing for %s, which allows at most one bracket the app writes', (_name, setup) => {
     expect(bracketVersions(formOf(setup), 31)).toBeNull();
