@@ -225,3 +225,46 @@ describe('the version in use', () => {
     expect(inUse({ scheduleLogic: 'single-elimination' })).toEqual([]);
   });
 });
+
+describe('the layered bracket with the other number of levels', () => {
+  const layeredLines = (count: number, setup: Setup = {}) =>
+    linesOf(count, setup)
+      .filter((line) => line.logic === 'layered')
+      .map((line) => [
+        line.name,
+        line.levels,
+        line.inUse,
+        line.refused === null ? line.inBracket : line.refused,
+      ]);
+
+  it('FFA at 53: "Layered, 3 levels" after the layered line, never in use, typing 3 in Levels', () => {
+    expect(layeredLines(53)).toEqual([
+      ['Layered bracket', undefined, false, 40],
+      ['Layered, 3 levels', '3', false, 40],
+    ]);
+    expect(linesOf(53).map((line) => line.name)).toEqual([
+      'Upper and lower bracket',
+      'Layered bracket',
+      'Layered, 3 levels',
+      'Ladder',
+    ]);
+  });
+
+  it('FFA at 80, whose plan has three levels: "Layered, 2 levels"', () => {
+    expect(layeredLines(80)).toEqual([
+      ['Layered bracket', undefined, false, 60],
+      ['Layered, 2 levels', '2', false, 61],
+    ]);
+  });
+
+  it('FFA at 31, where three levels make no plan: no second line', () => {
+    expect(layeredLines(31)).toHaveLength(1);
+  });
+
+  it('3v3 at 31 after a Swiss (head to head): 24 in two levels, 22 in three', () => {
+    expect(layeredLines(31, { gameFormat: 'team-3v3', poolingPhase: 'swiss' })).toEqual([
+      ['Layered bracket', undefined, false, 24],
+      ['Layered, 3 levels', '3', false, 22],
+    ]);
+  });
+});

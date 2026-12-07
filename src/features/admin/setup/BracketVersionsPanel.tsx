@@ -62,7 +62,11 @@ function Figures({ line, most }: { line: PlannedLine; most: number }) {
  */
 function VersionRow({ line, most, onUse }: { line: VersionLine; most: number; onUse: () => void }) {
   return (
-    <li className='border-b border-surface-hover px-4.5 py-2.5 last:border-b-0' data-version={line.logic}>
+    <li
+      className='border-b border-surface-hover px-4.5 py-2.5 last:border-b-0'
+      data-levels={line.levels}
+      data-version={line.logic}
+    >
       <div className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 @2xl:grid-cols-[minmax(0,1fr)_auto_5.5rem]'>
         <span className='flex flex-wrap items-center gap-2 text-sm font-semibold'>
           {line.name}
@@ -157,10 +161,13 @@ export function BracketVersionsPanel({
           <ul>
             {lines.map((line) => (
               <VersionRow
-                key={line.logic}
+                key={`${line.logic}${line.levels ?? ''}`}
                 line={line}
                 most={most}
-                onUse={() => change('scheduleLogic', line.logic)}
+                onUse={() => {
+                  change('scheduleLogic', line.logic);
+                  if (line.levels) change('layeredLevels', line.levels);
+                }}
               />
             ))}
           </ul>

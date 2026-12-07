@@ -8,10 +8,10 @@ import {
   type AppPlanSaved,
 } from './app-plan-replan';
 import { layeredReplannable } from './app-written-bracket';
-import { planLayeredFor } from './layered-form';
+import { layeredSourceOf, planLayeredFor } from './layered-form';
 import { layeredGraphText } from './layered-graph';
 import type { LayeredPlan } from './layered-plan';
-import type { BracketRound } from './layered-search';
+import type { BracketRound, LevelRound } from './layered-search';
 import {
   layeredKeptPlayOf,
   layeredPlayOf,
@@ -44,26 +44,37 @@ export type LayeredPlanCheck = AppPlanCheck<LayeredPlan>;
 const sameValue = (first: unknown, second: unknown): boolean =>
   JSON.stringify(first) === JSON.stringify(second);
 
-/** The first bracket round of two plans, the Lower level's room sizes and number out left aside: the rest must be equal. */
+const roomsOfTwo = (level: LevelRound): boolean => level.rooms.every((seats) => seats === 2);
+
+/**
+ * The Lower level of two plans' first bracket round alike but for its room sizes, its best of a place and the number
+ * out. In head to head its number of matches may differ too: the later rounds being equal, it sends on as many.
+ */
+function sameLowerBesidesRooms(level: LevelRound, other: LevelRound): boolean {
+  const headToHead = roomsOfTwo(level) && roomsOfTwo(other);
+  return (
+    level.level === other.level &&
+    (headToHead || level.rooms.length === other.rooms.length) &&
+    level.top === other.top &&
+    level.topGoes === other.topGoes
+  );
+}
+
+/** The first bracket round of two plans, the Lower level's rooms, best of a place and number out left aside: the rest must be equal. */
 function sameFirstRoundBesidesLower(inUse: BracketRound, next: BracketRound): boolean {
   if (inUse.waiting !== next.waiting || !sameValue(inUse.firstSemiFinal, next.firstSemiFinal)) return false;
   if (inUse.levels.length !== next.levels.length) return false;
   return inUse.levels.every((level, index) => {
     const other = next.levels[index];
-    if (level.level !== 'Lower') return sameValue(level, other);
-    return (
-      level.level === other.level &&
-      level.rooms.length === other.rooms.length &&
-      level.top === other.top &&
-      level.topGoes === other.topGoes
-    );
+    return level.level === 'Lower' ? sameLowerBesidesRooms(level, other) : sameValue(level, other);
   });
 }
 
 /**
  * Whether two plans differ only in the Lower level's first bracket round: the same levels and rounds, every other level
- * starting with the same players in the same rooms, the Lower level with the same number of rooms and the same top `k`
- * (only its room sizes and the number out differ), and every later round the same. Such a change leaves the later
+ * starting with the same players in the same rooms, the Lower level with the same number of rooms (in head to head, any)
+ * and the same top `k` (only its room sizes, its best of a place and the number out differ), and every later round the
+ * same. Such a change leaves the later
  * bracket as it is, so it is not worth ending one more player's tournament for (`docs/rules.md`, "Layered bracket").
  */
 export function differsOnlyInFirstLowerRooms(inUse: LayeredPlan, next: LayeredPlan): boolean {
@@ -100,7 +111,8 @@ const LAYERED: AppPlanKind<LayeredPlan> = {
   withoutPlayNumbers: withoutLayeredPlayNumbers,
   expectedKey: 'layeredExpected',
   planFor: (settings, registered, firstRound) => planLayeredFor(settings, registered, firstRound),
-  graphText: layeredGraphText,
+  graphText: (plan, firstRound, settings) =>
+    layeredGraphText(plan, firstRound, { source: layeredSourceOf(settings) }),
   // A card is for a change in the bracket's shape: not for one that only moves the first Lower rooms, unless the plan in
   // use can no longer be played (fewer play than it has in the bracket).
   needsNoCard: (inUse, next, playNow) =>

@@ -7,6 +7,7 @@ import {
   layeredFlags,
   layeredPlaceholders,
   layeredSummary,
+  topLevelHint,
   type GridColumn,
   type LayeredSummary,
 } from './layered-summary';
@@ -381,5 +382,39 @@ describe('the Setup panel of a layered bracket for 2v2v2v2 (rooms of four teams)
     expect(layeredFlags({ ...plan, longShotRooms: 1 }, roomSize, 'teams')).toEqual([
       '1 room where more than half of the teams do not stay in their level',
     ]);
+  });
+});
+
+describe('the Setup panel of a layered bracket in head to head', () => {
+  const ONE_V_ONE = { gameFormat: 'individual-1v1', poolingPhase: 'qual-table' } as const;
+
+  it('1v1 at 53: a line per round with best losers, by pooling place, and the same words in the grid', () => {
+    const summary = readyOf(layeredSummary(form(ONE_V_ONE), 53));
+    expect(summary.bestLosers).toEqual([
+      'Round 4 - Lower: the 4 best-placed losers go on (by pooling place)',
+    ]);
+    const lower = summary.grid.columns[0].cells[1];
+    expect(lower?.note).toBe('the 4 best-placed losers go on (by pooling place)');
+  });
+
+  it('3v3 at 31 after a Swiss: no best losers, and no note where the winners stay', () => {
+    const summary = readyOf(layeredSummary(form({ gameFormat: 'team-3v3', poolingPhase: 'swiss' }), 31));
+    expect(summary.bestLosers).toEqual([]);
+    expect(summary.grid.columns[0].cells.map((cell) => cell?.note)).toEqual(['', '']);
+  });
+
+  it('the level that sends its winners to Semi-Final B says so', () => {
+    const summary = readyOf(layeredSummary(form(ONE_V_ONE), 53));
+    const notes = summary.grid.columns.flatMap((column) => column.cells.map((cell) => cell?.note ?? ''));
+    expect(notes).toContain('the winners go to Semi-Final B');
+  });
+
+  it('has no best-loser lines in rooms of more than two: the top places are typed there', () => {
+    expect(readyOf(layeredSummary(form(), 53)).bestLosers).toBeNull();
+  });
+
+  it('hints the top levels of head to head, in players for 1v1 and teams otherwise', () => {
+    expect(topLevelHint({ gameFormat: 'individual-1v1' })).toBe('4, 8 or 16 players.');
+    expect(topLevelHint({ gameFormat: 'team-3v3' })).toBe('4, 8 or 16 teams.');
   });
 });

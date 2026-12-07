@@ -42,7 +42,7 @@ const LADDER: AppPlanKind<LadderPlan> = {
   withoutPlayNumbers: withoutLadderPlayNumbers,
   expectedKey: 'ladderExpected',
   planFor: (settings, registered, firstRound) => planLadderFor(settings, registered, firstRound),
-  graphText: ladderGraphText,
+  graphText: (plan, firstRound) => ladderGraphText(plan, firstRound),
 };
 
 /** The number who play now: the roster less the units absent from their last round and not back; before the first table round is sent on, the number expected. */

@@ -10,11 +10,16 @@ const SEMI_OTHERS_WORDS = {
   'last-semi': 'Go to Semi-Final B (it is in the last round)',
 } as const;
 
-/** The top places of each room per round and level, each empty with the app's number as placeholder, and the other half of Semi-Final A. */
+/**
+ * The top places of each room per round and level, each empty with the app's number as placeholder, and the other half
+ * of Semi-Final A. In head to head (`bestLosers` given) no top places are typed: one line says who stays, and a line per
+ * round names its best losers.
+ */
 export function LayeredTopCounts({
   rows,
   noLongerApply,
   semiOthers,
+  bestLosers = null,
   topCountsText,
   onTopCounts,
   onSemiOthers,
@@ -22,6 +27,7 @@ export function LayeredTopCounts({
   rows: TopCountRow[];
   noLongerApply: TopCountLine[];
   semiOthers: SemiOthersRow;
+  bestLosers?: string[] | null;
   /** The field's text and what changes it: Setup's form, or the card's draft. */
   topCountsText: string;
   onTopCounts: (text: string) => void;
@@ -31,6 +37,46 @@ export function LayeredTopCounts({
   const setSemi = onSemiOthers;
   return (
     <div className='flex flex-col gap-2' id='layered-top-counts'>
+      {bestLosers ? (
+        <HeadToHeadMoves bestLosers={bestLosers} />
+      ) : (
+        <TypedTopPlaces noLongerApply={noLongerApply} rows={rows} setTop={setTop} />
+      )}
+      <SemiOthersSelect semiOthers={semiOthers} setSemi={setSemi} />
+    </div>
+  );
+}
+
+/** Head to head: every match's winner stays in its level, and the rounds whose best losers go on with them. */
+function HeadToHeadMoves({ bestLosers }: { bestLosers: string[] }) {
+  return (
+    <>
+      <b className='text-sm'>Who goes on</b>
+      <p className='text-sm' id='layered-head-to-head'>
+        Every match&apos;s winner stays in its level, the loser drops one.
+      </p>
+      {bestLosers.length > 0 ? (
+        <ul className='flex flex-col gap-1 text-sm' id='layered-best-losers'>
+          {bestLosers.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
+function TypedTopPlaces({
+  rows,
+  noLongerApply,
+  setTop,
+}: {
+  rows: TopCountRow[];
+  noLongerApply: TopCountLine[];
+  setTop: (name: string, top: string) => void;
+}) {
+  return (
+    <>
       <b className='text-sm'>Top places of each room</b>
       <p className='text-xs text-muted'>
         Empty, the app works the number out. A number you type is kept, and the app plans the rest around it.
@@ -63,31 +109,42 @@ export function LayeredTopCounts({
           />
         ))}
       </ul>
-      <div className='flex flex-wrap items-center gap-2 text-sm'>
-        <label className='min-w-40' htmlFor='layered-semi-others'>
-          The other half of Semi-Final A
-        </label>
-        <Select
-          className='!h-8 !w-auto'
-          id='layered-semi-others'
-          value={semiOthers.typed}
-          onChange={(event) => setSemi(event.target.value as '' | 'play-on' | 'wait')}
-        >
-          <option value=''>{`Automatic: ${SEMI_OTHERS_WORDS[semiOthers.value]}`}</option>
-          <option value='play-on'>{SEMI_OTHERS_WORDS['play-on']}</option>
-          <option value='wait'>{SEMI_OTHERS_WORDS.wait}</option>
-        </Select>
-        {semiOthers.noLongerApplies ? (
-          <>
-            <span className='text-warning' data-no-longer-applies='semi-others'>
-              no longer applies
-            </span>
-            <Button onClick={() => setSemi('')}>Clear</Button>
-          </>
-        ) : (
-          <span className='text-xs text-muted'>{semiOthers.typed ? 'yours' : "the app's"}</span>
-        )}
-      </div>
+    </>
+  );
+}
+
+function SemiOthersSelect({
+  semiOthers,
+  setSemi,
+}: {
+  semiOthers: SemiOthersRow;
+  setSemi: (value: '' | 'play-on' | 'wait') => void;
+}) {
+  return (
+    <div className='flex flex-wrap items-center gap-2 text-sm'>
+      <label className='min-w-40' htmlFor='layered-semi-others'>
+        The other half of Semi-Final A
+      </label>
+      <Select
+        className='!h-8 !w-auto'
+        id='layered-semi-others'
+        value={semiOthers.typed}
+        onChange={(event) => setSemi(event.target.value as '' | 'play-on' | 'wait')}
+      >
+        <option value=''>{`Automatic: ${SEMI_OTHERS_WORDS[semiOthers.value]}`}</option>
+        <option value='play-on'>{SEMI_OTHERS_WORDS['play-on']}</option>
+        <option value='wait'>{SEMI_OTHERS_WORDS.wait}</option>
+      </Select>
+      {semiOthers.noLongerApplies ? (
+        <>
+          <span className='text-warning' data-no-longer-applies='semi-others'>
+            no longer applies
+          </span>
+          <Button onClick={() => setSemi('')}>Clear</Button>
+        </>
+      ) : (
+        <span className='text-xs text-muted'>{semiOthers.typed ? 'yours' : "the app's"}</span>
+      )}
     </div>
   );
 }

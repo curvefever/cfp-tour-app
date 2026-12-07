@@ -1,14 +1,27 @@
 import type { GridCell, GridColumn, SummaryGrid } from './layered-summary';
 
-/** The rooms of one cell, as boxes with their seats and the top places that go on. */
+const BOX =
+  'flex min-w-12 flex-col items-center rounded border border-surface-hover bg-surface-low px-2 py-1 text-center';
+
+/** Rooms of two (head to head), the Final aside: one box with the number of matches, not a box per room. */
+const isMatches = (cell: GridCell): boolean =>
+  cell.rooms.every((room) => room.seats === 2 && room.top !== null);
+
+/** The rooms of one cell, as boxes with their seats and the top places that go on; in head to head, its matches. */
 function RoomBoxes({ cell }: { cell: GridCell }) {
+  if (isMatches(cell)) {
+    const count = cell.rooms.length;
+    return (
+      <div className={BOX}>
+        <span className='text-sm font-bold'>{count}</span>
+        <span className='text-xs text-muted'>{count === 1 ? 'match' : 'matches'}</span>
+      </div>
+    );
+  }
   return (
     <div className='flex flex-wrap gap-1.5'>
       {cell.rooms.map((room, index) => (
-        <div
-          className='flex min-w-12 flex-col items-center rounded border border-surface-hover bg-surface-low px-2 py-1 text-center'
-          key={index}
-        >
+        <div className={BOX} key={index}>
           <span className='text-sm font-bold'>{room.seats}</span>
           <span className='text-xs text-muted'>{room.top === null ? 'Final' : `top ${room.top}`}</span>
         </div>

@@ -202,6 +202,15 @@ describe('the FORMAT panel of a new tournament', () => {
     expect(screen.queryByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeNull();
   });
 
+  it.each([
+    ['1v1 after a table', { gameFormat: 'individual-1v1', poolingPhase: 'qual-table' }],
+    ['3v3 after a Swiss', { gameFormat: 'team-3v3', poolingPhase: 'swiss' }],
+    ['4v4 after a group stage', { gameFormat: 'team-4v4', poolingPhase: 'group-stage' }],
+  ] as const)('offers the layered bracket for head to head: %s', (_what, setup) => {
+    draw(createDefaultSetup(setup), 31);
+    expect(screen.getByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeTruthy();
+  });
+
   it('says the nearest the bracket can seat when the number is outside 75-85%: 12 at 14', () => {
     expect(draw(newTournamentSetup(), 14).text).toContain(
       'Empty: 12, the nearest the bracket can seat to 80% of the 13 expected to play (9 in 10 of 14 registered).',

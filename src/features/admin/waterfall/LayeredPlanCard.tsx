@@ -67,6 +67,7 @@ export function LayeredPlanCard({ state }: { state: TournamentState }) {
           </div>
           {summary.kind === 'ready' ? (
             <LayeredTopCounts
+              bestLosers={summary.bestLosers}
               noLongerApply={summary.noLongerApply}
               onSemiOthers={(value) => card.type('layeredSemiOthers', value)}
               onTopCounts={setTopCounts}

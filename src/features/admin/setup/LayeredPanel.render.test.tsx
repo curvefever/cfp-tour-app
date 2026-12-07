@@ -42,6 +42,39 @@ function atCount(count: number | null, setup: Partial<PersistedSetup> = {}) {
 
 const formatPanel = () => render(<FormatPanel error='' onGenerate={() => {}} />);
 
+describe('the Setup panel of a layered bracket in head to head', () => {
+  const SWISS_3V3 = { gameFormat: 'team-3v3', poolingPhase: 'swiss' } as const;
+
+  it('3v3 at 31 after a Swiss: 24 in the bracket, one line for who stays in place of the top places, matches in the grid', () => {
+    atCount(31, SWISS_3V3);
+    render(<LayeredPanel />);
+    expect(document.body.textContent).toContain(
+      '31 registered · 28 expected to play · 24 in the bracket · 4 out at the table',
+    );
+    expect(document.getElementById('layered-head-to-head')?.textContent).toBe(
+      "Every match's winner stays in its level, the loser drops one.",
+    );
+    expect(screen.queryByText('Top places of each room')).toBeNull();
+    expect(screen.queryByLabelText(/The top places of each room/)).toBeNull();
+    expect(document.getElementById('layered-best-losers')).toBeNull();
+    expect(screen.getByLabelText('The other half of Semi-Final A')).toBeTruthy();
+    const grid = document.querySelector('[data-grid="wide"]')?.textContent ?? '';
+    expect(grid).toContain('8matches');
+    expect(grid).not.toContain('top 1');
+    cleanup();
+    formatPanel();
+    expect(document.body.textContent).toContain('4, 8 or 16 teams.');
+  });
+
+  it('1v1 at 53 after a table: the round with best losers, by pooling place', () => {
+    atCount(53, { gameFormat: 'individual-1v1', poolingPhase: 'qual-table' });
+    render(<LayeredPanel />);
+    expect(document.getElementById('layered-best-losers')?.textContent).toBe(
+      'Round 4 - Lower: the 4 best-placed losers go on (by pooling place)',
+    );
+  });
+});
+
 describe('the Setup panel of a layered bracket for 2v2v2v2', () => {
   it('31 registered teams: 24 in the bracket, its reasons, the grid and the top-level hint in teams', () => {
     atCount(31, { gameFormat: 'team-2v2v2v2' });

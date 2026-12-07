@@ -141,3 +141,26 @@ describe('the versions panel', () => {
     expect(gamesField()).toBeTruthy();
   });
 });
+
+describe('the layered bracket with the other number of levels', () => {
+  const layeredRows = () =>
+    [...document.querySelectorAll('[data-version="layered"]')].map((line) =>
+      line.getAttribute('data-levels'),
+    );
+
+  it('FFA at 53: a "Layered, 3 levels" line, whose "Use this" chooses the layered bracket with 3 levels', () => {
+    show(53);
+    expect(layeredRows()).toEqual([null, '3']);
+    fireEvent.click(useThis('Layered, 3 levels'));
+    expect([current.setup.scheduleLogic, current.setup.layeredLevels]).toEqual(['layered', '3']);
+    // The plan in use now has three levels: the other line is the plan of two.
+    expect(screen.getByText('Layered, 2 levels')).toBeTruthy();
+  });
+
+  it('3v3 at 31 after a Swiss (head to head): the layered line and "Layered, 3 levels"', () => {
+    show(31, { gameFormat: 'team-3v3', poolingPhase: 'swiss', scheduleLogic: 'layered' });
+    expect(screen.getByRole('heading', { name: 'VERSIONS FOR 31 TEAMS' })).toBeTruthy();
+    expect(layeredRows()).toEqual([null, '3']);
+    expect(screen.getByRole('button', { name: 'Use this: Layered, 3 levels' })).toBeTruthy();
+  });
+});

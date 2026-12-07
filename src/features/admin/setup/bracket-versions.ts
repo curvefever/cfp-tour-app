@@ -35,6 +35,8 @@ export type VersionLine = {
   name: string;
   /** The schedule logic of the form is this one. */
   inUse: boolean;
+  /** The Levels "Use this" types as well: on the layered line with the other number of levels only. */
+  levels?: LevelsChoice;
 } & (
   | ({
       refused: null;
@@ -50,6 +52,8 @@ export type BracketVersions = {
   /** Why the typed "Games in all" cannot be read; the lines are then as with none. */
   gamesRefusal: string | null;
 } & ({ kind: 'waiting'; message: string } | { kind: 'ready'; lines: VersionLine[] });
+
+type LevelsChoice = '2' | '3';
 
 const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
 
@@ -137,6 +141,25 @@ function lineOf(
 }
 
 /**
+ * The layered line, then the layered bracket with the other number of levels ("Layered, 3 levels" beside a plan of two)
+ * wherever that plan exists: "Use this" on it types that number in Levels.
+ */
+function layeredLines(
+  form: PersistedSetup,
+  count: number,
+  target: number | undefined,
+  inUse: boolean,
+): VersionLine[] {
+  const own = lineOf('layered', form, count, target, inUse);
+  const planned = planLayeredFor(form, count);
+  if (!planned.ok) return [own];
+  const levels: LevelsChoice = planned.plan.levelCount.value === 2 ? '3' : '2';
+  const other = lineOf('layered', { ...form, layeredLevels: levels }, count, target, false);
+  if (other.refused !== null) return [own];
+  return [own, { ...other, name: `Layered, ${levels} levels`, levels }];
+}
+
+/**
  * The versions for this form and head count (null before there is one), or null when the form allows fewer than two of
  * the brackets the app writes: there is then nothing to compare.
  */
@@ -149,6 +172,11 @@ export function bracketVersions(setup: PersistedSetup, count: number | null): Br
   // The form as it is, so that the plans are the ones the panel below has made; without a "Games in all" that cannot be read.
   const form = wanted.ok ? setup : { ...setup, gamesTarget: '' };
   const target = wanted.ok ? wanted.target : undefined;
-  const lines = logics.map((logic) => lineOf(logic, form, count, target, setup.scheduleLogic === logic));
+  const lines = logics.flatMap((logic) => {
+    const inUse = setup.scheduleLogic === logic;
+    return logic === 'layered'
+      ? layeredLines(form, count, target, inUse)
+      : [lineOf(logic, form, count, target, inUse)];
+  });
   return { kind: 'ready', lines, gamesRefusal };
 }

@@ -37,7 +37,8 @@ export interface AppPlanKind<Plan> {
     registered: number,
     firstRound: number,
   ) => { ok: true; plan: Plan } | { ok: false; message: string };
-  graphText: (plan: Plan, firstRound: number) => string;
+  /** The graph text of a plan; `settings` say what feeds it (the pooling phase). */
+  graphText: (plan: Plan, firstRound: number, settings: TournamentSettings) => string;
   /** Whether a change from the plan in use is too small for a card (nothing typed in it). Left out: every change has one. */
   needsNoCard?: (inUse: Plan, next: Plan, playNow: number) => boolean;
 }
@@ -155,7 +156,7 @@ function replannedState<Plan>(
   planned: Extract<Planned<Plan>, { ok: true }>,
   playNow: number,
 ): AppPlanSaved {
-  const text = kind.graphText(planned.next, planned.firstRound);
+  const text = kind.graphText(planned.next, planned.firstRound, planned.settings);
   const edited = applyWaterfallGraphEdit(state, text);
   if (!edited.ok) return { ok: false, message: edited.error };
   const { first } = planned;

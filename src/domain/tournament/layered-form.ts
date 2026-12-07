@@ -378,7 +378,7 @@ export function planLayeredForUncached(
 }
 
 /** The pooling line of the graph: `Groups` after a group stage, else `Qual` (a table, a Swiss, or the entry round). */
-const sourceOf = (form: Pick<LayeredForm, 'poolingPhase'>): StandingsSourceKind =>
+export const layeredSourceOf = (form: Pick<LayeredForm, 'poolingPhase'>): StandingsSourceKind =>
   form.poolingPhase === 'group-stage' ? 'groups' : 'qual';
 
 /** The graph text of the layered bracket for the form and the head count, or why there is none. */
@@ -390,7 +390,7 @@ export function layeredGraphFor(
   if (!planned.ok) return planned;
   return {
     ok: true,
-    text: layeredGraphText(planned.plan, planned.firstRound, { source: sourceOf(form) }),
+    text: layeredGraphText(planned.plan, planned.firstRound, { source: layeredSourceOf(form) }),
     play: planned.plan.play.value,
   };
 }
@@ -409,7 +409,7 @@ export function layeredByHand(
     ok: true,
     text: layeredGraphText(planned.plan, planned.firstRound, {
       formatOf: (roundName) => roundFormatToken(roundName, form, 'layered'),
-      source: sourceOf(form),
+      source: layeredSourceOf(form),
     }),
   };
 }

@@ -1,6 +1,8 @@
+import { poolingPlaceBestText } from '../../../domain/tournament/best-place';
 import { deriveRoomSize, getGameFormat, unitLabelPluralLower } from '../../../domain/tournament/formats';
 import { ordinal } from '../../../lib/ordinal';
-import type { LevelRound } from '../../../domain/tournament/layered-search';
+import { HEAD_TO_HEAD_TOP_LEVELS } from '../../../domain/tournament/layered-plan-head-to-head';
+import { headToHeadRooms, type LevelRound } from '../../../domain/tournament/layered-search';
 import {
   differsFromUsualValues,
   parseTopCounts,
@@ -93,6 +95,11 @@ export type LayeredSummary =
       /** Typed top places of each room for a round or level this plan does not have. */
       noLongerApply: TopCountLine[];
       semiOthers: SemiOthersRow;
+      /**
+       * In head to head, where no top places are typed: a line per round with best losers ("Round 5 - Lower: the 4
+       * best-placed losers go on (by pooling place)"); null in rooms of more than two.
+       */
+      bestLosers: string[] | null;
       /** The form's table rounds, Semis or Finals format differ from the usual values. */
       differsFromUsual: boolean;
     };
@@ -154,7 +161,22 @@ function shortRoomsFlag(rooms: number, roomSize: RoomSize, units: string): strin
 const bestWords = (level: LevelRound): string =>
   level.best > 0 ? `the ${level.best} best ${ordinal(level.top + 1)} places` : '';
 
+const roomsOfTwo = (level: LevelRound): boolean => level.rooms.every((seats) => seats === 2);
+
+/** What the best losers of a level of rooms of two do: "the 4 best-placed losers go on (by pooling place)". */
+const bestLosersWords = (level: LevelRound): string =>
+  poolingPlaceBestText({ count: level.best, place: 2 }, true);
+
+/** A level of rooms of two: the winners stay (or go to Semi-Final B), the best losers by pooling place with them. */
+function headToHeadNote(level: LevelRound): string {
+  const best = level.best > 0 ? bestLosersWords(level) : '';
+  if (level.topGoes === 'stay') return best;
+  const winners = level.rooms.length === 1 ? 'the winner goes' : 'the winners go';
+  return `${winners} to Semi-Final B${best ? `; ${best}` : ''}`;
+}
+
 function levelNote(level: LevelRound): string {
+  if (roomsOfTwo(level)) return headToHeadNote(level);
   const best = bestWords(level);
   if (level.topGoes === 'stay') return best ? `${best} go on with the top ${level.top}` : '';
   const top = level.rooms.length === 1 ? `the top ${level.top}` : `the top ${level.top} of each room`;
@@ -165,6 +187,10 @@ function levelNote(level: LevelRound): string {
 export function topLevelHint(form: Pick<LayeredForm, 'gameFormat'>): string {
   const format = getGameFormat(form.gameFormat);
   const roomSize = format && deriveRoomSize(format);
+  if (roomSize && headToHeadRooms(roomSize)) {
+    const [small, middle, large] = HEAD_TO_HEAD_TOP_LEVELS;
+    return `${small}, ${middle} or ${large} ${unitLabelPluralLower(form.gameFormat)}.`;
+  }
   if (!roomSize?.fullRooms) return 'Two equal rooms (12, 14 or 16 players), or one full room.';
   const full = roomSize.ideal;
   return `One, two or four full rooms (${full}, ${2 * full} or ${4 * full} ${unitLabelPluralLower(form.gameFormat)}).`;
@@ -226,6 +252,16 @@ function topCountRowsOf(plan: LayeredPlan, firstRound: number, typedText: string
   );
 }
 
+/** In head to head, a line per level round with best losers; null in rooms of more than two. */
+function bestLosersOf(plan: LayeredPlan, firstRound: number, roomSize: RoomSize): string[] | null {
+  if (!headToHeadRooms(roomSize)) return null;
+  return plan.rounds.flatMap((round, index) =>
+    round.levels
+      .filter((level) => level.best > 0)
+      .map((level) => `${topCountName(firstRound, index, level.level)}: ${bestLosersWords(level)}`),
+  );
+}
+
 /** The typed lines whose round or level the plan does not have: lines that name no round of a bracket, and typed numbers the plan marks as not applying. */
 function noLongerApplyOf(plan: LayeredPlan, firstRound: number, orphans: TopCountLine[]): TopCountLine[] {
   const unused = plan.topCounts
@@ -272,6 +308,7 @@ export function layeredSummary(
       typed: form.layeredSemiOthers,
       noLongerApplies: form.layeredSemiOthers !== '' && plan.semiOthers.value === 'last-semi',
     },
+    bestLosers: bestLosersOf(plan, firstRound, roomSize),
     differsFromUsual: differsFromUsualValues(form, registered),
   };
 }

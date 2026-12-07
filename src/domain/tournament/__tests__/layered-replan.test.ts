@@ -541,3 +541,57 @@ describe('a new plan while the table runs, for 2v2v2v2 after a table', () => {
     ]);
   });
 });
+
+describe('a new plan while the table runs, for 1v1 after a table (head to head)', () => {
+  const ONE_V_ONE = { gameFormat: 'individual-1v1', poolingPhase: 'qual-table' } as const;
+  /** The first table round played with `absent` of its seated players absent (one has a bye at an odd count). */
+  const withAbsent = (registered: number, absent: number) => {
+    const start = built(registered, ONE_V_ONE);
+    const seated = (start.assignments[start.curRound] ?? []).filter((seat) => seat.room !== null);
+    return playRound(
+      start,
+      seated.slice(0, absent).map((seat) => seat.name),
+    );
+  };
+
+  it('53 registered (planned for 48: 40 with 4 best losers), 47 play: 38 with 5 best losers, the same later rounds, no card', () => {
+    const state = withAbsent(53, 6);
+    expect(checkLayeredPlan(state)).toEqual({ kind: 'current', playNow: 47 });
+    const next = newOf(checkLayeredPlan(state, { layeredInBracket: '38' })).next;
+    expect([next.inBracket.value, next.rounds[0].levels[1].best]).toEqual([38, 5]);
+  });
+
+  it('51 registered (planned for 46: 38 with 5 best losers), 45 play: 32 in the bracket, a card', () => {
+    const check = newOf(checkLayeredPlan(withAbsent(51, 6)));
+    expect(check.playNow).toBe(45);
+    expect(check.inUse?.inBracket.value).toBe(38);
+    expect(check.next.inBracket.value).toBe(32);
+  });
+});
+
+describe('a new plan while the groups run, for 4v4 after groups of 4 (head to head)', () => {
+  const PER_GROUP = {
+    gameFormat: 'team-4v4',
+    poolingPhase: 'group-stage',
+    groupSize: '4',
+    groupExit: 'per-group',
+  } as const;
+
+  const played = playRound(built(24, PER_GROUP), []);
+
+  it('24 registered (planned for 22: 18), 12 typed in the card: the Groups line feeds the new bracket, 2 a group', () => {
+    const accepted = acceptLayeredPlan(played, { layeredInBracket: '12' });
+    if (!accepted.ok) throw new Error(accepted.message);
+    const text = serializeWaterfallDraft(waterfallDraftFromRounds(accepted.state.rounds));
+    expect(text).toMatch(/^Groups: 1-4->Round \d+ - Upper, 5-12->Round \d+ - Lower$/m);
+    expect(text).not.toMatch(/^Qual:/m);
+  });
+
+  it('a typed 14 the 6 groups can’t share is refused in the group exit’s words', () => {
+    expect(acceptLayeredPlan(played, { layeredInBracket: '14' })).toEqual({
+      ok: false,
+      message:
+        "6 groups can't each send the same number of teams to a layered bracket: choose Even split or Fair cut.",
+    });
+  });
+});
