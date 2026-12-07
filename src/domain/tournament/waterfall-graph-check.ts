@@ -414,6 +414,7 @@ function readEdges(checked: CheckedAfterRoomBands): WaterfallParseResult<Checked
     rounds: roundByLabel,
     roomDestinations: roomBandsByLabel,
     routedInto: destinationsByLabel,
+    hasPoolingExit: checked.kind !== null,
   });
   if (!best.ok) return best;
   addBestEdges(destinationsByLabel, best.value);

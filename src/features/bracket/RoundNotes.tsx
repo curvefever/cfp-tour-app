@@ -1,5 +1,5 @@
 import { computeLuckyLoserStandings } from '../../domain/tournament/advancement';
-import { bestPlaceChoice } from '../../domain/tournament/best-place';
+import { bestPlaceChoice, poolingPlaceBestText } from '../../domain/tournament/best-place';
 import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
 import { decidedByFairCut, fairCutRace } from '../../domain/tournament/fair-cut';
 import { lateJoinersOf } from '../../domain/tournament/late-joiners';
@@ -86,13 +86,16 @@ export function showsBestPlaceRace(state: TournamentState, roundIndex: number): 
 /**
  * The race of a round's best of a place, under its rooms: how many units of the place go and where, then the
  * candidates in the order the round will choose them (the organiser's pick first), each with its room and its score
- * relative to the room's average. A room with no points has no share to show. The "?" box explains the rule.
+ * relative to the room's average. A room with no points has no share to show. A line ranked by pooling place says so
+ * in words and shows each candidate's pooling place instead of a share. The "?" box explains the rule.
  */
 export function BestPlaceRacePanel({ state, roundIndex }: { state: TournamentState; roundIndex: number }) {
-  const best = state.rounds[roundIndex]?.waterfallBest;
+  const round = state.rounds[roundIndex];
+  const best = round?.waterfallBest;
   const candidates = bestPlaceChoice(state, roundIndex)?.candidates ?? [];
   if (!best || candidates.length === 0) return null;
   const goesTo = bracketRoundLabels(state)[best.destination]?.label ?? `Round ${best.destination + 1}`;
+  const roomsOfTwo = round.rooms.every((size) => size === 2);
   const sharesPercent = sharesWholePercent(
     candidates.map((entry) => ({ points: null, share: entry.hasPoints ? entry.share : null })),
   );
@@ -103,6 +106,9 @@ export function BestPlaceRacePanel({ state, roundIndex }: { state: TournamentSta
         ★ BEST {ordinal(best.place).toUpperCase()} · {best.count} {best.count === 1 ? 'SPOT' : 'SPOTS'} →{' '}
         {goesTo}
       </div>
+      {best.byPoolingPlace ? (
+        <div className='text-[13px] text-muted'>{capitalised(poolingPlaceBestText(best, roomsOfTwo))}.</div>
+      ) : null}
       {candidates.map((entry, index) => (
         <div className='flex items-center gap-2 text-[15px]' key={entry.name}>
           <span className='w-4 shrink-0 font-bold text-muted'>{index + 1}</span>
@@ -110,19 +116,37 @@ export function BestPlaceRacePanel({ state, roundIndex }: { state: TournamentSta
             {unitDisplay(state, entry.name).label}
           </span>
           <span className='shrink-0 text-muted'>Room {roomLetter(entry.room)}</span>
-          <span
-            className={cn(
-              'w-11 shrink-0 text-right font-extrabold',
-              sharesPercent[index] && 'underline decoration-dotted',
-            )}
-            title={entry.hasPoints ? formatTieBreakPrecise(entry.share) : undefined}
-          >
-            {entry.hasPoints ? formatTieBreak(entry.share) : '—'}
-          </span>
+          {best.byPoolingPlace ? (
+            <PoolingPlaceCell place={entry.poolingPlace} />
+          ) : (
+            <span
+              className={cn(
+                'w-11 shrink-0 text-right font-extrabold',
+                sharesPercent[index] && 'underline decoration-dotted',
+              )}
+              title={entry.hasPoints ? formatTieBreakPrecise(entry.share) : undefined}
+            >
+              {entry.hasPoints ? formatTieBreak(entry.share) : '—'}
+            </span>
+          )}
         </div>
       ))}
       {playing ? <div className='text-[13px] text-muted'>{playing}</div> : null}
     </div>
+  );
+}
+
+const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** A candidate's pooling place in the race of a line ranked by pooling place ("#3"), or a dash when the exit did not rank it. */
+function PoolingPlaceCell({ place }: { place: number | undefined }) {
+  return (
+    <span
+      className='w-11 shrink-0 text-right font-extrabold'
+      title={place === undefined ? undefined : `Pooling place ${place}`}
+    >
+      {place === undefined ? '—' : `#${place}`}
+    </span>
   );
 }
 

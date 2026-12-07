@@ -538,7 +538,7 @@ function bestStar(best: WaterfallDraftBest | undefined): { rank: number; title: 
   if (!best) return undefined;
   return {
     rank: best.place,
-    title: `Best ${best.count} of the ${ordinal(best.place)}s → ${best.destination}; the others follow this slot`,
+    title: `Best ${best.count} of the ${ordinal(best.place)}s${best.byPoolingPlace ? ' by pooling place' : ''} → ${best.destination}; the others follow this slot`,
   };
 }
 

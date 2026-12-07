@@ -1,4 +1,6 @@
+import { ordinal } from '../../lib/ordinal';
 import { unitsAwaitingAnswer } from './absences';
+import { poolingPlaces } from './pooling-place';
 // Room-result helpers only: the present units of a room, a unit's share of its room's average, and the equality of
 // two shares.
 import { relativeRoomShare, scoreRoom } from './room-results';
@@ -15,7 +17,9 @@ import type { TournamentRound, TournamentState } from './types';
 /**
  * "The best n of the k-th places go to round X" (`TournamentRound.waterfallBest`): who goes. It is worked out from the
  * scores and the tie decision every time and never stored, so routing, replay, Previous, the expected draw and the
- * Bracket all read the same answer. The rest of that place follow their rooms' own lines.
+ * Bracket all read the same answer. The rest of that place follow their rooms' own lines. A line "BY POOLING PLACE"
+ * ranks its candidates by their place at the pooling exit (`pooling-place.ts`) instead of their score, and has no
+ * tie card: two candidates never share a pooling place.
  */
 
 /** One unit at the best place of a room, with its score relative to the room's average. */
@@ -25,6 +29,8 @@ interface BestCandidate {
   share: number;
   /** False for a room whose points are all zero (or not scored yet): its candidate ranks after every scored one. */
   hasPoints: boolean;
+  /** Its place at the pooling exit, from 1; set only on a line ranked "BY POOLING PLACE" (absent for a unit the exit did not rank). */
+  poolingPlace?: number;
 }
 
 /** Candidates nothing separates (the same share, or no points in either room) straddling the cut: the organiser picks `spots` of them. */
@@ -51,19 +57,43 @@ export interface BestPlaceChoice {
   tie: BestPlaceTie | null;
 }
 
+/**
+ * What a line ranked by pooling place does, in words: "the 4 best-placed losers go on (by pooling place)" when it
+ * picks the 2nd places of rooms of two, "the 2 best-placed 3rd places go on (by pooling place)" otherwise.
+ */
+export function poolingPlaceBestText(best: { count: number; place: number }, roomsOfTwo: boolean): string {
+  const one = best.count === 1;
+  const what =
+    roomsOfTwo && best.place === 2
+      ? one
+        ? 'loser'
+        : 'losers'
+      : `${ordinal(best.place)} place${one ? '' : 's'}`;
+  const who = one ? `the best-placed ${what} goes` : `the ${best.count} best-placed ${what} go`;
+  return `${who} on (by pooling place)`;
+}
+
 /** The key the organiser's decision on a round's best-place tie is stored under. */
 export function bestPlaceTieKey(roundIndex: number): string {
   return `r${roundIndex}-best`;
 }
 
 function candidatesAt(state: TournamentState, roundIndex: number, round: TournamentRound, place: number) {
+  const placeOf = round.waterfallBest?.byPoolingPlace ? poolingPlaces(state) : null;
   const candidates: BestCandidate[] = [];
   for (let room = 1; room <= round.rooms.length; room += 1) {
     const present = scoreRoom(state, roundIndex, room, 0);
     const hasPoints = comparableRoomTotal(present) > 0;
     for (const { entry, place: held } of orderRoomWithPlaces(present, roundIndex, room, state)) {
       if (held !== place) continue;
-      candidates.push({ name: entry.name, room, share: relativeRoomShare(entry, present), hasPoints });
+      const poolingPlace = placeOf?.(entry.name);
+      candidates.push({
+        name: entry.name,
+        room,
+        share: relativeRoomShare(entry, present),
+        hasPoints,
+        ...(poolingPlace === undefined ? {} : { poolingPlace }),
+      });
     }
   }
   return candidates;
@@ -74,6 +104,13 @@ function compareCandidates(first: BestCandidate, second: BestCandidate): number 
   if (first.hasPoints !== second.hasPoints) return first.hasPoints ? -1 : 1;
   if (first.hasPoints && !sameRoomShare(first.share, second.share)) return second.share - first.share;
   return first.room - second.room || first.name.localeCompare(second.name);
+}
+
+/** Best first by pooling place: rooms with points before rooms without, then the better place; a unit with no place last. */
+function compareByPoolingPlace(first: BestCandidate, second: BestCandidate): number {
+  if (first.hasPoints !== second.hasPoints) return first.hasPoints ? -1 : 1;
+  const place = (candidate: BestCandidate) => candidate.poolingPlace ?? Number.POSITIVE_INFINITY;
+  return place(first) - place(second) || first.room - second.room || first.name.localeCompare(second.name);
 }
 
 /** Two candidates nothing separates: both with points and the same share, or both from rooms with no points. */
@@ -116,9 +153,11 @@ export function bestPlaceChoice(
 ): BestPlaceChoice | null {
   const best = round?.waterfallBest;
   if (!round || !best) return null;
-  const sorted = candidatesAt(state, roundIndex, round, best.place).sort(compareCandidates);
+  const sorted = candidatesAt(state, roundIndex, round, best.place).sort(
+    best.byPoolingPlace ? compareByPoolingPlace : compareCandidates,
+  );
   const key = bestPlaceTieKey(roundIndex);
-  const run = straddlingRun(sorted, best.count);
+  const run = best.byPoolingPlace ? null : straddlingRun(sorted, best.count);
   const tied = run ? sorted.slice(run.start, run.end) : [];
   const ordered = run
     ? [

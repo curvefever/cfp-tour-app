@@ -92,6 +92,26 @@ describe('a BEST line in the draft', () => {
   });
 });
 
+describe('a BEST line ranked by pooling place in the draft', () => {
+  const BY_PLACE = graphText(ROUNDS, [...ROOMS, 'R4.BEST: 1 OF 6 by pooling place->R5', ...AFTER]);
+
+  it('is read with the criterion and written back in capitals, reading again as the same draft', () => {
+    expect(draftOf(BY_PLACE).best).toEqual({
+      R4: { place: 6, count: 1, destination: 'R5', byPoolingPlace: true },
+    });
+    const text = serializeWaterfallDraft(draftOf(BY_PLACE));
+    expect(text).toContain('R4.BEST: 1 OF 6 BY POOLING PLACE->R5');
+    expect(draftOf(text)).toEqual(draftOf(BY_PLACE));
+  });
+
+  it('keeps the criterion through a rename', () => {
+    const renamed = renameWaterfallRound(draftOf(BY_PLACE), 'R4', 'First');
+    expect(renamed.ok ? renamed.value.best : null).toEqual({
+      First: { place: 6, count: 1, destination: 'R5', byPoolingPlace: true },
+    });
+  });
+});
+
 describe('setting the best of a place', () => {
   it('writes the line, and null takes it away', () => {
     const set = setWaterfallBest(draftOf(WITHOUT), 'R4', { place: 6, count: 1, destination: 'R5' });

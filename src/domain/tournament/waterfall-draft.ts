@@ -388,7 +388,13 @@ function typedWinsOfLines(
 
 /** The BEST lines of a parsed graph by round; a round or destination the graph doesn't declare is refused as a route to it is. The engine's own checks judge the rest. */
 function bestOfLines(
-  lines: ReadonlyArray<{ label: string; place: number; count: number; destinationLabel: string }>,
+  lines: ReadonlyArray<{
+    label: string;
+    place: number;
+    count: number;
+    destinationLabel: string;
+    byPoolingPlace?: true;
+  }>,
   byLower: Map<string, WaterfallDraftRound>,
 ): WaterfallParseResult<WaterfallDraftBests | undefined> {
   const best: WaterfallDraftBests = {};
@@ -399,7 +405,12 @@ function bestOfLines(
     if (destination === null) {
       return err(undeclaredDestinationMessage(`Round "${round.label}"`, line.destinationLabel));
     }
-    best[round.label] ??= { place: line.place, count: line.count, destination };
+    best[round.label] ??= {
+      place: line.place,
+      count: line.count,
+      destination,
+      ...(line.byPoolingPlace ? { byPoolingPlace: true as const } : {}),
+    };
   }
   return ok(Object.keys(best).length > 0 ? best : undefined);
 }

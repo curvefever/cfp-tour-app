@@ -1,3 +1,5 @@
+import { BY_POOLING_PLACE } from './waterfall-best';
+
 /**
  * The "Best of a place" line in the editor's draft: `R4.BEST: 1 OF 6->R5` is `best.R4 = { place: 6, count: 1,
  * destination: 'R5' }`. The helpers here only reshape that record when the rest of the draft changes (a rename, a
@@ -11,6 +13,8 @@ export interface WaterfallDraftBest {
   count: number;
   /** A round label. */
   destination: string;
+  /** "BY POOLING PLACE": the candidates are ranked by their pooling place. */
+  byPoolingPlace?: true;
 }
 
 /** The BEST lines of a draft by the label of the round they belong to. */
@@ -56,9 +60,10 @@ export function fittedBests(
   });
 }
 
-/** The ROUTES line of a round's BEST: `R4.BEST: 1 OF 6->R5`. */
+/** The ROUTES line of a round's BEST: `R4.BEST: 1 OF 6->R5`, or `R4.BEST: 1 OF 2 BY POOLING PLACE->R5`. */
 export function bestLine(label: string, line: WaterfallDraftBest): string {
-  return `${label}.BEST: ${line.count} OF ${line.place}->${line.destination}`;
+  const criterion = line.byPoolingPlace ? ` ${BY_POOLING_PLACE}` : '';
+  return `${label}.BEST: ${line.count} OF ${line.place}${criterion}->${line.destination}`;
 }
 
 /** The lines after rounds were renamed (`renamed` gives a label's new name): the round and the destination both follow. */

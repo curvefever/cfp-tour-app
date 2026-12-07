@@ -1,3 +1,5 @@
+import { poolingPlaceBestText } from '../../domain/tournament/best-place';
+import { bracketRoundLabels } from '../../domain/tournament/bracket';
 import { roundExitGroups } from '../../domain/tournament/exit-groups';
 import { roundExitRule } from '../../domain/tournament/room-exits';
 import { decidedByFairCut } from '../../domain/tournament/fair-cut';
@@ -27,6 +29,22 @@ export interface BracketLegend {
 const FAIR_CUT_LUCKY_TEXT =
   "Each room size loses its fair share of the cut. Within a size, places count first, then score relative to the room's average. A spare cut falls on whichever next in line ranks lower against every room of their size so far.";
 const BEST_OF_PLACE_TEXT = "The best of a place is chosen by score relative to the room's average.";
+
+/**
+ * The paragraph on the best of a place: the score rule when a round chooses by score, and one sentence per round that
+ * chooses by pooling place ("Round 5 - Lower: the 4 best-placed losers go on (by pooling place).").
+ */
+function bestOfPlaceText(state: TournamentState): string {
+  const labels = bracketRoundLabels(state);
+  const sentences = state.rounds.flatMap((round, index) => {
+    const best = round.waterfallBest;
+    if (!best?.byPoolingPlace) return [];
+    const roomsOfTwo = round.rooms.length > 0 && round.rooms.every((size) => size === 2);
+    return [`${labels[index]?.label ?? `Round ${index + 1}`}: ${poolingPlaceBestText(best, roomsOfTwo)}.`];
+  });
+  const byScore = state.rounds.some((round) => round.waterfallBest && !round.waterfallBest.byPoolingPlace);
+  return [...(byScore ? [BEST_OF_PLACE_TEXT] : []), ...sentences].join(' ');
+}
 
 /** A fair-cut round has a place where only some units of a room size advance. */
 function hasLuckyChance(state: TournamentState, roundIndex: number): boolean {
@@ -108,6 +126,6 @@ export function bracketLegend(state: TournamentState): BracketLegend {
       { tone: 'orange', name: 'Demoted', meaning: 'Kings Valley: moves down a room' },
     );
   }
-  const luckyText = bestOfPlace ? BEST_OF_PLACE_TEXT : FAIR_CUT_LUCKY_TEXT;
+  const luckyText = bestOfPlace ? bestOfPlaceText(state) : FAIR_CUT_LUCKY_TEXT;
   return { rows, luckyLosers, bestOfPlace, luckyText };
 }

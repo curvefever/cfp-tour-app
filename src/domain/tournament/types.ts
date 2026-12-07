@@ -88,6 +88,8 @@ export interface WaterfallBestRoute {
   place: number;
   count: number;
   destination: number;
+  /** "BY POOLING PLACE" in the line: the candidates are ranked by their place at the pooling exit, not by relative score. Written only when the line has it. */
+  byPoolingPlace?: true;
 }
 
 export interface TournamentRound {

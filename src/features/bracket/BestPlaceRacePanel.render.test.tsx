@@ -9,10 +9,13 @@ import {
   A,
   B,
   C,
+  BY_POOLING_PLACE,
   EXAMPLE,
   ZEROS,
   scoreRooms,
+  scoreRoomsOfTwo,
   seatOf,
+  seeded,
 } from '../../domain/tournament/__tests__/best-place-fixtures';
 import { atEntry, indexOf, pressed } from '../../domain/tournament/__tests__/dependency-play-fixtures';
 import { withDependencyPlay } from '../../domain/tournament/__tests__/qual-waterfall';
@@ -106,5 +109,23 @@ describe('when the race is shown', () => {
     const state = scored([A, B, C]);
     expect(showsBestPlaceRace(state, indexOf(state, 'R5'))).toBe(false);
     expect(showsBestPlaceRace(pressed(state), r4)).toBe(false);
+  });
+});
+
+describe('the race of a line ranked by pooling place', () => {
+  const state = scoreRoomsOfTwo(
+    withDependencyPlay(atEntry(31, BY_POOLING_PLACE, { gameFormat: 'individual-1v1' })),
+  );
+  const text = render(<BestPlaceRacePanel roundIndex={indexOf(state, 'R4')} state={state} />).container
+    .textContent;
+
+  it('says what goes on in words', () => {
+    expect(text).toContain('The best-placed loser goes on (by pooling place).');
+  });
+
+  it('lists each candidate with its pooling place instead of a share', () => {
+    const label = (seed: number) => unitDisplay(state, seeded(state, seed)).label;
+    expect(text).toMatch(new RegExp(`1${label(4)}Room .#4.*2${label(5)}Room .#5.*3${label(6)}Room .#6`, 'u'));
+    expect(text).not.toContain('%');
   });
 });

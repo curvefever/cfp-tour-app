@@ -316,6 +316,81 @@ describe('the field stored on the generated round', () => {
   });
 });
 
+describe('a BEST line ranked by pooling place', () => {
+  const WITH_QUAL = graphText(ROUNDS, [
+    'Qual: 1-24->R4',
+    ...ROOMS,
+    'R4.BEST: 1 OF 6 BY POOLING PLACE->R5',
+    ...ROUTES_AFTER,
+  ]);
+  const withQual = (text: string) => {
+    const parsed = parseWaterfallGraph(text);
+    if (!parsed.ok) return parsed;
+    return validateAndOrderWaterfallGraph(parsed.value, {
+      roomSize: ANY_ROOM_SIZE,
+      entrantCount: 30,
+      standingsSource: true,
+    });
+  };
+
+  it.each([
+    ['R4.BEST: 1 OF 6 BY POOLING PLACE->R5', 'R4'],
+    ['r4.best:1 of 6 by pooling place->R5', 'r4'],
+    ['  R4 .Best :  1  Of  6  By  Pooling  Place ->  R5  ', 'R4'],
+  ])('reads %j with the criterion', (line, label) => {
+    const parsed = parseWaterfallGraph(example(line));
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.value.bestLines).toEqual([
+      { label, count: 1, place: 6, destinationLabel: 'R5', byPoolingPlace: true },
+    ]);
+  });
+
+  it('reads a line without the criterion as before, with no field', () => {
+    const parsed = parseWaterfallGraph(EXAMPLE);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect('byPoolingPlace' in parsed.value.bestLines[0]).toBe(false);
+  });
+
+  it.each(['R4.BEST: 1 OF 6 BY POOLING->R5', 'R4.BEST: 1 OF 6 BY SCORE->R5'])(
+    'refuses the malformed criterion %j',
+    (line) => {
+      const result = parseWaterfallGraph(example(line));
+      expect(result.ok ? '' : result.error).toContain('BY POOLING PLACE');
+    },
+  );
+
+  it('stores the criterion in the ordered graph and on the generated round', () => {
+    const result = withQual(WITH_QUAL);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.value.best).toEqual([
+      { place: 6, count: 1, destination: 1, byPoolingPlace: true },
+      null,
+      null,
+    ]);
+    const rounds = waterfallBracketPhase(24, 4, { graph: result.value, finalsGames: 1 });
+    expect(rounds[0].waterfallBest).toEqual({ place: 6, count: 1, destination: 4, byPoolingPlace: true });
+  });
+
+  it('refuses the criterion in a graph with no pooling phase, naming the round', () => {
+    expect(refusal(example('R4.BEST: 1 OF 6 BY POOLING PLACE->R5'))).toBe(
+      'R4.BEST: BY POOLING PLACE needs a pooling phase (a Qual or Groups line).',
+    );
+  });
+
+  it('accepts the criterion after a group stage', () => {
+    const groups = WITH_QUAL.replace('Qual: 1-24->R4', 'Groups: 1-24->R4');
+    const parsed = parseWaterfallGraph(groups);
+    if (!parsed.ok) throw new Error(parsed.error);
+    const result = validateAndOrderWaterfallGraph(parsed.value, {
+      roomSize: ANY_ROOM_SIZE,
+      entrantCount: 30,
+      standingsSource: true,
+      standingsKind: 'groups',
+    });
+    expect(result.ok ? '' : result.error).toBe('');
+  });
+});
+
 describe('the seats a round sends on', () => {
   const rooms = (sizes: number[]) => sizes;
   const round = (): TournamentRound => {

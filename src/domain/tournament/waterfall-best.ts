@@ -16,6 +16,8 @@ export interface RawBestLine {
   count: number;
   place: number;
   destinationLabel: string;
+  /** "BY POOLING PLACE" after the place: the candidates are ranked by pooling place. */
+  byPoolingPlace?: true;
 }
 
 /** A BEST line that passed every check; labels are lower case, `restKey` is where the rooms send the rest of the place. */
@@ -24,6 +26,7 @@ export interface ResolvedBest {
   count: number;
   destinationKey: string;
   restKey: string;
+  byPoolingPlace?: true;
 }
 
 interface BestRound {
@@ -40,12 +43,16 @@ export interface BestContext {
   roomDestinations: Map<string, string[][]>;
   /** Per round, the lower-case labels of the rounds it routes into so far. */
   routedInto: Map<string, Set<string>>;
+  /** Whether the graph is fed by a pooling exit (a Qual or Groups line, or the entry round): a line ranked by pooling place needs one. */
+  hasPoolingExit: boolean;
 }
 
 const ELIMINATED = 'eliminated';
 const BEST_FORMAT = '<round>.BEST: <n> OF <place>-><destination>';
+/** The criterion a BEST line may name after its place: the candidates are ranked by their place at the pooling exit. */
+export const BY_POOLING_PLACE = 'BY POOLING PLACE';
 const BEST_ADDRESS = /^(.*?)\s*\.\s*BEST$/i;
-const BEST_BODY = /^(\d+)\s+OF\s+(\d+)\s*->\s*(.*)$/i;
+const BEST_BODY = /^(\d+)\s+OF\s+(\d+)(\s+BY\s+POOLING\s+PLACE)?\s*->\s*(.*)$/i;
 /** The labels of the pooling lines; they are not rounds, so a BEST line on one gets a message of its own. */
 const SOURCE_LINES: Record<string, string> = {
   qual: '"Qual" can\'t have a BEST line -- the qualification table is one ranked list: route the rank itself.',
@@ -68,15 +75,18 @@ export function parseBestLine(line: string): WaterfallParseResult<RawBestLine> |
   const address = BEST_ADDRESS.exec(line.slice(0, colonIndex).trim());
   if (!address) return null;
   const body = BEST_BODY.exec(line.slice(colonIndex + 1).trim());
-  const destinationLabel = body ? cleanLabel(body[3]) : '';
+  const destinationLabel = body ? cleanLabel(body[4]) : '';
   if (!body || !destinationLabel) {
-    return refuse(`ROUTES line "${line}" is not a best-of-a-place route -- expected "${BEST_FORMAT}".`);
+    return refuse(
+      `ROUTES line "${line}" is not a best-of-a-place route -- expected "${BEST_FORMAT}", the place optionally followed by "${BY_POOLING_PLACE}".`,
+    );
   }
-  const value = {
+  const value: RawBestLine = {
     label: cleanLabel(address[1]),
     count: Number.parseInt(body[1], 10),
     place: Number.parseInt(body[2], 10),
     destinationLabel,
+    ...(body[3] ? { byPoolingPlace: true as const } : {}),
   };
   return { ok: true, value };
 }
@@ -103,6 +113,15 @@ function undeclaredRound(line: RawBestLine, _lines: RawBestLine[], context: Best
 function repeatedLine(line: RawBestLine, lines: RawBestLine[], context: BestContext): string | null {
   if (lines.filter((other) => sameRound(other.label, line.label)).length < 2) return null;
   return `Round "${roundOf(line, context).label}" has more than one BEST line -- a round sends the best of one place only.`;
+}
+
+function poolingPlaceWithoutPoolingExit(
+  line: RawBestLine,
+  _lines: RawBestLine[],
+  context: BestContext,
+): string | null {
+  if (!line.byPoolingPlace || context.hasPoolingExit) return null;
+  return `${roundOf(line, context).label}.BEST: ${BY_POOLING_PLACE} needs a pooling phase (a Qual or Groups line).`;
 }
 
 function finalOrRanking(line: RawBestLine, _lines: RawBestLine[], context: BestContext): string | null {
@@ -184,6 +203,7 @@ const BEST_CHECKS: BestCheck[] = [
   undeclaredSource,
   undeclaredRound,
   repeatedLine,
+  poolingPlaceWithoutPoolingExit,
   finalOrRanking,
   badDestination,
   placeOutsideRooms,
@@ -211,6 +231,7 @@ export function resolveBestLines(
       count: line.count,
       destinationKey: line.destinationLabel.toLowerCase(),
       restKey: destinationsOfPlace(line, context)[0],
+      ...(line.byPoolingPlace ? { byPoolingPlace: true as const } : {}),
     });
   }
   return { ok: true, value: resolved };
@@ -247,6 +268,7 @@ export function orderedBest(
       place: line.place,
       count: line.count,
       destination: indexByLabel.get(line.destinationKey) as number,
+      ...(line.byPoolingPlace ? { byPoolingPlace: true as const } : {}),
     };
   });
 }

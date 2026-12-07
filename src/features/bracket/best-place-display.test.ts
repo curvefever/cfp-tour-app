@@ -12,6 +12,7 @@ import {
   A,
   B,
   C,
+  BY_POOLING_PLACE,
   EXAMPLE,
   WITH_LOWER,
   scoreRooms,
@@ -137,6 +138,11 @@ describe('the colour key with a best place', () => {
     });
     expect(legend.luckyLosers).toBe(true);
     expect(legend.luckyText).toBe("The best of a place is chosen by score relative to the room's average.");
+  });
+
+  it('names each round ranked by pooling place, in words, in place of the score rule', () => {
+    const state = withDependencyPlay(atEntry(31, BY_POOLING_PLACE, { gameFormat: 'individual-1v1' }));
+    expect(bracketLegend(state).luckyText).toBe('R4: the best-placed loser goes on (by pooling place).');
   });
 });
 
