@@ -933,14 +933,14 @@ describe('the plan does not depend on anything but its input', () => {
   });
 });
 
-describe('the sizes a group stage can send, in FFA', () => {
+describe('the planner’s sendable filter (a pooling exit’s sizes), shared by every room size; FFA rooms here', () => {
   const plan = (sendable?: LayeredInput['sendable']) => {
     const outcome = planLayered({ registered: 43, roomSize: FFA, sendable });
     if (!outcome.ok) throw new Error(outcome.message);
     return outcome.plan;
   };
 
-  it('chooses only a size the group exit can send', () => {
+  it('chooses only a size the filter accepts', () => {
     const own = plan().inBracket.value;
     const byFive = { accepts: (size: number) => size % 5 === 0, refusal: 'choose Even split or Fair cut' };
     expect(own % 5).not.toBe(0);
