@@ -381,10 +381,10 @@ function chooseSize(play: number, registered: number, basis: Basis): Chosen | nu
 
 /**
  * A bracket designed with more rounds than the usual: for a share of those who play, the size the usual number gave
- * (null when it gave none, with full rooms); for everyone in, only that it is longer, and whether it is so that everyone
- * seats in full rooms.
+ * (null when it gave none, with full rooms); for a typed size with full rooms, that size; for everyone in, only that it
+ * is longer, and whether it is so that everyone seats in full rooms.
  */
-type ExtraRound = { usualSize: number | null } | { everyone: true; seats?: true };
+type ExtraRound = { usualSize: number | null } | { typedSize: number } | { everyone: true; seats?: true };
 
 type Sized = { chosen: Chosen; basis: Basis; extra?: ExtraRound };
 
@@ -515,7 +515,8 @@ function bracketRoundsNumber(
   bracket: Bracket,
   typed: number | undefined,
   levelCount: LevelCount,
-  extra: ({ usualSize: number | null; play: number } | { everyone: true; seats?: true }) | undefined,
+  extra: ExtraRound | undefined,
+  play: number,
 ): LayeredNumber {
   const value = bracket.rounds.length + ROUNDS_AFTER_THE_BRACKET_ROUNDS;
   if (typed === undefined) {
@@ -529,9 +530,11 @@ function bracketRoundsNumber(
     }
     if (extra) {
       const held =
-        extra.usualSize === null
-          ? `with ${usual}, no number from 75% to 85% of the ${extra.play} who play seats in full rooms`
-          : `with ${usual}, only ${extra.usualSize} of the ${extra.play} who play would be in the bracket (under 75%)`;
+        'typedSize' in extra
+          ? `with ${usual}, ${extra.typedSize} in the bracket does not seat in full rooms`
+          : extra.usualSize === null
+            ? `with ${usual}, no number from 75% to 85% of the ${play} who play seats in full rooms`
+            : `with ${usual}, only ${extra.usualSize} of the ${play} who play would be in the bracket (under 75%)`;
       return app(
         value,
         value > usual
@@ -608,12 +611,7 @@ function planOf(
     play,
     inBracket,
     outAtTable: play.value - inBracket.value,
-    bracketRounds: bracketRoundsNumber(
-      bracket,
-      basis.typed?.bracketRounds,
-      levelCount,
-      extra && ('everyone' in extra ? extra : { usualSize: extra.usualSize, play: play.value }),
-    ),
+    bracketRounds: bracketRoundsNumber(bracket, basis.typed?.bracketRounds, levelCount, extra, play.value),
     games: bracketGames(basis.games, bracket.rounds.length),
     levelCount: levelCountNumber(bracket, inBracket.value, basis),
     topLevel: topLevelNumber(bracket, roomSize, basis.typed?.topLevel !== undefined),
@@ -668,7 +666,7 @@ const levelsWords = (levels: LevelCount | undefined): string =>
 /** What to try instead of a number in the bracket no bracket seats: the nearest numbers that do have one. */
 function neighbours(size: number, registered: number, basis: Basis): string {
   const nearest = nearestText(
-    (value) => bracketForSize(value, basis) !== null,
+    (value) => typedSizeBracket(value, basis) !== null,
     size,
     basis.minInBracket,
     registered,
@@ -680,7 +678,25 @@ function neighbours(size: number, registered: number, basis: Basis): string {
 
 function roundsWords(size: number, basis: Basis): string {
   const rounds = wantedRounds(basis, basis.typed?.levels ?? usualLevels(size, basis.roomSize));
-  return `${rounds - 1} or ${rounds} bracket rounds`;
+  return triesOneMore(basis)
+    ? `${rounds - 1} to ${rounds + 1} bracket rounds`
+    : `${rounds - 1} or ${rounds} bracket rounds`;
+}
+
+/** With full rooms and no typed rounds, a typed size that does not seat at the usual rounds tries one more. */
+const triesOneMore = (basis: Basis): boolean =>
+  basis.roomSize.fullRooms === true && basis.typed?.bracketRounds === undefined;
+
+/** The bracket for a typed size: at the usual rounds, else (`triesOneMore`) with one more round. */
+function typedSizeBracket(
+  size: number,
+  basis: Basis,
+): { bracket: Bracket; basis: Basis; extra?: ExtraRound } | null {
+  const bracket = bracketForSize(size, basis);
+  if (bracket || !triesOneMore(basis)) return bracket && { bracket, basis };
+  const longer: Basis = { ...basis, extraRounds: 1, searches: new Map() };
+  const more = bracketForSize(size, longer);
+  return more && { bracket: more, basis: longer, extra: { typedSize: size } };
 }
 
 const roundNameOf = (first: number, entry: TypedTopCount): string =>
@@ -779,8 +795,8 @@ function planWithin(input: LayeredInput, diagnose: boolean): LayeredResult {
     searches: new Map(),
   };
   if (typed?.inBracket !== undefined) {
-    const bracket = bracketForSize(typed.inBracket, basis);
-    if (!bracket) {
+    const found = typedSizeBracket(typed.inBracket, basis);
+    if (!found) {
       return {
         ok: false,
         message:
@@ -788,7 +804,8 @@ function planWithin(input: LayeredInput, diagnose: boolean): LayeredResult {
           `No layered bracket seats ${typed.inBracket} in the bracket${levelsWords(typed.levels)} in ${roundsWords(typed.inBracket, basis)}. ${neighbours(typed.inBracket, registered, basis)}`,
       };
     }
-    return settled(input, planOf(input, basis, play, yours(typed.inBracket), bracket), diagnose);
+    const { bracket, extra } = found;
+    return settled(input, planOf(input, found.basis, play, yours(typed.inBracket), bracket, extra), diagnose);
   }
   const sized = input.everyoneIn
     ? chooseEveryoneIn(play.value, basis)

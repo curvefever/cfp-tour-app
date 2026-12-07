@@ -123,6 +123,10 @@ describe('the layered plan for rooms of four teams, after a table', () => {
     expect(shapeOf(planned({ registered: 13 }))).toBe('12:4/8:4');
   });
 
+  it('plans 12 registered when 12 are typed as playing: the registered floor is not checked then', () => {
+    expect(shapeOf(planned({ registered: 12, typed: { play: 12 } }))).toBe('12:4/8:4');
+  });
+
   it.each(modelRows(MODEL_AFTER_TABLE))('%i who play give the model’s %s', (play, shape) => {
     const outcome = afterTable(play);
     expect(outcome.ok ? shapeOf(outcome.plan) : 'none').toBe(shape);
@@ -195,6 +199,22 @@ describe('typed numbers with rooms of four teams', () => {
     const plan = planned({ registered: 53, typed: { inBracket: 40, topLevel: 16, bracketRounds: 6 } });
     expect(plan.levels.map((level) => level.players)).toEqual([16, 24]);
     expect(plan.topLevel.setBy).toBe('organiser');
+  });
+
+  it('plans a typed 40 with no typed rounds in one more round: 8/32 in 6 bracket rounds', () => {
+    const plan = planned({ registered: 53, typed: { inBracket: 40 } });
+    expect(shapeOf(plan)).toBe('40:8/32:6');
+    expect(plan.bracketRounds.reason).toBe(
+      '6 bracket rounds, one more than the usual 5 for two levels: with 5, 40 in the bracket does not seat in full rooms',
+    );
+  });
+
+  it('refuses a typed size that seats in neither the usual rounds nor one more, naming sizes that do', () => {
+    expect(result({ registered: 53, typed: { inBracket: 42 } })).toEqual({
+      ok: false,
+      message:
+        'No layered bracket seats 42 in the bracket in 4 to 6 bracket rounds. 40 or 44 in the bracket can be seated; or try another number of bracket rounds.',
+    });
   });
 
   it('refuses a typed 3 levels at 32 in the bracket', () => {
