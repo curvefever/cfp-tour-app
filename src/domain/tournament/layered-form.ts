@@ -15,8 +15,7 @@ import { formHasEntryRound } from './entry-round';
 import { deriveRoomSize, getGameFormat, unitLabelPluralLower } from './formats';
 import { layeredGraphText } from './layered-graph';
 import {
-  MAX_BRACKET_ROUNDS,
-  MIN_BRACKET_ROUNDS,
+  bracketRoundsRange,
   planLayered,
   USUAL_GAMES,
   type LayeredGames,
@@ -248,12 +247,15 @@ function keepsTypedRounds(candidate: LayeredPlan, own: LayeredPlan | null): bool
   return topCounts && (!semiOthersLost || own?.semiOthers.value === 'last-semi');
 }
 
-/** The plan, its bracket rounds chosen by "Games in all" when that is typed and the bracket rounds are not. */
-function layeredToGames(input: LayeredInput, target: number | undefined): LayeredResult {
+/**
+ * The plan, its bracket rounds chosen by "Games in all" when that is typed and the bracket rounds are not: every number
+ * of bracket rounds the kind of rooms allows (`bracketRoundsRange`) is tried.
+ */
+export function layeredToGames(input: LayeredInput, target: number | undefined): LayeredResult {
   if (target === undefined || input.typed?.bracketRounds !== undefined) return planLayered(input);
   return planToGames(
     target,
-    { from: MIN_BRACKET_ROUNDS, to: MAX_BRACKET_ROUNDS },
+    bracketRoundsRange(input.roomSize),
     (bracketRounds) =>
       planLayered(
         bracketRounds === undefined

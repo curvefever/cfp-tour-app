@@ -1,9 +1,19 @@
 import { nearestText, type PlanNumber } from './app-written-bracket';
 import { expectedToPlay } from './bracket-entry-default';
 import {
+  everyoneInEven,
+  HEAD_TO_HEAD_BRACKET_ROUNDS,
+  HEAD_TO_HEAD_MIN_IN_BRACKET,
+  HEAD_TO_HEAD_TOP_LEVELS,
+  HEAD_TO_HEAD_WORDS,
+  headToHeadShapes,
+} from './layered-plan-head-to-head';
+import {
   compareKeys,
   topKey,
   createBracketSearch,
+  HEAD_TO_HEAD_KEY,
+  headToHeadRooms,
   ROUNDS_AFTER_THE_BRACKET_ROUNDS,
   ROUNDS_OFF_INDEX,
   type Bracket,
@@ -21,7 +31,8 @@ import type { RoomSize } from './types';
  * organiser typed, how many are in the bracket, the levels, the rooms of every round and who stays, each number with
  * who set it and the reason, or a refusal in plain words. Pure: no generation, no transition, no sync code, and
  * nothing here names a game format. The shape of a bracket is fixed by rules (`layered-search.ts`); this file chooses
- * the number in the bracket and puts a plan together.
+ * the number in the bracket and puts a plan together. In head to head (`headToHeadRooms`) the entry shapes, the size
+ * rule, the floors and the words are their own (`layered-plan-head-to-head.ts`).
  */
 
 /** Fewer than this in the bracket (and fewer registered than this) has no layered bracket, unless its rooms are full ones. */
@@ -35,6 +46,13 @@ export const TWO_LEVEL_MAX_IN_BRACKET = 40;
 const ROUNDS_BY_LEVELS: Record<LevelCount, number> = { 2: 5, 3: 6 };
 export const MIN_BRACKET_ROUNDS = 4;
 export const MAX_BRACKET_ROUNDS = 8;
+
+/** The bracket rounds a bracket may have (typed, or tried by "Games in all"), by the kind of rooms. */
+export function bracketRoundsRange(roomSize: RoomSize): { from: number; to: number } {
+  return headToHeadRooms(roomSize)
+    ? HEAD_TO_HEAD_BRACKET_ROUNDS
+    : { from: MIN_BRACKET_ROUNDS, to: MAX_BRACKET_ROUNDS };
+}
 /** How the size of the bracket widens before a room of a last-resort size is accepted. */
 const WIDENINGS = 3;
 
@@ -93,6 +111,11 @@ export interface LayeredInput {
   unitPlural?: string;
   /** The game format's label ("2v2v2v2"), for the refusal of a field too small for full rooms. */
   formatLabel?: string;
+  /**
+   * The sizes the pooling exit can send (after a group stage, the totals its group exit allows), and the refusal in the
+   * group exit's own words when no size the plan looks at is one of them. Absent: every size.
+   */
+  sendable?: { accepts: (size: number) => boolean; refusal: string };
 }
 
 export type LayeredNumber = PlanNumber;
@@ -155,6 +178,7 @@ const belowTopIsBigEnough = (top: number, below: number): boolean => 4 * below >
  * `LAYERED_MIN_IN_BRACKET`.
  */
 export function minInBracket(roomSize: RoomSize, everyoneIn: boolean): number {
+  if (headToHeadRooms(roomSize)) return HEAD_TO_HEAD_MIN_IN_BRACKET;
   if (!roomSize.fullRooms) return LAYERED_MIN_IN_BRACKET;
   return roomSize.ideal + 2 * (everyoneIn ? roomSize.ideal - 1 : roomSize.ideal);
 }
@@ -204,6 +228,7 @@ function fullRoomShapes(
  */
 function entryShapes(size: number, basis: Basis, levelCount: LevelCount, typedTop?: number): EntryLevel[][] {
   const { roomSize } = basis;
+  if (headToHeadRooms(roomSize)) return headToHeadShapes(size, levelCount, typedTop);
   const topMax = 2 * roomSize.ideal;
   if (levelCount === 3)
     return typedTop === oneRoomTop(roomSize) ? [] : threeLevelShapes(size, roomSize, typedTop);
@@ -266,6 +291,8 @@ interface Basis {
   extraRounds: number;
   /** The search of each number of levels, made when first asked for: a plan asks it for many sizes and shapes. */
   searches: Map<LevelCount, (entry: EntryLevel[]) => Bracket | null>;
+  /** See `LayeredInput.sendable`. */
+  sendable?: LayeredInput['sendable'];
 }
 
 /** The bracket rounds a bracket with `levelCount` levels is designed with: what the organiser typed, else the usual (one more when asked for). */
@@ -280,6 +307,7 @@ const searchSettings = (basis: Basis, levelCount: LevelCount): SearchSettings =>
   ),
   semiOthers: basis.typed?.semiOthers,
   everyoneIn: basis.everyoneIn,
+  exactRounds: basis.typed?.bracketRounds,
 });
 
 function searchFor(basis: Basis, levelCount: LevelCount): (entry: EntryLevel[]) => Bracket | null {
@@ -324,6 +352,7 @@ function bracketForSize(size: number, basis: Basis): Bracket | null {
  * full rooms, two or four full rooms count alike), then the bracket's own comparison.
  */
 function sizeKey(bracket: Bracket, roomSize: RoomSize): number[] {
+  if (headToHeadRooms(roomSize)) return bracket.key;
   const top = bracket.entry[0].players;
   const topIsFull = top === 2 * roomSize.ideal || (roomSize.fullRooms === true && top === 4 * roomSize.ideal);
   return [bracket.key[0], topIsFull ? 0 : 1, ...bracket.key.slice(1)];
@@ -407,6 +436,10 @@ function fullRoomsLonger(play: number, registered: number, basis: Basis): Sized 
  * stay. A typed number of rounds turns this off.
  */
 function chooseSizeAndRounds(play: number, registered: number, basis: Basis): Sized | null {
+  if (headToHeadRooms(basis.roomSize)) {
+    const chosen = chooseHeadToHeadSize(play, registered, basis);
+    return chosen && { chosen, basis };
+  }
   const usual = chooseSize(play, registered, basis);
   if (!usual) return fullRoomsLonger(play, registered, basis);
   const share75 = Math.ceil((3 * play) / 4);
@@ -422,6 +455,38 @@ function chooseSizeAndRounds(play: number, registered: number, basis: Basis): Si
   return fits ? { chosen: more, basis: longer, extra: { usualSize: usual.size } } : { chosen: usual, basis };
 }
 
+const sendableSize = (size: number, basis: Basis): boolean => basis.sendable?.accepts(size) ?? true;
+const hasBestLosers = (bracket: Bracket): boolean => bracket.key[HEAD_TO_HEAD_KEY.bestLosers] > 0;
+
+/**
+ * The size in head to head: clean first. The best bracket with no best loser from 75% to 85% of those who play, widened
+ * one each way up to three times but never under 70% (nor above those who play); with none, the best of 75-85% with best
+ * losers. Sizes compare by the bracket's key, then the larger size wins. Only sizes the pooling exit can send count.
+ */
+function chooseHeadToHeadSize(play: number, registered: number, basis: Basis): Chosen | null {
+  const share70 = Math.ceil((7 * play) / 10);
+  const share75 = Math.ceil((3 * play) / 4);
+  const share85 = Math.floor((17 * play) / 20);
+  const bestOf = (from: number, to: number, onlyClean: boolean, widened: number): Chosen | null => {
+    let top: Chosen | null = null;
+    const most = Math.min(to, play, registered);
+    for (let size = Math.max(basis.minInBracket, from); size <= most; size += 1) {
+      if (!sendableSize(size, basis)) continue;
+      const bracket = bracketForSize(size, basis);
+      if (!bracket || (onlyClean && hasBestLosers(bracket))) continue;
+      if (!top || compareKeys(bracket.key, top.bracket.key) <= 0) {
+        top = { size, bracket, widened, underShare: false };
+      }
+    }
+    return top;
+  };
+  for (let widened = 0; widened <= WIDENINGS; widened += 1) {
+    const clean = bestOf(Math.max(share70, share75 - widened), share85 + widened, true, widened);
+    if (clean) return clean;
+  }
+  return bestOf(share75, share85, false, 0);
+}
+
 /** Why everyone who plays is in the bracket when there is no pooling phase. */
 const EVERYONE_IN_REASON = 'everyone who plays goes on after the entry round';
 
@@ -432,6 +497,11 @@ const EVERYONE_IN_REASON = 'everyone who plays goes on after the entry round';
  */
 function chooseEveryoneIn(play: number, basis: Basis): Sized | null {
   if (play < basis.minInBracket) return null;
+  if (headToHeadRooms(basis.roomSize)) {
+    const size = everyoneInEven(play);
+    const bracket = bracketForSize(size, basis);
+    return bracket && { chosen: { size, bracket, widened: 0, underShare: false }, basis };
+  }
   if (basis.roomSize.fullRooms && basis.typed?.bracketRounds === undefined) {
     return everyoneInFullRooms(play, basis);
   }
@@ -491,6 +561,7 @@ function everyoneInFullRooms(play: number, basis: Basis): Sized | null {
 function topLevelNumber(bracket: Bracket, roomSize: RoomSize, typed: boolean): LayeredNumber {
   const value = bracket.entry[0].players;
   if (typed) return yours(value);
+  if (headToHeadRooms(roomSize)) return app(value, HEAD_TO_HEAD_WORDS.topLevel(value));
   const full = 2 * roomSize.ideal;
   if (value === full) return app(value, `two full rooms of ${roomSize.ideal}`);
   if (roomSize.fullRooms && value === 4 * roomSize.ideal) {
@@ -517,8 +588,10 @@ function bracketRoundsNumber(
   levelCount: LevelCount,
   extra: ExtraRound | undefined,
   play: number,
+  headToHead: boolean,
 ): LayeredNumber {
   const value = bracket.rounds.length + ROUNDS_AFTER_THE_BRACKET_ROUNDS;
+  if (typed === undefined && headToHead) return app(value, HEAD_TO_HEAD_WORDS.rounds(value));
   if (typed === undefined) {
     const usual = ROUNDS_BY_LEVELS[levelCount];
     if (extra && 'everyone' in extra) {
@@ -560,6 +633,11 @@ function bracketRoundsNumber(
 }
 
 function inBracketReason(chosen: Chosen, play: number, roomSize: RoomSize): string {
+  if (headToHeadRooms(roomSize)) {
+    return hasBestLosers(chosen.bracket)
+      ? HEAD_TO_HEAD_WORDS.bestFit(play)
+      : HEAD_TO_HEAD_WORDS.cleanSize(play);
+  }
   if (chosen.underShare) {
     return `${chosen.size} is under 75% of the ${play} who play; it is used because its bracket is clearly cleaner: fewer rooms of a last-resort size or fewer rooms where more than half do not stay`;
   }
@@ -576,6 +654,7 @@ function inBracketReason(chosen: Chosen, play: number, roomSize: RoomSize): stri
 function levelCountNumber(bracket: Bracket, size: number, basis: Basis): LayeredNumber {
   const count = bracket.entry.length;
   if (basis.typed?.levels) return yours(count);
+  if (headToHeadRooms(basis.roomSize)) return app(2, HEAD_TO_HEAD_WORDS.levels);
   if (basis.roomSize.fullRooms) return app(2, 'two levels: three never seat in full rooms');
   if (count === 3) return app(3, `three levels from ${TWO_LEVEL_MAX_IN_BRACKET + 1} in the bracket`);
   if (size <= TWO_LEVEL_MAX_IN_BRACKET) {
@@ -611,7 +690,14 @@ function planOf(
     play,
     inBracket,
     outAtTable: play.value - inBracket.value,
-    bracketRounds: bracketRoundsNumber(bracket, basis.typed?.bracketRounds, levelCount, extra, play.value),
+    bracketRounds: bracketRoundsNumber(
+      bracket,
+      basis.typed?.bracketRounds,
+      levelCount,
+      extra,
+      play.value,
+      headToHeadRooms(roomSize),
+    ),
     games: bracketGames(basis.games, bracket.rounds.length),
     levelCount: levelCountNumber(bracket, inBracket.value, basis),
     topLevel: topLevelNumber(bracket, roomSize, basis.typed?.topLevel !== undefined),
@@ -631,6 +717,9 @@ function planOf(
 
 /** Why a typed top level cannot be used, or null: two equal rooms or one full room; with full rooms, one, two or four full rooms. */
 function topLevelRefusal(top: number, roomSize: RoomSize, unit: string): string | null {
+  if (headToHeadRooms(roomSize)) {
+    return HEAD_TO_HEAD_TOP_LEVELS.includes(top) ? null : HEAD_TO_HEAD_WORDS.topLevelRefusal(unit);
+  }
   const one = oneRoomTop(roomSize);
   if (roomSize.fullRooms) {
     const tops = [one, 2 * one, 4 * one];
@@ -653,11 +742,22 @@ const typedRefusal = (input: LayeredInput, play: number, least: number): string 
   const topRefusal = top === undefined ? null : topLevelRefusal(top, roomSize, unitsOf(input));
   if (topRefusal) return topRefusal;
   const rounds = typed?.bracketRounds;
-  if (rounds !== undefined && (rounds < MIN_BRACKET_ROUNDS || rounds > MAX_BRACKET_ROUNDS)) {
-    return `A bracket has from ${MIN_BRACKET_ROUNDS} to ${MAX_BRACKET_ROUNDS} bracket rounds (the last semi-final and the Final included).`;
+  const range = bracketRoundsRange(roomSize);
+  if (rounds !== undefined && (rounds < range.from || rounds > range.to)) {
+    return headToHeadRooms(roomSize)
+      ? HEAD_TO_HEAD_WORDS.roundsRefusal
+      : `A bracket has from ${MIN_BRACKET_ROUNDS} to ${MAX_BRACKET_ROUNDS} bracket rounds (the last semi-final and the Final included).`;
   }
-  return null;
+  return headToHeadRooms(roomSize) ? headToHeadTypedRefusal(input) : null;
 };
+
+/** What head to head refuses of the typed numbers: an odd number in the bracket, and any top places of a room. */
+function headToHeadTypedRefusal(input: LayeredInput): string | null {
+  const size = input.typed?.inBracket;
+  if (size !== undefined && size % 2 !== 0) return HEAD_TO_HEAD_WORDS.oddRefusal(unitsOf(input));
+  if ((input.typed?.topCounts ?? []).length > 0) return HEAD_TO_HEAD_WORDS.topCountsRefusal;
+  return null;
+}
 
 const levelsWords = (levels: LevelCount | undefined): string =>
   levels === undefined ? '' : ` with ${levels === 2 ? 'two' : 'three'} levels`;
@@ -677,6 +777,11 @@ function neighbours(size: number, registered: number, basis: Basis): string {
 }
 
 function roundsWords(size: number, basis: Basis): string {
+  if (headToHeadRooms(basis.roomSize)) {
+    const typed = basis.typed?.bracketRounds;
+    const { from, to } = HEAD_TO_HEAD_BRACKET_ROUNDS;
+    return typed === undefined ? `${from} to ${to} bracket rounds` : `${typed} bracket rounds`;
+  }
   const rounds = wantedRounds(basis, basis.typed?.levels ?? usualLevels(size, basis.roomSize));
   return triesOneMore(basis)
     ? `${rounds - 1} to ${rounds + 1} bracket rounds`
@@ -685,7 +790,9 @@ function roundsWords(size: number, basis: Basis): string {
 
 /** With full rooms and no typed rounds, a typed size that does not seat at the usual rounds tries one more. */
 const triesOneMore = (basis: Basis): boolean =>
-  basis.roomSize.fullRooms === true && basis.typed?.bracketRounds === undefined;
+  basis.roomSize.fullRooms === true &&
+  !headToHeadRooms(basis.roomSize) &&
+  basis.typed?.bracketRounds === undefined;
 
 /** The bracket for a typed size: at the usual rounds, else (`triesOneMore`) with one more round. */
 function typedSizeBracket(
@@ -762,12 +869,26 @@ function registeredRefusal(input: LayeredInput, everyoneIn: boolean): string | n
 function fullRoomsRefusal(input: LayeredInput, play: number, everyoneIn: boolean): string | null {
   const { roomSize, formatLabel } = input;
   if (!roomSize.fullRooms || play >= minInBracket(roomSize, everyoneIn)) return null;
+  if (headToHeadRooms(roomSize)) return HEAD_TO_HEAD_WORDS.tooFew(unitsOf(input));
   const table = `${minInBracket(roomSize, false)}`;
   const none = `${minInBracket(roomSize, true)}`;
   const which = everyoneIn
     ? `${none} ${unitsOf(input)} who play with no pooling phase, or ${table} after a qualification table`
     : `${table} ${unitsOf(input)} who play after a qualification table, or ${none} with no pooling phase`;
   return `A layered bracket${formatLabel ? ` for ${formatLabel}` : ''} needs at least ${which}, so that its rooms are full.`;
+}
+
+/**
+ * The pooling exit's refusal when it is the cause of no plan: no size from 70% of those who play up to all of them is one
+ * it can send.
+ */
+function sendableRefusal(input: LayeredInput, play: number): string | null {
+  const { sendable } = input;
+  if (!sendable) return null;
+  for (let size = Math.ceil((7 * play) / 10); size <= play; size += 1) {
+    if (sendable.accepts(size)) return null;
+  }
+  return sendable.refusal;
 }
 
 /** `diagnose` is off while a refusal is being explained: asking why a number cannot be used must not ask again. */
@@ -793,7 +914,11 @@ function planWithin(input: LayeredInput, diagnose: boolean): LayeredResult {
     minInBracket: least,
     extraRounds: 0,
     searches: new Map(),
+    sendable: input.sendable,
   };
+  if (typed?.inBracket !== undefined && !sendableSize(typed.inBracket, basis)) {
+    return { ok: false, message: input.sendable?.refusal ?? '' };
+  }
   if (typed?.inBracket !== undefined) {
     const found = typedSizeBracket(typed.inBracket, basis);
     if (!found) {
@@ -815,12 +940,13 @@ function planWithin(input: LayeredInput, diagnose: boolean): LayeredResult {
       ok: false,
       message:
         (diagnose ? topCountRefusal(input, input.typed?.topCounts ?? [], true) : null) ??
+        sendableRefusal(input, play.value) ??
         `No layered bracket fits ${play.value} ${unitsOf(input)}${levelsWords(typed?.levels)} in ${roundsWords(Math.ceil((3 * play.value) / 4), basis)}. Try another number of bracket rounds, or build the bracket by hand with the Custom bracket.`,
     };
   }
   const { chosen, extra } = sized;
   const inBracket = input.everyoneIn
-    ? app(chosen.size, EVERYONE_IN_REASON)
+    ? app(chosen.size, chosen.size < play.value ? HEAD_TO_HEAD_WORDS.everyoneInOdd : EVERYONE_IN_REASON)
     : app(chosen.size, inBracketReason(chosen, play.value, sized.basis.roomSize));
   return settled(input, planOf(input, sized.basis, play, inBracket, chosen.bracket, extra), diagnose);
 }
