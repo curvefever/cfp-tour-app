@@ -108,10 +108,10 @@ describe('the Setup panel of a layered bracket', () => {
   });
 
   it('shows a refusal as an alert, in the words of generation', () => {
-    atCount(31, { poolingPhase: 'swiss' });
+    atCount(31, { gameFormat: 'team-2v2v2' });
     render(<LayeredPanel />);
     expect(document.getElementById('layered-summary')?.textContent).toMatch(
-      /^A layered bracket cannot be written after a Swiss yet/,
+      /^A layered bracket takes FFA, 2v2v2v2 or head to head/,
     );
     expect(screen.queryByRole('button', { name: 'Adjust rounds by hand' })).toBeNull();
   });
@@ -249,11 +249,16 @@ describe('the Format panel', () => {
   });
 
   it.each([
-    ['a Swiss', { poolingPhase: 'swiss' as const, gameFormat: 'individual-1v1' as const }],
-    ['a head-to-head format', { gameFormat: 'individual-1v1' as const }],
-    ['a team format of three teams a room', { gameFormat: 'team-2v2v2' as const }],
-  ])('hides it after %s', (_what, setup) => {
+    ['1v1 after a Swiss', { poolingPhase: 'swiss' as const, gameFormat: 'individual-1v1' as const }],
+    ['3v3 after a group stage', { poolingPhase: 'group-stage' as const, gameFormat: 'team-3v3' as const }],
+  ])('offers it for %s', (_what, setup) => {
     atCount(31, { scheduleLogic: 'single-elimination', ...setup });
+    formatPanel();
+    expect(screen.getByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeTruthy();
+  });
+
+  it('hides it for a team format of three teams a room', () => {
+    atCount(31, { scheduleLogic: 'single-elimination', gameFormat: 'team-2v2v2' });
     formatPanel();
     expect(screen.queryByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeNull();
   });
@@ -265,7 +270,7 @@ describe('the Format panel', () => {
   });
 
   it('keeps the option while it is the chosen one, so the refusal can be read', () => {
-    atCount(31, { poolingPhase: 'swiss' });
+    atCount(31, { gameFormat: 'team-2v2v2' });
     formatPanel();
     expect(screen.getByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeTruthy();
   });

@@ -48,14 +48,10 @@ describe('the Setup panel of a layered bracket', () => {
     });
   });
 
-  it('is refused in the words of the gate: a Swiss, a head-to-head format', () => {
-    expect(layeredSummary(form({ poolingPhase: 'swiss' }), 31)).toMatchObject({
+  it('is refused in the words of the gate: a format of three teams a room', () => {
+    expect(layeredSummary(form({ gameFormat: 'team-2v2v2' }), 31)).toMatchObject({
       kind: 'refused',
-      message: expect.stringMatching(/^A layered bracket cannot be written after a Swiss yet/),
-    });
-    expect(layeredSummary(form({ gameFormat: 'individual-1v1' }), 31)).toMatchObject({
-      kind: 'refused',
-      message: expect.stringMatching(/^A layered bracket is not available for/),
+      message: expect.stringMatching(/^A layered bracket takes FFA, 2v2v2v2 or head to head/),
     });
   });
 
@@ -255,7 +251,7 @@ describe('the placeholders of the typed fields', () => {
       bracketRounds: 'automatic',
     };
     expect(layeredPlaceholders(form(), null)).toEqual(automatic);
-    expect(layeredPlaceholders(form({ poolingPhase: 'swiss' }), 31)).toEqual(automatic);
+    expect(layeredPlaceholders(form({ gameFormat: 'team-2v2v2' }), 31)).toEqual(automatic);
   });
 });
 

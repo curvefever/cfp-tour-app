@@ -1,4 +1,4 @@
-import { QUAL_LABEL } from './waterfall-graph-text';
+import { SOURCE_LINE, type StandingsSourceKind } from './waterfall-graph-text';
 
 /**
  * The lines of the Custom bracket graph text (`ROUNDS:` / `ROUTES:`) a bracket the app writes from a plan is made of.
@@ -40,8 +40,12 @@ export function roundLine(name: string, seats: string, formatOf: (roundName: str
   return `${name} = ${seats}${token ? ` ${token}` : ''}`;
 }
 
-/** The `Qual` line: the table's ranks go to the first rounds in the order given; ranks below the last are out at the table. */
-export const qualLine = (entry: Goers[]): string => `${QUAL_LABEL}: ${bandsText(bandsOf(entry))}`;
+/**
+ * The `Qual` line (the `Groups` line after a group stage): the pooling ranks go to the first rounds in the order given;
+ * ranks below the last are out at the pooling phase.
+ */
+export const qualLine = (entry: Goers[], source: StandingsSourceKind = 'qual'): string =>
+  `${SOURCE_LINE[source]}: ${bandsText(bandsOf(entry))}`;
 
 export const graphTextOf = (roundLines: string[], routeLines: string[]): string =>
   ['ROUNDS:', ...roundLines, '', 'ROUTES:', ...routeLines, ''].join('\n');

@@ -1,5 +1,5 @@
 import { appWrittenStageOf, type AppWrittenLogic, type PlanNumber } from './app-written-bracket';
-import { getGameFormat, POOLING_PHASE_WORDS } from './formats';
+import { getGameFormat } from './formats';
 import { matchFormatToken, parseMatchFormatToken } from './match-format';
 import {
   matchFormatConfig,
@@ -33,6 +33,22 @@ const POOLING_PHASE_WHERE: Record<PoolingPhaseKey, string> = {
   'group-stage': 'after a group stage',
 };
 
+/** Each pooling phase as a refusal says the bracket follows it ("it follows the qualification table or a Swiss"). */
+const POOLING_PHASE_FOLLOWED: Record<PoolingPhaseKey, string> = {
+  none: 'no pooling phase',
+  'qual-table': 'the qualification table',
+  swiss: 'a Swiss',
+  'group-stage': 'a group stage',
+};
+
+/** Each pooling phase as a refusal offers it ("Choose a Swiss or no pooling phase"). */
+const POOLING_PHASE_CHOICE: Record<PoolingPhaseKey, string> = {
+  none: 'no pooling phase',
+  'qual-table': 'a qualification table',
+  swiss: 'a Swiss',
+  'group-stage': 'a group stage',
+};
+
 /** Why the bracket is not offered for this game format and pooling phase, or null when it is. */
 export function appGateRefusal(
   gate: AppGate,
@@ -45,12 +61,8 @@ export function appGateRefusal(
     return `${gate.name} is not available for ${label} yet: it is written for ${written}. Please ${alternatives}.`;
   }
   if (!gate.phases.includes(form.poolingPhase)) {
-    const follows = gate.phases.map((phase) =>
-      phase === 'none' ? 'no pooling phase' : `the ${POOLING_PHASE_WORDS[phase].recap.toLowerCase()}`,
-    );
-    const choices = gate.phases.map((phase) =>
-      phase === 'none' ? 'no pooling phase' : 'a qualification table',
-    );
+    const follows = gate.phases.map((phase) => POOLING_PHASE_FOLLOWED[phase]);
+    const choices = gate.phases.map((phase) => POOLING_PHASE_CHOICE[phase]);
     return `${gate.name} cannot be written ${POOLING_PHASE_WHERE[form.poolingPhase]} yet: it follows ${follows.join(' or ')}. Choose ${choices.join(' or ')}, or ${alternatives}.`;
   }
   return null;

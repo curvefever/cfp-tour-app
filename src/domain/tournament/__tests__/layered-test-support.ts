@@ -3,6 +3,7 @@ import { deriveRoomSize } from '../formats';
 import { generateTournament } from '../generation';
 import { addWalkUpIndividual } from '../reserves';
 import { rosterKeys } from '../roster';
+import { planLayeredFor } from '../layered-form';
 import { planLayered, type LayeredInput, type LayeredPlan } from '../layered-plan';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import type { TournamentState } from '../types';
@@ -53,6 +54,34 @@ export function plannedRounds(plan: LayeredPlan): Array<{ name: string; rooms: n
   });
   const full = [plan.finalPlayers];
   return [...rounds, { name: 'Semi-Final B', rooms: full }, { name: 'Final', rooms: full }];
+}
+
+/** The plan the Setup form makes for `count` registered, with the number of its first bracket round. */
+export function layeredPlanOf(count: number, setup: Setup): { plan: LayeredPlan; firstRound: number } {
+  const planned = planLayeredFor(createDefaultSetup({ scheduleLogic: 'layered', ...setup }), count);
+  if (!planned.ok) throw new Error(planned.message);
+  return planned;
+}
+
+/**
+ * The plan's rounds by name from its first bracket round, each with its rooms and its level round (null for the
+ * semi-finals and the Final).
+ */
+export function plannedLevelRounds(plan: LayeredPlan, firstRound: number) {
+  const final = plan.finalPlayers;
+  const rounds = plan.rounds.flatMap((round, index) => [
+    ...(round.firstSemiFinal ? [{ name: 'Semi-Final A', rooms: [final], level: null }] : []),
+    ...round.levels.map((level) => ({
+      name: `Round ${firstRound + index} - ${level.level}`,
+      rooms: level.rooms,
+      level,
+    })),
+  ]);
+  return [
+    ...rounds,
+    { name: 'Semi-Final B', rooms: [final], level: null },
+    { name: 'Final', rooms: [final], level: null },
+  ];
 }
 
 /** The seats each room of a round really holds once it is drawn. */

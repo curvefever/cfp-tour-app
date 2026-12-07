@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { bracketLogicOf } from '../app-written-bracket';
-import { planLayeredFor } from '../layered-form';
-import type { LayeredPlan } from '../layered-plan';
 import { scoreKeysForPosition } from '../scoring';
-import { createDefaultSetup } from '../state-defaults';
 import type { TournamentState } from '../types';
 import { indexOf, playToBracketEntry } from './dependency-play-fixtures';
-import { built } from './layered-test-support';
+import { built, layeredPlanOf, plannedLevelRounds } from './layered-test-support';
 import { pressNextRound } from './play-through';
-import type { Setup } from './test-fixtures';
 
 /**
  * A layered bracket for 2v2v2v2 (rooms of four teams, full rooms) generated from the Setup form, after a qualification
@@ -19,30 +15,6 @@ const TEAMS_QUAL = { gameFormat: 'team-2v2v2v2', poolingPhase: 'qual-table' } as
 const TEAMS_NONE = { gameFormat: 'team-2v2v2v2', poolingPhase: 'none' } as const;
 const COUNTS = [31, 37, 43, 53];
 
-function planOf(count: number, setup: Setup): { plan: LayeredPlan; firstRound: number } {
-  const planned = planLayeredFor(createDefaultSetup({ scheduleLogic: 'layered', ...setup }), count);
-  if (!planned.ok) throw new Error(planned.message);
-  return planned;
-}
-
-/** The plan's rounds by name, each with its rooms, the level round of each (null for the semi-finals and the Final). */
-function plannedRounds(plan: LayeredPlan, firstRound: number) {
-  const final = plan.finalPlayers;
-  const rounds = plan.rounds.flatMap((round, index) => [
-    ...(round.firstSemiFinal ? [{ name: 'Semi-Final A', rooms: [final], level: null }] : []),
-    ...round.levels.map((level) => ({
-      name: `Round ${firstRound + index} - ${level.level}`,
-      rooms: level.rooms,
-      level,
-    })),
-  ]);
-  return [
-    ...rounds,
-    { name: 'Semi-Final B', rooms: [final], level: null },
-    { name: 'Final', rooms: [final], level: null },
-  ];
-}
-
 const bracketRounds = (state: TournamentState) => state.rounds.filter((round) => round.isWaterfall);
 
 describe.each([
@@ -51,8 +23,8 @@ describe.each([
 ] as const)('a layered bracket for 2v2v2v2 %s', (_, setup) => {
   describe.each(COUNTS)('%i registered teams', (count) => {
     const state = built(count, setup);
-    const { plan, firstRound } = planOf(count, setup);
-    const planned = plannedRounds(plan, firstRound);
+    const { plan, firstRound } = layeredPlanOf(count, setup);
+    const planned = plannedLevelRounds(plan, firstRound);
 
     it('is a Custom bracket the app marks as layered, with the planned rounds and rooms', () => {
       expect(bracketLogicOf(state)).toBe('layered');
@@ -100,7 +72,7 @@ describe.each([
 
   it('sends the best of a place at one of the counts at least, so the BEST rounds are covered', () => {
     const anyBest = COUNTS.some((count) =>
-      planOf(count, setup).plan.rounds.some((round) => round.levels.some((level) => level.best > 0)),
+      layeredPlanOf(count, setup).plan.rounds.some((round) => round.levels.some((level) => level.best > 0)),
     );
     expect(anyBest).toBe(true);
   });

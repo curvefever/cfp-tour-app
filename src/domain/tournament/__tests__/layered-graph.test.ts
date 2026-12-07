@@ -108,3 +108,55 @@ Semi-Final B: 1-2->Final
 `);
   });
 });
+
+describe('the graph text of a layered bracket for head to head', () => {
+  const graphOf = (registered: number, setup: Parameters<typeof createDefaultSetup>[0]): string => {
+    const graph = layeredGraphFor(createDefaultSetup({ scheduleLogic: 'layered', ...setup }), registered);
+    if (!graph.ok) throw new Error(graph.message);
+    return graph.text;
+  };
+
+  it('4v4 at 16 after groups of 4: the Groups line feeds rooms of two, the winners stay and the Upper losers drop', () => {
+    expect(
+      graphOf(16, {
+        gameFormat: 'team-4v4',
+        poolingPhase: 'group-stage',
+        groupSize: '4',
+        groupExit: 'per-group',
+      }),
+    ).toBe(`ROUNDS:
+Round 4 - Upper = 2x2
+Round 4 - Lower = 4x2
+Semi-Final A = 2
+Round 5 - Lower = 3x2
+Round 6 - Lower = 2x2
+Semi-Final B = 2
+Final = 2 FINAL
+
+ROUTES:
+Groups: 1-4->Round 4 - Upper, 5-12->Round 4 - Lower
+Round 4 - Upper.A: 1->Semi-Final A, 2->Round 5 - Lower
+Round 4 - Upper.B: 1->Semi-Final A, 2->Round 5 - Lower
+Round 4 - Lower.A: 1->Round 5 - Lower
+Round 4 - Lower.B: 1->Round 5 - Lower
+Round 4 - Lower.C: 1->Round 5 - Lower
+Round 4 - Lower.D: 1->Round 5 - Lower
+Semi-Final A: 1->Final, 2->Round 6 - Lower
+Round 5 - Lower.A: 1->Round 6 - Lower
+Round 5 - Lower.B: 1->Round 6 - Lower
+Round 5 - Lower.C: 1->Round 6 - Lower
+Round 6 - Lower.A: 1->Semi-Final B
+Round 6 - Lower.B: 1->Semi-Final B
+Semi-Final B: 1->Final
+`);
+  });
+
+  it('1v1 at 53 after a table: the 4 best losers of Round 4 - Lower go on by pooling place, after a Swiss from Qual', () => {
+    const text = graphOf(53, { gameFormat: 'individual-1v1', poolingPhase: 'qual-table' });
+    expect(text).toContain('Round 4 - Lower = 16x2');
+    expect(text).toContain('Round 4 - Lower.P: 1->Round 5 - Lower');
+    expect(text).toContain('Round 4 - Lower.BEST: 4 OF 2 BY POOLING PLACE->Round 5 - Lower');
+    const afterSwiss = graphOf(53, { gameFormat: 'individual-1v1', poolingPhase: 'swiss' });
+    expect(afterSwiss).toMatch(/^Qual: 1-8->Round \d+ - Upper, 9-40->Round \d+ - Lower$/m);
+  });
+});

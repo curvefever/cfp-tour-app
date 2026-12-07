@@ -78,10 +78,10 @@ describe('typed numbers', () => {
 });
 
 describe('the gate', () => {
-  it('accepts no pooling phase and still refuses a Swiss and a group stage', () => {
+  it('accepts no pooling phase, as it accepts a Swiss and a group stage', () => {
     expect(layeredGateRefusal({ gameFormat: 'ffa-individual', poolingPhase: 'none' })).toBeNull();
-    expect(layeredGateRefusal({ gameFormat: 'ffa-individual', poolingPhase: 'swiss' })).not.toBeNull();
-    expect(layeredGateRefusal({ gameFormat: 'ffa-individual', poolingPhase: 'group-stage' })).not.toBeNull();
+    expect(layeredGateRefusal({ gameFormat: 'ffa-individual', poolingPhase: 'swiss' })).toBeNull();
+    expect(layeredGateRefusal({ gameFormat: 'ffa-individual', poolingPhase: 'group-stage' })).toBeNull();
   });
 });
 

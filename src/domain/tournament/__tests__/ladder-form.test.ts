@@ -46,11 +46,15 @@ describe('where a ladder is offered', () => {
     );
   });
 
-  it('refuses head to head without naming Kings Valley, which does not play it', () => {
-    expect(ladderGateRefusal({ gameFormat: 'individual-1v1', poolingPhase: 'qual-table' })).toBe(
-      `A ladder is not available for 1v1 yet: it is written for FFA. Please pick ${OTHERS}.`,
-    );
-  });
+  it.each(['individual-1v1', 'team-3v3'] as const)(
+    'refuses head to head (%s) without naming Kings Valley, which does not play it, and names the layered bracket',
+    (gameFormat) => {
+      const label = gameFormat === 'individual-1v1' ? '1v1' : '3v3';
+      expect(ladderGateRefusal({ gameFormat, poolingPhase: 'qual-table' })).toBe(
+        `A ladder is not available for ${label} yet: it is written for FFA. Please pick the layered bracket, ${OTHERS}.`,
+      );
+    },
+  );
 });
 
 describe('the numbers typed into the form', () => {

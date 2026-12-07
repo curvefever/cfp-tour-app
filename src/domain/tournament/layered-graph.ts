@@ -1,13 +1,14 @@
 import { bandsText, graphTextOf, qualLine, roundLine, type Band, type Goers } from './app-graph-text';
 import type { LayeredPlan } from './layered-plan';
 import type { BracketRound, EntryLevel, LevelName, LevelRound } from './layered-search';
-import { roomIndexToLetter } from './waterfall-graph-text';
+import { BY_POOLING_PLACE } from './waterfall-best';
+import { roomIndexToLetter, type StandingsSourceKind } from './waterfall-graph-text';
 
 /**
  * The layered bracket as Custom bracket graph text (`ROUNDS:` / `ROUTES:`), the form the Custom bracket engine plays
  * (`docs/rules.md`, "Layered bracket"). Pure: the plan says every room and who goes where; this file only names the
- * rounds and writes the lines, a BEST line for a level that sends the best of a place. `formatOf` gives the match format token of a round ("BO3", "GAMES 2", or none): the text
- * the app derives has none, the text "Adjust rounds by hand" writes carries the formats the Setup selects said. Names: "Round n - Upper", "Round n - Middle", "Round n - Lower" (n counted on from the
+ * rounds and writes the lines, a BEST line for a level that sends the best of a place. The text the app derives has no
+ * match format token, the text "Adjust rounds by hand" writes carries the formats the Setup selects said. Names: "Round n - Upper", "Round n - Middle", "Round n - Lower" (n counted on from the
  * rounds played before the bracket), "Semi-Final A" for the top level's full room, "Semi-Final B" and "Final".
  */
 
@@ -76,6 +77,24 @@ const levelEntry = (entry: EntryLevel[], names: RoundNames): Goers[] =>
   entry.map(({ name, players }) => ({ players, to: names.of(0, name) }));
 
 /**
+ * The BEST line of a level that sends the best of place k + 1 where the top k go ("Best of a place", docs/rules.md). In
+ * rooms of two the losers are told apart by their pooling place, not by their score.
+ */
+function bestLine(level: LevelRound, name: string, destination: string): string {
+  const roomsOfTwo = level.rooms.every((seats) => seats === 2);
+  const by = roomsOfTwo ? ` ${BY_POOLING_PLACE}` : '';
+  return `${name}.BEST: ${level.best} OF ${level.top + 1}${by}->${destination}`;
+}
+
+/** How the graph text is written beyond the plan: the match format token of a round, and the pooling line's source. */
+export interface LayeredGraphOptions {
+  /** The match format token of a round ("BO3", "GAMES 2", or none): the text the app derives has none. */
+  formatOf?: (roundName: string) => string;
+  /** The `Qual` line after a table or a Swiss (the default), the `Groups` line after a group stage. */
+  source?: StandingsSourceKind;
+}
+
+/**
  * The graph text of a plan. `firstRoundNumber` is the number of the first bracket round ("Round 5" after four table
  * rounds). Nothing is declared or routed twice: the first semi-final is a round of its own in place of the top level's
  * rounds, and a level with players waiting for the last semi-final sends them there directly.
@@ -83,12 +102,12 @@ const levelEntry = (entry: EntryLevel[], names: RoundNames): Goers[] =>
 export function layeredGraphText(
   plan: LayeredPlan,
   firstRoundNumber: number,
-  formatOf: (roundName: string) => string = () => '',
+  { formatOf = () => '', source = 'qual' }: LayeredGraphOptions = {},
 ): string {
   const names = new RoundNames(plan.rounds, firstRoundNumber);
   const full = plan.finalPlayers;
   const roundLines: string[] = [];
-  const routes: string[] = [qualLine(levelEntry(plan.levels, names))];
+  const routes: string[] = [qualLine(levelEntry(plan.levels, names), source)];
   plan.rounds.forEach((round, index) => {
     if (round.firstSemiFinal) {
       const { upperHalf, others } = names.afterSemiFinalA(index);
@@ -111,12 +130,7 @@ export function layeredGraphText(
           level.rooms.map((_, room) => levelBands(level, index, room, names, below)),
         ),
       );
-      if (level.best > 0) {
-        // The best of place k + 1 across the rooms go where the top k go ("Best of a place", docs/rules.md).
-        routes.push(
-          `${name}.BEST: ${level.best} OF ${level.top + 1}->${topDestination(level, index, names)}`,
-        );
-      }
+      if (level.best > 0) routes.push(bestLine(level, name, topDestination(level, index, names)));
     });
   });
   roundLines.push(roundLine(SEMI_FINAL_B, `${full}`, formatOf), `${FINAL} = ${full} FINAL`);

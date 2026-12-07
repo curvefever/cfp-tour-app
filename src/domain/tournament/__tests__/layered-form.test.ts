@@ -195,7 +195,7 @@ describe('"Adjust rounds by hand"', () => {
   });
 
   it('gives the refusal of the plan when there is no bracket', () => {
-    expect(layeredByHand(formOf({ poolingPhase: 'swiss' }), 31)).toMatchObject({ ok: false });
+    expect(layeredByHand(formOf({ gameFormat: 'team-2v2v2' }), 31)).toMatchObject({ ok: false });
     expect(layeredByHand(formOf(), 17)).toMatchObject({ ok: false });
   });
 
