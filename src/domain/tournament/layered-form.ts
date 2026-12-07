@@ -14,6 +14,7 @@ import {
 import { formHasEntryRound } from './entry-round';
 import { deriveRoomSize, getGameFormat, unitLabelPluralLower } from './formats';
 import { layeredGraphText } from './layered-graph';
+import { headToHeadRooms } from './layered-search';
 import {
   bracketRoundsRange,
   planLayered,
@@ -253,17 +254,38 @@ function keepsTypedRounds(candidate: LayeredPlan, own: LayeredPlan | null): bool
  */
 export function layeredToGames(input: LayeredInput, target: number | undefined): LayeredResult {
   if (target === undefined || input.typed?.bracketRounds !== undefined) return planLayered(input);
-  return planToGames(
-    target,
-    bracketRoundsRange(input.roomSize),
-    (bracketRounds) =>
-      planLayered(
-        bracketRounds === undefined
-          ? input
-          : { ...input, roundsFromGames: true, typed: { ...input.typed, bracketRounds } },
-      ),
-    keepsTypedRounds,
-  );
+  const range = bracketRoundsRange(input.roomSize);
+  const planWith = (bracketRounds?: number): LayeredResult =>
+    planLayered(
+      bracketRounds === undefined
+        ? input
+        : { ...input, roundsFromGames: true, typed: { ...input.typed, bracketRounds } },
+    );
+  if (headToHeadRooms(input.roomSize)) {
+    const clean = planToGames(
+      target,
+      range,
+      (rounds) => withoutBestLosers(planWith(rounds)),
+      keepsTypedRounds,
+    );
+    if (clean.ok) return withCleanGamesReason(clean.plan, target);
+  }
+  return planToGames(target, range, planWith, keepsTypedRounds);
+}
+
+const NO_BEST_LOSERS = 'a plan with best losers';
+
+/** A plan only when it keeps no best loser: in head to head "Games in all" looks at those first. */
+function withoutBestLosers(result: LayeredResult): LayeredResult {
+  const best = result.ok && result.plan.rounds.some((round) => round.levels.some((level) => level.best > 0));
+  return best ? { ok: false, message: NO_BEST_LOSERS } : result;
+}
+
+/** The games reason of a clean plan that misses the target: it is the closest with no best losers. */
+function withCleanGamesReason(plan: LayeredPlan, target: number): LayeredResult {
+  if (plan.games === target) return { ok: true, plan };
+  const reason = `${plan.games} games: the closest to your ${target} games in all with no best losers (${plan.bracketRounds.value} bracket rounds)`;
+  return { ok: true, plan: { ...plan, bracketRounds: { ...plan.bracketRounds, setBy: 'app', reason } } };
 }
 
 /**

@@ -341,6 +341,8 @@ const usualLevels = (size: number, roomSize: RoomSize): LevelCount =>
  * no three-level bracket exists).
  */
 function bracketForSize(size: number, basis: Basis): Bracket | null {
+  // The one filter of the sizes the pooling exit can send: every size the plan tries comes through here.
+  if (!sendableSize(size, basis)) return null;
   const typedLevels = basis.typed?.levels;
   if (typedLevels) return bracketAt(size, typedLevels, basis);
   if (usualLevels(size, basis.roomSize) === 2) return bracketAt(size, 2, basis);
@@ -471,9 +473,9 @@ function chooseHeadToHeadSize(play: number, registered: number, basis: Basis): C
     let top: Chosen | null = null;
     const most = Math.min(to, play, registered);
     for (let size = Math.max(basis.minInBracket, from); size <= most; size += 1) {
-      if (!sendableSize(size, basis)) continue;
       const bracket = bracketForSize(size, basis);
       if (!bracket || (onlyClean && hasBestLosers(bracket))) continue;
+      // On an equal key the larger size wins (three levels at 27 registered: 18 and 20 tie, 20 is taken).
       if (!top || compareKeys(bracket.key, top.bracket.key) <= 0) {
         top = { size, bracket, widened, underShare: false };
       }

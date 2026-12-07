@@ -5,6 +5,7 @@ import {
   LAYERED_MIN_IN_BRACKET,
   planLayered,
   USUAL_GAMES,
+  type LayeredInput,
   type LayeredPlan,
 } from '../layered-plan';
 import type { BracketRound, LevelName, LevelRound } from '../layered-search';
@@ -929,5 +930,20 @@ describe('the plan does not depend on anything but its input', () => {
     const second = planLayered({ registered: 43, roomSize: { ...FFA } });
     expect(second).toEqual(first);
     expect(FFA).toEqual({ min: 6, max: 8, ideal: 8, lastResort: [5, 9, 4, 10] });
+  });
+});
+
+describe('the sizes a group stage can send, in FFA', () => {
+  const plan = (sendable?: LayeredInput['sendable']) => {
+    const outcome = planLayered({ registered: 43, roomSize: FFA, sendable });
+    if (!outcome.ok) throw new Error(outcome.message);
+    return outcome.plan;
+  };
+
+  it('chooses only a size the group exit can send', () => {
+    const own = plan().inBracket.value;
+    const byFive = { accepts: (size: number) => size % 5 === 0, refusal: 'choose Even split or Fair cut' };
+    expect(own % 5).not.toBe(0);
+    expect(plan(byFive).inBracket.value % 5).toBe(0);
   });
 });

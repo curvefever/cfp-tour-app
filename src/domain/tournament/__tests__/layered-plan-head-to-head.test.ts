@@ -335,26 +335,55 @@ describe('the sizes a group stage can send', () => {
 });
 
 describe('Games in all in head to head', () => {
-  // 43 registered, 39 play: the app's own plan is 32 (16/16) in 8 bracket rounds, 15 games. Asking for 13, no length
-  // makes 13 and 7 bracket rounds make 14: no clean size of 7 rounds reaches 70% of the 39 (24 is clean, under 28), so
-  // the size is the best fit with best losers, 32 as 8/24.
-  const own = planned({ registered: 43 });
-  const target = own.games - 2;
-  const outcome = layeredToGames({ registered: 43, roomSize: ROOMS_OF_TWO, unitPlural: 'teams' }, target);
-  const plan = (() => {
+  // 43 registered, 39 play: the app's own plan is 32 (16/16) in 8 bracket rounds, 15 games. Asking for 13: 7 bracket
+  // rounds make 14, but no clean size of 7 rounds reaches 70% of the 39 (24 is clean, under 28), so only 32 as 8/24
+  // with 8 best losers. Games in all looks at clean plans first: the app's own plan stays.
+  const games = (target: number) => {
+    const outcome = layeredToGames({ registered: 43, roomSize: ROOMS_OF_TWO, unitPlural: 'teams' }, target);
     if (!outcome.ok) throw new Error(outcome.message);
     return outcome.plan;
-  })();
+  };
 
-  it('gives the closest plan, and says so', () => {
-    expect([own.games, target, plan.games]).toEqual([15, 13, 14]);
-    expect(plan.bracketRounds.reason).toBe('the closest to your 13 games in all: 7 bracket rounds make 14');
+  it('keeps the clean plan closest to the target, and says why it is not closer', () => {
+    const own = planned({ registered: 43 });
+    const plan = games(13);
+    expect(own.games).toBe(15);
+    expect(rowOf(plan)).toEqual(rowOf(own));
+    expect(plan.bracketRounds.reason).toBe(
+      '15 games: the closest to your 13 games in all with no best losers (8 bracket rounds)',
+    );
   });
 
-  it('is the plan of 7 typed bracket rounds: the rounds choose the size, the best losers are its bracket’s own', () => {
-    const typed = planned({ registered: 43, typed: { bracketRounds: 7 } });
-    expect(rowOf(plan)).toEqual(rowOf(typed));
-    expect(rowOf(plan)).toEqual([43, 39, 32, '8/24', 7, 7, 8]);
-    expect(plan.rounds.map(roundText)).toEqual(typed.rounds.map(roundText));
+  it('still gives a plan for 7 typed bracket rounds: 32 as 8/24 with 8 best losers', () => {
+    expect(rowOf(planned({ registered: 43, typed: { bracketRounds: 7 } }))).toEqual([
+      43,
+      39,
+      32,
+      '8/24',
+      7,
+      7,
+      8,
+    ]);
+  });
+
+  it('meets a target a clean plan makes, with the usual words', () => {
+    expect(games(15).bracketRounds.reason).toBe('8 bracket rounds make 15 games, your games in all');
+  });
+});
+
+describe('the size rule’s edges', () => {
+  it('takes the larger of two sizes whose brackets tie on the whole key: three levels at 27 registered, 20 over 18', () => {
+    expect(planned({ registered: 27, typed: { levels: 3 } }).inBracket.value).toBe(20);
+  });
+
+  it('keeps the level below a typed top level at 3/4 of it: 16 on top needs 12 below', () => {
+    expect(refusal({ registered: 43, typed: { topLevel: 16, inBracket: 26 } })).toContain(
+      'No layered bracket seats 26 in the bracket',
+    );
+    expect(
+      planned({ registered: 43, typed: { topLevel: 16, inBracket: 28 } }).levels.map(
+        (level) => level.players,
+      ),
+    ).toEqual([16, 12]);
   });
 });
