@@ -6,6 +6,57 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## B2: the layered bracket for 2v2v2v2 (rooms of four teams) (done — 2026-12-07)
+
+Implementer session, five stages, work queue item 1 (chunk B2, its rooms-of-four part), approved by the organiser on 2026-12-06; the planner reviewed every stage. Stage 1 `261cfd3` with the review's follow-up `4089526`, stage 2 `13f5a45` and `537f416`, stage 3 `016d38f`, stage 4 `453add5` and `dadfc37`, then these docs. The oracle was the planner's scratch model and its output for every count from 10 to 53 who play after a table and 8 to 53 with no pooling phase; the app matches it in every field.
+
+**Context.** The layered bracket was FFA only. B2 opens it to 2v2v2v2, the one team format with rooms of four (players per team × teams per room ≤ 10 leaves no other); its room size is `{ min: 3, max: 4, ideal: 4, fullRooms: true }`. The organiser's decisions (2026-12-06):
+- *Rooms of four only.* Three and five teams a room come later with a recipe of their own; head to head, Swiss and groups before an app bracket are B3.
+- *No team sits out a bracket round* beyond what FFA allows (Semi-Final A's other half may wait one round).
+- *Full rooms.* After a qualification table every room of every bracket round is full; with no pooling phase rooms of three only in the Lower level's first bracket round.
+- *Awkward counts:* the best of a place across rooms first, then widening the size.
+- *A top level of 16 teams* (four rooms) is a candidate; the comparison picks it at 32 in the bracket.
+- *Refuse what can only seat rooms of three:* fewer than 12 who play after a table, fewer than 10 with no pooling phase.
+- *Match formats* keep the same defaults as any tournament.
+- *No team ladder in B2.* Simulated moves showed that a room ladder for rooms of four whose bottom room closes every round never lets a win gain ground, so a team ladder needs its own recipe, with the moves simulated first. The ladder stays FFA only and Kings Valley stays available for teams.
+- *The FFA rules carry over* (the 3/4 rule, the one-full-room top level, widening, equal Upper and Middle rooms, the extra round, up to 8 rounds under "None") unless corrected below.
+
+**Corrections made at review** (the planner's, each asked for with the counts that showed it):
+- *Stage 1.* The best of a place is allowed while `k + 1` is under the full room (the model's rule), not the smallest room.
+- *Stage 2, A.* With full rooms there is no 70-75% under-share range; an empty 75-85% range widens as in the model, at both ends (widening only upward left 17, 22 and 27 who play off the model).
+- *Stage 2, B.* When the usual rounds give no size at all, one more bracket round is tried by the same rule as a size under 75% (39 who play → 32, 48 → 40).
+- *Stage 2, C.* With no pooling phase every number of rounds the model tries is tried and the best is taken by the key, its distance from the usual rounds counted at the key's rounds entry (`ROUNDS_OFF_INDEX`); this replaces "only while the rooms where more than half do not stay go down" for full rooms (26 → 26, 39 → 39).
+- *Stage 2 review.* A typed "In the bracket" with full rooms and no typed rounds that does not seat at the usual rounds tries one more round, as B does; the neighbours a refusal names look at the same rounds. Any typed size from 28 needs it.
+- *Stage 4 review.* The widened size's reason says "none seats in full rooms" with full rooms (FFA keeps "normal rooms"); tests pin the team wording of the Setup panel.
+
+**Implementer's calls (open to correction).**
+- The short-rooms flag with full rooms: "N rooms of 3 teams, one short of a full room, so that everyone who plays is in the bracket", in place of the FFA last-resort flag ("outside 3 to 4" would be wrong for teams).
+- The level note names the best of a place: "the 2 best 3rd places go on with the top 2", or "the top 2 of each room and the 2 best 3rd places go to Semi-Final B".
+- The top-level hint follows the room size: "One, two or four full rooms (4, 8 or 16 teams)." with full rooms, the FFA text otherwise (`topLevelHint`).
+- The replan tests use a withdrawal after round 1 and the round-1 roster (26 registered, one team withdrawn: 25 play, no card; 28 registered: 28 play, a card, 20 → 24 in the bracket) in place of the plan's "26 → 25" and "27 → 28", since after round 1 those who play now are the roster less the absent; the planner accepted it.
+
+**Stage 1, the search** (`layered-search.ts`, `layered-seating.ts`): `seatInFullRooms` (multiples of 4; one-short rooms only for the Lower level's first round under `everyoneIn`, each counted in key entry 0); the best of a place (`bestCounts`: 1 to rooms − 1 of the `(k+1)`-th places, never in the top level before Semi-Final A), `LevelRound.best`; the key gains "levels using the best of a place" after missing seats (`KEY_LENGTH` 8). **Stage 2, the planner** (`layered-plan.ts`): two levels always with full rooms; top levels 4, 8, 16 (`fullRoomShapes`); the floors `minInBracket` (12 after a table, 10 with no pooling phase) and `minRegistered` (13, 11); corrections A, B, C and the typed size; the size never over those who play; the reasons and refusals in the format's unit (`unitPlural`, `formatLabel`). **Stage 3, the graph, the gate and generation** (`layered-graph.ts`: `<round>.BEST: n OF k+1-><where the top k go>`; `layered-form.ts`: `LAYERED_FORMATS` gains `team-2v2v2v2`, other team formats of three or more teams a room are refused naming the upper and lower bracket, single elimination and the Custom bracket; `ladder-form.ts`: the ladder's refusal for 2v2v2v2 names the layered bracket). **Stage 4, Setup and the card** (`layered-summary.ts`, `bracket-versions.ts`, `LayeredFields.tsx`).
+
+**Awkward counts** (9 in 10 expected to play). After a table: 31 registered, 24 in the bracket (Upper 8 / Lower 16), 5 bracket rounds; 37, 28 (8/20), 6, the 2 best 3rd places in three Lower rounds; 43, 32 (16/16), 6; 53, 40 (8/32), 6, the 4 best 3rd places once. With no pooling phase: 26 registered, 23 (8/15, first Lower 4, 4, 4, 3), 5; 31, 28 (8/20), 6; 37, 33 (8/25, first Lower 4, 4, 4, 4, 3, 3, 3), 6; 43, 39 (8/31), 6; 53, 48 (8/40), 6. Refused: 12 registered after a table (13 is the least), 10 with no pooling phase (11).
+
+**Testing.** Lint, format, types and `vitest related` at each stage; FFA's layered tests pass with no expected value edited. New: `layered-search-full-rooms.test.ts` (11), `layered-plan-teams.test.ts` (120, the model's tables at every count of both phases embedded), `layered-generation-teams.test.ts` (35: generation at 31, 37, 43 and 53 under both phases, and a played BEST round at 37). Changed: `layered-generation`, `layered-graph` (the 2v2v2v2 graph at 26 registered), `ladder-form`, `layered-replan` (2v2v2v2 cases), `LayeredPanel.render`, `FormatPanel.render`, `bracket-versions`, `BracketVersionsPanel.render` (the team format that is refused is now 2v2v2), `layered-summary` (team wording). The planner's mutation checks were caught after the follow-ups, except the level-name and top-before-Semi-Final-A guards, which no count reaches (kept without a test). The follow-up's six mutations (the reason's "full rooms", the flag's fallback, the place `k` for `k + 1`, the two notes' words dropped, the long-shot unit) each fail a test. Not testable with a real plan: the unit `bracket-versions.ts` passes to the flags, since no 2v2v2v2 version has a flag (with no pooling phase 2v2v2v2 has the layered bracket alone, so no versions panel, and after a table no plan from 11 to 70 registered has one, typed top counts included). `SaveYourBuddyInputs.render.test.tsx` fails about one run in four, since before this build (a timing flake; not touched).
+
+**Live check** (test site, deployed from `453add5`, already signed in as a Lead Mod; two new throwaway Test runs, left running; nothing else touched; no console errors):
+- `1796637392559`, "B2 live check 2v2v2v2 table (throwaway)": 31 teams after a table. Setup offered the layered bracket and planned 24 in the bracket (Upper 8 / Lower 16, 5 bracket rounds) with every reason in teams and full rooms; generated; the Bracket showed every planned round; 4 table rounds scored, Next Round drew Round 5 Upper 2 × 4 and Lower 4 × 4 from qualification #1–24, #25–31 out.
+- `1796637646249`, "B2 live check 2v2v2v2 none (throwaway)": 26 registered, no pooling phase. Setup planned 23 in the bracket (Upper 8 / Lower 15) with the flag "1 room of 3 teams, one short of a full room, …". All 26 played: after the warm-up the card offered the new plan (26 in the bracket, Lower 4, 4, 4, 3, 3, one more round, "the 2 best 3rd places go on with the top 2" in three Lower rounds), used; after the entry round Round 3 Lower had two rooms of 3 and every later round rooms of 4 only, with the best-3rd race panel "2 spots → Round 4 - Lower".
+- Seen there: the reason "none seats in normal rooms" at 31 teams, fixed by `dadfc37`.
+
+Full suite: run at the final review.
+
+**Out of scope.**
+- Rooms of three and five teams (2v2v2, 3v3v3, 2v2v2v2v2) and the team ladder (`docs/roadmap.md`, "App-written brackets for every format").
+- Head to head, Swiss and groups before an app bracket (B3).
+- Kings Valley's short team rooms and its retirement (B4).
+- The best of a place for FFA layered brackets.
+- The shared-Final double elimination's full rooms (`docs/open-items.md`).
+- The fair cut in BEST rounds: a 2v2v2v2 level round that sends on the best 3rd places keeps fixed places with absentees (`docs/open-items.md`, "Custom bracket rounds with lines of their own per room keep fixed places").
+- The versions panel for formats with one app-written bracket (2v2v2v2 with no pooling phase shows none).
+
 ## B1: no pooling phase before an app-written or Custom bracket (done — 2026-12-06)
 
 Implementer session, six stages, work queue item 1 (chunk B1), approved by the organiser on 2026-12-06 on a drawing at 37 registered; the planner reviewed every stage and the organiser saw the Setup screenshots after stage 5 ("Looks good, push"). Stage 1 `0f347fc` with the review's follow-up `b05d037`, stage 2 `53c68a0`, stage 3 `9d9e3b9`, stage 4 `a32600e`, stage 5 `9be753e` and `350c723`, stage 6 `0fcac24` and these docs.
