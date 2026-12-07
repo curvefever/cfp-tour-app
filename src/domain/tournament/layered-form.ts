@@ -12,7 +12,7 @@ import {
   type AppGate,
 } from './app-plan-form';
 import { formHasEntryRound } from './entry-round';
-import { deriveRoomSize, getGameFormat } from './formats';
+import { deriveRoomSize, getGameFormat, unitLabelPluralLower } from './formats';
 import { layeredGraphText } from './layered-graph';
 import {
   MAX_BRACKET_ROUNDS,
@@ -280,6 +280,8 @@ export function planLayeredForUncached(
     games: layeredGamesOf(form, roomSize, registered),
     typed: typed.typed,
     everyoneIn: everyoneInOf(form),
+    unitPlural: unitLabelPluralLower(form.gameFormat),
+    formatLabel: format.label,
   };
   const planned = layeredToGames(input, games.target);
   if (!planned.ok) return planned;

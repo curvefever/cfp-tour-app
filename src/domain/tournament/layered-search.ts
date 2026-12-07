@@ -94,6 +94,8 @@ export interface Bracket {
  * somebody waits; 7 seats missing counted again by the level's height above the Lower level.
  */
 const KEY_LENGTH = 8;
+/** The key's entry of the bracket rounds off the number wanted. */
+export const ROUNDS_OFF_INDEX = 4;
 const MAX_ROUNDS = 6;
 
 export function compareKeys(first: number[], second: number[]): number {
