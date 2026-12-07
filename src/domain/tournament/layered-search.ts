@@ -1,12 +1,13 @@
-import { missingSeats, seatLevel } from './layered-seating';
+import { missingSeats, seatInFullRooms, seatLevel, type Seating } from './layered-seating';
 import type { RoomSize } from './types';
 
 /**
  * The search of the layered bracket (`docs/rules.md`, "Layered bracket"): for one entry shape (the players of every
  * level), the rounds of the bracket that the rules allow, and the best of them. Not a search with weights: the shape
- * of a bracket is fixed by rules, a small number of things are tried (the top `k` of each room, whether the first
- * semi-final's others play on or wait, whether the highest level sends its top `k` through), and what seats is
- * compared in a fixed order, each line looked at only when the lines above are equal. Pure.
+ * of a bracket is fixed by rules, a small number of things are tried (the top `k` of each room, with full rooms also
+ * the best `(k+1)`-th places across the rooms, whether the first semi-final's others play on or wait, whether the
+ * highest level sends its top `k` through), and what seats is compared in a fixed order, each line looked at only when
+ * the lines above are equal. Pure.
  */
 
 export type LevelName = 'Upper' | 'Middle' | 'Lower';
@@ -27,6 +28,11 @@ export interface SearchSettings {
   fixedTop?: ReadonlyMap<string, number>;
   /** What the organiser typed for the first semi-final's other half: the search takes only that. */
   semiOthers?: 'play-on' | 'wait';
+  /**
+   * Everyone who plays is in the bracket (no pooling phase). With full rooms, the Lower level's first bracket round may
+   * then seat rooms one short.
+   */
+  everyoneIn?: boolean;
 }
 
 /** The key of a level in a bracket round (0 is the first bracket round) in `SearchSettings.fixedTop`. */
@@ -44,6 +50,8 @@ export interface LevelRound {
   rooms: number[];
   /** The top `k` of each room. */
   top: number;
+  /** The best `(k+1)`-th places across the rooms that go with the top `k` (0 when unused; full rooms only). */
+  best: number;
   topGoes: TopGoes;
   /** The players who go down a level (none from the Lower level). */
   down: number;
@@ -80,11 +88,12 @@ export interface Bracket {
 
 /**
  * What a bracket is compared by, a sum over its rounds so the comparison is exact:
- * 0 rooms of a last-resort size; 1 rooms where more than half of the players do not stay; 2 seats missing from full
- * rooms; 3 bracket rounds off the number wanted; 4 the square of the players out, summed over the rounds (the evenness of the
- * cut); 5 rounds in which somebody waits; 6 seats missing counted again by the level's height above the Lower level.
+ * 0 rooms of a last-resort size (with full rooms, the rooms one short); 1 rooms where more than half of the players do
+ * not stay; 2 seats missing from full rooms; 3 levels in a round that use the best of a place; 4 bracket rounds off the
+ * number wanted; 5 the square of the players out, summed over the rounds (the evenness of the cut); 6 rounds in which
+ * somebody waits; 7 seats missing counted again by the level's height above the Lower level.
  */
-const KEY_LENGTH = 7;
+const KEY_LENGTH = 8;
 const MAX_ROUNDS = 6;
 
 export function compareKeys(first: number[], second: number[]): number {
@@ -139,7 +148,7 @@ const positionId = (position: Position): string =>
  * whichever shape led to it), so asking for many shapes costs little more than asking for one.
  */
 export function createBracketSearch(settings: SearchSettings): (entry: EntryLevel[]) => Bracket | null {
-  const { roomSize, wantRounds, fixedTop, semiOthers } = settings;
+  const { roomSize, wantRounds, fixedTop, semiOthers, everyoneIn } = settings;
   const full = roomSize.ideal;
   const half = Math.floor(full / 2);
   const memo = new Map<string, Tail | null>();
@@ -148,7 +157,24 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
   function lastSemiFinal(depth: number): Tail | null {
     const rounds = depth + ROUNDS_AFTER_THE_BRACKET_ROUNDS;
     if (rounds > wantRounds || rounds < wantRounds - 1) return null;
-    return { key: [0, 0, 0, wantRounds - rounds, 0, 0, 0], rounds: [] };
+    return { key: [0, 0, 0, 0, wantRounds - rounds, 0, 0, 0], rounds: [] };
+  }
+
+  /** How a level of a bracket round (0 is the first) is seated: full rooms only when the room size asks for them. */
+  function seat(level: EntryLevel, depth: number): Seating | null {
+    if (!roomSize.fullRooms) return seatLevel(level.players, roomSize);
+    const oneShortAllowed = everyoneIn === true && depth === 0 && level.name === 'Lower';
+    return seatInFullRooms(level.players, roomSize, oneShortAllowed);
+  }
+
+  /**
+   * The numbers of best `(k+1)`-th places across the rooms tried with the top `k` (full rooms only): 0, and 1 to rooms − 1
+   * in a level of two or more rooms where `k + 1` is under the smallest room, except the top level before the first
+   * semi-final, which comes down to one full room.
+   */
+  function bestCounts(k: number, rooms: number[], topBeforeSemi: boolean): number[] {
+    const allowed = roomSize.fullRooms && !topBeforeSemi && rooms.length > 1 && k + 1 < Math.min(...rooms);
+    return Array.from({ length: allowed ? rooms.length : 1 }, (_, count) => count);
   }
 
   function best(position: Position): Tail | null {
@@ -165,7 +191,7 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
     if (firstSemiPlayed && left === full) return lastSemiFinal(depth);
     if (levels.length === 0 || depth >= MAX_ROUNDS || (firstSemiPlayed && left < full)) return null;
     if (!firstSemiPlayed && levels.length === 1) return null;
-    const seatings = levels.map((level) => seatLevel(level.players, roomSize));
+    const seatings = levels.map((level) => seat(level, depth));
     const waitedRounds = position.waitedRounds + (waiting > 0 ? 1 : 0);
     if (waitedRounds > 1 || seatings.some((seating) => seating === null)) return null;
     // Only the Lower level may have rooms of different sizes: every room of the others is as big as its neighbours.
@@ -193,7 +219,7 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
         depth: depth + 1,
       });
       if (!tail) return;
-      const roundKey = [0, 0, 0, 0, draft.out * draft.out, waiting > 0 ? 1 : 0, 0];
+      const roundKey = [0, 0, 0, 0, 0, draft.out * draft.out, waiting > 0 ? 1 : 0, 0];
       const key = addKeys(addKeys(draft.key, roundKey), tail.key);
       if (top && compareKeys(key, top.key) >= 0) return;
       const firstSemiFinal = firstSemi
@@ -222,34 +248,48 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
       const through = index === 0 && mode === 'through';
       const missing = missingSeats(rooms, roomSize);
       const typedTop = fixedTop?.get(topKey(depth, levels[index].name));
+      const topBeforeSemi = index === 0 && !firstSemiPlayed;
       for (let k = lowestTop; k <= highestTop; k += 1) {
         if (typedTop !== undefined && k !== typedTop) continue;
-        const stay = k * rooms.length;
-        const rest = levels[index].players - stay;
-        const next = [...draft.next];
-        if (!through) next[index] += stay;
-        if (!bottom) next[index + 1] += rest;
-        const longShotRooms = rooms.filter((size) => size - k > size / 2).length;
-        const level: LevelRound = {
-          level: levels[index].name,
-          players: levels[index].players,
-          rooms,
-          top: k,
-          topGoes: through ? 'through' : 'stay',
-          down: bottom ? 0 : rest,
-          out: bottom ? rest : 0,
-          lastResortRooms,
-          longShotRooms,
-          missingSeats: missing,
-        };
-        const levelKey = [lastResortRooms, longShotRooms, missing, 0, 0, 0, missing * (lowest - index)];
-        walk(mode, index + 1, {
-          next,
-          waitingNext: draft.waitingNext + (through ? stay : 0),
-          key: addKeys(draft.key, levelKey),
-          levels: [...draft.levels, level],
-          out: draft.out + (bottom ? rest : 0),
-        });
+        for (const best of bestCounts(k, rooms, topBeforeSemi)) {
+          const stay = k * rooms.length + best;
+          const rest = levels[index].players - stay;
+          const next = [...draft.next];
+          if (!through) next[index] += stay;
+          if (!bottom) next[index + 1] += rest;
+          const longShotRooms = rooms.filter((size) => size - k > size / 2).length;
+          const level: LevelRound = {
+            level: levels[index].name,
+            players: levels[index].players,
+            rooms,
+            top: k,
+            best,
+            topGoes: through ? 'through' : 'stay',
+            down: bottom ? 0 : rest,
+            out: bottom ? rest : 0,
+            lastResortRooms,
+            longShotRooms,
+            missingSeats: missing,
+          };
+          const usesBest = best > 0 ? 1 : 0;
+          const levelKey = [
+            lastResortRooms,
+            longShotRooms,
+            missing,
+            usesBest,
+            0,
+            0,
+            0,
+            missing * (lowest - index),
+          ];
+          walk(mode, index + 1, {
+            next,
+            waitingNext: draft.waitingNext + (through ? stay : 0),
+            key: addKeys(draft.key, levelKey),
+            levels: [...draft.levels, level],
+            out: draft.out + (bottom ? rest : 0),
+          });
+        }
       }
     };
 

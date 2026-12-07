@@ -22,6 +22,22 @@ export function seatLevel(n: number, roomSize: RoomSize): Seating | null {
   return rooms && { rooms, lastResortRooms: rooms.filter((size) => !isNormalSize(size, roomSize)).length };
 }
 
+/**
+ * How a level is seated when the room size asks for full rooms (`roomSize.fullRooms`): in full rooms only, so a level
+ * that does not divide by the full room does not seat. When `oneShortAllowed` (the Lower level's first bracket round
+ * with everyone in), the fewest rooms instead, with the rooms one short last (10 is 4, 3, 3), each counted as a room of
+ * a last-resort size so that fewer of them are preferred.
+ */
+export function seatInFullRooms(n: number, roomSize: RoomSize, oneShortAllowed: boolean): Seating | null {
+  const full = roomSize.ideal;
+  if (n <= 0) return null;
+  if (n % full === 0) return { rooms: Array.from({ length: n / full }, () => full), lastResortRooms: 0 };
+  if (!oneShortAllowed) return null;
+  const rooms = splitEvenly(n, Math.ceil(n / full));
+  if (rooms.some((size) => size < full - 1)) return null;
+  return { rooms, lastResortRooms: rooms.filter((size) => size < full).length };
+}
+
 /** Whether `n` seats in normal rooms only. */
 export function seatsNormally(n: number, roomSize: RoomSize): boolean {
   return seatLevel(n, roomSize)?.lastResortRooms === 0;
