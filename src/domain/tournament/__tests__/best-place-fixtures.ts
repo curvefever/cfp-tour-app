@@ -95,14 +95,14 @@ export function seeded(state: TournamentState, seed: number): string {
 }
 
 /** R4 scored with `ROOMS_OF_TWO`: the room of seeds 1 and 6 gets its first line, 2 and 5 its second, 3 and 4 its third. */
-export function scoreRoomsOfTwo(state: TournamentState): TournamentState {
+export function scoreRoomsOfTwo(state: TournamentState, rooms = ROOMS_OF_TWO): TournamentState {
   const r4 = indexOf(state, 'R4');
   const perRoom = [1, 2, 3].map((room) => {
     const seeds = (state.assignments[r4] ?? [])
       .filter((seat) => seat.room === room)
       .map((seat) => seat.seed ?? 0);
     const better = Math.min(...seeds);
-    const scores = ROOMS_OF_TWO[better - 1];
+    const scores = rooms[better - 1];
     return seeds[0] === better ? scores : [...scores].reverse();
   });
   return scoreRooms(state, r4, perRoom);

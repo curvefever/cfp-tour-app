@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../absence-answers';
-import { bestPlaceChoice, poolingPlaceBestText } from '../best-place';
+import { bestPlaceChoice, bestPlaceTieKey, poolingPlaceBestText } from '../best-place';
+import { getAllTies } from '../advancement';
 import { expectedRounds } from '../expected-draw';
 import { goBack } from '../go-back';
 import { scoreKeysForPosition } from '../scoring';
@@ -10,6 +11,7 @@ import { expectConsistent } from './consistency';
 import { BY_POOLING_PLACE, BY_SCORE, namesIn, scoreRoomsOfTwo, seeded } from './best-place-fixtures';
 import { atEntry, indexOf, pressed } from './dependency-play-fixtures';
 import { withDependencyPlay } from './qual-waterfall';
+import { nextRoundPlan } from '../waterfall-steps';
 
 /**
  * A best of a place "BY POOLING PLACE" (`plans/2026-12-07-b3-h2h-layered.md`, stage 1): in rooms of two after a
@@ -59,6 +61,36 @@ describe.each([13, 31, 37])('the best loser by pooling place at %i registered', 
     const again = pressed(goBack(after));
     expect(namesIn(again, 'R5').sort()).toEqual(namesIn(after, 'R5').sort());
     expect(namesIn(again, 'R5')).toContain(seeded(scored, 4));
+  });
+});
+
+describe('two losers level on score, straddling the cut', () => {
+  // The 4th and 5th seeds both lose 40 to 50: the same share of their room; the 6th seed's is far lower.
+  const LEVEL = [
+    [100, 10],
+    [50, 40],
+    [50, 40],
+  ];
+  const card = (state: TournamentState) => getAllTies(state, r4(state))[bestPlaceTieKey(r4(state))];
+
+  it('send the better-placed by pooling place, with no tie card and Next Round not blocked', () => {
+    const scored = scoreRoomsOfTwo(start(31), LEVEL);
+    expect(chosenOf(scored)).toEqual([seeded(scored, 4)]);
+    expect(bestPlaceChoice(scored, r4(scored))?.tie).toBeNull();
+    expect(card(scored)).toBeUndefined();
+    expect(nextRoundPlan(scored).blocked).toBeNull();
+    expect(namesIn(pressed(scored), 'R5')).toContain(seeded(scored, 4));
+  });
+
+  it('give the tie card on the line without the criterion', () => {
+    const scored = scoreRoomsOfTwo(start(31, BY_SCORE), LEVEL);
+    expect(
+      bestPlaceChoice(scored, r4(scored))
+        ?.tie?.players.map(({ name }) => name)
+        .sort(),
+    ).toEqual([seeded(scored, 4), seeded(scored, 5)].sort());
+    expect(card(scored)).toBeDefined();
+    expect(nextRoundPlan(scored).blocked).toBe('pending-ties');
   });
 });
 
