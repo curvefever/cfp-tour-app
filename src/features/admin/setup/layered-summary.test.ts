@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { deriveRoomSize, getGameFormat } from '../../../domain/tournament/formats';
+import { planLayered, type LayeredPlan } from '../../../domain/tournament/layered-plan';
 import { createDefaultSetup } from '../../../domain/tournament/state-defaults';
-import { layeredPlaceholders, layeredSummary, type GridColumn, type LayeredSummary } from './layered-summary';
+import {
+  gridOf,
+  layeredFlags,
+  layeredPlaceholders,
+  layeredSummary,
+  type GridColumn,
+  type LayeredSummary,
+} from './layered-summary';
 
 const form = (setup: Parameters<typeof createDefaultSetup>[0] = {}) =>
   createDefaultSetup({
@@ -327,5 +336,54 @@ describe('the games of a layered bracket against "Games in all"', () => {
     ]);
     expect(games(31, '14').map((number) => number.source)).toEqual(['12 · 2 under your 14']);
     expect(games(43, '6').map((number) => number.source)).toEqual(['11 · 5 over your 6']);
+  });
+});
+
+describe('the Setup panel of a layered bracket for 2v2v2v2 (rooms of four teams)', () => {
+  const teams = (setup: Parameters<typeof createDefaultSetup>[0] = {}) =>
+    form({ gameFormat: 'team-2v2v2v2', ...setup });
+  const format = getGameFormat('team-2v2v2v2');
+  if (!format) throw new Error('no 2v2v2v2 format');
+  const roomSize = deriveRoomSize(format);
+  /** 29 registered after a table: 26 play, 20 in the bracket, the 2 best 3rd places of round 1 Lower go on. */
+  const planned = planLayered({ roomSize, registered: 29, unitPlural: 'teams', formatLabel: '2v2v2v2' });
+  if (!planned.ok) throw new Error(planned.message);
+  const plan: LayeredPlan = planned.plan;
+
+  it('flags the rooms of three of the first round under None in teams, one short of a full room', () => {
+    expect(readyOf(layeredSummary(teams({ poolingPhase: 'none' }), 26)).flags).toEqual([
+      '1 room of 3 teams, one short of a full room, so that everyone who plays is in the bracket',
+    ]);
+  });
+
+  it('notes the best of a place that goes on with the top of each room', () => {
+    const { grid } = readyOf(layeredSummary(teams(), 29));
+    expect(grid.columns[0].cells[1]?.note).toBe('the 2 best 3rd places go on with the top 2');
+  });
+
+  it('notes the best of a place that goes to Semi-Final B with the top of each room', () => {
+    const first = plan.rounds[0];
+    const lower = first.levels.find((level) => level.level === 'Lower');
+    if (!lower || lower.best === 0) throw new Error('expected the best 3rd places in round 1 Lower');
+    const through = {
+      ...plan,
+      rounds: [
+        {
+          ...first,
+          levels: first.levels.map((level) =>
+            level === lower ? { ...level, topGoes: 'through' as const } : level,
+          ),
+        },
+        ...plan.rounds.slice(1),
+      ],
+    };
+    const cell = gridOf(through, 5).columns[0].cells[1];
+    expect(cell?.note).toBe('the top 2 of each room and the 2 best 3rd places go to Semi-Final B');
+  });
+
+  it('words the rooms where more than half do not stay in teams', () => {
+    expect(layeredFlags({ ...plan, longShotRooms: 1 }, roomSize, 'teams')).toEqual([
+      '1 room where more than half of the teams do not stay in their level',
+    ]);
   });
 });

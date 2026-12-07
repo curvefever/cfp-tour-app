@@ -108,6 +108,9 @@ describe('the layered plan for rooms of four teams, after a table', () => {
     const plan = planned({ registered: 31 });
     expect(plan.levelCount.reason).toBe('two levels: three never seat in full rooms');
     expect(plan.topLevel.reason).toBe('two full rooms of 4');
+    expect(plan.inBracket.reason).toBe(
+      'the best fit between 75% and 85% of the 28 who play, looked at 1 size wider each way because none seats in full rooms',
+    );
   });
 
   it.each([10, 11])('refuses %i who play', (play) => {

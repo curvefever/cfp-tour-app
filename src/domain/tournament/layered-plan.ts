@@ -559,14 +559,14 @@ function bracketRoundsNumber(
       };
 }
 
-function inBracketReason(chosen: Chosen, play: number): string {
+function inBracketReason(chosen: Chosen, play: number, roomSize: RoomSize): string {
   if (chosen.underShare) {
     return `${chosen.size} is under 75% of the ${play} who play; it is used because its bracket is clearly cleaner: fewer rooms of a last-resort size or fewer rooms where more than half do not stay`;
   }
   const share = `between 75% and 85% of the ${play} who play`;
   return chosen.widened === 0
     ? `the best fit ${share}`
-    : `the best fit ${share}, looked at ${chosen.widened} ${chosen.widened === 1 ? 'size' : 'sizes'} wider each way because none seats in normal rooms`;
+    : `the best fit ${share}, looked at ${chosen.widened} ${chosen.widened === 1 ? 'size' : 'sizes'} wider each way because none seats in ${roomSize.fullRooms ? 'full' : 'normal'} rooms`;
 }
 
 /**
@@ -821,6 +821,6 @@ function planWithin(input: LayeredInput, diagnose: boolean): LayeredResult {
   const { chosen, extra } = sized;
   const inBracket = input.everyoneIn
     ? app(chosen.size, EVERYONE_IN_REASON)
-    : app(chosen.size, inBracketReason(chosen, play.value));
+    : app(chosen.size, inBracketReason(chosen, play.value, sized.basis.roomSize));
   return settled(input, planOf(input, sized.basis, play, inBracket, chosen.bracket, extra), diagnose);
 }
