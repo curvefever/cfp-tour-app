@@ -211,6 +211,19 @@ describe('the FORMAT panel of a new tournament', () => {
     expect(screen.getByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeTruthy();
   });
 
+  it('says under the odd-count select of a head-to-head layered bracket that only the pooling rounds read it', () => {
+    const hint = () => document.getElementById('cfg-odd-count-hint')?.textContent;
+    draw(createDefaultSetup({ ...ONE_V_ONE, poolingPhase: 'qual-table', scheduleLogic: 'layered' }), 31);
+    expect(hint()).toBe('For the pooling rounds; the layered bracket always plays rooms of two.');
+    cleanup();
+    draw(
+      createDefaultSetup({ ...ONE_V_ONE, poolingPhase: 'qual-table', scheduleLogic: 'single-elimination' }),
+      31,
+    );
+    expect(document.getElementById('cfg-odd-count-strategy')).toBeTruthy();
+    expect(hint()).toBeUndefined();
+  });
+
   it('says the nearest the bracket can seat when the number is outside 75-85%: 12 at 14', () => {
     expect(draw(newTournamentSetup(), 14).text).toContain(
       'Empty: 12, the nearest the bracket can seat to 80% of the 13 expected to play (9 in 10 of 14 registered).',

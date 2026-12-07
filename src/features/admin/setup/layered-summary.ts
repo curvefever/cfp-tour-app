@@ -210,6 +210,13 @@ const SEMI_A_NOTE: Record<'play-on' | 'wait' | 'last-semi', string> = {
   'last-semi': 'the others go to Semi-Final B',
 };
 
+/** In head to head Semi-Final A is one match: its one loser. */
+const SEMI_A_LOSER_NOTE: Record<'play-on' | 'wait' | 'last-semi', string> = {
+  'play-on': 'the loser plays on in the level below',
+  wait: 'the loser waits for Semi-Final B',
+  'last-semi': 'the loser goes to Semi-Final B',
+};
+
 /** The grid: a column per round and a row per level; Semi-Final A takes the top row in its round, Semi-Final B and the Final close it. */
 export function gridOf(plan: LayeredPlan, firstRound: number): SummaryGrid {
   const rows = plan.levels.map((level) => level.name);
@@ -223,7 +230,7 @@ export function gridOf(plan: LayeredPlan, firstRound: number): SummaryGrid {
       cells[0] = {
         name: 'Semi-Final A',
         rooms: [{ seats: full, top: half }],
-        note: SEMI_A_NOTE[round.firstSemiFinal.others],
+        note: (full === 2 ? SEMI_A_LOSER_NOTE : SEMI_A_NOTE)[round.firstSemiFinal.others],
       };
     }
     return { title: `Round ${firstRound + index}`, cells, waiting: round.waiting, out: round.out };

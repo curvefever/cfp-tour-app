@@ -4,9 +4,11 @@ import {
   POOLING_PHASE_WORDS,
   SCHEDULE_LOGIC_WORDS,
   TEAM_SCORING_RULE_LABELS,
+  deriveRoomSize,
   getGameFormat,
   resolveOddCountStrategy,
 } from '../../../domain/tournament/formats';
+import { headToHeadRooms } from '../../../domain/tournament/layered-search';
 import { clampAdvanceToBracket } from '../../../domain/tournament/bracket-entry';
 import {
   ENTRY_ROUND_NONE_LABEL,
@@ -83,6 +85,9 @@ function GroupsLineExitField({
     </PresenceField>
   );
 }
+
+/** Under the odd-count select in head to head with the layered bracket: it is read by the pooling rounds only. */
+const LAYERED_ODD_COUNT_HINT = 'For the pooling rounds; the layered bracket always plays rooms of two.';
 
 function GroupExitHelpText({ help }: { help: ReturnType<typeof groupExitHelpLine> }) {
   if (!help) return null;
@@ -531,6 +536,11 @@ export function FormatPanel({
                 </option>
               ))}
             </Select>
+            {setup.scheduleLogic === 'layered' && headToHeadRooms(deriveRoomSize(format)) ? (
+              <p className='text-xs text-muted' id='cfg-odd-count-hint'>
+                {LAYERED_ODD_COUNT_HINT}
+              </p>
+            ) : null}
           </PresenceField>
         ) : null}
         {setup.poolingPhase !== 'none' || entryRound ? (

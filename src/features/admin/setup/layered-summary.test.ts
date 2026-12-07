@@ -409,6 +409,18 @@ describe('the Setup panel of a layered bracket in head to head', () => {
     expect(notes).toContain('the winners go to Semi-Final B');
   });
 
+  it('Semi-Final A names its one loser: plays on (1v1 at 53) or waits (3v3 at 31 after a Swiss)', () => {
+    const semiNote = (summary: ReturnType<typeof readyOf>) =>
+      summary.grid.columns.flatMap((column) => column.cells).find((cell) => cell?.name === 'Semi-Final A')
+        ?.note;
+    expect(semiNote(readyOf(layeredSummary(form(ONE_V_ONE), 53)))).toBe(
+      'the loser plays on in the level below',
+    );
+    expect(
+      semiNote(readyOf(layeredSummary(form({ gameFormat: 'team-3v3', poolingPhase: 'swiss' }), 31))),
+    ).toBe('the loser waits for Semi-Final B');
+  });
+
   it('has no best-loser lines in rooms of more than two: the top places are typed there', () => {
     expect(readyOf(layeredSummary(form(), 53)).bestLosers).toBeNull();
   });
