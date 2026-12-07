@@ -1,4 +1,5 @@
-import { getGameFormat } from '../../../domain/tournament/formats';
+import { deriveRoomSize, getGameFormat, unitLabelPluralLower } from '../../../domain/tournament/formats';
+import { ordinal } from '../../../lib/ordinal';
 import type { LevelRound } from '../../../domain/tournament/layered-search';
 import {
   differsFromUsualValues,
@@ -128,23 +129,45 @@ function numbersOf(plan: LayeredPlan): SummaryNumber[] {
   ];
 }
 
-/** The plan's flags in words: rooms of a size outside the normal ones, and rooms where more than half do not stay. */
-export function layeredFlags(plan: LayeredPlan, roomSize: RoomSize): string[] {
+/**
+ * The plan's flags in words: rooms of a size outside the normal ones, and rooms where more than half do not stay. `units`
+ * is the format's plural unit ("teams"), "players" by default.
+ */
+export function layeredFlags(plan: LayeredPlan, roomSize: RoomSize, units = 'players'): string[] {
   const flags: string[] = [];
-  if (plan.lastResortRooms > 0) flags.push(lastResortFlag(plan.lastResortRooms, roomSize));
+  if (plan.lastResortRooms > 0) flags.push(shortRoomsFlag(plan.lastResortRooms, roomSize, units));
   if (plan.longShotRooms > 0) {
     flags.push(
-      `${roomsWord(plan.longShotRooms)} where more than half of the players do not stay in their level`,
+      `${roomsWord(plan.longShotRooms)} where more than half of the ${units} do not stay in their level`,
     );
   }
   return flags;
 }
 
+/** With full rooms the rooms one short (the Lower level's first round with everyone in), else the rooms of a last-resort size. */
+function shortRoomsFlag(rooms: number, roomSize: RoomSize, units: string): string {
+  if (!roomSize.fullRooms) return lastResortFlag(rooms, roomSize);
+  return `${roomsWord(rooms)} of ${roomSize.ideal - 1} ${units}, one short of a full room, so that everyone who plays is in the bracket`;
+}
+
+/** The best of a place a level sends on with the top of each room ("the 2 best 3rd places"), or ''. */
+const bestWords = (level: LevelRound): string =>
+  level.best > 0 ? `the ${level.best} best ${ordinal(level.top + 1)} places` : '';
+
 function levelNote(level: LevelRound): string {
-  if (level.topGoes === 'stay') return '';
-  return level.rooms.length === 1
-    ? `the top ${level.top} go to Semi-Final B`
-    : `the top ${level.top} of each room go to Semi-Final B`;
+  const best = bestWords(level);
+  if (level.topGoes === 'stay') return best ? `${best} go on with the top ${level.top}` : '';
+  const top = level.rooms.length === 1 ? `the top ${level.top}` : `the top ${level.top} of each room`;
+  return `${top}${best ? ` and ${best}` : ''} go to Semi-Final B`;
+}
+
+/** The hint under "Top level": the top levels the format's room size allows. */
+export function topLevelHint(form: Pick<LayeredForm, 'gameFormat'>): string {
+  const format = getGameFormat(form.gameFormat);
+  const roomSize = format && deriveRoomSize(format);
+  if (!roomSize?.fullRooms) return 'Two equal rooms (12, 14 or 16 players), or one full room.';
+  const full = roomSize.ideal;
+  return `One, two or four full rooms (${full}, ${2 * full} or ${4 * full} ${unitLabelPluralLower(form.gameFormat)}).`;
 }
 
 function levelCell(level: LevelRound): GridCell {
@@ -240,7 +263,7 @@ export function layeredSummary(
     kind: 'ready',
     heading: `${registered} registered · ${planHeading(plan)}`,
     numbers: [...numbersOf(plan), ...gamesNumbersOf(plan, form.gamesTarget)],
-    flags: layeredFlags(plan, roomSize),
+    flags: layeredFlags(plan, roomSize, unitLabelPluralLower(form.gameFormat)),
     grid: gridOf(plan, firstRound),
     topCounts: topCountRowsOf(plan, firstRound, form.layeredTopCounts),
     noLongerApply: noLongerApplyOf(plan, firstRound, planned.orphans),

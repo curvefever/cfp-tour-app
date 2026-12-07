@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createDefaultSetup,
@@ -192,6 +192,14 @@ describe('the FORMAT panel of a new tournament', () => {
     expect(text).toContain(
       'Empty: 28, 75-85% of the 33 expected to play (9 in 10 of 37 registered), in 4 rooms of 7.',
     );
+  });
+
+  it('offers the layered bracket for 2v2v2v2, rooms of four teams', () => {
+    draw(createDefaultSetup({ gameFormat: 'team-2v2v2v2', poolingPhase: 'qual-table' }), 31);
+    expect(screen.getByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeTruthy();
+    cleanup();
+    draw(createDefaultSetup({ gameFormat: 'team-2v2v2', poolingPhase: 'qual-table' }), 31);
+    expect(screen.queryByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeNull();
   });
 
   it('says the nearest the bracket can seat when the number is outside 75-85%: 12 at 14', () => {

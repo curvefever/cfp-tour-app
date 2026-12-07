@@ -516,3 +516,28 @@ describe('"Games in all" during the table', () => {
     expect(check.next.bracketRounds.reason).toBe('6 bracket rounds make 11 games, your games in all');
   });
 });
+
+describe('a new plan while the table runs, for 2v2v2v2 after a table', () => {
+  const TEAMS_QUAL = { gameFormat: 'team-2v2v2v2', poolingPhase: 'qual-table' } as const;
+  /** The first table round played by everyone: the number who play now is the roster. */
+  const afterRoundOne = (count: number) => playRound(built(count, TEAMS_QUAL), []);
+
+  it('26 registered (planned for 23: 20 in the bracket), one team withdrawn (25 play): no card, 20 both ways', () => {
+    const played = afterRoundOne(26);
+    expect(checkLayeredPlan(removeRosterUnit(played, players(played)[0]))).toEqual({
+      kind: 'current',
+      playNow: 25,
+    });
+  });
+
+  it('28 registered (planned for 25: 20 in the bracket), all 28 play: a card, 24 in the bracket in place of 20', () => {
+    const check = newOf(checkLayeredPlan(afterRoundOne(28)));
+    expect(check.playNow).toBe(28);
+    expect(check.inUse?.inBracket.value).toBe(20);
+    expect(check.next.inBracket.value).toBe(24);
+    expect(check.next.levels).toEqual([
+      { name: 'Upper', players: 8 },
+      { name: 'Lower', players: 16 },
+    ]);
+  });
+});

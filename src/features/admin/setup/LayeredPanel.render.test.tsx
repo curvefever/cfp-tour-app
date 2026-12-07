@@ -42,6 +42,23 @@ function atCount(count: number | null, setup: Partial<PersistedSetup> = {}) {
 
 const formatPanel = () => render(<FormatPanel error='' onGenerate={() => {}} />);
 
+describe('the Setup panel of a layered bracket for 2v2v2v2', () => {
+  it('31 registered teams: 24 in the bracket, its reasons, the grid and the top-level hint in teams', () => {
+    atCount(31, { gameFormat: 'team-2v2v2v2' });
+    render(<LayeredPanel />);
+    expect(document.body.textContent).toContain(
+      '31 registered · 28 expected to play · 24 in the bracket · 4 out at the table',
+    );
+    const numbers = document.getElementById('layered-numbers')?.textContent ?? '';
+    expect(numbers).toContain('two levels: three never seat in full rooms');
+    expect(numbers).toContain('two full rooms of 4');
+    expect(document.body.textContent).not.toContain('players');
+    cleanup();
+    formatPanel();
+    expect(document.body.textContent).toContain('One, two or four full rooms (4, 8 or 16 teams).');
+  });
+});
+
 describe('the Setup panel of a layered bracket with no pooling phase', () => {
   it('37 registered: everyone who plays is in the bracket, and there is no figure for the table', () => {
     atCount(37, { poolingPhase: 'none' });

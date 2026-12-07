@@ -51,6 +51,14 @@ describe('when there are versions to compare', () => {
     expect(versions.lines.map((line) => line.logic)).toEqual(['layered', 'ladder']);
   });
 
+  it('compares the upper and lower bracket and the layered bracket for 2v2v2v2 after a table', () => {
+    const versions = bracketVersions(formOf({ gameFormat: 'team-2v2v2v2' }), 31);
+    if (versions?.kind !== 'ready') throw new Error(JSON.stringify(versions));
+    expect(versions.lines.map((line) => line.logic)).toContain('layered');
+    const layered = versions.lines.find((line) => line.logic === 'layered');
+    expect(layered && 'inBracket' in layered ? layered.inBracket : layered).toBe(24);
+  });
+
   it('waits for a head count in the words of the panels', () => {
     expect(bracketVersions(formOf(), null)).toEqual({
       kind: 'waiting',

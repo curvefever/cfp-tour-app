@@ -1,6 +1,6 @@
 import { gamesTargetOf } from '../../../domain/tournament/app-plan-form';
 import { APP_WRITTEN_LOGICS, type AppWrittenLogic } from '../../../domain/tournament/app-written-bracket';
-import { SCHEDULE_LOGIC_WORDS } from '../../../domain/tournament/formats';
+import { SCHEDULE_LOGIC_WORDS, unitLabelPluralLower } from '../../../domain/tournament/formats';
 import { ladderGateRefusal, planLadderFor } from '../../../domain/tournament/ladder-form';
 import { layeredGateRefusal, planLayeredFor } from '../../../domain/tournament/layered-form';
 import type { PersistedSetup } from '../../../domain/tournament/types';
@@ -62,7 +62,7 @@ function layeredVersion(form: PersistedSetup, count: number): Planned {
     inBracket: plan.inBracket.value,
     outAtTable: plan.outAtTable,
     games: plan.games,
-    flags: layeredFlags(plan, roomSize),
+    flags: layeredFlags(plan, roomSize, unitLabelPluralLower(form.gameFormat)),
     shape: gridOf(plan, firstRound).columns.map((column) =>
       sum(column.cells.flatMap((cell) => cell?.rooms.map((room) => room.seats) ?? [])),
     ),
