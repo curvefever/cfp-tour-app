@@ -11,8 +11,10 @@ import type { RoomSize } from './types';
  *
  * In head to head (`headToHeadRooms`: rooms of two, one match each) every match's winner stays and its loser drops a
  * level, so the levels are a double elimination entered by pooling place: the top `k` is 1 in every level, a level may
- * keep some of its best losers, the highest level left after the first semi-final sends its last match's winner
- * through, somebody may wait in up to two rounds, and a bracket is as long as its shape makes it.
+ * keep some of its best losers, the highest level left after the first semi-final sends its winners through (in effect its
+ * last match's winner: winners who wait need the last semi-final to be just them, so a level of several matches can
+ * send them through only in the round before it, where staying is the same), somebody may wait in up to two rounds,
+ * and a bracket is as long as its shape makes it.
  */
 
 /** Whether the rooms are head to head: rooms of two, one match each. Every head-to-head rule of the search reads it. */
@@ -310,8 +312,6 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
       const bottom = index === lowest && (levels.length > 1 || firstSemiPlayed);
       const { lowest: lowestTop, highest: highestTop } = topRange(rooms, bottom);
       const through = index === 0 && mode === 'through';
-      // In head to head only the last match of the highest level sends its winner through.
-      if (through && headToHead && rooms.length > 1) return;
       const missing = missingSeats(rooms, roomSize);
       const typedTop = fixedTop?.get(topKey(depth, levels[index].name));
       const topBeforeSemi = index === 0 && !firstSemiPlayed;
