@@ -31,13 +31,20 @@ export interface Ladder {
 /** How many of the cost's first entries a ladder is judged by before its length is: last-resort rooms, over-half cuts, single cuts. */
 export const COSTS_BEFORE_LENGTH = 3;
 
-const NO_COST = [0, 0, 0, 0, 0, 0];
+/** The cost of a ladder that pays none of the costs. */
+export const NO_COST = [0, 0, 0, 0, 0, 0];
 
 const addCosts = (first: number[], second: number[]): number[] =>
   first.map((value, index) => value + second[index]);
 
 /** The players of the stage after the ladder: two full rooms. */
 export const afterTheLadder = (roomSize: RoomSize): number => 2 * roomSize.ideal;
+
+/** What the ending holds: the players of each room of the two-room stage, the semi-final and the Final, and how many go on from each room. */
+export const endingOf = (roomSize: RoomSize): { room: number; goOn: number } => ({
+  room: roomSize.ideal,
+  goOn: Math.floor(roomSize.ideal / 2),
+});
 
 interface Step {
   round: LadderRound;

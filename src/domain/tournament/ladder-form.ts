@@ -148,7 +148,7 @@ const keepsOutCounts = (candidate: LadderPlan, own: LadderPlan | null): boolean 
   candidate.outCounts.every((entry, index) => entry.applies || own?.outCounts[index].applies === false);
 
 /** The plan, its bracket rounds chosen by "Games in all" when that is typed and the bracket rounds are not. */
-function ladderToGames(input: LadderInput, target: number | undefined): LadderResult {
+export function ladderToGames(input: LadderInput, target: number | undefined): LadderResult {
   if (target === undefined || input.typed?.bracketRounds !== undefined) return planLadder(input);
   return planToGames(
     target,
