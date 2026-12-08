@@ -36,7 +36,7 @@ export interface SearchSettings {
   wantRounds: number;
   /** The top `k` of each room the organiser typed, by `topKey` (bracket round and level): the search takes exactly that number there. */
   fixedTop?: ReadonlyMap<string, number>;
-  /** What the organiser typed for the first semi-final's other half: the search takes only that. */
+  /** What the organiser typed for the first semi-final's others: the search takes only that. */
   semiOthers?: 'play-on' | 'wait';
   /**
    * Everyone who plays is in the bracket (no pooling phase). With full rooms, the Lower level's first bracket round may
@@ -177,7 +177,9 @@ const positionId = (position: Position): string =>
 export function createBracketSearch(settings: SearchSettings): (entry: EntryLevel[]) => Bracket | null {
   const { roomSize, wantRounds, fixedTop, semiOthers, everyoneIn, exactRounds } = settings;
   const full = roomSize.ideal;
-  const half = Math.floor(full / 2);
+  /** The first semi-final sends the larger half of its room to the Final; the last semi-final completes it. */
+  const firstSemiToFinal = Math.ceil(full / 2);
+  const firstSemiOthers = full - firstSemiToFinal;
   const headToHead = headToHeadRooms(roomSize);
   const maxRounds = headToHead ? HEAD_TO_HEAD_MAX_ROUNDS : MAX_ROUNDS;
   const maxWaited = headToHead ? HEAD_TO_HEAD_MAX_WAITED : 1;
@@ -206,12 +208,16 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
     return seatInFullRooms(level.players, roomSize, oneShortAllowed);
   }
 
-  /** The tops `k` of each room tried in a level: 1 in head to head, else from about half the smallest room (2 in the bottom level) to two under it. */
+  /**
+   * The tops `k` of each room tried in a level, read from the smallest room `s` and the full room `F`: 1 in head to
+   * head; else from `ceil(s / 2) − 1` (at least 1), or `min(2, F − 2)` in the bottom level, up to the largest of that,
+   * `s − 2` and `ceil(s / 2)`. Rooms of three keep 1 or 2; rooms of four, five and eight the ranges of `s − 2`.
+   */
   function topRange(rooms: number[], bottom: boolean): { lowest: number; highest: number } {
     if (headToHead) return { lowest: 1, highest: 1 };
     const smallest = Math.min(...rooms);
-    const lowest = bottom ? 2 : Math.max(1, Math.ceil(smallest / 2) - 1);
-    return { lowest, highest: Math.max(lowest, smallest - 2) };
+    const lowest = bottom ? Math.min(2, full - 2) : Math.max(1, Math.ceil(smallest / 2) - 1);
+    return { lowest, highest: Math.max(lowest, smallest - 2, Math.ceil(smallest / 2)) };
   }
 
   /** What a level adds to the key: see `compareKeys` above, and `HEAD_TO_HEAD_KEY`. */
@@ -237,12 +243,13 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
   /**
    * The numbers of best `(k+1)`-th places across the rooms tried with the top `k` (full rooms only): 0, and 1 to rooms − 1
    * in a level of two or more rooms where `k + 1` is under the full room (so in a room one short, its last place can
-   * be one of them; in head to head the best losers, place 2 of a room of two), except the top level before the first
-   * semi-final, which comes down to one full room.
+   * be one of them; in head to head the best losers, place 2 of a room of two). The top level before the first
+   * semi-final may use them too (two rooms of 5 send their top 2 and the best 3rd to make a full room), except in head
+   * to head, where it keeps only its winners.
    */
   function bestCounts(k: number, rooms: number[], topBeforeSemi: boolean): number[] {
     const placeLeft = headToHead || k + 1 < full;
-    const allowed = roomSize.fullRooms && !topBeforeSemi && rooms.length > 1 && placeLeft;
+    const allowed = roomSize.fullRooms && !(topBeforeSemi && headToHead) && rooms.length > 1 && placeLeft;
     return Array.from({ length: allowed ? rooms.length : 1 }, (_, count) => count);
   }
 
@@ -302,10 +309,10 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
     const walk = (mode: Mode, index: number, draft: RoundDraft) => {
       if (index === levels.length) return finish(mode, draft);
       if (index === 0 && firstSemi) {
-        // The first semi-final: its top half go to the Final, its other half go down and play on, or wait.
+        // The first semi-final: its larger half go to the Final, its others go down and play on, or wait.
         const next = [...draft.next];
-        if (mode === 'play-on') next[1] += full - half;
-        const waitingNext = draft.waitingNext + (mode === 'wait' ? full - half : 0);
+        if (mode === 'play-on') next[1] += firstSemiOthers;
+        const waitingNext = draft.waitingNext + (mode === 'wait' ? firstSemiOthers : 0);
         return walk(mode, 1, { ...draft, next, waitingNext });
       }
       const { rooms, lastResortRooms } = seatings[index] as NonNullable<(typeof seatings)[number]>;
