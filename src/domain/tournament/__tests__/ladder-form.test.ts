@@ -70,6 +70,18 @@ describe('where a ladder is offered', () => {
 });
 
 describe('the pieces the ladder’s form shares with the layered bracket’s', () => {
+  it('plans a head-to-head ladder in full rooms of two', () => {
+    const planned = planLadderFor(ladderForm({ gameFormat: 'individual-1v1' }), 31);
+    expect(planned.ok && planned.roomSize).toEqual({ min: 2, max: 2, ideal: 2, fullRooms: true });
+  });
+
+  it('generates a 1v1 ladder under the Flex odd-count strategy on an odd count in rooms of two, none of three', () => {
+    const state = builtLadder(31, { gameFormat: 'individual-1v1', oddCountStrategy: 'flex' });
+    const ladderRounds = state.rounds.filter((round) => round.isWaterfall);
+    expect(ladderRounds).toHaveLength(63 + 4);
+    expect(ladderRounds.every((round) => round.rooms.length === 1 && round.rooms[0] === 2)).toBe(true);
+  });
+
   it('plans head to head in full rooms of two, whatever the odd-count strategy', () => {
     expect(appRoomSize(requireGameFormat('individual-1v1'))).toEqual({
       min: 2,
@@ -175,6 +187,19 @@ describe('"Adjust rounds by hand"', () => {
   }
   const lineOf = (text: string, name: string) =>
     text.split('\n').find((line) => line.startsWith(`${name} = `));
+
+  it('after a group stage, writes the Groups line, not Qual', () => {
+    const groups = {
+      gameFormat: 'team-4v4',
+      poolingPhase: 'group-stage',
+      groupSize: '4',
+      groupExit: 'per-group',
+    } as const;
+    const result = ladderByHand(ladderForm(groups), 24);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.text).toMatch(/^Groups: 1-2->Round 4 - Room 1, /m);
+    expect(result.text).not.toMatch(/^Qual:/m);
+  });
 
   it('writes each round with the format the selects give it, and none on the Final', () => {
     const text = byHand();

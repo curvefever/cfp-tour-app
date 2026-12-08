@@ -207,3 +207,21 @@ describe('"Games in all" during the table', () => {
     expect(accepted(fortyPlay('15')).settings?.gamesTarget).toBe('15');
   });
 });
+
+describe('a new plan while the groups run, for 4v4 after groups of 4 (head to head)', () => {
+  const GROUPS = {
+    gameFormat: 'team-4v4',
+    poolingPhase: 'group-stage',
+    groupSize: '4',
+    groupExit: 'per-group',
+  } as const;
+
+  it('24 registered (planned for 22: 18), 12 typed in the card: the Groups line feeds the new ladder', () => {
+    const played = playRound(builtLadder(24, GROUPS), []);
+    const text = serializeWaterfallDraft(
+      waterfallDraftFromRounds(accepted(played, { ladderInLadder: '12' }).rounds),
+    );
+    expect(text).toMatch(/^Groups: 1-2->Round 4 - Room 1, .*11-12->Round 4 - Room 6$/m);
+    expect(text).not.toMatch(/^Qual:/m);
+  });
+});
