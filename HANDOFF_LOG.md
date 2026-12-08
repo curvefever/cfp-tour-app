@@ -14,7 +14,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 **Fix.** The test finds Team 1's box by its row (the row showing `T1a`) instead of taking the first box. Checked: 8 of 8 runs pass; pointed at Team 2's row, it fails every run.
 
-Full suite: see the line below once run.
+Full suite: passed on `1aa522b` (9266 of 9266).
 
 **Out of scope.** The other tests in the file look boxes up by position key (`r0-rm1-p0-…`) or check every box, so they don't depend on the draw; left as they are.
 
