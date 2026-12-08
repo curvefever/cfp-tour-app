@@ -6,6 +6,63 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## B2, the rest of it: the layered bracket for rooms of three and five teams (done — 2026-12-08)
+
+Implementer session, five stages, work queue item 1 (chunk B2, rooms of three and five), approved by the organiser on 2026-12-08; the planner reviewed every stage. Stage 1 `40eef12`, stage 2 `543596b`, stage 3 `734bddb`, stage 4 `2d7c725` with the review's wording follow-up `2a5b394`, then these docs. The oracle was the planner's scratch model and its output for every count after a table and with no pooling phase, for rooms of three, four and five; the app matches it in every field, and rooms of four, FFA and head to head plan exactly as before.
+
+**Context.** The layered bracket covered FFA, 2v2v2v2 and head to head; 2v2v2, 3v3v3 (room size `{ min: 2, max: 3, ideal: 3, fullRooms: true }`) and 2v2v2v2v2 (`{ min: 4, max: 5, ideal: 5, fullRooms: true }`) were refused. The organiser asked that they reuse the rooms-of-four code: the same logic for a different room size, not a new engine. Fed these sizes, the planner refused every count for rooms of three and seated only 15 for rooms of five, with a Final a team short, because a room of three or five has no even top half: both semi-finals sent `floor(F / 2)` to a Final of `F`, the top level could not halve down to one full room for Semi-Final A, and in rooms of three the Lower's "top 2 of each room stay" let only one team in three go a round, which never finishes in the rounds allowed.
+
+**The rules.** Each is general, read from the room size, and leaves FFA, 2v2v2v2 and head to head unchanged.
+- *The Final split* (organiser, 2026-12-08: Semi-Final A sends more). Semi-Final A sends `ceil(F / 2)` to the Final and its other `F − ceil(F / 2)` play on or wait; Semi-Final B sends `floor(F / 2)`. 2 + 1 for rooms of three, 3 + 2 for rooms of five; even rooms are unchanged (4 is 2 + 2, FFA 8 is 4 + 4, head to head 1 + 1). `LayeredPlan.firstSemiFinal.toFinal` carries it to the graph and Setup's grid.
+- *The best of a place in the top level before Semi-Final A* (planner, forced). With full rooms and not head to head, the top level may send its best `(k+1)`-th places on, so that two rooms of 5 send their top 2 and the best 3rd to make Semi-Final A. It lifts the rooms-of-four rule "never in the top level before Semi-Final A" and changes no rooms-of-four plan; head to head keeps no best losers there.
+- *The top `k` of each room* (planner, forced; the general form of the organiser's "6 rounds" answer). In the Lower level `k` runs from `min(2, F − 2)`, elsewhere from `max(1, ceil(s / 2) − 1)`; everywhere up to `max(lowest, s − 2, ceil(s / 2))`, `s` the level's smallest room. Rooms of three: 1 or 2 in every level; rooms of four, five and FFA keep their ranges.
+- *The top level is one, two or `F` full rooms* (planner, forced): `F` rooms' winners alone make Semi-Final A. 9 for rooms of three, 25 for rooms of five, the 16 already built for rooms of four (`fullRoomTopLevels`, shared by the refusal and Setup's hint).
+- *Rooms of three aim at 6 bracket rounds* for two levels (organiser, 2026-12-08), one more than any other format (`usualRounds`, next to `ROUNDS_BY_LEVELS`: `ideal === 3` with full rooms).
+- *Rooms one short with no pooling phase* (organiser, 2026-12-08: carry over): only in the Lower level's first bracket round (rooms of 2 teams in 2v2v2 and 3v3v3, of 4 in 2v2v2v2v2). Rooms of five then have no bracket at 16, 22, 23 and 24 who play (18 and 24 to 27 registered); Setup and generation refuse with "No layered bracket fits N teams with no pooling phase. Pick a qualification table as the pooling phase, or build the bracket by hand with the Custom bracket." The fix not taken: rooms two short (`docs/open-items.md`).
+- *Floors, computed* (`smallestSeatedBracket`, cached per room size): the fewest who play is the smallest bracket the usual rounds seat. Rooms of three 12 after a table and 11 with no pooling phase (13 and 12 registered); rooms of five 15 and 13 (17 and 14 registered); rooms of four 12 and 10, unchanged.
+
+**Corrections at the stage 2 review** (the app differed from the model; implementer stopped and reported both results; the planner ruled the app right and fixed the model):
+- *Rooms of three floors 12 and 11, not 15.* The model kept a single best per number of rounds and then dropped it when shorter, so it lost the 5-round brackets at the bottom of the range (12 who play: 6/6, 5 rounds, out 3, 3, 1; 11 to 14 with no pooling phase: 6/5 to 6/8). With the model fixed it gives the app's figures; rooms of four and five came out identical.
+- *Rooms of five at 22 who play take 20 (10/10, 5 rounds), not 15 (5/10, 4 rounds).* Both were found at the second widening; the app's size comparison ranks a top level that is not two full rooms (or `F` full rooms) right after the last-resort rooms, a rule carried over from rooms of four that the model lacked. Added to the model, it changed 22 only.
+- *The levels reason, made general.* With full rooms, when a three-level bracket seats the size: "two levels: three never give a better bracket in full rooms" (rooms of three: three levels seat from 18 after a table and 16 with no pooling phase, and two levels always rank at least as well; checked at every size); otherwise "two levels: three never seat in full rooms" (rooms of four and five, unchanged). Typed Levels 3 at 18 for 2v2v2 gives 6/6/6 in 6 rounds.
+
+**Implementer's calls (open to correction).** The top-level reason for `F` rooms: "three full rooms of 3: this bracket seats better than with two". The level note's best of a place is singular for one ("the best 3rd place goes on with the top 2"; before, "the best 1 3rd places go"), approved at stage 4.
+
+**Stage 1, the search** (`layered-search.ts`): the Semi-Final A walk sends `ceil(F / 2)` on, the new top-`k` range, the best of a place before Semi-Final A for full rooms. **Stage 2, the planner** (`layered-plan.ts`): `usualRounds`, `F`-room top levels, the computed floors, `firstSemiFinal`, the reasons, the no-pooling gap refusal (`noPlanRefusal`). **Stage 3, the graph, the gate and generation** (`layered-graph.ts`: Semi-Final A's bands from `firstSemiFinal.toFinal`; `layered-form.ts`: `LAYERED_FORMATS` gains `team-2v2v2`, `team-3v3v3`, `team-2v2v2v2v2`, the refusal for other team formats is gone). **Stage 4, Setup** (`layered-summary.ts`: the grid's Semi-Final tops and out, the top-level hint). **Follow-up** `2a5b394`: "The rest of Semi-Final A" (Setup and card select) and "Semi-Final A, the rest" (settings recap) in place of "the other half", true for every room size.
+
+**Awkward counts** (9 in 10 expected to play; Upper / Lower; bracket rounds include Semi-Final B and the Final):
+
+| Registered | Rooms of three, after a table | Rooms of three, no pooling | Rooms of five, after a table | Rooms of five, no pooling |
+|---|---|---|---|---|
+| 31 (28 play) | 21 (9/12), 6 | 28 (6/22, first Lower 3×6 + 2,2), 6 | 20 (10/10, widened 1), 5 | 28 (10/18, first Lower 5,5,4,4), 5 |
+| 37 (33) | 27 (9/18), 6 | 33 (6/27), 6 | 25 (10/15), 5 | 33 (10/23), 5 |
+| 43 (39) | 33 (6/27), 6 | 39 (9/30), 6 | 30 (10/20), 5 | 39 (10/29), 6 |
+| 53 (48) | 36 (9/27), 6 | 48 (9/39), 6 | 40 (10/30), 5 | 48 (10/38), 7 |
+
+Every room is full; rooms one short only in the first Lower round with no pooling phase. Refused: under the floors above, and 2v2v2v2v2 with no pooling phase at 18 and 24 to 27 registered.
+
+**Testing.** Lint, format, types and `vitest related` at each stage; FFA, 2v2v2v2 and head-to-head tests pass with no expected value edited but the texts the plan names. New: `layered-search-odd-rooms.test.ts` (7), `layered-plan-odd-rooms.test.ts` (253: the model's four tables embedded, every room full, the Semi-Final splits, the awkward counts, floors, refusals, gaps, typed top levels, the reasons), `layered-generation-odd-rooms.test.ts` (89: generation at 31, 37, 43 and 53 registered for 2v2v2 and 2v2v2v2v2 in both phases and 3v3v3 at 37, and play-throughs to the Final for 2v2v2v2v2 and 2v2v2 at 37). Expected values changed, each approved: `LAYERED_FORMATS`; LayeredPanel and FormatPanel now offer the layered bracket for 2v2v2; the refused-format cases move to a Swiss before 2v2v2 and to 2v2v2v2v2 with no pooling phase at 18 registered (gap words); the wording follow-up's labels in `settings-recap.test.ts`, `LayeredPanel.render.test.tsx` and `LayeredPlanCard.render.test.tsx`. Changed further: `ladder-form` (the three formats name the layered bracket), `layered-summary`, `layered-replan` (2v2v2 at 24 registered, one withdrawn: no card, 23 play; 29 all playing: a card, 21 → 24, 9/15), `bracket-versions`, `BracketVersionsPanel.render`. The planner's mutation checks were caught at every stage.
+
+**Live check** (test site, deployed from `2d7c725`, already signed in as a Lead Mod; three new throwaway Test runs, left on the site; nothing else touched):
+- `1796752386342`, "B2 rooms of three live check 2v2v2 table (throwaway)": 37 teams after a table. Setup: 33 expected, 27 in the bracket (Upper 9 / Lower 18), 6 bracket rounds, with the reasons above; grid Semi-Final A top 2, Semi-Final B top 1, Final 3. Generated, started, 4 table rounds scored by script (all 37 played, so the card offered a new plan; Next Round went on with the plan in use): Round 5 drew Upper 3 × 3 and Lower 6 × 3; the Final slots are Semi-Final A ranks 1–2 and Semi-Final B rank 1.
+- `1796752571526`, "B2 rooms of five live check 2v2v2v2v2 table (throwaway)": 31 teams after a table. Setup: 28 expected, 20 in the bracket (10/10, "looked at 1 size wider each way because none seats in full rooms"), "two levels: three never seat in full rooms", 5 rounds; grid Semi-Final A top 3, Semi-Final B top 2. Played the table: Round 5 Upper 2 × 5 and Lower 2 × 5, the Upper's race panel "Best 3rd · 1 spot → Semi-Final A".
+- `1796752684971`, "B2 rooms of five live check 2v2v2v2v2 none (throwaway)": 26 registered, no pooling phase. Setup and Generate refuse: "No layered bracket fits 23 teams with no pooling phase. …"; nothing generated.
+
+**Notes.**
+- *Known and accepted:* the versions panel shows a "Layered, 3 levels" version for rooms of three (at 37: 27, bracket rounds 27, 21, 15, 6, 3, 3) beside the app's two levels. It is a real version: three levels seat there and only rank no better. 2v2v2v2v2 has none, since three levels never seat in rooms of five. The versions panel is out of scope.
+- In scripted scoring, team sums in rooms of five can tie and open the tie-break bar, which blocks Next Round until a pick; app behaviour, no action.
+
+**Out of scope.**
+- The team ladder ("No ladder for team formats").
+- Three levels for full rooms.
+- Kings Valley's short team rooms and its retirement (B4).
+- The shared-Final double elimination's full rooms.
+- The fair cut in BEST rounds (now also Upper rounds before Semi-Final A, `docs/open-items.md`).
+- The best of a place for FFA layered brackets.
+- The versions panel for formats with one app-written bracket.
+- Rooms two short with no pooling phase (the 2v2v2v2v2 gaps).
+- A Swiss or a group stage before a team format of three or more teams a room.
+
 ## Flaky Save your Buddy test blocked the B2 / B3 part 1 deploy (fixed — 2026-12-08)
 
 **Context.** The push of `dd6d00c` (B2 and B3 part 1) to `main` never reached production: the deploy's verify job failed on `SaveYourBuddyInputs.render.test.tsx` "writes the typed score on the defender's Final key" (expected undefined to be 12), so build and deploy were skipped and production stayed at `783e2c7`. The same test had failed in several local full runs and was written off as a flake "under load".
