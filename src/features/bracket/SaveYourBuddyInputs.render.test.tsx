@@ -182,8 +182,10 @@ describe('the Final of a team format, as admin', () => {
 
   it("writes the typed score on the defender's Final key", () => {
     const { view, type, committed } = renderAdmin(inTheFinal('designated-player'));
-    const box = view.container.querySelector('input[type="number"]');
-    if (!box) throw new Error('no box');
+    // The Final lists the better seed first, and the fixture's draw is random: find Team 1's row by its players.
+    const boxes = Array.from(view.container.querySelectorAll('input[type="number"]'));
+    const box = boxes.find((input) => rowOf(input).textContent?.includes('T1a'));
+    if (!box) throw new Error('no box for Team 1');
     type(box, '12');
     expect(committed()?.finalScores[finalScoreKey(1, 't1', 0)]).toBe(12);
   });

@@ -6,6 +6,20 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## Flaky Save your Buddy test blocked the B2 / B3 part 1 deploy (fixed — 2026-12-08)
+
+**Context.** The push of `dd6d00c` (B2 and B3 part 1) to `main` never reached production: the deploy's verify job failed on `SaveYourBuddyInputs.render.test.tsx` "writes the typed score on the defender's Final key" (expected undefined to be 12), so build and deploy were skipped and production stayed at `783e2c7`. The same test had failed in several local full runs and was written off as a flake "under load".
+
+**Cause.** Not load. The fixture generates its tournament with the real random source, so the seeds change from run to run, and the Final lists the better seed first. The test typed into the first score box on the page and checked Team 1's key; whenever Team 2 held the better seed, the score went on `game1-t2-m0`. It failed about one run in six even on its own. The app is right: for a given state the order is fixed.
+
+**Fix.** The test finds Team 1's box by its row (the row showing `T1a`) instead of taking the first box. Checked: 8 of 8 runs pass; pointed at Team 2's row, it fails every run.
+
+Full suite: see the line below once run.
+
+**Out of scope.** The other tests in the file look boxes up by position key (`r0-rm1-p0-…`) or check every box, so they don't depend on the draw; left as they are.
+
+---
+
 ## B3 part 2: the ladder for head to head, after any pooling phase (done — 2026-12-08)
 
 Implementer session, five stages, work queue item 1 (chunk B3, part 2), plan `plans/2026-12-08-b3-h2h-ladder.md` approved by the organiser on 2026-12-08; the planner reviewed every stage. Stage 1 `f73b11a` with the review's follow-up `57a4e2b`, stage 2 `bd9e4c5` and `3524ae9`, stage 3 `7563aef` and `7de0389`, stage 4 `0a9c0ef`, stage 5 these docs. The oracle was the planner's scratch model `plans/b3-ladder-model/h2h-ladder-model.mjs`; the app and the model agree at every count from 8 to 80 registered, after a pooling phase and with none.
@@ -43,7 +57,7 @@ Implementer session, five stages, work queue item 1 (chunk B3, part 2), plan `pl
 - `1796728844630`, "B3 ladder live check 3v3 Swiss (throwaway)": 37 teams, 5 Swiss rounds. Setup planned 33, 26 in the ladder, 7 out, 14 bracket rounds, Round 6 with 13 matches. After Swiss Round 1 the Admin card read "37 play now, and the plan in use was made for 33 who play", both plans drawn as match boxes (the new plan 28 in, Round 6 14 matches); "Keep the current plan" kept 26. Round 6 drew 13 match cards; scoring Rooms 1 and 2 put Round 7 - Room 1 in play; after two ladder rounds (Round 8 has 11 matches) Rankings read 23 LT11 (Round 7 - Room 11), 24 LT34 (Room 12), 25 LT8 (Round 6 - Room 12), 26 LT6 (Room 13), then Swiss #27-#37. Phone: 13 match cards, no sideways scroll; the sticky Next Round bar's sentence naming all 13 matches fills about a quarter of the screen (parked in `docs/open-items.md`).
 
 **Final review** (planner/reviewer). Lint, prettier and types clean over the 23 source and test files the build changed. Mutation checks per stage: stage 1, 6 of 8 caught, the two survivors (a typed 0 in the last round with typed bracket rounds; one out at the table under a `sendable` that accepts only those who play) tested in 57a4e2b; stage 2, 2 of 5 caught, the survivors (rooms of two with `fullRooms`, the `Groups` line on the card and by hand) tested in 3524ae9; stage 3, `ladderRoomOf` caught, its unreachable fallback dropped in 7de0389, the `isWaterfall` guard kept untested (pooling rounds order by the cut first). Doc corrections in the review commit: the floors' refusals name no other bracket (the layered bracket also needs 8 who play); `HANDOFF.md` says at most two out a round, not two every round; the versions-panel idea in `docs/open-items.md` no longer gives 2v2v2v2 after a table the ladder.
-Full suite: passed on `3c396c7` (9265 of 9266; the one failure, `SaveYourBuddyInputs.render.test.tsx` "writes the typed score on the defender's Final key", is the known flake under load: untouched by this build, it passes alone, 7 of 7).
+Full suite: passed on `3c396c7` (9265 of 9266; the one failure, `SaveYourBuddyInputs.render.test.tsx` "writes the typed score on the defender's Final key", is the known flake under load: untouched by this build, it passes alone, 7 of 7). **Fixed 2026-12-08 — see 'Flaky Save your Buddy test blocked the B2 / B3 part 1 deploy' above**: not load but the fixture's random draw.
 
 **Out of scope.**
 - More than two out of a ladder round (the organiser chose two); one out in a round (it needs a bye or a room of three); typing the moves.
