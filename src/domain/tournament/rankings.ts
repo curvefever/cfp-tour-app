@@ -19,7 +19,7 @@ import { lateJoinersOf } from './late-joiners';
 import { isMatchRound, isWinsRound, roomMatch } from './match-format';
 import { compareRankScores, getFinalUnitScore, isRoomScored } from './scoring';
 import { rosterKeys, unitDisplay } from './roster';
-import { comparesBySize } from './rule-versions';
+import { comparesBySize, isLadderBracket } from './rule-versions';
 import { roundDestinations } from './waterfall-best';
 import type {
   RoundAssignment,
@@ -67,7 +67,7 @@ export interface FinalistRanking extends RankingDisplay {
 export interface EliminatedRanking extends RankingDisplay {
   ri: number;
   round: TournamentRound;
-  /** The Kings Valley room (the ranking orders by it); undefined in every other round. */
+  /** The Kings Valley room, or in a ladder the room's place in its column (the ranking orders by it); undefined in every other round. */
   room?: number;
   /** Null while the round that eliminated it is still in play: other rooms may still be playing. */
   rank: number | null;
@@ -245,10 +245,16 @@ function compareInRoom(first: RoundElimination, second: RoundElimination): numbe
 /**
  * Later elimination first; at a standings cut by place in the table (a Group Stage: by place in the group, then by
  * standing; a marked Group Stage by the group out order, place first only within a group size); else see compareWithinRound.
+ * `eliminatedIn` says when a round's units went out: the round itself, or in a ladder its column, whose rooms then
+ * rank top first (`ladderRoomOf`).
  */
-function compareEliminated(perGroup: boolean) {
+function compareEliminated(perGroup: boolean, eliminatedIn: (roundIndex: number) => number) {
   return (first: EliminatedEntry, second: EliminatedEntry): number => {
-    if (second.ri !== first.ri) return second.ri - first.ri;
+    const later = eliminatedIn(second.ri) - eliminatedIn(first.ri);
+    if (later !== 0) return later;
+    if (first.ri !== second.ri && (first.room === undefined || second.room === undefined)) {
+      return second.ri - first.ri;
+    }
     if (first.cut && second.cut) return compareCutPlacement(first.cut, second.cut, perGroup);
     if (first.cut || second.cut) return first.cut ? -1 : 1;
     return compareWithinRound(first, second, perGroup);
@@ -325,6 +331,22 @@ function cutOutPositions(state: TournamentState, roundIndex: number): Map<string
   return new Map((order ?? []).flatMap((group, position) => group.map((name) => [name, position] as const)));
 }
 
+/**
+ * In a tournament with the ladder mark, a bracket round's place in its column, the top room first: a head-to-head ladder
+ * sends units out of two rooms of one column, and the loser of the higher room ranks higher. Undefined elsewhere.
+ */
+function ladderRoomOf(state: TournamentState, roundIndex: number): number | undefined {
+  if (!isLadderBracket(state) || !state.rounds[roundIndex].isWaterfall) return undefined;
+  return roundIndex - roundColumn(state.rounds, roundIndex).start + 1;
+}
+
+/** When a round's units went out, for the order of Rankings: in a ladder its column, else the round itself. */
+function eliminatedInOf(state: TournamentState): (roundIndex: number) => number {
+  return isLadderBracket(state)
+    ? (roundIndex) => roundColumn(state.rounds, roundIndex).start
+    : (roundIndex) => roundIndex;
+}
+
 /** The units of a round that `isOut` names, each with its place and relative share in its room. */
 function eliminationsInRound(
   state: TournamentState,
@@ -341,7 +363,12 @@ function eliminationsInRound(
       ? scoreRoom(state, roundIndex, room, 0)
       : roomAssignments.map(({ name }) => ({ name, score: 0, players: 1 }));
     const absent = Number.isInteger(room) ? absentInRoom(state, roundIndex, room) : [];
-    const entry = { ri: roundIndex, round, room: round.isKingsValley ? room : undefined, seat: room };
+    const entry = {
+      ri: roundIndex,
+      round,
+      room: round.isKingsValley ? room : ladderRoomOf(state, roundIndex),
+      seat: room,
+    };
     for (const unit of scored) {
       const { name } = unit;
       if (!isOut(name)) continue;
@@ -713,7 +740,9 @@ function rankEliminated({
         { name, ...info, standing, cut: isStandingsCutoffRound(state, info.ri) ? standing : undefined },
       ];
     });
-  const eliminatedValues = withGroupOutOrder(state, standings, entries).sort(compareEliminated(perGroup));
+  const eliminatedValues = withGroupOutOrder(state, standings, entries).sort(
+    compareEliminated(perGroup, eliminatedInOf(state)),
+  );
 
   // Eliminated units always rank below every unit that is not eliminated (still active, in the Final, finalists).
   const offset = roster.length - eliminatedValues.length;
