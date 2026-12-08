@@ -1,5 +1,8 @@
 import { appWrittenStageOf, type AppWrittenLogic, type PlanNumber } from './app-written-bracket';
-import { getGameFormat } from './formats';
+import { deriveRoomSize, getGameFormat, unitLabelPluralLower } from './formats';
+import { groupsLineExit } from './group-exit';
+import { groupSettingsOf, groupSizesOf } from './group-settings';
+import { headToHeadRooms } from './layered-search';
 import { matchFormatToken, parseMatchFormatToken } from './match-format';
 import {
   matchFormatConfig,
@@ -7,7 +10,8 @@ import {
   stageFormat,
   type MatchSettings,
 } from './round-match-formats';
-import type { GameFormatKey, PoolingPhaseKey } from './types';
+import type { StandingsSourceKind } from './waterfall-graph-text';
+import type { GameFormatDefinition, GameFormatKey, PersistedSetup, PoolingPhaseKey, RoomSize } from './types';
 
 /**
  * What the Setup forms of the brackets the app writes from a plan (the layered bracket and the ladder) have in common:
@@ -222,3 +226,42 @@ export function roundFormatToken(roundName: string, form: MatchSettings, logic: 
   const match = override ?? stageFormat(appWrittenStageOf(roundName, false), matchFormatConfig(form, logic));
   return match.bestOf !== undefined || match.games !== 1 ? matchFormatToken(match) : '';
 }
+
+/**
+ * The rooms of a bracket the app writes from a plan for the game format: in head to head always full rooms of two,
+ * whatever the odd-count strategy (a Flex room of three is never read, as in the upper and lower bracket).
+ */
+export function appRoomSize(format: Readonly<GameFormatDefinition>): RoomSize {
+  const roomSize = deriveRoomSize(format);
+  return headToHeadRooms(roomSize) ? { min: 2, max: 2, ideal: 2, fullRooms: true } : roomSize;
+}
+
+/** The sizes a pooling exit can send to the bracket, and its refusal when none the plan looks at is one of them. */
+export interface Sendable {
+  accepts: (size: number) => boolean;
+  refusal: string;
+}
+
+/**
+ * The bracket sizes a group stage's exit can send (`groupsLineExit`), or undefined after any other pooling phase: with
+ * qualifiers per group, a size the groups share evenly. `bracketName` is what the refusal calls the bracket ("a layered
+ * bracket", "a ladder").
+ */
+export function groupExitSendable(
+  form: Pick<PersistedSetup, 'poolingPhase' | 'groupSize' | 'groupExit' | 'gameFormat'>,
+  registered: number,
+  bracketName: string,
+): Sendable | undefined {
+  if (form.poolingPhase !== 'group-stage') return undefined;
+  const groupSizes = groupSizesOf(registered, groupSettingsOf(form).groupSize);
+  const mode = form.groupExit ?? 'per-group';
+  const unitPlural = unitLabelPluralLower(form.gameFormat);
+  return {
+    accepts: (size) => groupsLineExit(groupSizes, mode, size, unitPlural).refusal === null,
+    refusal: `${groupSizes.length} groups can't each send the same number of ${unitPlural} to ${bracketName}: choose Even split or Fair cut.`,
+  };
+}
+
+/** The pooling line of the graph: `Groups` after a group stage, else `Qual` (a table, a Swiss, or the entry round). */
+export const poolingSourceOf = (form: Pick<PersistedSetup, 'poolingPhase'>): StandingsSourceKind =>
+  form.poolingPhase === 'group-stage' ? 'groups' : 'qual';

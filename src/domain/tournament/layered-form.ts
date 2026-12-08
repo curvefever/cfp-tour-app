@@ -1,5 +1,8 @@
 import {
   appGateRefusal,
+  appRoomSize,
+  groupExitSendable,
+  poolingSourceOf,
   gamesTargetOf,
   keepingPlans,
   parseTypedLines,
@@ -12,9 +15,7 @@ import {
   type AppGate,
 } from './app-plan-form';
 import { formHasEntryRound } from './entry-round';
-import { deriveRoomSize, getGameFormat, unitLabelPluralLower } from './formats';
-import { groupsLineExit } from './group-exit';
-import { groupSettingsOf, groupSizesOf } from './group-settings';
+import { getGameFormat, unitLabelPluralLower } from './formats';
 import { layeredGraphText } from './layered-graph';
 import { headToHeadRooms } from './layered-search';
 import {
@@ -29,8 +30,7 @@ import {
 } from './layered-plan';
 import { bestOfGameCount } from './match-format';
 import { poolingRoundsOf, roundsBeforeBracket } from './pooling-rounds';
-import type { StandingsSourceKind } from './waterfall-graph-text';
-import type { GameFormatDefinition, GameFormatKey, PersistedSetup, PoolingPhaseKey, RoomSize } from './types';
+import type { GameFormatKey, PersistedSetup, PoolingPhaseKey, RoomSize } from './types';
 
 /**
  * What the Setup form and a head count make of a layered bracket: the gate (which game formats and which pooling phases
@@ -306,33 +306,6 @@ function withCleanGamesReason(plan: LayeredPlan, target: number): LayeredResult 
 }
 
 /**
- * The rooms of a layered bracket for the game format: in head to head always full rooms of two, whatever the odd-count
- * strategy (a Flex room of three is never read, as in the upper and lower bracket).
- */
-function layeredRoomSize(format: Readonly<GameFormatDefinition>): RoomSize {
-  const roomSize = deriveRoomSize(format);
-  return headToHeadRooms(roomSize) ? { min: 2, max: 2, ideal: 2, fullRooms: true } : roomSize;
-}
-
-/**
- * The bracket sizes a group stage's exit can send (`groupsLineExit`), or undefined after any other pooling phase: with
- * qualifiers per group, a size the groups share evenly.
- */
-function groupExitSendable(
-  form: Pick<LayeredForm, 'poolingPhase' | 'groupSize' | 'groupExit' | 'gameFormat'>,
-  registered: number,
-): LayeredInput['sendable'] {
-  if (form.poolingPhase !== 'group-stage') return undefined;
-  const groupSizes = groupSizesOf(registered, groupSettingsOf(form).groupSize);
-  const mode = form.groupExit ?? 'per-group';
-  const unitPlural = unitLabelPluralLower(form.gameFormat);
-  return {
-    accepts: (size) => groupsLineExit(groupSizes, mode, size, unitPlural).refusal === null,
-    refusal: `${groupSizes.length} groups can't each send the same number of ${unitPlural} to a layered bracket: choose Even split or Fair cut.`,
-  };
-}
-
-/**
  * The plan for the form and the head count, or why there is none: the gate first, then the plan's own refusals. The last
  * few answers are kept (`keepingPlans`). `firstRoundNumber` is the number of the first bracket round when it is not the one
  * the form's table rounds give (a tournament under way).
@@ -349,7 +322,7 @@ export function planLayeredForUncached(
   if (gate) return { ok: false, message: gate };
   const format = getGameFormat(form.gameFormat);
   if (!format) return { ok: false, message: 'This game format is not available yet.' };
-  const roomSize = layeredRoomSize(format);
+  const roomSize = appRoomSize(format);
   const firstRound = firstRoundNumber ?? roundsBeforeBracket(form, registered) + 1;
   const typed = layeredTypedOf(form, firstRound);
   if (!typed.ok) return typed;
@@ -364,7 +337,7 @@ export function planLayeredForUncached(
     everyoneIn: everyoneInOf(form),
     unitPlural: unitLabelPluralLower(form.gameFormat),
     formatLabel: format.label,
-    sendable: groupExitSendable(form, registered),
+    sendable: groupExitSendable(form, registered, 'a layered bracket'),
   };
   const planned = layeredToGames(input, games.target);
   if (!planned.ok) return planned;
@@ -377,10 +350,6 @@ export function planLayeredForUncached(
   };
 }
 
-/** The pooling line of the graph: `Groups` after a group stage, else `Qual` (a table, a Swiss, or the entry round). */
-export const layeredSourceOf = (form: Pick<LayeredForm, 'poolingPhase'>): StandingsSourceKind =>
-  form.poolingPhase === 'group-stage' ? 'groups' : 'qual';
-
 /** The graph text of the layered bracket for the form and the head count, or why there is none. */
 export function layeredGraphFor(
   form: LayeredForm,
@@ -390,7 +359,7 @@ export function layeredGraphFor(
   if (!planned.ok) return planned;
   return {
     ok: true,
-    text: layeredGraphText(planned.plan, planned.firstRound, { source: layeredSourceOf(form) }),
+    text: layeredGraphText(planned.plan, planned.firstRound, { source: poolingSourceOf(form) }),
     play: planned.plan.play.value,
   };
 }
@@ -409,7 +378,7 @@ export function layeredByHand(
     ok: true,
     text: layeredGraphText(planned.plan, planned.firstRound, {
       formatOf: (roundName) => roundFormatToken(roundName, form, 'layered'),
-      source: layeredSourceOf(form),
+      source: poolingSourceOf(form),
     }),
   };
 }

@@ -1,9 +1,12 @@
 import {
   appGateRefusal,
+  appRoomSize,
   gamesTargetOf,
+  groupExitSendable,
   keepingPlans,
   parseTypedLines,
   planToGames,
+  poolingSourceOf,
   readTypedNumbers,
   roundFormatToken,
   typedWholeNumber,
@@ -11,7 +14,7 @@ import {
   type TypedLine,
 } from './app-plan-form';
 import { formHasEntryRound } from './entry-round';
-import { deriveRoomSize, getGameFormat } from './formats';
+import { deriveRoomSize, getGameFormat, unitLabelPluralLower } from './formats';
 import { ladderGraphText } from './ladder-graph';
 import {
   LADDER_MAX_BRACKET_ROUNDS,
@@ -33,14 +36,27 @@ import { isHeadToHeadRoom } from './upper-lower-wins';
  * where it is offered: widening it means adding entries.
  */
 
-/** The game formats a ladder is written for: free-for-all rooms. */
-export const LADDER_FORMATS: readonly GameFormatKey[] = ['ffa-individual'];
+/** The game formats a ladder is written for: free-for-all rooms, and head to head (rooms of two, one match each). */
+export const LADDER_FORMATS: readonly GameFormatKey[] = [
+  'ffa-individual',
+  'individual-1v1',
+  'team-2v2',
+  'team-3v3',
+  'team-4v4',
+  'team-5v5',
+];
 
 /**
  * The pooling phases a ladder can follow: a qualification table, which ranks the players for its first rooms, and no
- * pooling phase, whose warm-up and entry round are such a table (`entry-round.ts`).
+ * pooling phase, whose warm-up and entry round are such a table (`entry-round.ts`); a Swiss and a group stage, which
+ * are head to head only, so only head to head follows them.
  */
-export const LADDER_POOLING_PHASES: readonly PoolingPhaseKey[] = ['qual-table', 'none'];
+export const LADDER_POOLING_PHASES: readonly PoolingPhaseKey[] = [
+  'qual-table',
+  'none',
+  'swiss',
+  'group-stage',
+];
 
 /**
  * What to pick instead: Kings Valley where it plays the format (never head to head), the layered bracket where it is
@@ -72,6 +88,7 @@ export type LadderForm = Pick<
   | 'qualRoundsOverride'
   | 'swissRoundsOverride'
   | 'groupSize'
+  | 'groupExit'
   | 'roundRobinMode'
   | 'nonCountingRounds'
   | 'poolingGames'
@@ -184,7 +201,7 @@ export function planLadderForUncached(
   if (gate) return { ok: false, message: gate };
   const format = getGameFormat(form.gameFormat);
   if (!format) return { ok: false, message: 'This game format is not available yet.' };
-  const roomSize = deriveRoomSize(format);
+  const roomSize = appRoomSize(format);
   const firstRound = firstRoundNumber ?? roundsBeforeBracket(form, registered) + 1;
   const typed = ladderTypedOf(form, firstRound);
   if (!typed.ok) return typed;
@@ -197,6 +214,8 @@ export function planLadderForUncached(
     games: layeredGamesOf(form, roomSize, registered),
     typed: typed.typed,
     everyoneIn: everyoneInOf(form),
+    unitPlural: unitLabelPluralLower(form.gameFormat),
+    sendable: groupExitSendable(form, registered, 'a ladder'),
   };
   const planned = ladderToGames(input, games.target);
   if (!planned.ok) return planned;
@@ -212,7 +231,7 @@ export function ladderGraphFor(
   if (!planned.ok) return planned;
   return {
     ok: true,
-    text: ladderGraphText(planned.plan, planned.firstRound),
+    text: ladderGraphText(planned.plan, planned.firstRound, undefined, poolingSourceOf(form)),
     play: planned.plan.play.value,
   };
 }
@@ -229,8 +248,11 @@ export function ladderByHand(
   if (!planned.ok) return planned;
   return {
     ok: true,
-    text: ladderGraphText(planned.plan, planned.firstRound, (roundName) =>
-      roundFormatToken(roundName, form, 'ladder'),
+    text: ladderGraphText(
+      planned.plan,
+      planned.firstRound,
+      (roundName) => roundFormatToken(roundName, form, 'ladder'),
+      poolingSourceOf(form),
     ),
   };
 }

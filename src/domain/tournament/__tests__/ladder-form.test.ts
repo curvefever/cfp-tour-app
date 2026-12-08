@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { appRoomSize, groupExitSendable, poolingSourceOf } from '../app-plan-form';
 import { bracketLogicOf } from '../app-written-bracket';
+import { deriveRoomSize } from '../formats';
 import {
   LADDER_FORMATS,
   LADDER_POOLING_PHASES,
@@ -12,7 +14,7 @@ import {
 import { generateTournament } from '../generation';
 import { createDefaultTournamentState } from '../state-defaults';
 import { FIRST_LADDER_ROUND, builtLadder, generateLadder, ladderForm } from './ladder-test-support';
-import { rosterFor, startedState, testRuntime, type Setup } from './test-fixtures';
+import { requireGameFormat, rosterFor, startedState, testRuntime, type Setup } from './test-fixtures';
 
 /** The form of a ladder: where it is offered, its typed numbers, "Adjust rounds by hand". */
 
@@ -20,41 +22,84 @@ const OTHERS =
   'the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead';
 
 describe('where a ladder is offered', () => {
-  it('is written for free-for-all rooms after a qualification table, in two lists', () => {
-    expect(LADDER_FORMATS).toEqual(['ffa-individual']);
-    expect(LADDER_POOLING_PHASES).toEqual(['qual-table', 'none']);
+  it('is written for free-for-all rooms and head to head, after any pooling phase that plays them, in two lists', () => {
+    expect(LADDER_FORMATS).toEqual([
+      'ffa-individual',
+      'individual-1v1',
+      'team-2v2',
+      'team-3v3',
+      'team-4v4',
+      'team-5v5',
+    ]);
+    expect(LADDER_POOLING_PHASES).toEqual(['qual-table', 'none', 'swiss', 'group-stage']);
     expect(ladderGateRefusal({ gameFormat: 'ffa-individual', poolingPhase: 'qual-table' })).toBeNull();
   });
 
   it.each([
-    ['swiss', 'after a Swiss'],
-    ['group-stage', 'after a group stage'],
-  ] as const)('refuses the pooling phase "%s" in words that name the alternatives', (poolingPhase, where) => {
-    const message = `A ladder cannot be written ${where} yet: it follows the qualification table or no pooling phase. Choose a qualification table or no pooling phase, or pick Kings Valley, ${OTHERS}.`;
-    expect(ladderGateRefusal({ gameFormat: 'ffa-individual', poolingPhase })).toBe(message);
-    expect(generateLadder(31, { poolingPhase })).toEqual({ status: 'invalid', message });
-  });
+    ['swiss', "Swiss isn't available for FFA"],
+    ['group-stage', "Group Stage isn't available for FFA"],
+  ] as const)(
+    'leaves FFA after "%s" to the pooling phase’s own refusal: it plays only head to head',
+    (poolingPhase, words) => {
+      expect(ladderGateRefusal({ gameFormat: 'ffa-individual', poolingPhase })).toBeNull();
+      const generated = generateLadder(31, { poolingPhase });
+      expect(generated.status).toBe('invalid');
+      expect('message' in generated ? generated.message : '').toContain(words);
+    },
+  );
 
   it('accepts no pooling phase: its warm-up and entry round are a table', () => {
     expect(ladderGateRefusal({ gameFormat: 'ffa-individual', poolingPhase: 'none' })).toBeNull();
     expect(generateLadder(31, { poolingPhase: 'none' }).status).toBe('generated');
   });
 
-  it('refuses a team format, naming Kings Valley, which plays it', () => {
+  it('refuses a format of three or more teams a room, naming Kings Valley and the layered bracket, which play it', () => {
     expect(ladderGateRefusal({ gameFormat: 'team-2v2v2v2', poolingPhase: 'qual-table' })).toBe(
-      `A ladder is not available for 2v2v2v2 yet: it is written for FFA. Please pick Kings Valley, the layered bracket, ${OTHERS}.`,
+      `A ladder is not available for 2v2v2v2 yet: it is written for FFA or 1v1 or 2v2 or 3v3 or 4v4 or 5v5. Please pick Kings Valley, the layered bracket, ${OTHERS}.`,
     );
   });
 
-  it.each(['individual-1v1', 'team-3v3'] as const)(
-    'refuses head to head (%s) without naming Kings Valley, which does not play it, and names the layered bracket',
+  it.each(['individual-1v1', 'team-2v2', 'team-3v3', 'team-4v4', 'team-5v5'] as const)(
+    'offers head to head (%s) after any pooling phase',
     (gameFormat) => {
-      const label = gameFormat === 'individual-1v1' ? '1v1' : '3v3';
-      expect(ladderGateRefusal({ gameFormat, poolingPhase: 'qual-table' })).toBe(
-        `A ladder is not available for ${label} yet: it is written for FFA. Please pick the layered bracket, ${OTHERS}.`,
-      );
+      for (const poolingPhase of ['qual-table', 'swiss', 'group-stage', 'none'] as const) {
+        expect(ladderGateRefusal({ gameFormat, poolingPhase }), poolingPhase).toBeNull();
+      }
     },
   );
+});
+
+describe('the pieces the ladder’s form shares with the layered bracket’s', () => {
+  it('plans head to head in full rooms of two, whatever the odd-count strategy', () => {
+    expect(appRoomSize(requireGameFormat('individual-1v1'))).toEqual({
+      min: 2,
+      max: 2,
+      ideal: 2,
+      fullRooms: true,
+    });
+    expect(appRoomSize(requireGameFormat('ffa-individual'))).toEqual(
+      deriveRoomSize(requireGameFormat('ffa-individual')),
+    );
+  });
+
+  it('names the ladder in the group exit’s refusal, and reads the pooling line from the pooling phase', () => {
+    const form = {
+      poolingPhase: 'group-stage',
+      groupSize: '4',
+      groupExit: 'per-group',
+      gameFormat: 'team-4v4',
+    } as const;
+    const sendable = groupExitSendable(form, 24, 'a ladder');
+    expect([sendable?.accepts(18), sendable?.accepts(20)]).toEqual([true, false]);
+    expect(sendable?.refusal).toBe(
+      "6 groups can't each send the same number of teams to a ladder: choose Even split or Fair cut.",
+    );
+    expect(groupExitSendable({ ...form, poolingPhase: 'swiss' }, 24, 'a ladder')).toBeUndefined();
+    expect([
+      poolingSourceOf({ poolingPhase: 'group-stage' }),
+      poolingSourceOf({ poolingPhase: 'swiss' }),
+    ]).toEqual(['groups', 'qual']);
+  });
 });
 
 describe('the numbers typed into the form', () => {

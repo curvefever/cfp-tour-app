@@ -35,9 +35,9 @@ describe('the summary of a ladder', () => {
       message: '7 out cannot be used in Round 6; 4 can.',
       typedOutCounts: [{ name: 'Round 6', value: '7' }],
     });
-    expect(ladderSummary(ladderForm({ poolingPhase: 'swiss' }), 31)).toMatchObject({
+    expect(ladderSummary(ladderForm({ gameFormat: 'team-2v2v2v2' }), 31)).toMatchObject({
       kind: 'refused',
-      message: expect.stringMatching(/^A ladder cannot be written after a Swiss yet/),
+      message: expect.stringMatching(/^A ladder is not available for 2v2v2v2 yet: .* the layered bracket, /),
     });
   });
 

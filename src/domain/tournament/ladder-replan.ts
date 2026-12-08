@@ -7,6 +7,7 @@ import {
   type AppPlanKind,
   type AppPlanSaved,
 } from './app-plan-replan';
+import { poolingSourceOf } from './app-plan-form';
 import { ladderReplannable } from './app-written-bracket';
 import { planLadderFor } from './ladder-form';
 import { ladderGraphText } from './ladder-graph';
@@ -42,7 +43,8 @@ const LADDER: AppPlanKind<LadderPlan> = {
   withoutPlayNumbers: withoutLadderPlayNumbers,
   expectedKey: 'ladderExpected',
   planFor: (settings, registered, firstRound) => planLadderFor(settings, registered, firstRound),
-  graphText: (plan, firstRound) => ladderGraphText(plan, firstRound),
+  graphText: (plan, firstRound, settings) =>
+    ladderGraphText(plan, firstRound, undefined, poolingSourceOf(settings)),
 };
 
 /** The number who play now: the roster less the units absent from their last round and not back; before the first table round is sent on, the number expected. */

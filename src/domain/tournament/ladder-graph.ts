@@ -1,6 +1,7 @@
 import { bandsOf, bandsText, graphTextOf, qualLine, roundLine, type Goers } from './app-graph-text';
 import type { RoomMove } from './ladder-moves';
 import type { LadderPlan } from './ladder-plan';
+import type { StandingsSourceKind } from './waterfall-graph-text';
 
 /**
  * The ladder as Custom bracket graph text, the form the Custom bracket engine plays (`docs/rules.md`, "Ladder"). Pure:
@@ -8,7 +9,8 @@ import type { LadderPlan } from './ladder-plan';
  * round of its own: "Round n - Room 1" (the top) to "Round n - Room k", n counted on from the table; in the two-room
  * stage the top room is "Semi-Final A" and the other "Round n - Room 2"; then "Semi-Final B" and "Final". `formatOf`
  * gives the match format token of a round: the text the app derives has none, the text "Adjust rounds by hand" writes
- * carries the formats the Setup selects said.
+ * carries the formats the Setup selects said. The pooling line is `Qual`, or `Groups` after a group stage (`source`); it
+ * fills the first rooms top first.
  */
 
 const SEMI_FINAL_A = 'Semi-Final A';
@@ -37,12 +39,16 @@ export function ladderGraphText(
   plan: LadderPlan,
   firstRoundNumber: number,
   formatOf: (roundName: string) => string = () => '',
+  source: StandingsSourceKind = 'qual',
 ): string {
   const nameOf = (round: number, room: number) => roomName(plan, firstRoundNumber, round, room);
   const { room: full, goOn } = plan.ending;
   const roundLines: string[] = [];
   const routes = [
-    qualLine(plan.rounds[0].rooms.map((move, room) => ({ players: move.size, to: nameOf(0, room) }))),
+    qualLine(
+      plan.rounds[0].rooms.map((move, room) => ({ players: move.size, to: nameOf(0, room) })),
+      source,
+    ),
   ];
   plan.rounds.forEach((round, index) => {
     round.rooms.forEach((move, room) => {

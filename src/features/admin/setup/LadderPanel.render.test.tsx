@@ -203,12 +203,12 @@ describe('the ladder in the format panel', () => {
     expect(offered).toContain('Kings Valley');
   });
 
-  it('is not offered for a team format or after a Swiss, unless it is already chosen', () => {
-    atCount(31, { scheduleLogic: 'single-elimination', poolingPhase: 'swiss' });
+  it('is not offered for a team format of three or more teams a room, unless it is already chosen', () => {
+    atCount(31, { scheduleLogic: 'single-elimination', gameFormat: 'team-2v2v2v2' });
     const { unmount } = formatPanel();
     expect(logics()).not.toContain('Ladder (the app writes it)');
     unmount();
-    atCount(31, { poolingPhase: 'swiss' });
+    atCount(31, { gameFormat: 'team-2v2v2v2' });
     formatPanel();
     expect(logics()).toContain('Ladder (the app writes it)');
   });

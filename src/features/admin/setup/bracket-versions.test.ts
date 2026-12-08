@@ -44,14 +44,15 @@ describe('when there are versions to compare', () => {
   it.each<[string, Setup]>([
     ['1v1 after a Swiss', { gameFormat: 'individual-1v1', poolingPhase: 'swiss' }],
     ['1v1 after groups', { gameFormat: 'individual-1v1', poolingPhase: 'group-stage' }],
-  ])(
-    'compares the upper and lower bracket and the layered bracket for %s, which has no ladder',
-    (_name, setup) => {
-      const versions = bracketVersions(formOf(setup), 31);
-      if (versions?.kind !== 'ready') throw new Error(JSON.stringify(versions));
-      expect([...new Set(versions.lines.map((line) => line.logic))]).toEqual(['upper-lower', 'layered']);
-    },
-  );
+  ])('compares the upper and lower bracket, the layered bracket and the ladder for %s', (_name, setup) => {
+    const versions = bracketVersions(formOf(setup), 31);
+    if (versions?.kind !== 'ready') throw new Error(JSON.stringify(versions));
+    expect([...new Set(versions.lines.map((line) => line.logic))]).toEqual([
+      'upper-lower',
+      'layered',
+      'ladder',
+    ]);
+  });
 
   it('compares the layered bracket and the ladder for FFA with no pooling phase, which has no upper and lower bracket', () => {
     const versions = bracketVersions(formOf({ poolingPhase: 'none' }), 31);
