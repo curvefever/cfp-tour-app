@@ -69,6 +69,20 @@ describe('the Setup panel of a ladder with no pooling phase', () => {
   });
 });
 
+describe('the Setup panel of a head-to-head ladder', () => {
+  it('1v1 at 31 after a table: a box of matches per ladder round, its "Out" taking 0 or 2', () => {
+    atCount(31, { gameFormat: 'individual-1v1', poolingPhase: 'qual-table' });
+    render(<LadderPanel />);
+    expect(box('Round 5 · Matches').textContent).toContain(
+      '11 matches22the losers of Rooms 10 and 11 go out',
+    );
+    expect(box('Round 14 · Room 2').textContent).toContain('Round 14 - Room 2');
+    expect(outOf('Round 5').placeholder).toBe('2');
+    expect(outOf('Round 5').min).toBe('0');
+    expect(document.querySelectorAll('[aria-label^="The number out of"]')).toHaveLength(9);
+  });
+});
+
 describe('the Setup panel of a ladder', () => {
   it('shows nothing for another schedule logic', () => {
     atCount(31, { scheduleLogic: 'layered' });

@@ -225,3 +225,29 @@ describe('a new plan while the groups run, for 4v4 after groups of 4 (head to he
     expect(text).not.toMatch(/^Qual:/m);
   });
 });
+
+describe('a new plan while the table runs, for 1v1 (head to head)', () => {
+  const ONE_V_ONE = { gameFormat: 'individual-1v1', poolingPhase: 'qual-table' } as const;
+  /** With `absent` of those seated in round 1 away (one of the 31 has the bye), round 2 is in play. */
+  const oneVOneAt = (absent: number) => {
+    const start = builtLadder(31, ONE_V_ONE);
+    const seated = (start.assignments[0] ?? []).filter((entry) => entry.room !== null);
+    return absent === 0
+      ? start
+      : playRound(
+          start,
+          seated.slice(0, absent).map((entry) => entry.name),
+        );
+  };
+
+  it('31 registered, planned for 28 (22 in): 27 play gives 22 again, and no card', () => {
+    expect(checkLadderPlan(oneVOneAt(0))).toEqual({ kind: 'current', playNow: 28 });
+    expect(checkLadderPlan(oneVOneAt(4))).toEqual({ kind: 'current', playNow: 27 });
+  });
+
+  it('26 play: a card for 20 in the ladder, its first round 10 matches', () => {
+    const check = newPlan(oneVOneAt(5));
+    expect([check.playNow, check.inUse?.inLadder.value, check.next.inLadder.value]).toEqual([26, 22, 20]);
+    expect(sizes(check.next.rounds[0].rooms)).toEqual(Array(10).fill(2));
+  });
+});

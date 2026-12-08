@@ -4,6 +4,7 @@ import { getGameFormat } from '../../../domain/tournament/formats';
 import { planLadderFor, type LadderForm } from '../../../domain/tournament/ladder-form';
 import type { RoomMove } from '../../../domain/tournament/ladder-moves';
 import type { LadderPlan } from '../../../domain/tournament/ladder-plan';
+import type { LadderRound } from '../../../domain/tournament/ladder-search';
 import { differsFromUsualValues } from '../../../domain/tournament/layered-form';
 import type { RoomSize } from '../../../domain/tournament/types';
 import { NOTHING_TO_PLAN, gamesAgainst, lastResortFlag, sourceOf } from './plan-summary-text';
@@ -22,17 +23,20 @@ export interface LadderNumber {
   source: string;
 }
 
-/** One room of one round. */
+/** One room of one round; in head to head, one ladder round's matches. */
 export interface LadderBox {
-  /** "Room 2" in a ladder round; in the ending, the round's own name. */
+  /** "Room 2" in a ladder round ("11 matches" in head to head); in the ending, the round's own name. */
   name: string;
   seats: number;
   /** "2 up · 3 stay · 2 out". */
   goes: string;
   /** The room is not there in the next round. */
   ends: boolean;
-  /** On the bottom room of a ladder round: the round's name, the number out in the plan and the number as typed ('' for none). */
-  out: { round: string; planned: number; typed: string } | null;
+  /**
+   * On the bottom room of a ladder round: the round's name, the number out in the plan, the number as typed ('' for
+   * none) and the least that can be typed (0 in head to head, where a round may send nobody out).
+   */
+  out: { round: string; planned: number; typed: string; least: number } | null;
 }
 
 export interface LadderColumn {
@@ -44,7 +48,7 @@ export interface LadderColumn {
 }
 
 export interface LadderGridModel {
-  /** "Room 1" (the top) to "Room k". */
+  /** "Room 1" (the top) to "Room k"; in head to head "Matches", then "Room 2" for the two-room stage. */
   rows: string[];
   columns: LadderColumn[];
 }
@@ -136,7 +140,42 @@ const goesText = (move: RoomMove): string =>
 
 const roundName = (firstRound: number, index: number): string => `Round ${firstRound + index}`;
 
-/** The rooms of every ladder round, in a column each. */
+/** A ladder round of rooms of two: head to head. */
+const roomsOfTwo = (round: LadderRound): boolean => round.rooms.every((move) => move.size === 2);
+
+/** A head-to-head ladder round in one box: its matches, and the losers of its two lowest out, or nobody. */
+function matchesBox(round: LadderRound, out: NonNullable<LadderBox['out']>): LadderBox {
+  const matches = round.rooms.length;
+  return {
+    name: `${matches} matches`,
+    seats: 2 * matches,
+    goes: round.out > 0 ? `the losers of Rooms ${matches - 1} and ${matches} go out` : 'nobody out',
+    ends: false,
+    out: { ...out, least: 0 },
+  };
+}
+
+/** The rooms of a ladder round of more than two, in the rows of the grid. */
+function roomBoxes(
+  round: LadderRound,
+  rows: string[],
+  roomsNext: number,
+  out: NonNullable<LadderBox['out']>,
+): Array<LadderBox | null> {
+  return rows.map((name, room): LadderBox | null => {
+    const move = round.rooms[room];
+    if (!move) return null;
+    return {
+      name,
+      seats: move.size,
+      goes: goesText(move),
+      ends: room >= roomsNext,
+      out: room === round.rooms.length - 1 ? out : null,
+    };
+  });
+}
+
+/** The rooms of every ladder round, in a column each: in head to head, one box of matches per round. */
 function ladderColumns(
   plan: LadderPlan,
   firstRound: number,
@@ -146,19 +185,11 @@ function ladderColumns(
   const typed = new Map(parseTypedLines(typedText).map((line) => [line.name, line.value]));
   return plan.rounds.map((round, index) => {
     const title = roundName(firstRound, index);
+    const out = { round: title, planned: round.out, typed: typed.get(title) ?? '', least: 1 };
     const roomsNext = plan.rounds[index + 1]?.rooms.length ?? 2;
-    const boxes = rows.map((name, room): LadderBox | null => {
-      const move = round.rooms[room];
-      if (!move) return null;
-      const isBottom = room === round.rooms.length - 1;
-      return {
-        name,
-        seats: move.size,
-        goes: goesText(move),
-        ends: room >= roomsNext,
-        out: isBottom ? { round: title, planned: round.out, typed: typed.get(title) ?? '' } : null,
-      };
-    });
+    const boxes = roomsOfTwo(round)
+      ? rows.map((_, row) => (row === 0 ? matchesBox(round, out) : null))
+      : roomBoxes(round, rows, roomsNext, out);
     return { title, boxes, out: round.out };
   });
 }
@@ -194,10 +225,16 @@ function endingColumns(plan: LadderPlan, firstRound: number, rows: string[]): La
   ];
 }
 
-/** The grid: a column per bracket round and a row per room, the top room first. */
-export function ladderGridOf(plan: LadderPlan, firstRound: number, typedOutCounts = ''): LadderGridModel {
+/** The rows of the grid: a room each, the top first; in head to head, the matches and the two-room stage's Room 2. */
+function rowsOf(plan: LadderPlan): string[] {
+  if (plan.rounds.every(roomsOfTwo)) return ['Matches', 'Room 2'];
   const count = Math.max(...plan.rounds.map((round) => round.rooms.length));
-  const rows = Array.from({ length: count }, (_, index) => `Room ${index + 1}`);
+  return Array.from({ length: count }, (_, index) => `Room ${index + 1}`);
+}
+
+/** The grid: a column per bracket round and a row per room, the top room first; in head to head, a box per round. */
+export function ladderGridOf(plan: LadderPlan, firstRound: number, typedOutCounts = ''): LadderGridModel {
+  const rows = rowsOf(plan);
   return {
     rows,
     columns: [

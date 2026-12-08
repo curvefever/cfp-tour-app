@@ -60,6 +60,18 @@ describe('when there are versions to compare', () => {
     expect(versions.lines.map((line) => line.logic)).toEqual(['layered', 'ladder']);
   });
 
+  it('compares the layered bracket and the ladder for 1v1 with no pooling phase', () => {
+    const versions = bracketVersions(formOf({ gameFormat: 'individual-1v1', poolingPhase: 'none' }), 31);
+    if (versions?.kind !== 'ready') throw new Error(JSON.stringify(versions));
+    expect([...new Set(versions.lines.map((line) => line.logic))]).toEqual(['layered', 'ladder']);
+  });
+
+  it('gives the head-to-head ladder at 1v1 31 after a table: 22 in, 6 out at the table, matches by round', () => {
+    const line = plannedLine(31, 'ladder', { gameFormat: 'individual-1v1' });
+    expect([line.inBracket, line.outAtTable, line.games, line.flags]).toEqual([22, 6, 19, []]);
+    expect(line.shape).toEqual([22, 20, 18, 16, 14, 12, 10, 8, 6, 4, 2, 2]);
+  });
+
   it('compares the upper and lower bracket and the layered bracket for 2v2v2v2 after a table', () => {
     const versions = bracketVersions(formOf({ gameFormat: 'team-2v2v2v2' }), 31);
     if (versions?.kind !== 'ready') throw new Error(JSON.stringify(versions));

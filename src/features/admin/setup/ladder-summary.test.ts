@@ -119,14 +119,15 @@ describe('the summary of a ladder', () => {
     const outs = (summary: Ready) =>
       summary.grid.columns.flatMap((column) => column.boxes.flatMap((box) => (box?.out ? [box.out] : [])));
     expect(outs(ready(31))).toEqual([
-      { round: 'Round 5', planned: 2, typed: '' },
-      { round: 'Round 6', planned: 2, typed: '' },
-      { round: 'Round 7', planned: 3, typed: '' },
+      { round: 'Round 5', planned: 2, typed: '', least: 1 },
+      { round: 'Round 6', planned: 2, typed: '', least: 1 },
+      { round: 'Round 7', planned: 3, typed: '', least: 1 },
     ]);
     expect(outs(ready(31, { ladderOutCounts: 'Round 6: 4' }))[1]).toEqual({
       round: 'Round 6',
       planned: 4,
       typed: '4',
+      least: 1,
     });
   });
 
@@ -156,6 +157,63 @@ describe('the summary of a ladder', () => {
   it('says when the form differs from the usual values', () => {
     expect(ready(31, { semisGames: '1' }).differsFromUsual).toBe(true);
     expect(ready(31, { qualRoundsOverride: '3' }).differsFromUsual).toBe(true);
+  });
+});
+
+describe('the summary of a head-to-head ladder', () => {
+  const oneVOne = { gameFormat: 'individual-1v1', poolingPhase: 'qual-table' } as const;
+
+  it('1v1 at 31 after a table: a box of matches per ladder round, then the ending as for FFA', () => {
+    const summary = ready(31, oneVOne);
+    expect(summary.heading).toBe(
+      '31 registered · 28 expected to play · 22 in the ladder · 6 out at the table · 19 games',
+    );
+    expect(summary.grid.rows).toEqual(['Matches', 'Room 2']);
+    const columns = columnsText(summary);
+    expect(columns[0]).toEqual(['Round 5', ['11 matches 22: the losers of Rooms 10 and 11 go out', ''], 2]);
+    expect(columns[8]).toEqual(['Round 13', ['3 matches 6: the losers of Rooms 2 and 3 go out', ''], 2]);
+    expect(columns.slice(9)).toEqual([
+      [
+        'Round 14',
+        [
+          'Semi-Final A 2: 1 to the Final · 1 to Semi-Final B',
+          'Round 14 - Room 2 2: 1 to Semi-Final B · 1 out',
+        ],
+        1,
+      ],
+      ['Semi-Final B', ['Semi-Final B 2: 1 to the Final · 1 out', ''], 1],
+      ['Final', ['Final 2: the title is decided here', ''], 0],
+    ]);
+    expect(summary.flags).toEqual([]);
+  });
+
+  it('says "nobody out" in the rounds a typed "Bracket rounds" adds, where 0 can be typed', () => {
+    const summary = ready(31, { ...oneVOne, ladderRounds: '14' });
+    const columns = columnsText(summary);
+    expect(columns.slice(0, 3)).toEqual([
+      ['Round 5', ['11 matches 22: nobody out', ''], 0],
+      ['Round 6', ['11 matches 22: nobody out', ''], 0],
+      ['Round 7', ['11 matches 22: the losers of Rooms 10 and 11 go out', ''], 2],
+    ]);
+    expect(summary.grid.columns[0].boxes[0]?.out).toEqual({
+      round: 'Round 5',
+      planned: 0,
+      typed: '',
+      least: 0,
+    });
+  });
+
+  it('3v3 at 37 after a Swiss and 2v2 at 53 after a table (capped at 30): the first round of matches', () => {
+    expect(columnsText(ready(37, { gameFormat: 'team-3v3', poolingPhase: 'swiss' }))[0]).toEqual([
+      'Round 7',
+      ['13 matches 26: the losers of Rooms 12 and 13 go out', ''],
+      2,
+    ]);
+    expect(columnsText(ready(53, { gameFormat: 'team-2v2', poolingPhase: 'qual-table' }))[0]).toEqual([
+      'Round 5',
+      ['15 matches 30: the losers of Rooms 14 and 15 go out', ''],
+      2,
+    ]);
   });
 });
 

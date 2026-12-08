@@ -86,8 +86,11 @@ function GroupsLineExitField({
   );
 }
 
-/** Under the odd-count select in head to head with the layered bracket: it is read by the pooling rounds only. */
-const LAYERED_ODD_COUNT_HINT = 'For the pooling rounds; the layered bracket always plays rooms of two.';
+/** Under the odd-count select in head to head with an app-written bracket: it is read by the pooling rounds only. */
+const ODD_COUNT_HINTS: Partial<Record<PersistedSetup['scheduleLogic'], string>> = {
+  layered: 'For the pooling rounds; the layered bracket always plays rooms of two.',
+  ladder: 'For the pooling rounds; the ladder always plays rooms of two.',
+};
 
 function GroupExitHelpText({ help }: { help: ReturnType<typeof groupExitHelpLine> }) {
   if (!help) return null;
@@ -536,9 +539,9 @@ export function FormatPanel({
                 </option>
               ))}
             </Select>
-            {setup.scheduleLogic === 'layered' && headToHeadRooms(deriveRoomSize(format)) ? (
+            {headToHeadRooms(deriveRoomSize(format)) && ODD_COUNT_HINTS[setup.scheduleLogic] ? (
               <p className='text-xs text-muted' id='cfg-odd-count-hint'>
-                {LAYERED_ODD_COUNT_HINT}
+                {ODD_COUNT_HINTS[setup.scheduleLogic]}
               </p>
             ) : null}
           </PresenceField>

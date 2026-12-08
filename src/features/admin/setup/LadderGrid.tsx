@@ -16,7 +16,7 @@ function OutCountInput({
       <Input
         aria-label={`The number out of ${out.round}`}
         className='!h-8 !w-full max-w-24 !px-2'
-        min='1'
+        min={`${out.least}`}
         onChange={(event) => onOutCount(out.round, event.target.value)}
         placeholder={`${out.planned}`}
         type='number'

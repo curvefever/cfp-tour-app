@@ -211,10 +211,13 @@ describe('the FORMAT panel of a new tournament', () => {
     expect(screen.getByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeTruthy();
   });
 
-  it('says under the odd-count select of a head-to-head layered bracket that only the pooling rounds read it', () => {
+  it('says under the odd-count select of a head-to-head layered bracket or ladder that only the pooling rounds read it', () => {
     const hint = () => document.getElementById('cfg-odd-count-hint')?.textContent;
     draw(createDefaultSetup({ ...ONE_V_ONE, poolingPhase: 'qual-table', scheduleLogic: 'layered' }), 31);
     expect(hint()).toBe('For the pooling rounds; the layered bracket always plays rooms of two.');
+    cleanup();
+    draw(createDefaultSetup({ ...ONE_V_ONE, poolingPhase: 'qual-table', scheduleLogic: 'ladder' }), 31);
+    expect(hint()).toBe('For the pooling rounds; the ladder always plays rooms of two.');
     cleanup();
     draw(
       createDefaultSetup({ ...ONE_V_ONE, poolingPhase: 'qual-table', scheduleLogic: 'single-elimination' }),
