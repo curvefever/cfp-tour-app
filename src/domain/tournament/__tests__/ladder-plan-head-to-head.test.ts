@@ -256,6 +256,21 @@ describe('refusals', () => {
     );
   });
 
+  it('refuses a typed 0 in the last ladder round of the typed bracket rounds: it must send two out', () => {
+    // Not counted as a round with nobody out, so 22 in 12 bracket rounds fit and the 0 itself is refused.
+    expect(
+      refusal({
+        registered: 31,
+        typed: { inLadder: 22, bracketRounds: 12, outCounts: [{ round: 8, out: 0 }] },
+      }),
+    ).toBe('0 out cannot be used in Round 13; 2 can.');
+  });
+
+  it('always keeps one out at the table after a pooling phase', () => {
+    const sendable = { accepts: (size: number) => size === 10, refusal: 'The groups cannot send that.' };
+    expect(refusal({ registered: 12, sendable, typed: { play: 10 } })).toBe('The groups cannot send that.');
+  });
+
   it('needs 9 registered', () => {
     expect(refusal({ registered: 8 })).toBe(
       'A ladder needs at least 9 teams registered. For a smaller field use a single elimination, or build the bracket by hand with the Custom bracket.',
