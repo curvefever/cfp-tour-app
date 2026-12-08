@@ -10,7 +10,7 @@ import {
   type LayeredForm,
   type TopCountLine,
 } from '../../../domain/tournament/layered-form';
-import type { LayeredPlan } from '../../../domain/tournament/layered-plan';
+import { fullRoomTopLevels, type LayeredPlan } from '../../../domain/tournament/layered-plan';
 import type { RoomSize } from '../../../domain/tournament/types';
 import { NOTHING_TO_PLAN, gamesAgainst, lastResortFlag, roomsWord, sourceOf } from './plan-summary-text';
 
@@ -69,11 +69,11 @@ export interface TopCountRow {
   typed: string;
 }
 
-/** What the first semi-final's other half do in the plan, and what was typed. */
+/** What the first semi-final's others do in the plan, and what was typed. */
 export interface SemiOthersRow {
   value: 'play-on' | 'wait' | 'last-semi';
   typed: '' | 'play-on' | 'wait';
-  /** Typed, and the first semi-final is in the last round: its other half go to Semi-Final B whatever is chosen. */
+  /** Typed, and the first semi-final is in the last round: its others go to Semi-Final B whatever is chosen. */
   noLongerApplies: boolean;
 }
 
@@ -158,8 +158,12 @@ function shortRoomsFlag(rooms: number, roomSize: RoomSize, units: string): strin
 }
 
 /** The best of a place a level sends on with the top of each room ("the 2 best 3rd places"), or ''. */
-const bestWords = (level: LevelRound): string =>
-  level.best > 0 ? `the ${level.best} best ${ordinal(level.top + 1)} places` : '';
+/** The best of a place a level sends: "the best 3rd place", "the 2 best 3rd places", or '' when none. */
+function bestWords(level: LevelRound): string {
+  const place = ordinal(level.top + 1);
+  if (level.best === 0) return '';
+  return level.best === 1 ? `the best ${place} place` : `the ${level.best} best ${place} places`;
+}
 
 const roomsOfTwo = (level: LevelRound): boolean => level.rooms.every((seats) => seats === 2);
 
@@ -178,7 +182,8 @@ function headToHeadNote(level: LevelRound): string {
 function levelNote(level: LevelRound): string {
   if (roomsOfTwo(level)) return headToHeadNote(level);
   const best = bestWords(level);
-  if (level.topGoes === 'stay') return best ? `${best} go on with the top ${level.top}` : '';
+  const goes = level.best === 1 ? 'goes' : 'go';
+  if (level.topGoes === 'stay') return best ? `${best} ${goes} on with the top ${level.top}` : '';
   const top = level.rooms.length === 1 ? `the top ${level.top}` : `the top ${level.top} of each room`;
   return `${top}${best ? ` and ${best}` : ''} go to Semi-Final B`;
 }
@@ -192,8 +197,9 @@ export function topLevelHint(form: Pick<LayeredForm, 'gameFormat'>): string {
     return `${small}, ${middle} or ${large} ${unitLabelPluralLower(form.gameFormat)}.`;
   }
   if (!roomSize?.fullRooms) return 'Two equal rooms (12, 14 or 16 players), or one full room.';
-  const full = roomSize.ideal;
-  return `One, two or four full rooms (${full}, ${2 * full} or ${4 * full} ${unitLabelPluralLower(form.gameFormat)}).`;
+  const { tops, mostRooms } = fullRoomTopLevels(roomSize);
+  const [one, two, most] = tops;
+  return `One, two or ${mostRooms} full rooms (${one}, ${two} or ${most} ${unitLabelPluralLower(form.gameFormat)}).`;
 }
 
 function levelCell(level: LevelRound): GridCell {
@@ -221,7 +227,6 @@ const SEMI_A_LOSER_NOTE: Record<'play-on' | 'wait' | 'last-semi', string> = {
 export function gridOf(plan: LayeredPlan, firstRound: number): SummaryGrid {
   const rows = plan.levels.map((level) => level.name);
   const rowOf = (name: string): number => rows.indexOf(name as (typeof rows)[number]);
-  const half = plan.lastSemiFinal.toFinal;
   const full = plan.finalPlayers;
   const columns: GridColumn[] = plan.rounds.map((round, index) => {
     const cells: Array<GridCell | null> = rows.map(() => null);
@@ -229,7 +234,7 @@ export function gridOf(plan: LayeredPlan, firstRound: number): SummaryGrid {
     if (round.firstSemiFinal) {
       cells[0] = {
         name: 'Semi-Final A',
-        rooms: [{ seats: full, top: half }],
+        rooms: [{ seats: full, top: plan.firstSemiFinal.toFinal }],
         note: (full === 2 ? SEMI_A_LOSER_NOTE : SEMI_A_NOTE)[round.firstSemiFinal.others],
       };
     }
@@ -239,9 +244,10 @@ export function gridOf(plan: LayeredPlan, firstRound: number): SummaryGrid {
     title,
     cells: rows.map((_, row) => (row === 0 ? { name: title, rooms: [{ seats: full, top }], note } : null)),
     waiting: 0,
-    out: top === null ? 0 : full - half,
+    out: top === null ? 0 : full - top,
   });
-  columns.push(closing('Semi-Final B', half, ''), closing('Final', null, 'the title is decided here'));
+  const lastToFinal = plan.lastSemiFinal.toFinal;
+  columns.push(closing('Semi-Final B', lastToFinal, ''), closing('Final', null, 'the title is decided here'));
   return { rows, columns };
 }
 

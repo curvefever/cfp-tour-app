@@ -186,6 +186,15 @@ const NUMBER_WORDS: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four', 
 /** A small number in words ("four"), else in figures. */
 const inWords = (value: number): string => NUMBER_WORDS[value] ?? `${value}`;
 
+/**
+ * With full rooms, the top levels there can be, one, two or as many full rooms as a room holds (3, 6, 9 for rooms of
+ * three), and the number of rooms of the last in words ("three"), for the refusal and Setup's hint.
+ */
+export function fullRoomTopLevels(roomSize: RoomSize): { tops: number[]; mostRooms: string } {
+  const one = oneRoomTop(roomSize);
+  return { tops: [one, 2 * one, roomOfRoomsTop(roomSize)], mostRooms: inWords(roomSize.ideal) };
+}
+
 /** The level below the top starts with at least 3/4 of the top level's players: 16 needs 12, 14 needs 11, 12 needs 9. */
 const belowTopIsBigEnough = (top: number, below: number): boolean => 4 * below >= 3 * top;
 
@@ -781,10 +790,10 @@ function topLevelRefusal(top: number, roomSize: RoomSize, unit: string): string 
   }
   const one = oneRoomTop(roomSize);
   if (roomSize.fullRooms) {
-    const tops = [one, 2 * one, roomOfRoomsTop(roomSize)];
+    const { tops, mostRooms } = fullRoomTopLevels(roomSize);
     return tops.includes(top)
       ? null
-      : `The top level is one, two or ${inWords(one)} full rooms: ${tops.join(', ')} ${unit}.`;
+      : `The top level is one, two or ${mostRooms} full rooms: ${tops.join(', ')} ${unit}.`;
   }
   if (top === one || topLevels(roomSize).includes(top)) return null;
   return `The top level is two equal rooms: ${topLevels(roomSize).reverse().join(', ')} ${unit}, or one full room: ${one}.`;

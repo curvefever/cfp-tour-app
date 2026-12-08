@@ -387,6 +387,60 @@ describe('the Setup panel of a layered bracket for 2v2v2v2 (rooms of four teams)
   });
 });
 
+describe('the Setup panel of a layered bracket for rooms of three and of five teams', () => {
+  const semiOf = (grid: { columns: GridColumn[] }, name: string) => {
+    const cell = grid.columns.flatMap((column) => column.cells).find((entry) => entry?.name === name);
+    if (!cell) throw new Error(`no ${name}`);
+    return cell;
+  };
+
+  it('2v2v2 at 37 registered: 27 in the bracket, Upper 9 / Lower 18, 6 bracket rounds', () => {
+    const summary = readyOf(layeredSummary(form({ gameFormat: 'team-2v2v2' }), 37));
+    expect(summary.numbers.map((number) => [number.label, number.value])).toEqual([
+      ['Expected to play', '33'],
+      ['In the bracket', '27'],
+      ['Levels', '2: Upper 9 · Lower 18'],
+      ['Top level', '9'],
+      ['Bracket rounds', '6'],
+    ]);
+  });
+
+  it('2v2v2: Semi-Final A sends its top 2 to the Final, Semi-Final B its top 1, the Final is a room of 3', () => {
+    const { grid } = readyOf(layeredSummary(form({ gameFormat: 'team-2v2v2' }), 37));
+    expect(semiOf(grid, 'Semi-Final A').rooms).toEqual([{ seats: 3, top: 2 }]);
+    expect(semiOf(grid, 'Semi-Final B').rooms).toEqual([{ seats: 3, top: 1 }]);
+    expect(grid.columns.find((column) => column.title === 'Semi-Final B')?.out).toBe(2);
+    expect(semiOf(grid, 'Final').rooms).toEqual([{ seats: 3, top: null }]);
+  });
+
+  it('2v2v2v2v2 at 31 registered: 20 in the bracket, the best 3rd of the Upper goes on with its top 2', () => {
+    const { grid, numbers } = readyOf(layeredSummary(form({ gameFormat: 'team-2v2v2v2v2' }), 31));
+    expect(numbers.find((number) => number.key === 'inBracket')?.value).toBe('20');
+    expect(grid.columns[0].cells[0]?.rooms).toEqual([
+      { seats: 5, top: 2 },
+      { seats: 5, top: 2 },
+    ]);
+    expect(grid.columns[0].cells[0]?.note).toBe('the best 3rd place goes on with the top 2');
+    expect(semiOf(grid, 'Semi-Final A').rooms).toEqual([{ seats: 5, top: 3 }]);
+    expect(semiOf(grid, 'Semi-Final B').rooms).toEqual([{ seats: 5, top: 2 }]);
+  });
+
+  it('hints the top levels as one, two or as many full rooms as a room holds', () => {
+    expect(topLevelHint({ gameFormat: 'team-2v2v2' })).toBe(
+      'One, two or three full rooms (3, 6 or 9 teams).',
+    );
+    expect(topLevelHint({ gameFormat: 'team-3v3v3' })).toBe(
+      'One, two or three full rooms (3, 6 or 9 teams).',
+    );
+    expect(topLevelHint({ gameFormat: 'team-2v2v2v2v2' })).toBe(
+      'One, two or five full rooms (5, 10 or 25 teams).',
+    );
+    expect(topLevelHint({ gameFormat: 'team-2v2v2v2' })).toBe(
+      'One, two or four full rooms (4, 8 or 16 teams).',
+    );
+  });
+});
+
 describe('the Setup panel of a layered bracket in head to head', () => {
   const ONE_V_ONE = { gameFormat: 'individual-1v1', poolingPhase: 'qual-table' } as const;
 

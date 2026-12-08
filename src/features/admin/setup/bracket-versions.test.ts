@@ -37,6 +37,29 @@ describe('when there are versions to compare', () => {
     ]);
   });
 
+  it.each([
+    ['team-2v2v2', 27],
+    ['team-3v3v3', 27],
+    ['team-2v2v2v2v2', 25],
+  ] as const)(
+    'lists the layered bracket for %s after a table, %i in the bracket at 37',
+    (gameFormat, inBracket) => {
+      const lines = linesOf(37, { gameFormat });
+      expect(lines[0].logic).toBe('upper-lower');
+      const layered = lines.find((line) => line.logic === 'layered');
+      expect(layered && 'inBracket' in layered ? layered.inBracket : layered).toBe(inBracket);
+    },
+  );
+
+  it('adds the layered bracket in three levels for rooms of three, where three levels seat, and not for rooms of five', () => {
+    const names = (gameFormat: 'team-2v2v2' | 'team-2v2v2v2v2') =>
+      linesOf(37, { gameFormat })
+        .filter((line) => line.logic === 'layered')
+        .map((line) => line.name);
+    expect(names('team-2v2v2')).toEqual(['Layered bracket', 'Layered, 3 levels']);
+    expect(names('team-2v2v2v2v2')).toEqual(['Layered bracket']);
+  });
+
   it('is nothing for 2v2v2 with no pooling phase, which allows at most one bracket the app writes', () => {
     expect(bracketVersions(formOf({ gameFormat: 'team-2v2v2', poolingPhase: 'none' }), 31)).toBeNull();
   });

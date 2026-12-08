@@ -542,6 +542,30 @@ describe('a new plan while the table runs, for 2v2v2v2 after a table', () => {
   });
 });
 
+describe('a new plan while the table runs, for 2v2v2 after a table (rooms of three)', () => {
+  const ROOMS_OF_THREE = { gameFormat: 'team-2v2v2', poolingPhase: 'qual-table' } as const;
+  const afterRoundOne = (count: number) => playRound(built(count, ROOMS_OF_THREE), []);
+
+  it('24 registered (planned for 22: 18 in the bracket), one team withdrawn (23 play): no card, 18 both ways', () => {
+    const played = afterRoundOne(24);
+    expect(checkLayeredPlan(removeRosterUnit(played, players(played)[0]))).toEqual({
+      kind: 'current',
+      playNow: 23,
+    });
+  });
+
+  it('29 registered (planned for 26: 21 in the bracket), all 29 play: a card, 24 in the bracket in place of 21', () => {
+    const check = newOf(checkLayeredPlan(afterRoundOne(29)));
+    expect(check.playNow).toBe(29);
+    expect(check.inUse?.inBracket.value).toBe(21);
+    expect(check.next.inBracket.value).toBe(24);
+    expect(check.next.levels).toEqual([
+      { name: 'Upper', players: 9 },
+      { name: 'Lower', players: 15 },
+    ]);
+  });
+});
+
 describe('a new plan while the table runs, for 1v1 after a table (head to head)', () => {
   const ONE_V_ONE = { gameFormat: 'individual-1v1', poolingPhase: 'qual-table' } as const;
   /** The first table round played with `absent` of its seated players absent (one has a bye at an odd count). */

@@ -92,6 +92,37 @@ describe('the Setup panel of a layered bracket for 2v2v2v2', () => {
   });
 });
 
+describe('the Setup panel of a layered bracket for rooms of three and of five teams', () => {
+  it('2v2v2 at 37 registered teams: 27 in the bracket, its reasons in teams and the top-level hint', () => {
+    atCount(37, { gameFormat: 'team-2v2v2' });
+    render(<LayeredPanel />);
+    expect(document.body.textContent).toContain(
+      '37 registered · 33 expected to play · 27 in the bracket · 6 out at the table',
+    );
+    const numbers = document.getElementById('layered-numbers')?.textContent ?? '';
+    expect(numbers).toContain('2: Upper 9 · Lower 18');
+    expect(numbers).toContain('three full rooms of 3: this bracket seats better than with two');
+    expect(numbers).toContain('the usual 6 bracket rounds for two levels');
+    expect(numbers).toContain('two levels: three never give a better bracket in full rooms');
+    expect(document.body.textContent).not.toContain('players');
+    cleanup();
+    formatPanel();
+    expect(document.body.textContent).toContain('One, two or three full rooms (3, 6 or 9 teams).');
+  });
+
+  it('2v2v2v2v2 at 31 registered teams: 20 in the bracket, the best 3rd of the Upper, the top-level hint', () => {
+    atCount(31, { gameFormat: 'team-2v2v2v2v2' });
+    render(<LayeredPanel />);
+    expect(document.body.textContent).toContain(
+      '31 registered · 28 expected to play · 20 in the bracket · 8 out at the table',
+    );
+    expect(document.body.textContent).toContain('the best 3rd place goes on with the top 2');
+    cleanup();
+    formatPanel();
+    expect(document.body.textContent).toContain('One, two or five full rooms (5, 10 or 25 teams).');
+  });
+});
+
 describe('the Setup panel of a layered bracket with no pooling phase', () => {
   it('37 registered: everyone who plays is in the bracket, and there is no figure for the table', () => {
     atCount(37, { poolingPhase: 'none' });
