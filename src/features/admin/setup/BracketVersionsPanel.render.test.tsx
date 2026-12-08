@@ -71,9 +71,9 @@ describe('the versions panel', () => {
   });
 
   it('is not there where the form allows one bracket the app writes at most', () => {
-    show(31, { gameFormat: 'team-2v2v2', scheduleLogic: 'upper-lower' });
+    show(31, { gameFormat: 'team-2v2v2', poolingPhase: 'none', scheduleLogic: 'layered' });
     expect(document.getElementById('bracket-versions')).toBeNull();
-    expect(screen.getByText('UPPER AND LOWER BRACKET')).toBeTruthy();
+    expect(screen.getByText('LAYERED BRACKET')).toBeTruthy();
   });
 
   it('marks no line with a schedule logic the app does not write, and offers every one', () => {

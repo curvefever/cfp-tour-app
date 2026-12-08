@@ -59,6 +59,16 @@ describe('where a ladder is offered', () => {
     );
   });
 
+  it.each([
+    ['team-2v2v2', '2v2v2'],
+    ['team-3v3v3', '3v3v3'],
+    ['team-2v2v2v2v2', '2v2v2v2v2'],
+  ] as const)('names the layered bracket for %s, rooms of three or five teams', (gameFormat, label) => {
+    expect(ladderGateRefusal({ gameFormat, poolingPhase: 'qual-table' })).toBe(
+      `A ladder is not available for ${label} yet: it is written for FFA or 1v1 or 2v2 or 3v3 or 4v4 or 5v5. Please pick Kings Valley, the layered bracket, ${OTHERS}.`,
+    );
+  });
+
   it.each(['individual-1v1', 'team-2v2', 'team-3v3', 'team-4v4', 'team-5v5'] as const)(
     'offers head to head (%s) after any pooling phase',
     (gameFormat) => {

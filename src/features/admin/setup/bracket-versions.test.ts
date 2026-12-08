@@ -37,8 +37,8 @@ describe('when there are versions to compare', () => {
     ]);
   });
 
-  it('is nothing for 2v2v2 after a table, which allows at most one bracket the app writes', () => {
-    expect(bracketVersions(formOf({ gameFormat: 'team-2v2v2' }), 31)).toBeNull();
+  it('is nothing for 2v2v2 with no pooling phase, which allows at most one bracket the app writes', () => {
+    expect(bracketVersions(formOf({ gameFormat: 'team-2v2v2', poolingPhase: 'none' }), 31)).toBeNull();
   });
 
   it.each<[string, Setup]>([

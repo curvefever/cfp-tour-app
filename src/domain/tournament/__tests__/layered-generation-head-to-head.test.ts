@@ -144,8 +144,8 @@ describe('the pooling exit of a head-to-head layered bracket', () => {
     ]).toEqual([3, 5, 5, 7]);
   });
 
-  it('a format of three teams a room is refused at generation', () => {
-    expect(generate(31, { gameFormat: 'team-2v2v2', poolingPhase: 'qual-table' }).status).toBe('invalid');
+  it('a Swiss before a format of three teams a room is refused at generation', () => {
+    expect(generate(31, { gameFormat: 'team-2v2v2', poolingPhase: 'swiss' }).status).toBe('invalid');
   });
 });
 

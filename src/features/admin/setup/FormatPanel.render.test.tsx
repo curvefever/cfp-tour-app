@@ -194,12 +194,12 @@ describe('the FORMAT panel of a new tournament', () => {
     );
   });
 
-  it('offers the layered bracket for 2v2v2v2, rooms of four teams', () => {
+  it('offers the layered bracket for 2v2v2v2 and 2v2v2, rooms of four and of three teams', () => {
     draw(createDefaultSetup({ gameFormat: 'team-2v2v2v2', poolingPhase: 'qual-table' }), 31);
     expect(screen.getByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeTruthy();
     cleanup();
     draw(createDefaultSetup({ gameFormat: 'team-2v2v2', poolingPhase: 'qual-table' }), 31);
-    expect(screen.queryByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeNull();
+    expect(screen.getByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeTruthy();
   });
 
   it.each([

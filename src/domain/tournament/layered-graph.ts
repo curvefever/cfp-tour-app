@@ -35,7 +35,7 @@ class RoundNames {
     return `Round ${this.firstRoundNumber + index} - ${level}`;
   }
 
-  /** Where the first semi-final's other half goes: down a level and on, or to the last semi-final. */
+  /** Where the first semi-final's others go: down a level and on, or to the last semi-final. */
   afterSemiFinalA(index: number): { upperHalf: string; others: string } {
     const { firstSemiFinal } = this.rounds[index];
     const level = this.rounds[index].levels[0]?.level;
@@ -111,12 +111,12 @@ export function layeredGraphText(
   plan.rounds.forEach((round, index) => {
     if (round.firstSemiFinal) {
       const { upperHalf, others } = names.afterSemiFinalA(index);
-      const half = plan.lastSemiFinal.toFinal;
+      const toFinal = plan.firstSemiFinal.toFinal;
       roundLines.push(roundLine(SEMI_FINAL_A, `${full}`, formatOf));
       routes.push(
         `${SEMI_FINAL_A}: ${bandsText([
-          { first: 1, last: half, to: upperHalf },
-          { first: half + 1, last: full, to: others },
+          { first: 1, last: toFinal, to: upperHalf },
+          { first: toFinal + 1, last: full, to: others },
         ])}`,
       );
     }

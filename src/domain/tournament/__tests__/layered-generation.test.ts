@@ -267,8 +267,15 @@ describe('a hand edit of a layered bracket', () => {
 describe('where a layered bracket is offered', () => {
   const HEAD_TO_HEAD = ['individual-1v1', 'team-2v2', 'team-3v3', 'team-4v4', 'team-5v5'] as const;
 
-  it('is written for free-for-all rooms, rooms of four teams and head to head, after any pooling phase, in two lists', () => {
-    expect(LAYERED_FORMATS).toEqual(['ffa-individual', 'team-2v2v2v2', ...HEAD_TO_HEAD]);
+  it('is written for free-for-all rooms, rooms of three, four and five teams and head to head, after any pooling phase, in two lists', () => {
+    expect(LAYERED_FORMATS).toEqual([
+      'ffa-individual',
+      'team-2v2v2',
+      'team-3v3v3',
+      'team-2v2v2v2',
+      'team-2v2v2v2v2',
+      ...HEAD_TO_HEAD,
+    ]);
     expect(LAYERED_POOLING_PHASES).toEqual(['qual-table', 'swiss', 'group-stage', 'none']);
   });
 
@@ -285,19 +292,16 @@ describe('where a layered bracket is offered', () => {
   });
 
   it.each(['team-2v2v2', 'team-3v3v3', 'team-2v2v2v2v2'] as const)(
-    'refuses %s, a team format of three or five teams a room, naming the formats it takes',
+    'accepts %s, a team format of three or five teams a room, after a table and with no pooling phase',
     (gameFormat) => {
-      expect(layeredGateRefusal({ gameFormat, poolingPhase: 'qual-table' })).toBe(
-        'A layered bracket takes FFA, 2v2v2v2 or head to head for now; for this format pick the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead.',
-      );
+      expect(layeredGateRefusal({ gameFormat, poolingPhase: 'qual-table' })).toBeNull();
+      expect(layeredGateRefusal({ gameFormat, poolingPhase: 'none' })).toBeNull();
     },
   );
 
-  it('refuses at generation before anything else about the form is read: three teams a room says it is the layered bracket that waits', () => {
-    const result = generate(31, { ...FFA_QUAL, gameFormat: 'team-2v2v2' });
+  it('refuses a Swiss before three teams a room at generation, in the words of the pooling phase', () => {
+    const result = generate(31, { ...FFA_QUAL, gameFormat: 'team-2v2v2', poolingPhase: 'swiss' });
     expect(result).toMatchObject({ status: 'invalid' });
-    expect('message' in result ? result.message : '').toMatch(
-      /^A layered bracket takes FFA, 2v2v2v2 or head to head/,
-    );
+    expect('message' in result ? result.message : '').toMatch(/^Swiss isn't available for 2v2v2/);
   });
 });

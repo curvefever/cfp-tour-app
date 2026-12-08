@@ -192,8 +192,8 @@ const belowTopIsBigEnough = (top: number, below: number): boolean => 4 * below >
 /**
  * The fewest in the bracket. With full rooms it is the smallest bracket the usual bracket rounds seat with nothing
  * typed, looked for from a top level of one full room over two full rooms after a table (12 for rooms of four), or over
- * two rooms one short with everyone in (10) (rooms of three: 15 in both; rooms of five: 15 and 13); else
- * `LAYERED_MIN_IN_BRACKET`.
+ * two rooms one short with everyone in (10) (rooms of three: 12 after a table and 11 with everyone in; rooms of five:
+ * 15 and 13); else `LAYERED_MIN_IN_BRACKET`.
  */
 export function minInBracket(roomSize: RoomSize, everyoneIn: boolean): number {
   if (headToHeadRooms(roomSize)) return HEAD_TO_HEAD_MIN_IN_BRACKET;

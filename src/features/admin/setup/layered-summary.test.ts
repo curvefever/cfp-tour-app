@@ -49,10 +49,10 @@ describe('the Setup panel of a layered bracket', () => {
     });
   });
 
-  it('is refused in the words of the gate: a format of three teams a room', () => {
-    expect(layeredSummary(form({ gameFormat: 'team-2v2v2' }), 31)).toMatchObject({
+  it('is refused in the words of the plan: rooms of five with no pooling phase at 16 who play', () => {
+    expect(layeredSummary(form({ gameFormat: 'team-2v2v2v2v2', poolingPhase: 'none' }), 18)).toMatchObject({
       kind: 'refused',
-      message: expect.stringMatching(/^A layered bracket takes FFA, 2v2v2v2 or head to head/),
+      message: expect.stringMatching(/^No layered bracket fits 16 teams with no pooling phase\./),
     });
   });
 
@@ -252,7 +252,9 @@ describe('the placeholders of the typed fields', () => {
       bracketRounds: 'automatic',
     };
     expect(layeredPlaceholders(form(), null)).toEqual(automatic);
-    expect(layeredPlaceholders(form({ gameFormat: 'team-2v2v2' }), 31)).toEqual(automatic);
+    expect(layeredPlaceholders(form({ gameFormat: 'team-2v2v2v2v2', poolingPhase: 'none' }), 18)).toEqual(
+      automatic,
+    );
   });
 });
 

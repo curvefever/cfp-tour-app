@@ -141,10 +141,10 @@ describe('the Setup panel of a layered bracket', () => {
   });
 
   it('shows a refusal as an alert, in the words of generation', () => {
-    atCount(31, { gameFormat: 'team-2v2v2' });
+    atCount(18, { gameFormat: 'team-2v2v2v2v2', poolingPhase: 'none' });
     render(<LayeredPanel />);
     expect(document.getElementById('layered-summary')?.textContent).toMatch(
-      /^A layered bracket takes FFA, 2v2v2v2 or head to head/,
+      /^No layered bracket fits 16 teams with no pooling phase\./,
     );
     expect(screen.queryByRole('button', { name: 'Adjust rounds by hand' })).toBeNull();
   });
@@ -290,10 +290,10 @@ describe('the Format panel', () => {
     expect(screen.getByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeTruthy();
   });
 
-  it('hides it for a team format of three teams a room', () => {
+  it('offers it for a team format of three teams a room', () => {
     atCount(31, { scheduleLogic: 'single-elimination', gameFormat: 'team-2v2v2' });
     formatPanel();
-    expect(screen.queryByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeNull();
+    expect(screen.getByRole('option', { name: 'Layered bracket (the app writes it)' })).toBeTruthy();
   });
 
   it('offers it after no pooling phase: its warm-up and entry round are a table', () => {
