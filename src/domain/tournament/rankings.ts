@@ -252,9 +252,6 @@ function compareEliminated(perGroup: boolean, eliminatedIn: (roundIndex: number)
   return (first: EliminatedEntry, second: EliminatedEntry): number => {
     const later = eliminatedIn(second.ri) - eliminatedIn(first.ri);
     if (later !== 0) return later;
-    if (first.ri !== second.ri && (first.room === undefined || second.room === undefined)) {
-      return second.ri - first.ri;
-    }
     if (first.cut && second.cut) return compareCutPlacement(first.cut, second.cut, perGroup);
     if (first.cut || second.cut) return first.cut ? -1 : 1;
     return compareWithinRound(first, second, perGroup);
