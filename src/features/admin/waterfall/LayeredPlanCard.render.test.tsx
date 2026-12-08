@@ -88,7 +88,7 @@ describe('the card for a new plan', () => {
     ]) {
       expect(screen.getByLabelText(label), label).toBeTruthy();
     }
-    expect(screen.getByLabelText('The other half of Semi-Final A')).toBeTruthy();
+    expect(screen.getByLabelText('The rest of Semi-Final A')).toBeTruthy();
   });
 });
 

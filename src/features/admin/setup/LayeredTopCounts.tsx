@@ -123,7 +123,7 @@ function SemiOthersSelect({
   return (
     <div className='flex flex-wrap items-center gap-2 text-sm'>
       <label className='min-w-40' htmlFor='layered-semi-others'>
-        The other half of Semi-Final A
+        The rest of Semi-Final A
       </label>
       <Select
         className='!h-8 !w-auto'

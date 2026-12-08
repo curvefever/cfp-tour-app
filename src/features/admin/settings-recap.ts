@@ -245,7 +245,7 @@ const RECAP: Record<RecapField, RecapEntry> = {
   },
   layeredSemiOthers: {
     group: 'POOLING',
-    label: 'Semi-Final A, the other half',
+    label: 'Semi-Final A, the rest',
     value: (settings) =>
       ({ '': 'Automatic', 'play-on': 'Play on', wait: 'Wait' })[settings.layeredSemiOthers],
   },

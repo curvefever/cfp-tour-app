@@ -57,7 +57,7 @@ describe('the Setup panel of a layered bracket in head to head', () => {
     expect(screen.queryByText('Top places of each room')).toBeNull();
     expect(screen.queryByLabelText(/The top places of each room/)).toBeNull();
     expect(document.getElementById('layered-best-losers')).toBeNull();
-    expect(screen.getByLabelText('The other half of Semi-Final A')).toBeTruthy();
+    expect(screen.getByLabelText('The rest of Semi-Final A')).toBeTruthy();
     const grid = document.querySelector('[data-grid="wide"]')?.textContent ?? '';
     expect(grid).toContain('8matches');
     expect(grid).not.toContain('top 1');
@@ -400,7 +400,7 @@ describe('the top places of each room and the other half of Semi-Final A', () =>
     fireEvent.change(topField('Round 5 - Lower'), { target: { value: '4' } });
     expect(setups.at(-1)?.layeredTopCounts).toBe('Round 5 - Lower: 4');
     expect(setups.at(-1)?.scheduleLogic).toBe('layered');
-    fireEvent.change(screen.getByLabelText('The other half of Semi-Final A'), { target: { value: 'wait' } });
+    fireEvent.change(screen.getByLabelText('The rest of Semi-Final A'), { target: { value: 'wait' } });
     expect(setups.at(-1)?.layeredSemiOthers).toBe('wait');
     expect(setups.at(-1)?.scheduleLogic).toBe('layered');
   });
@@ -421,7 +421,7 @@ describe('the top places of each room and the other half of Semi-Final A', () =>
     unmount();
     atCount(53, { layeredSemiOthers: 'wait' });
     render(<LayeredPanel />);
-    const select = screen.getByLabelText<HTMLSelectElement>('The other half of Semi-Final A');
+    const select = screen.getByLabelText<HTMLSelectElement>('The rest of Semi-Final A');
     expect(select.value).toBe('wait');
   });
 

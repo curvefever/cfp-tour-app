@@ -325,10 +325,10 @@ describe('the recap of a layered bracket', () => {
       }),
     );
     expect(items['Top places of each room']).toBe('Round 4 - Lower: 4, Round 5 - Lower: 3');
-    expect(items['Semi-Final A, the other half']).toBe('Wait');
+    expect(items['Semi-Final A, the rest']).toBe('Wait');
     const none = groupItems(stateOf(layered));
     expect(none['Top places of each room']).toBe('Automatic');
-    expect(none['Semi-Final A, the other half']).toBe('Automatic');
+    expect(none['Semi-Final A, the rest']).toBe('Automatic');
   });
 
   it('names the schedule logic', () => {

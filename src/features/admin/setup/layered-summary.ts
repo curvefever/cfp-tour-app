@@ -157,7 +157,6 @@ function shortRoomsFlag(rooms: number, roomSize: RoomSize, units: string): strin
   return `${roomsWord(rooms)} of ${roomSize.ideal - 1} ${units}, one short of a full room, so that everyone who plays is in the bracket`;
 }
 
-/** The best of a place a level sends on with the top of each room ("the 2 best 3rd places"), or ''. */
 /** The best of a place a level sends: "the best 3rd place", "the 2 best 3rd places", or '' when none. */
 function bestWords(level: LevelRound): string {
   const place = ordinal(level.top + 1);
