@@ -23,7 +23,7 @@ import { sameRoomShare, samePoints } from '../../src/domain/tournament/standing-
  *          beat a higher one: PAIR sinks the loser just below the winner, PAIR-UP lifts the winner just above the loser.
  *          (A literal swap of the two units is not computed: with several conflicting meetings it is not well defined.)
  *
- * A meeting is beaten by the unit that took more points by the unit that took more points: under match results a Win and a Tie Win beat, a Tie Loss and a
+ * A meeting is won by the unit that took more points: under match results a Win and a Tie Win beat, a Tie Loss and a
  * Loss lose. A pair that met more than once counts as one meeting, its points summed. Equal points are no verdict.
  */
 

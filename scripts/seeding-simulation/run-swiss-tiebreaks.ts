@@ -8,7 +8,7 @@ import {
   playTiebreakCell,
   type TiebreakCell,
 } from './swiss-tiebreak-cells';
-import { writeTiebreakReport } from './report-swiss-tiebreaks';
+import { writeReviewReport } from './report-swiss-review';
 import { runChecks } from './swiss-tiebreak-checks';
 import { runGate } from './swiss-tiebreak-gate';
 import { prodRunTables } from './swiss-tiebreak-real';
@@ -20,7 +20,7 @@ import { CANDIDATES } from './swiss-tiebreaks';
  * The Swiss tie-break study (E2, "The Swiss tie-break compared"). Report only: nothing in `src/` changes.
  *   the checks (a hand-built Swiss, then the real tournament's tables from its stored state, never committed):
  *     pnpm exec tsx scripts/seeding-simulation/run-swiss-tiebreaks.ts --check <state.json>
- *   the gate (a tiny run of every cell, its invariants and twin checks): --gate [runs]
+ *   the gate (a tiny run of every cell, its invariants and twin checks): --gate [runs], 40 by default
  *   the tied groups of the prod test run, as stored (D5, Part 1): --prod <state.json>
  *   the trial (100 runs a cell), one shard, each cell saved as <dir>/<key>.json:
  *     pnpm exec tsx scripts/seeding-simulation/run-swiss-tiebreaks.ts --trial --out <dir>
@@ -128,8 +128,17 @@ function printSummary(dir: string, only: string | undefined): void {
 }
 
 function main(args: string[]): void {
-  const gate = option(args, '--gate');
-  if (gate) return runGate(Number(gate) || 40);
+  const gate = args.indexOf('--gate');
+  if (gate !== -1) return runGate(Number(args[gate + 1]) || 40);
+  const report = option(args, '--report');
+  if (report) {
+    const out = args[args.indexOf('--report') + 2];
+    return writeReviewReport(report, out, {
+      state: option(args, '--state'),
+      prod: option(args, '--prod'),
+      intro: option(args, '--intro'),
+    });
+  }
   const prod = option(args, '--prod');
   if (prod) return console.log(prodRunTables(JSON.parse(readFileSync(prod, 'utf8')) as unknown).join('\n'));
   const check = option(args, '--check');
@@ -138,8 +147,6 @@ function main(args: string[]): void {
   if (timing) return printTiming(timing);
   const summary = option(args, '--summary');
   if (summary) return printSummary(summary, option(args, '--only'));
-  const report = option(args, '--report');
-  if (report) return writeTiebreakReport(report, args[args.indexOf('--report') + 2], option(args, '--state'));
   playShard(args);
 }
 
