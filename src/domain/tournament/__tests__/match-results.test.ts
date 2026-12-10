@@ -29,6 +29,8 @@ interface RoomOptions {
   games?: Array<[number, number]>;
   /** A Best of 3 instead: the game scores in order. */
   bestOf?: boolean;
+  /** The stored `pointsVersion`: 2 by default; 6 scores a summed round as one match. */
+  pointsVersion?: 2 | 5 | 6;
 }
 
 /** One head-to-head room of group A with its game scores, scored by match results with a margin of 100. */
@@ -41,7 +43,7 @@ function roomState(options: RoomOptions): TournamentState {
     groups: [{ label: 'A', members: ['X', 'Y'] }],
     gamemodeConfig: {
       roomSize: { min: 2, max: 2, ideal: 2 },
-      pointsVersion: 2,
+      pointsVersion: options.pointsVersion ?? 2,
       groupAverageVersion: 2,
       scoring: 'match-results',
       matchResultPoints: options.points ?? DEFAULT_POINTS,
@@ -161,6 +163,105 @@ describe('match results of a room (margin 100, points 3 / 2 / 1 / 0)', () => {
       { results: ['T'], points: 2.5 },
       { results: ['T'], points: 2.5 },
     ]);
+  });
+});
+
+/** A round of several games: the totals, not each game, give the result (`pointsVersion` 6), with its version 5 twin. */
+describe('a summed round of games as one match (margin 50, points 3 / 2 / 1 / 0)', () => {
+  const sides = (games: Array<[number, number]>, pointsVersion: 5 | 6, points?: MatchResultPoints) =>
+    sidesOf({ games, pointsVersion, tieMargin: 50, ...(points ? { points } : {}) });
+
+  const TWO_WON_BY_THIRTY: Array<[number, number]> = [
+    [130, 100],
+    [110, 80],
+  ];
+  it('2 games, totals 240 v 180 (a gap over the margin): one Win, 3 points; version 5 reads each game, two Tie Wins', () => {
+    expect(sides(TWO_WON_BY_THIRTY, 6)).toEqual([
+      { results: ['W'], points: 3 },
+      { results: ['L'], points: 0 },
+    ]);
+    expect(sides(TWO_WON_BY_THIRTY, 5)).toEqual([
+      { results: ['TW', 'TW'], points: 4 },
+      { results: ['TL', 'TL'], points: 2 },
+    ]);
+  });
+
+  const SPLIT: Array<[number, number]> = [
+    [150, 100],
+    [50, 70],
+  ];
+  it('2 games, totals 200 v 170 (the gap within the margin): one Tie Win / Tie Loss, 2 and 1; version 5: a Tie Win and a Tie Loss for the first game', () => {
+    expect(sides(SPLIT, 6)).toEqual([
+      { results: ['TW'], points: 2 },
+      { results: ['TL'], points: 1 },
+    ]);
+    expect(sides(SPLIT, 5)).toEqual([
+      { results: ['TW', 'TL'], points: 3 },
+      { results: ['TL', 'TW'], points: 3 },
+    ]);
+  });
+
+  const LEVEL: Array<[number, number]> = [
+    [100, 80],
+    [80, 100],
+  ];
+  it('2 games, totals level: one Tie, 1.5 each; version 5: a Tie Win and a Tie Loss, 3 each', () => {
+    expect(sides(LEVEL, 6)).toEqual([
+      { results: ['T'], points: 1.5 },
+      { results: ['T'], points: 1.5 },
+    ]);
+    expect(sides(LEVEL, 5)).toEqual([
+      { results: ['TW', 'TL'], points: 3 },
+      { results: ['TL', 'TW'], points: 3 },
+    ]);
+  });
+
+  it('3 games summed with custom points 5 / 3 / 1 / 0: a Win is 5, a Tie Win 3', () => {
+    const custom: MatchResultPoints = [5, 3, 1, 0];
+    const won: Array<[number, number]> = [
+      [100, 50],
+      [100, 50],
+      [100, 50],
+    ];
+    const close: Array<[number, number]> = [
+      [100, 90],
+      [100, 90],
+      [100, 90],
+    ];
+    expect(sides(won, 6, custom)).toEqual([
+      { results: ['W'], points: 5 },
+      { results: ['L'], points: 0 },
+    ]);
+    expect(sides(close, 6, custom)).toEqual([
+      { results: ['TW'], points: 3 },
+      { results: ['TL'], points: 1 },
+    ]);
+    expect(sides(close, 5, custom)?.[0]).toEqual({ results: ['TW', 'TW', 'TW'], points: 9 });
+  });
+
+  it('one game reads the same under both rules', () => {
+    for (const version of [5, 6] as const) {
+      expect(sides([[1400, 1300]], version)).toEqual([
+        { results: ['W'], points: 3 },
+        { results: ['L'], points: 0 },
+      ]);
+    }
+  });
+
+  it('a Best of 3 is unchanged under version 6', () => {
+    const games: Array<[number, number]> = [
+      [1400, 1000],
+      [1000, 1400],
+      [1400, 1000],
+    ];
+    expect(sidesOf({ bestOf: true, games, pointsVersion: 6 })).toEqual(sidesOf({ bestOf: true, games }));
+    expect(sidesOf({ bestOf: true, games, pointsVersion: 6 })?.[0]).toEqual({ results: ['TW'], points: 2 });
+  });
+
+  it('is no result while a game lacks a score, under version 6 too', () => {
+    const state = roomState({ games: TWO_WON_BY_THIRTY, pointsVersion: 6 });
+    delete state.scores['r0-rm1-p1-g2'];
+    expect(matchResultsOfRoom(state, 0, 1, { points: DEFAULT_POINTS, tieMargin: 50 })).toBeNull();
   });
 });
 

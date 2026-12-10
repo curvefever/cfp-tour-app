@@ -1,5 +1,6 @@
 import { getGameFormat, resolveOddCountStrategy } from './formats';
 import { roomMatch } from './match-format';
+import { scoresMatchPerRound } from './rule-versions';
 import { getUnitScoreForGame } from './scoring';
 import type {
   GameFormatKey,
@@ -10,8 +11,9 @@ import type {
 } from './types';
 
 /**
- * Match-result scoring: a head-to-head match of a group stage gives points by how it was won. Per game, a win by more
- * than the tie margin is a Win, a win by the margin or less a Tie Win, the same for a loss, and equal scores a Tie.
+ * Match-result scoring: a head-to-head match of a group stage gives points by how it was won. A win by more than the
+ * tie margin is a Win, a win by the margin or less a Tie Win, the same for a loss, and equal scores a Tie. The scores
+ * compared are those of a round's games added up (`pointsVersion` 6; earlier, each game was read on its own).
  * A Best of 3 is read as one match: 2-0 is a Win / Loss, 2-1 a Tie Win / Tie Loss. A group stage is always head to
  * head; Swiss and the qualification table can use it when every room holds two units.
  */
@@ -114,7 +116,7 @@ export function pointsOfResult(code: MatchResultCode, points: MatchResultPoints)
 }
 
 export interface UnitMatchResult {
-  /** The unit's results, one per game (a Best of 3: one for the match). */
+  /** The unit's results: one for the round or, up to `pointsVersion` 5, one per game; a Best of 3: one for the match. */
   results: MatchResultCode[];
   /** Their points, summed. */
   points: number;
@@ -139,29 +141,52 @@ function bestOfCode(state: TournamentState, roundIndex: number, room: number): M
   return difference > 0 ? code : MIRROR[code];
 }
 
-/** The results of a room's games, in order, or null while one of them lacks a score. */
+/** The two units' scores of every game of a room, in order, or null while one of them lacks a score. */
+function gameScorePairs(
+  state: TournamentState,
+  roundIndex: number,
+  room: number,
+): Array<[number, number]> | null {
+  const numGames = state.rounds[roundIndex]?.numGames ?? 1;
+  const games = numGames > 1 ? numGames : 1;
+  const pairs: Array<[number, number]> = [];
+  for (let game = 1; game <= games; game += 1) {
+    const gameKey = games > 1 ? game : null;
+    const first = getUnitScoreForGame(state, roundIndex, room, 0, gameKey, null);
+    const second = getUnitScoreForGame(state, roundIndex, room, 1, gameKey, null);
+    if (first === null || second === null) return null;
+    pairs.push([first, second]);
+  }
+  return pairs;
+}
+
+/** The sum of one unit's game scores (`side` 0 is the first unit). */
+function totalOf(pairs: Array<[number, number]>, side: 0 | 1): number {
+  return pairs.reduce((total, pair) => total + pair[side], 0);
+}
+
+/**
+ * The results of a room's games, or null while one of them lacks a score. From `pointsVersion` 6 a round of several
+ * games is one match: the games are added up and the round has one result. Earlier, one result per game, in order.
+ */
 function gameCodes(
   state: TournamentState,
   roundIndex: number,
   room: number,
   tieMargin: number,
 ): MatchResultCode[] | null {
-  const numGames = state.rounds[roundIndex]?.numGames ?? 1;
-  const games = numGames > 1 ? numGames : 1;
-  const codes: MatchResultCode[] = [];
-  for (let game = 1; game <= games; game += 1) {
-    const gameKey = games > 1 ? game : null;
-    const first = getUnitScoreForGame(state, roundIndex, room, 0, gameKey, null);
-    const second = getUnitScoreForGame(state, roundIndex, room, 1, gameKey, null);
-    if (first === null || second === null) return null;
-    codes.push(resultOfGap(first - second, tieMargin));
+  const pairs = gameScorePairs(state, roundIndex, room);
+  if (pairs === null) return null;
+  if (scoresMatchPerRound(state) && pairs.length > 1) {
+    return [resultOfGap(totalOf(pairs, 0) - totalOf(pairs, 1), tieMargin)];
   }
-  return codes;
+  return pairs.map(([first, second]) => resultOfGap(first - second, tieMargin));
 }
 
 /**
  * The match results of a head-to-head room (its two units in seat order), or null while the room is not fully
- * scored. A summed round has one result per game and its points are their sum; a Best of 3 has one for the match.
+ * scored. A summed round has one result (`pointsVersion` 6; earlier, one per game, their points summed); a Best of 3
+ * has one for the match.
  */
 export function matchResultsOfRoom(
   state: TournamentState,
@@ -218,16 +243,17 @@ export function scoringForPooling<T extends string>(
 
 /**
  * What a match won without playing is worth under match results: the result `code` (a Win, or a Tie Win for a bye, and from `pointsVersion` 4 for a win against an absent or removed opponent)
- * for each game of the round, a Best of N counting as one match.
+ * once for the round from `pointsVersion` 6, earlier once for each game of the round. A Best of N counts as one match.
  */
 export function matchResultsWalkover(
-  state: Pick<TournamentState, 'rounds'>,
+  state: Pick<TournamentState, 'rounds' | 'gamemodeConfig'>,
   roundIndex: number,
   settings: MatchResultSettings,
   code: 'W' | 'TW',
 ): { points: number; results: MatchResultCode[] } {
   const round = state.rounds[roundIndex];
-  const games = round?.bestOf !== undefined ? 1 : Math.max(round?.numGames ?? 1, 1);
+  const oneMatch = round?.bestOf !== undefined || scoresMatchPerRound(state);
+  const games = oneMatch ? 1 : Math.max(round?.numGames ?? 1, 1);
   const results = Array.from({ length: games }, () => code);
   return { points: pointsOfResult(code, settings.points) * games, results };
 }

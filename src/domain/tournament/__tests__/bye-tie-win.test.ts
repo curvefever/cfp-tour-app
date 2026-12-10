@@ -36,6 +36,12 @@ const withPointsVersion3 = (state: TournamentState): TournamentState => ({
   gamemodeConfig: { ...state.gamemodeConfig, pointsVersion: 3 },
 });
 
+/** The state as a tournament generated before `pointsVersion` 6: each game of a round has its own result. */
+const withPointsVersion5 = (state: TournamentState): TournamentState => ({
+  ...state,
+  gamemodeConfig: { ...state.gamemodeConfig, pointsVersion: 5 },
+});
+
 /** Types 0 for the seat at `position` of a room of the current round and answers it absent: its opponent stays alone. */
 function absentSeat(state: TournamentState, room: number, position: number): TournamentState {
   const { curRound } = state;
@@ -74,14 +80,22 @@ describe('a bye under match results is a Tie Win', () => {
     expect(played.every((result) => result.points === 3 || result.points === 0)).toBe(true);
   });
 
-  it('two games a round earn 4 (two TW); a Best of 3 earns 2 (one TW)', () => {
+  it('two games a round earn 2 (one TW, the round is one match); a Best of 3 earns 2 (one TW)', () => {
     const twoGames = scoreCurrentRound(matchResultsState(15, { poolingGames: '2' }), 0);
     const twoOutcome = standingOf(twoGames, twoGames.byes[0][0])?.rounds?.[0];
-    expect(twoOutcome).toMatchObject({ points: 4, results: ['TW', 'TW'] });
+    expect(twoOutcome).toMatchObject({ points: 2, results: ['TW'] });
 
     const bestOf = matchResultsState(15, { poolingBestOf: '3' });
     const bestOutcome = standingOf(bestOf, bestOf.byes[0][0])?.rounds?.[0];
     expect(bestOutcome).toMatchObject({ points: 2, results: ['TW'] });
+  });
+
+  it('under pointsVersion 5 two games a round earn 4 (a TW for each game)', () => {
+    const twoGames = scoreCurrentRound(withPointsVersion5(matchResultsState(15, { poolingGames: '2' })), 0);
+    expect(standingOf(twoGames, twoGames.byes[0][0])?.rounds?.[0]).toMatchObject({
+      points: 4,
+      results: ['TW', 'TW'],
+    });
   });
 
   it('custom points 5, 3, 1, 0: a bye earns 3', () => {
@@ -105,7 +119,7 @@ describe('a bye under match results is a Tie Win', () => {
 
   it('from pointsVersion 4 a unit left alone because its opponent was removed earns a Tie Win, as a bye does', () => {
     const state = scoreCurrentRound(matchResultsState(15, {}), 0);
-    expect(state.gamemodeConfig.pointsVersion).toBe(5);
+    expect(state.gamemodeConfig.pointsVersion).toBe(6);
     const [first, second] = state.assignments[0]
       .filter((entry) => entry.room === 1)
       .map((entry) => entry.name);
@@ -140,6 +154,13 @@ describe('a win against an absent opponent is worth a bye (pointsVersion 4, matc
     expectByeAndForfeitWorthTheSame(37, 'swiss');
   });
 
+  it('37 units, Swiss, 2 games a round: the bye and the lone unit each earn 2 (one TW), not 4', () => {
+    const state = absentSeat(scoreCurrentRound(matchResultsState(37, { poolingGames: '2' }), 0), 1, 1);
+    const tieWin = { bye: true, points: 2, results: ['TW'], score: null, rank: null };
+    expect(standingOf(state, nameAt(state, 1, 0))?.rounds?.[0]).toMatchObject(tieWin);
+    expect(standingOf(state, state.byes[0][0])?.rounds?.[0]).toMatchObject(tieWin);
+  });
+
   it('31 units, qualification table: the same', () => {
     expectByeAndForfeitWorthTheSame(31, 'qual-table');
   });
@@ -151,12 +172,14 @@ describe('a win against an absent opponent is worth a bye (pointsVersion 4, matc
     expect(standingOf(state, state.byes[0][0])?.rounds?.[0]).toMatchObject({ points: 2, results: ['TW'] });
   });
 
-  it('two games a round earn 4 (two TW); a Best of 3 earns 2 (one TW); custom points 5, 3, 1, 0 earn 3', () => {
-    const lone = (setup: Parameters<typeof matchResultsState>[1]) => {
-      const state = absentSeat(scoreCurrentRound(matchResultsState(15, setup), 0), 1, 1);
+  it('two games a round earn 2 (one TW); a Best of 3 earns 2 (one TW); custom points 5, 3, 1, 0 earn 3', () => {
+    const lone = (setup: Parameters<typeof matchResultsState>[1], earlier = false) => {
+      const built = matchResultsState(15, setup);
+      const state = absentSeat(scoreCurrentRound(earlier ? withPointsVersion5(built) : built, 0), 1, 1);
       return standingOf(state, nameAt(state, 1, 0))?.rounds?.[0];
     };
-    expect(lone({ poolingGames: '2' })).toMatchObject({ points: 4, results: ['TW', 'TW'] });
+    expect(lone({ poolingGames: '2' })).toMatchObject({ points: 2, results: ['TW'] });
+    expect(lone({ poolingGames: '2' }, true)).toMatchObject({ points: 4, results: ['TW', 'TW'] });
     expect(lone({ poolingBestOf: '3' })).toMatchObject({ points: 2, results: ['TW'] });
     expect(lone({ matchResultPoints: '5, 3, 1, 0' })).toMatchObject({ points: 3, results: ['TW'] });
   });
@@ -169,6 +192,36 @@ describe('a win against an absent opponent is worth a bye (pointsVersion 4, matc
     expect(bye).toMatchObject({ points: 2, bye: true });
     expect(lone).toMatchObject({ points: bye?.points, bye: true });
     expect(lone?.results).toBeUndefined();
+  });
+});
+
+describe('a qualification table of 31, 2 games a round, after 2 rounds (pointsVersion 6)', () => {
+  const twoRounds = (earlier: boolean): TournamentState => {
+    const built = matchResultsState(31, {
+      poolingPhase: 'qual-table',
+      nonCountingRounds: '0',
+      poolingGames: '2',
+    });
+    const first = scoreCurrentRound(earlier ? withPointsVersion5(built) : built, 0);
+    return scoreCurrentRound(pressNextRound(first), 0);
+  };
+  const roundOutcomes = (state: TournamentState) =>
+    computeQualificationStandings(state).flatMap((entry) => entry.rounds ?? []);
+
+  it('every round is one result: a Win or Loss is 3 or 0, a bye 2, so no unit has more than 6', () => {
+    const state = twoRounds(false);
+    const outcomes = roundOutcomes(state);
+    expect(outcomes.every((outcome) => outcome.results?.length === 1)).toBe(true);
+    expect(outcomes.every((outcome) => [0, 2, 3].includes(outcome.points))).toBe(true);
+    expect(
+      Math.max(...computeQualificationStandings(state).map((entry) => entry.totalFP ?? 0)),
+    ).toBeLessThanOrEqual(6);
+  });
+
+  it('under pointsVersion 5 each game has its own result: two per round, up to 4.5 a round', () => {
+    const outcomes = roundOutcomes(twoRounds(true));
+    expect(outcomes.every((outcome) => outcome.results?.length === 2)).toBe(true);
+    expect(outcomes.some((outcome) => outcome.points === 4.5)).toBe(true);
   });
 });
 

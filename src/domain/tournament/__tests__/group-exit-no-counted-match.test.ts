@@ -104,7 +104,7 @@ const SETUPS: Array<[string, Record<string, string>, number]> = [
   ['Standard points', {}, 2],
   ['Standard points, a round of 2 games', { poolingGames: '2' }, 2],
   ['Match results', { scoring: 'match-results', tieMargin: '100' }, 3],
-  ['Match results, a round of 2 games', { scoring: 'match-results', tieMargin: '100', poolingGames: '2' }, 6],
+  ['Match results, a round of 2 games', { scoring: 'match-results', tieMargin: '100', poolingGames: '2' }, 3],
   ['Match results, a Best of 3', { scoring: 'match-results', tieMargin: '100', poolingBestOf: '3' }, 3],
 ];
 
@@ -140,6 +140,45 @@ describe('a team whose opponents were both absent, 9 teams in groups of 3, fair 
     const entry = describeStandings(state)?.tables[0].entries.find((candidate) => candidate.name === name);
     expect(entry?.voidRounds).toBeUndefined();
     expect(entry?.rounds?.map((round) => round.walkover)).toEqual([true, true]);
+  });
+});
+
+describe('a team whose opponents were both absent, a round of 2 games under pointsVersion 5', () => {
+  it('takes a win for each game of the round: 6 points a match, the sum of two results', () => {
+    const generated = groupStage(9, 3, 6, { scoring: 'match-results', tieMargin: '100', poolingGames: '2' });
+    const start = {
+      ...generated,
+      gamemodeConfig: { ...generated.gamemodeConfig, pointsVersion: 5 as const },
+    };
+    const { name } = firstUnitOfA(start);
+    const state = playGroupRounds(start, groupRounds(start) - 1, { absent: awayFrom(name) });
+    expect(lineOf(state, 'A', name)).toMatchObject({ totalFP: 12, matches: 2, averagePoints: 6 });
+    expect(lineOf(state, 'A', name).rounds?.[0].results).toEqual(['W', 'W']);
+  });
+});
+
+describe('a group stage of 43 units, 2 games a round (pointsVersion 6)', () => {
+  const setup = { scoring: 'match-results', tieMargin: '100', poolingGames: '2' };
+  const start = groupStage(43, 4, 24, setup);
+  const outcomesOf = (state: TournamentState) =>
+    Object.values(computeGroupStandings(state)).flatMap((table) =>
+      table.flatMap((line) => line.rounds ?? []),
+    );
+
+  it('every played match is one result worth at most 3', () => {
+    const state = playGroupRounds(start, groupRounds(start) - 1);
+    const played = outcomesOf(state).filter((round) => !round.bye && round.score !== null);
+    expect(played.length).toBeGreaterThan(40);
+    expect(played.every((round) => round.results?.length === 1 && round.points <= 3)).toBe(true);
+  });
+
+  it('a unit whose opponents stayed away takes each match as one Win, 3 points', () => {
+    const { name } = firstUnitOfA(start);
+    const state = playGroupRounds(start, groupRounds(start) - 1, { absent: awayFrom(name) });
+    const walkovers = lineOf(state, 'A', name).rounds ?? [];
+    expect(walkovers.length).toBeGreaterThan(0);
+    expect(walkovers.every((round) => round.walkover === true && round.points === 3)).toBe(true);
+    expect(walkovers.every((round) => round.results?.length === 1 && round.results[0] === 'W')).toBe(true);
   });
 });
 

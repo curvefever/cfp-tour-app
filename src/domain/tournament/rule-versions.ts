@@ -31,6 +31,11 @@ export function forfeitWinIsTieWin(state: WithConfig): boolean {
   return (state.gamemodeConfig.pointsVersion ?? 0) >= 4;
 }
 
+/** `pointsVersion` 6: under match results, a round of several summed games is one match: the games' scores are added up and the round has one result (a bye or a win without playing is one result too). Earlier: each game had its own result and the round's points were their sum. */
+export function scoresMatchPerRound(state: WithConfig): boolean {
+  return (state.gamemodeConfig.pointsVersion ?? 0) >= 6;
+}
+
 /**
  * `pointsVersion` 5: in a Swiss, and in a qualification table whose rooms are always two units (a head-to-head format
  * without Flex), units level on points are ordered by head to head first, when every one of them played every other,

@@ -231,7 +231,7 @@ export function planStoredSettings(
     scoring: config.scoring,
     ...(positionalPointsTable !== undefined ? { positionalPointsTable } : {}),
     ...(matchResults ? { matchResultPoints: matchResults.points, tieMargin: matchResults.tieMargin } : {}),
-    pointsVersion: 5,
+    pointsVersion: 6,
     cutVersion: 2,
     groupAverageVersion: 2,
     absenceVersion: 5,
