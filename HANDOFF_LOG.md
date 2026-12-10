@@ -6,6 +6,41 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## D6: match results score a round, not each of its games (done — 2026-12-10)
+
+Implementer session, three stages, urgent, approved by the organiser on 2026-12-10 (plan `plans/2026-12-10-points-per-round.md`); the planner-reviewer reviewed every stage. Stage 1 `7dbb611`, stage 2 `7d38bca`, the review's wording follow-up `8949718`, then these docs.
+
+**Context.** The organiser, on prod test run `1796892215404` (2v2, One score per team, Swiss of 4, 2 games a round, match results 3, 2, 1, 0, tie margin 50): a round won gave up to 6 points, 3 per game. The rule wanted: the round is the match. Its games are added up and the round gives one result, worth 3 / 2 / 1 / 0 (or the tournament's own four points), in a Swiss, a head-to-head qualification table and a group stage alike. A Best of N was already one match and does not change.
+
+**Decisions (organiser, 2026-12-10).**
+1. A summed round of several games is one match: each unit's game scores are added up and the result is read from the gap of the two totals (`resultOfGap(totalA − totalB, tieMargin)`).
+2. The tie margin applies as typed to the round's total gap (50 means a total gap of 50 or less is a tie result, whatever the number of games); it is not scaled by the games.
+3. New tournaments only: `pointsVersion` 6 (`scoresMatchPerRound`, `rule-versions.ts`). Finished and running tournaments, the test run included, keep scoring per game.
+4. A bye, or a win against an absent or removed opponent, is one Tie Win (one Win in the group stage's lone match) for the round, not one per game.
+
+**What was built.**
+- *Stage 1, the rule.* `PointsVersion` gains 6 and generation writes it. `match-results.ts`: the old `gameCodes` is split into `gameScorePairs` (every game's two scores, null while one is missing) and `totalOf`; `gameCodes` returns one code from the two totals under version 6 for a round of more than one game, else one per game as before. `matchResultsWalkover` counts one result under version 6 (or a Best of N), else one per game. No other reader changed: `room-results.ts` and the group standings take codes and points from these two functions; `advancement.ts`'s earlier walkover path (before `pointsVersion` 4) is untouched.
+- *Stage 2, the words.* `matchResultsSentence` (`standings-text.ts`) reads "Each round is scored by the points gap of its games added up: W, … · T, equal totals = 1.5." under version 6 and drops "A round's games add up."; version 5 and earlier keep "Each game is scored by the points gap: …, equal scores = …" and the add-up sentence. Setup's "Match result points" hint says each round is one match with its games added up; the "Tie margin" hint adds "It applies to the round's total." No recap line named "per game". "Equal totals" came from the stage 2 review.
+
+**Tests.** Each rule case has a version 5 twin that pins the old sum.
+- `match-results.test.ts`: a block of 8 cases at margin 50: totals 240 v 180 one W, 3 (version 5: TW + TW, 4); game wins split but totals 200 v 170 one TW / TL, 2 and 1; totals level one T, 1.5; 3 games with points 5, 3, 1, 0 (W 5, TW 3, version 5 sums to 9); one game reads the same under both; a Best of 3 unchanged; a missing game score gives no result. (The plan's first example, 220 v 180 as a W, was a slip: a gap of 40 is within a margin of 50.)
+- `bye-tie-win.test.ts`: a bye and a lone unit earn 2 with one TW at 2 games (version 5: 4 with TW, TW); a Swiss of 37, 2 games a round, bye and lone unit each 2; a qualification table of 31, 2 games a round, after 2 rounds (every round one result worth 0, 2 or 3, no unit above 6; version 5: two results a round, up to 4.5).
+- `group-exit-no-counted-match.test.ts`: the 2-games row expects 3 a match; a version 5 twin expects 12 over 2 matches; a group stage of 43 units in groups of 4 (fair cut 24), 2 games a round: every played match one result worth at most 3, the lone-match walkovers one W of 3 each.
+- `standings-group-average.test.ts`, `FormatPanel.render.test.tsx`: the new sentence, the version 5 sentence pinned, the new hints.
+- The stamp expectations in `generation`, `large-room-points`, `qual-head-to-head`, `bye-tie-win` and `standings-text` tests moved from 5 to 6.
+- Counts: stage 1 `vitest related` 341 files, 9272 tests; stage 2 46 files, 885; the wording follow-up 42 files, 749; all passed. eslint, prettier and typecheck clean on the changed files each stage. The reviewer's four mutation checks (rule off, walkover per game, totals swapped, gate at version 5) each failed the covering tests.
+
+**Live check** (test site, deploy run 467 for `7d38bca` succeeded). `1796899220386`, "D6 stage 2 live check (throwaway)": 1v1, Swiss, match results 3, 2, 1, 0, margin 50, 2 games a round, 8 players. Round 1 scored in the Bracket tab: room 1 130-100, 110-80 gave W 3 / L 0; room 2 150-100, 50-70 (game wins split) TW 2 / TL 1; room 3 100-80, 80-100 T 1.5 each; room 4 a clean W 3 / L 0. The Standings cells show one code and one points value per round, and the Setup hint and the Standings sentence read as above. The run was left on the test site.
+
+**Full suite:** not run by the implementer; `src/domain/` is shared code, so the reviewer runs it at the final review.
+
+**Notes.** `docs/rules.md`'s Standard points paragraph still says "generation writes `pointsVersion: 4`", stale since version 5; left as it was.
+
+**Out of scope.**
+- Recomputing any stored tournament (`1796892215404` keeps per game).
+- Tie results in bracket rounds (D3); Best of 5 and 7 under match results (parked).
+- A per-game tie margin, or a margin scaled by the number of games (rejected, decision 2).
+
 ## B2, the rest of it: the layered bracket for rooms of three and five teams (done — 2026-12-08)
 
 Implementer session, five stages, work queue item 1 (chunk B2, rooms of three and five), approved by the organiser on 2026-12-08; the planner reviewed every stage. Stage 1 `40eef12`, stage 2 `543596b`, stage 3 `734bddb`, stage 4 `2d7c725` with the review's wording follow-up `2a5b394`, then these docs. The oracle was the planner's scratch model and its output for every count after a table and with no pooling phase, for rooms of three, four and five; the app matches it in every field, and rooms of four, FFA and head to head plan exactly as before.
