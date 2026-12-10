@@ -37,20 +37,26 @@ describe('the toggle of a likely absentee and of a unit marked back', () => {
 
   it('reads "?" with the round it was absent from, and its title says so', () => {
     const mark = confirmationView(state).toggle(absent);
-    expect(mark).toEqual({ source: null, round: 'R1' });
+    expect(mark).toEqual({ source: null, round: 'R1', declared: false, declarable: true });
     expect(toggleTitle(mark)).toBe('Absent in R1 — click when back');
   });
 
   it('reads ✓ and "Back from" once marked back', () => {
     const mark = confirmationView(markBack(state, absent)).toggle(absent);
-    expect(mark).toEqual({ source: 'back', round: 'R1' });
-    expect(toggleTitle(mark)).toBe('Back from R1 — click to undo');
+    expect(mark).toEqual({ source: 'back', round: 'R1', declared: false, declarable: true });
+    expect(toggleTitle(mark)).toBe('Back from R1 — click to mark absent from the next round');
   });
 
   it('keeps the titles of a scored player, a manual mark and a name nobody confirmed', () => {
-    expect(confirmationView(state).toggle(present)).toEqual({ source: 'score', round: null });
-    expect(toggleTitle({ source: 'score', round: null })).toBe('Confirmed — has a score');
-    expect(toggleTitle({ source: 'manual', round: null })).toBe('Confirmed — click to undo');
-    expect(toggleTitle({ source: null, round: null })).toBe('Not confirmed yet — click to confirm');
+    const before = { round: null, declared: false, declarable: false };
+    expect(confirmationView(state).toggle(present)).toEqual({
+      source: 'score',
+      round: null,
+      declared: false,
+      declarable: true,
+    });
+    expect(toggleTitle({ ...before, source: 'score' })).toBe('Confirmed — has a score');
+    expect(toggleTitle({ ...before, source: 'manual' })).toBe('Confirmed — click to undo');
+    expect(toggleTitle({ ...before, source: null })).toBe('Not confirmed yet — click to confirm');
   });
 });

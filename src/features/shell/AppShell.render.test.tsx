@@ -422,9 +422,24 @@ describe('Players tab, confirmations in the organiser tools', () => {
     expect(view.queryAllByText('0 of 13 teams confirmed · 0 of 26 players')).toHaveLength(1);
   });
 
-  it('locks the toggle of a player who has a score, and counts them without a manual mark', () => {
+  it('after the start the toggle of a player who has a score stays clickable, to declare them absent', () => {
     const started = fixtureTournaments().find((entry) => entry.id === 'ffa37-pooling');
     if (!started) throw new Error('the ffa37-pooling fixture is missing');
+    const view = renderApp(started, { role: 'admin', tab: 'rankings' });
+
+    const present = view.queryAllByTitle('Present — click to mark absent from the next round');
+    expect(present.length).toBeGreaterThan(0);
+    for (const toggle of present) {
+      expect(toggle.getAttribute('aria-pressed')).toBe('true');
+      expect(toggle).toHaveProperty('disabled', false);
+    }
+    expect(view.queryAllByTitle('Confirmed — has a score')).toHaveLength(0);
+  });
+
+  it('locks the toggle of a player who has a score before the start, and counts them without a manual mark', () => {
+    const running = fixtureTournaments().find((entry) => entry.id === 'ffa37-pooling');
+    if (!running) throw new Error('the ffa37-pooling fixture is missing');
+    const started = { ...running, state: { ...running.state, started: false } };
     const view = renderApp(started, { role: 'admin', tab: 'rankings' });
 
     const locked = view.queryAllByTitle('Confirmed — has a score');

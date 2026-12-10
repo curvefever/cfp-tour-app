@@ -13,6 +13,7 @@ let current: TournamentState;
 
 vi.mock('../tournament/TournamentProvider', () => ({
   useTournamentApp: () => ({
+    state: current,
     runtime: testRuntime(),
     updateState: (update: TournamentState | ((state: TournamentState) => TournamentState)) =>
       saved.push(typeof update === 'function' ? update(current) : update),
@@ -175,6 +176,45 @@ describe('Manage players: what a refused swap says', () => {
     click('Swap Ghost');
     expect(alerts).toEqual([NOT_IN_PLAY('Ghost')]);
     expect(saved).toHaveLength(0);
+  });
+});
+
+describe('Manage teams: the team box', () => {
+  const teamsOf8 = () => generated(8, { gameFormat: 'team-2v2', scheduleLogic: 'single-elimination' });
+  const members = (state: TournamentState) =>
+    (state.players as TournamentTeam[])[0].members.map((m) => m?.name);
+
+  it('before the start a click confirms every member of the team', () => {
+    const state = teamsOf8();
+    show({ ...state, started: false });
+    click('All of Team 1 present');
+    expect(Object.keys(saved[0].confirmations).sort()).toEqual(members(state).sort());
+    expect(saved[0].declaredAbsent).toEqual({});
+  });
+
+  it('after the start a click declares every member absent from the round in play', () => {
+    const state = started(teamsOf8());
+    show(state);
+    click('All of Team 1 present');
+    expect(saved[0].declaredAbsent).toEqual(Object.fromEntries(members(state).map((name) => [name, 0])));
+  });
+
+  it('a team with every member declared reads absent, and a click marks it back', () => {
+    const state = started(teamsOf8());
+    const declared = { ...state, declaredAbsent: Object.fromEntries(members(state).map((n) => [n, 0])) };
+    show(declared);
+    const box = screen.getByRole('button', { name: 'Team 1 absent' });
+    expect(box.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(box);
+    expect(saved[0].declaredAbsent).toEqual({});
+  });
+
+  it('a team with one member declared is present: its box still reads present', () => {
+    const state = started(teamsOf8());
+    show({ ...state, declaredAbsent: { [members(state)[0] as string]: 0 } });
+    expect(screen.getByRole('button', { name: 'All of Team 1 present' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
   });
 });
 

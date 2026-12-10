@@ -121,7 +121,7 @@ export function isConfirmed(
 }
 
 /** Whether the name is a player of a unit in the tournament (not a reserve). */
-function isInField(state: TournamentState, name: string): boolean {
+export function isInField(state: TournamentState, name: string): boolean {
   return (state.players as Array<string | TournamentTeam>).some((entry) =>
     typeof entry === 'string' ? entry === name : entry.members.some((member) => member?.name === name),
   );

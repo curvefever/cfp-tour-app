@@ -587,7 +587,11 @@ export function ManageRoster({ state }: { state: TournamentState }) {
               key={team.teamId}
             >
               <div className='flex items-center justify-between gap-2'>
-                <TeamConfirmationLabel confirmation={confirmations.team(team)}>
+                <TeamConfirmationLabel
+                  absent={confirmations.teamAbsent(team)}
+                  confirmation={confirmations.team(team)}
+                  team={team}
+                >
                   <strong>{team.teamName}</strong>
                 </TeamConfirmationLabel>
                 <span className='flex gap-1'>

@@ -2,6 +2,7 @@
 import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { r1WithFiveAbsent } from '../../domain/tournament/__tests__/absentee-bracket-fixture';
+import { declareAbsent } from '../../domain/tournament/declared-absences';
 import { markBack } from '../../domain/tournament/likely-absentees';
 import { renderApp } from '../../test-support/test-app';
 
@@ -53,13 +54,25 @@ describe('the confirmation toggle of the Players tab', () => {
     expect(toggle(view, absent).textContent).toBe('?');
     expect(toggle(view, absent).getAttribute('title')).toBe('Absent in R1 — click when back');
     expect(toggle(view, present).textContent).toBe('✓');
-    expect((toggle(view, present) as HTMLButtonElement).disabled).toBe(true);
+    expect(toggle(view, present).getAttribute('title')).toBe(
+      'Present — click to mark absent from the next round',
+    );
+    expect((toggle(view, present) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('reads ✓ with "Back from" once the unit is marked back, and stays clickable to undo', () => {
+  it('after the start a ✓ declares, and the "?" it leaves says where the absence starts', () => {
+    const declared = declareAbsent(state, present);
+    const view = renderApp(fixtureOf(declared), { role: 'admin', tab: 'rankings' });
+    expect(toggle(view, present).textContent).toBe('?');
+    expect(toggle(view, present).getAttribute('title')).toBe('Marked absent from Semi A — click when back');
+  });
+
+  it('reads ✓ with "Back from" once the unit is marked back, and stays clickable to mark it absent again', () => {
     const view = renderApp(fixtureOf(markBack(state, absent)), { role: 'admin', tab: 'rankings' });
     expect(toggle(view, absent).textContent).toBe('✓');
-    expect(toggle(view, absent).getAttribute('title')).toBe('Back from R1 — click to undo');
+    expect(toggle(view, absent).getAttribute('title')).toBe(
+      'Back from R1 — click to mark absent from the next round',
+    );
     expect((toggle(view, absent) as HTMLButtonElement).disabled).toBe(false);
   });
 });

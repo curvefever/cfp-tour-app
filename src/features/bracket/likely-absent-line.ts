@@ -1,4 +1,5 @@
 import { bracketRoundLabels } from '../../domain/tournament/bracket';
+import { declaredRoundOfUnit } from '../../domain/tournament/declared-absences';
 import { isLikelyAbsent, latestAbsenceRound } from '../../domain/tournament/likely-absentees';
 import { tracksLikelyAbsentees } from '../../domain/tournament/rule-versions';
 import { unitDisplay } from '../../domain/tournament/roster';
@@ -51,7 +52,12 @@ export function likelyAbsentChips(state: TournamentState): LikelyAbsentChip[] {
         unit,
         label,
         clickName: members?.[0] ?? unit,
-        title: toggleTitle({ source: null, round }),
+        title: toggleTitle({
+          source: null,
+          round,
+          declared: declaredRoundOfUnit(state, unit) === absenceRound,
+          declarable: false,
+        }),
       });
     }
   }
