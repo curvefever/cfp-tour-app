@@ -127,6 +127,26 @@ describe('a 2v2 tournament, One score per team, 31 teams', () => {
     ).toBe(false);
   });
 
+  it('a member declared in a present team reads ✓ again once the team plays a round from the declaration on', () => {
+    const [first] = members(scored, teamA);
+    const declared = declareAbsent(scored, first);
+    expect(absenceMarks(declared).declared.has(first)).toBe(true);
+    const played = scoreCurrentRound(pressNextRound(declared), 0);
+    expect(confirmationSource(played, first)).toBe('score');
+    expect(absenceMarks(played).declared.has(first)).toBe(false);
+  });
+
+  it('an outdated declaration of one member never makes the team absent when another member is declared later', () => {
+    const [first, second] = members(scored, teamA);
+    const played = scoreCurrentRound(pressNextRound(declareAbsent(scored, first)), 0);
+    const later = declareAbsent(played, second);
+    expect(later.declaredAbsent).toEqual({ [second]: 2 });
+    expect(isLikelyAbsent(later, teamA, 2)).toBe(false);
+    expect(likelyAbsentees(later, 2).has(teamA)).toBe(false);
+    const drawn = pressNextRound(later);
+    expect(drawn.assignments[2].some((entry) => entry.name === teamA && entry.absentBye)).toBe(false);
+  });
+
   it('every member declared: the team is likely absent, paired with other absentees', () => {
     const state = declareAll(declareTeamAbsent(scored, teamB), members(scored, teamC));
     expect(likelyAbsentees(state, 1)).toEqual(new Set([teamB, teamC]));
@@ -165,10 +185,11 @@ describe('a 3v3 team with two of three declared is present; all three make it ab
     .find((entry) => entry.teamId === team)
     ?.members.map((member) => member?.name ?? '') as string[];
 
-  it('two of three: present in the draw', () => {
+  it('two of three: present in the draw, which is the draw without the declarations', () => {
     const state = declareAll(scored, names.slice(0, 2));
     expect(isLikelyAbsent(state, team, 1)).toBe(false);
     expect(likelyAbsentees(state, 1).has(team)).toBe(false);
+    expect(pressNextRound(state).assignments[1]).toEqual(pressNextRound(scored).assignments[1]);
   });
 
   it('all three: absent', () => {
