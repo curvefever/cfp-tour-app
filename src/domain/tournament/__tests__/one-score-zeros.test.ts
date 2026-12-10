@@ -64,7 +64,7 @@ describe('31 teams of 2v2v2v2, One score per team, a qualification table (absenc
 
   it('writes absenceVersion 5, and a 0 asks and blocks Next Round', () => {
     const state = zeroed();
-    expect(state.gamemodeConfig.absenceVersion).toBe(5);
+    expect(state.gamemodeConfig.absenceVersion).toBe(6);
     expect(oneScoreZeroCountsAsPlayed(state)).toBe(false);
     expect(state.rounds[0].rooms[0]).toBe(4);
     expect(hasBlockingAbsenceQuestions(state)).toBe(true);

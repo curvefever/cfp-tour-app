@@ -105,8 +105,8 @@ const indexOf = (state: TournamentState, label: string): number =>
   state.rounds.findIndex((round: TournamentRound) => round.customLabel === label);
 
 describe('a generated Custom bracket with absentees in a room', () => {
-  it('generation writes absenceVersion 5 (version 4 plus the 0 of One score per team asking)', () => {
-    expect(r1WithFiveAbsent().gamemodeConfig.absenceVersion).toBe(5);
+  it('generation writes the current absenceVersion (6; version 4 plus the 0 of One score per team asking)', () => {
+    expect(r1WithFiveAbsent().gamemodeConfig.absenceVersion).toBe(6);
   });
 
   it('Next Round is not blocked: Semi A gets 7 (one short), Lower gets 8 (full), the overflow absentee is out', () => {

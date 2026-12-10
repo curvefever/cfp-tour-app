@@ -601,7 +601,7 @@ describe('an absence question holds back only the rounds it feeds', () => {
 
   it('with one score per team from absenceVersion 5 an unanswered 0 holds back the rounds it feeds, answered "played" it does not', () => {
     const oneScore = roundSixWithAZeroInTheLower({ teamScoringRule: ONE_SCORE_PER_TEAM });
-    expect(oneScore.state.gamemodeConfig.absenceVersion).toBe(5);
+    expect(oneScore.state.gamemodeConfig.absenceVersion).toBe(6);
     expect(hasBlockingAbsenceQuestionsInRound(oneScore.state, oneScore.lower)).toBe(true);
     expect(shown(oneScore.state).has(oneScore.roundSix)).toBe(false);
 

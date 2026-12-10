@@ -234,7 +234,7 @@ export function planStoredSettings(
     pointsVersion: 6,
     cutVersion: 2,
     groupAverageVersion: 2,
-    absenceVersion: 5,
+    absenceVersion: 6,
     vacantSlotVersion: 1,
     dependencyPlayVersion: 2,
     roomSizeCutVersion: 1,

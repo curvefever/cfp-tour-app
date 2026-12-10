@@ -97,6 +97,14 @@ export function asksOneScorePerTeamZeros(state: WithConfig): boolean {
   return (state.gamemodeConfig.absenceVersion ?? 0) >= 5;
 }
 
+/**
+ * `absenceVersion` 6: a room where every unit but one is answered absent in every game is scored with nothing typed for
+ * the one present: its unit has the walkover. Earlier (versions 1 to 5): the room waits for a score of the present unit too.
+ */
+export function scoresWalkoverWithoutScore(state: WithConfig): boolean {
+  return (state.gamemodeConfig.absenceVersion ?? 0) >= 6;
+}
+
 /** `absenceVersion` 3: the draws and the confirmation marks know who was absent last round. Earlier (versions 1 and 2): the draws and marks ignore who was absent last round. */
 export function tracksLikelyAbsentees(state: WithConfig): boolean {
   return (state.gamemodeConfig.absenceVersion ?? 0) >= 3;

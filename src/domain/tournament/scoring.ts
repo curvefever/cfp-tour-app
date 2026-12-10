@@ -2,7 +2,8 @@ import { getGameFormat, isOneScorePerTeam } from './formats';
 import { roomMatch } from './match-format';
 import { buildTeamMap } from './roster';
 import { roundsInPlay } from './round-columns';
-import { keepsVacatedSlotScores } from './rule-versions';
+import { absentInRoom } from './absences';
+import { keepsVacatedSlotScores, scoresWalkoverWithoutScore } from './rule-versions';
 import type {
   PointsVersion,
   ScoringSystemKey,
@@ -185,8 +186,19 @@ export function occupiedRooms(state: Pick<TournamentState, 'assignments'>, round
   );
 }
 
-/** Whether every unit of the room has a score (every game, in a round of several games; a Best-of room: decided, or every game used). */
+/**
+ * A room of two or more units where all but one are answered absent in every game (`absenceVersion` 6): the unit that
+ * is present has the walkover, so the room needs no score of it.
+ */
+function isUnplayedWalkover(state: TournamentState, roundIndex: number, room: number): boolean {
+  if (!scoresWalkoverWithoutScore(state)) return false;
+  const seated = (state.assignments[roundIndex] ?? []).filter((entry) => entry.room === room).length;
+  return seated >= 2 && seated - absentInRoom(state, roundIndex, room).length === 1;
+}
+
+/** Whether every unit of the room has a score (every game, in a round of several games; a Best-of room: decided, or every game used), or the room is a walkover. */
 export function isRoomScored(state: TournamentState, roundIndex: number, room: number): boolean {
+  if (isUnplayedWalkover(state, roundIndex, room)) return true;
   const match = roomMatch(state, roundIndex, room);
   if (match) return match.complete;
   return (state.assignments[roundIndex] ?? [])
