@@ -31,7 +31,7 @@ const CASES: Case[] = [
     title: 'a group of 3: A beat B, B beat C, A and C never met',
     units: [unit('C', 1.2), unit('A', 1.0), unit('B', 0.8)],
     meetings: [meeting('A', 3, 'B', 0), meeting('B', 3, 'C', 0)],
-    expected: { TODAY: 'C A B', F63: 'C A B', SWEEP: 'C A B', PAIR: 'A B C' },
+    expected: { TODAY: 'C A B', F63: 'C A B', SWEEP: 'C A B', PAIR: 'A B C', 'PAIR-UP': 'A B C' },
   },
   {
     // A beat B and C, B and C never met. A 6, B 0, C 0: even when B and C both win their unplayed meeting against
@@ -39,14 +39,14 @@ const CASES: Case[] = [
     title: 'a group of 3: A beat B and C, B and C never met',
     units: [unit('C', 1.2), unit('B', 1.0), unit('A', 0.8)],
     meetings: [meeting('A', 3, 'B', 0), meeting('A', 3, 'C', 0)],
-    expected: { TODAY: 'C B A', F63: 'A C B', SWEEP: 'A C B', PAIR: 'A C B' },
+    expected: { TODAY: 'C B A', F63: 'A C B', SWEEP: 'A C B', PAIR: 'A C B', 'PAIR-UP': 'A C B' },
   },
   {
     // Every pair met: A beat B and C, B beat C. A 6, B 3, C 0: all four rules agree on the table's order.
     title: 'a group of 3, every pair met, A beat B and C and B beat C',
     units: [unit('C', 1.2), unit('B', 1.0), unit('A', 0.8)],
     meetings: [meeting('A', 3, 'B', 0), meeting('A', 3, 'C', 0), meeting('B', 3, 'C', 0)],
-    expected: { TODAY: 'A B C', F63: 'A B C', SWEEP: 'A B C', PAIR: 'A B C' },
+    expected: { TODAY: 'A B C', F63: 'A B C', SWEEP: 'A B C', PAIR: 'A B C', 'PAIR-UP': 'A B C' },
   },
   {
     // A beat B, C and D (the sweep winner); C beat B; B and D, C and D never met. TODAY: not every pair met, room share
@@ -61,7 +61,7 @@ const CASES: Case[] = [
       meeting('A', 3, 'D', 0),
       meeting('C', 3, 'B', 0),
     ],
-    expected: { TODAY: 'D C B A', F63: 'A D C B', SWEEP: 'A D C B', PAIR: 'A D C B' },
+    expected: { TODAY: 'D C B A', F63: 'A D C B', SWEEP: 'A D C B', PAIR: 'A D C B', 'PAIR-UP': 'A D C B' },
   },
   {
     // Every pair met, a loop and a last place: A beat B and C but lost to D (Tie Win 2-1: A took 1); D beat C, lost
@@ -78,14 +78,37 @@ const CASES: Case[] = [
       meeting('B', 3, 'D', 0),
       meeting('C', 0, 'D', 3),
     ],
-    expected: { TODAY: 'A B D C', F63: 'A B D C', SWEEP: 'D B A C', PAIR: 'D B A C' },
+    expected: { TODAY: 'A B D C', F63: 'A B D C', SWEEP: 'D B A C', PAIR: 'D B A C', 'PAIR-UP': 'D B A C' },
   },
   {
     // A beat B, B beat C, C beat A: every table is level, nothing is decided, room share B C A stays under all four.
     title: 'a loop of 3: A beat B, B beat C, C beat A',
     units: [unit('B', 1.2), unit('C', 1.0), unit('A', 0.8)],
     meetings: [meeting('A', 3, 'B', 0), meeting('B', 3, 'C', 0), meeting('A', 0, 'C', 3)],
-    expected: { TODAY: 'B C A', F63: 'B C A', SWEEP: 'B C A', PAIR: 'B C A' },
+    expected: { TODAY: 'B C A', F63: 'B C A', SWEEP: 'B C A', PAIR: 'B C A', 'PAIR-UP': 'B C A' },
+  },
+  {
+    // A and B met and the match was level (a Tie, or 0-0): no verdict. Room share A B stays under every variant.
+    title: 'a group of 2 that drew',
+    units: [unit('A', 1.1), unit('B', 0.9)],
+    meetings: [meeting('A', 1.5, 'B', 1.5)],
+    expected: { TODAY: 'A B', F63: 'A B', SWEEP: 'A B', PAIR: 'A B', 'PAIR-UP': 'A B' },
+  },
+  {
+    // The same draw with a 0-0 meeting and room share B A: still B A (a level meeting is nobody's win or loss).
+    title: 'a group of 3 where two drew 0-0 and the third beat neither',
+    units: [unit('B', 1.2), unit('A', 1.0), unit('C', 0.8)],
+    meetings: [meeting('A', 0, 'B', 0)],
+    expected: { TODAY: 'B A C', F63: 'B A C', SWEEP: 'B A C', PAIR: 'B A C', 'PAIR-UP': 'B A C' },
+  },
+  {
+    // Only D beat A, room share A B C D. TODAY, F63 and SWEEP: nothing decided (not every pair met; D is not alone on
+    // top once its unplayed meetings go the other way; D did not beat every unit). PAIR sinks the loser just below the
+    // winner: B C D A. PAIR-UP lifts the winner just above the loser: D A B C.
+    title: 'a group of 4 where only D beat A',
+    units: [unit('A', 1.3), unit('B', 1.1), unit('C', 0.9), unit('D', 0.7)],
+    meetings: [meeting('A', 0, 'D', 3)],
+    expected: { TODAY: 'A B C D', F63: 'A B C D', SWEEP: 'A B C D', PAIR: 'B C D A', 'PAIR-UP': 'D A B C' },
   },
 ];
 

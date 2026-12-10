@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { estimate, type Estimate } from './pooling-cells';
 import { CANDIDATE_LINES, INTRO, MEASURE_LINES } from './report-swiss-tiebreaks-prose';
-import { differencesFromRS, loadTiebreakCells, valuesOf, type TiebreakCell } from './swiss-tiebreak-cells';
+import { differencesFrom, loadTiebreakCells, valuesOf, type TiebreakCell } from './swiss-tiebreak-cells';
 import { SWISS_SYSTEMS } from './swiss-tiebreak-jobs';
 import { INVARIANTS, type TiebreakMeasure } from './swiss-tiebreak-measures';
 import { realTournamentTables } from './swiss-tiebreak-real';
@@ -35,7 +35,7 @@ class Pool {
     return this.cells.filter(filter);
   }
   diff(filter: Filter, candidate: Candidate, measure: TiebreakMeasure): Estimate {
-    return estimate(this.where(filter).flatMap((cell) => differencesFromRS(cell, candidate, measure)));
+    return estimate(this.where(filter).flatMap((cell) => differencesFrom(cell, candidate, measure, 'RS')));
   }
   mean(filter: Filter, candidate: Candidate, measure: TiebreakMeasure): Estimate {
     return estimate(this.where(filter).flatMap((cell) => valuesOf(cell, candidate, measure)));

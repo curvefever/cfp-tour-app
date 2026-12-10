@@ -131,6 +131,7 @@ export const OWN_LEVEL: Record<Kind, Level> & Record<HeadKind, HeadLevel> = {
   ffa: 'ffa-like',
   '2v2v2v2': 'team-like',
   '1v1': 'h2h-1v1',
+  '2v2': 'h2h-team',
   '3v3': 'h2h-team',
 };
 

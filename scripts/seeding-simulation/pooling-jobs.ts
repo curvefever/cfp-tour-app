@@ -35,6 +35,7 @@ export const COUNTS: Record<PoolingKind, { awkward: number[]; controls: number[]
   ffa: { awkward: [31, 37, 43, 53], controls: [32, 40, 48] },
   '2v2v2v2': { awkward: [17, 25, 31, 37, 43, 53], controls: [16, 24, 32] },
   '1v1': { awkward: [12, 17, 23, 31, 37], controls: [] },
+  '2v2': { awkward: [12, 17, 20, 23, 31], controls: [] },
   '3v3': { awkward: [12, 17, 23, 31, 37], controls: [] },
 };
 
@@ -48,6 +49,7 @@ export const SENSITIVITY_COUNT: Record<PoolingKind, number> = {
   ffa: 37,
   '2v2v2v2': 31,
   '1v1': 23,
+  '2v2': 20,
   '3v3': 23,
 };
 

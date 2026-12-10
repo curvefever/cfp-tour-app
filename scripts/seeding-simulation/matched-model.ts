@@ -38,6 +38,8 @@ export function loadMoments(): Record<string, Moments> {
 }
 
 export function momentsKey(kind: PoolingKind, level: PoolingLevel, size: number): string {
+  // The 2v2 level is the 3v3 event's: it is the only team head-to-head data there is.
+  if (kind === '2v2') return `3v3|${level}|${size}`;
   return `${kind}|${level}|${size}`;
 }
 

@@ -1,36 +1,40 @@
 import type { PoolingKind } from './kinds';
-import { COUNTS, levelsOf, SENSITIVITY_COUNT, type PoolingJob } from './pooling-jobs';
+import type { PoolingJob, Scenario } from './pooling-jobs';
 import { OWN_LEVEL } from './score-model';
 
 /**
- * The cells of the Swiss tie-break study (E2): head to head, both levels, the five awkward counts, a Swiss of 3 to 7
- * rounds every round counted, scenario `main`; and `absent0` at each mode's sensitivity count and own level.
- * 100 + 10 = 110 cells, each an A1 `PoolingJob`, so `playPooling` plays it and seeds every stream from its fields.
+ * The cells of the Swiss tie-break review (D5): head to head 1v1 and 2v2 at each kind's own level, the counts 12, 17,
+ * 20, 23 and 31, a Swiss of 4 or 5 rounds (all counted, two games a round scored as one match), and the scenarios
+ * `main` (10% miss round 1, half come back), `absent0` (nobody misses, at 20) and `absent20` (the sensitivity, where
+ * walkovers happen in the middle of the tournament). 20 + 4 + 20 = 44 cells, each under both bye rules: 88 jobs,
+ * each a pooling job, so `playPooling` plays it and seeds every stream from its fields (the bye rule is not one).
  */
 
-const MODES: PoolingKind[] = ['1v1', '3v3'];
-export const SWISS_SYSTEMS = [3, 4, 5, 6, 7].map((rounds) => `swiss-r${rounds}-u0`);
+const MODES: PoolingKind[] = ['1v1', '2v2'];
+const COUNTS = [12, 17, 20, 23, 31];
+export const SWISS_SYSTEMS = [4, 5].map((rounds) => `swiss-r${rounds}-u0-2gm`);
+const ABSENT0_COUNT = 20;
 
-function gridJobs(): PoolingJob[] {
+function cellsOf(scenario: Scenario, counts: number[]): PoolingJob[] {
   return MODES.flatMap((mode) =>
-    levelsOf(mode).flatMap((level) =>
-      COUNTS[mode].awkward.flatMap((count) =>
-        SWISS_SYSTEMS.map((system): PoolingJob => ({ mode, level, count, system, scenario: 'main' })),
-      ),
+    counts.flatMap((count) =>
+      SWISS_SYSTEMS.map((system): PoolingJob => ({
+        mode,
+        level: OWN_LEVEL[mode as '1v1' | '2v2'],
+        count,
+        system,
+        scenario,
+      })),
     ),
   );
 }
 
-function sensitivityJobs(): PoolingJob[] {
-  return MODES.flatMap((mode) =>
-    SWISS_SYSTEMS.map((system): PoolingJob => ({
-      mode,
-      level: OWN_LEVEL[mode],
-      count: SENSITIVITY_COUNT[mode],
-      system,
-      scenario: 'absent0',
-    })),
-  );
-}
-
-export const tiebreakJobs = (): PoolingJob[] => [...gridJobs(), ...sensitivityJobs()];
+/** The jobs of both bye rules, today's rule first. */
+export const tiebreakJobs = (): PoolingJob[] => {
+  const cells = [
+    ...cellsOf('main', COUNTS),
+    ...cellsOf('absent0', [ABSENT0_COUNT]),
+    ...cellsOf('absent20', COUNTS),
+  ];
+  return [...cells, ...cells.map((job): PoolingJob => ({ ...job, byeRule: 'walkover' }))];
+};

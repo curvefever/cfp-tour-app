@@ -10,6 +10,7 @@ export const MODE_NAME: Record<PoolingKind, string> = {
   ffa: 'FFA',
   '2v2v2v2': '2v2v2v2',
   '1v1': '1v1',
+  '2v2': '2v2',
   '3v3': '3v3',
 };
 

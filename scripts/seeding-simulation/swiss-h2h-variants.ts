@@ -1,7 +1,7 @@
 import { sameRoomShare, samePoints } from '../../src/domain/tournament/standing-compare';
 
 /**
- * Four ways of using head to head to order units level on points in a Swiss (D5, "The Swiss tie-break review"), each one
+ * Five ways of using head to head to order units level on points in a Swiss (D5, "The Swiss tie-break review"), each one
  * function over the same input: a level group, the meetings among its members, and what a unit takes from a won
  * meeting. After a variant's own step room share orders the units it left level, and the group's given order (the
  * engine's, its tie decisions applied) orders the rest.
@@ -18,12 +18,16 @@ import { sameRoomShare, samePoints } from '../../src/domain/tournament/standing-
  *          in which each unit stands above every unit it beat, units in a loop (A beat B, B beat C, C beat A) not
  *          compared with each other. Unique: units are placed one at a time, each the highest in room share's order
  *          among those no unplaced unit beat (a topological order, ties broken by room share's position).
+ *   PAIR-UP  the same order built from the bottom: at each step the lowest unit in room share's order among those that
+ *          beat no unplaced unit (loops excluded alike) goes last of what is left. It differs from PAIR when a lower unit
+ *          beat a higher one: PAIR sinks the loser just below the winner, PAIR-UP lifts the winner just above the loser.
+ *          (A literal swap of the two units is not computed: with several conflicting meetings it is not well defined.)
  *
- * A meeting is beaten by the unit that took more points: under match results a Win and a Tie Win beat, a Tie Loss and a
+ * A meeting is beaten by the unit that took more points by the unit that took more points: under match results a Win and a Tie Win beat, a Tie Loss and a
  * Loss lose. A pair that met more than once counts as one meeting, its points summed. Equal points are no verdict.
  */
 
-export const VARIANTS = ['TODAY', 'F63', 'SWEEP', 'PAIR'] as const;
+export const VARIANTS = ['TODAY', 'F63', 'SWEEP', 'PAIR', 'PAIR-UP'] as const;
 export type Variant = (typeof VARIANTS)[number];
 
 export interface GroupUnit {
@@ -147,7 +151,8 @@ function aloneOnTop(
     });
 }
 
-function orderFide({ units, meetings, win }: GroupInput): string[] {
+/** The units FIDE 6.3 places by head to head, best first, and the rest left for room share. */
+function fidePlacement({ units, meetings, win }: GroupInput): { placed: string[]; rest: GroupUnit[] } {
   const placed: string[] = [];
   let rest = units.map((unit) => unit.name);
   while (rest.length >= 2) {
@@ -156,9 +161,16 @@ function orderFide({ units, meetings, win }: GroupInput): string[] {
     placed.push(top);
     rest = rest.filter((name) => name !== top);
   }
-  const restUnits = units.filter((unit) => rest.includes(unit.name));
-  return [...placed, ...byRoomShare(restUnits).map((unit) => unit.name)];
+  return { placed, rest: units.filter((unit) => rest.includes(unit.name)) };
 }
+
+function orderFide(input: GroupInput): string[] {
+  const { placed, rest } = fidePlacement(input);
+  return [...placed, ...byRoomShare(rest).map((unit) => unit.name)];
+}
+
+/** How many units FIDE 6.3 places by head to head in a group: 0 means room share orders all of it. */
+export const fidePlacedCount = (input: GroupInput): number => fidePlacement(input).placed.length;
 
 function orderSweep({ units, meetings }: GroupInput): string[] {
   const first: string[] = [];
@@ -197,13 +209,33 @@ function reach(names: readonly string[], meetings: readonly Meeting[]): Map<stri
   return reached;
 }
 
-function orderPair({ units, meetings }: GroupInput): string[] {
+/** The units in room share's order, and who a unit beat or was beaten by outside its own loop. */
+function pairTools({ units, meetings }: GroupInput) {
   const shareOrder = byRoomShare(units).map((unit) => unit.name);
   const reached = reach(shareOrder, meetings);
   const sameLoop = (first: string, second: string) =>
     (reached.get(first)?.has(second) ?? false) && (reached.get(second)?.has(first) ?? false);
-  const beatenBy = (name: string) =>
-    shareOrder.filter((other) => verdict(meetings, other, name) === 1 && !sameLoop(other, name));
+  const beats = (winner: string, loser: string) =>
+    verdict(meetings, winner, loser) === 1 && !sameLoop(winner, loser);
+  return { shareOrder, beats };
+}
+
+function orderPairUp(input: GroupInput): string[] {
+  const { shareOrder, beats } = pairTools(input);
+  const bottom: string[] = [];
+  let rest = shareOrder;
+  while (rest.length > 0) {
+    const last = [...rest].reverse().find((name) => !rest.some((other) => beats(name, other)));
+    if (last === undefined) throw new Error('pairwise order up: a loop was not excluded');
+    bottom.unshift(last);
+    rest = rest.filter((name) => name !== last);
+  }
+  return bottom;
+}
+
+function orderPair(input: GroupInput): string[] {
+  const { shareOrder, beats } = pairTools(input);
+  const beatenBy = (name: string) => shareOrder.filter((other) => beats(other, name));
   const placed: string[] = [];
   while (placed.length < shareOrder.length) {
     const next = shareOrder.find(
@@ -220,6 +252,7 @@ const ORDERS: Record<Variant, (input: GroupInput) => string[]> = {
   F63: orderFide,
   SWEEP: orderSweep,
   PAIR: orderPair,
+  'PAIR-UP': orderPairUp,
 };
 
 /** The group's order under a variant. */

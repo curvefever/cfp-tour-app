@@ -97,6 +97,7 @@ const EXPECTED_ORDERS: Record<Candidate, string> = {
   F63: 'P3 P1 P5 P2 P7 P4 P6',
   SWEEP: 'P3 P1 P5 P2 P7 P4 P6',
   PAIR: 'P3 P1 P5 P2 P7 P4 P6',
+  'PAIR-UP': 'P3 P1 P5 P2 P7 P4 P6',
 };
 
 /** The unplayed rounds, unit:round:points: P5's walkover against P7, who is ranked, P7's absence, and the byes. */
@@ -174,7 +175,7 @@ function byeFailures(state: TournamentState): string[] {
   return later.length ? [...failures, `walkover then bye: ${JSON.stringify(later)}, by hand none`] : failures;
 }
 
-function checkHandBuilt(): void {
+export function checkHandBuilt(): void {
   const state = handBuiltState();
   const engine = orderedQualificationTable(state).ordered.map((standing) => standing.name);
   if (engine.join(' ') !== EXPECTED_ORDERS.TODAY) throw new Error(`engine order ${engine.join(' ')}`);

@@ -14,6 +14,8 @@ export interface PoolingSystem {
   phase: PoolingPhaseKey;
   setup: Partial<PersistedSetup>;
   draw: PoolingDraw;
+  /** The games a round's tie margin is scaled by (the kind's margin is per game); none: the kind's margin as it is. */
+  tieMarginGames?: number;
 }
 
 type Games = 'one' | 'two' | 'best-of-3';
@@ -134,6 +136,16 @@ function headToHeadSystems(): PoolingSystem[] {
   return [...tables, ...swisses, ...groups, ...longer];
 }
 
+/**
+ * The Swiss of the tie-break review (D5): 4 and 5 rounds, all counted, two games a round scored as one match, the tie
+ * margin scaled to the round. Apart from `SYSTEMS`, so the pooling comparison's cells stay as they were.
+ */
+export const REVIEW_SYSTEMS: PoolingSystem[] = [4, 5].map((rounds) => ({
+  ...tableOrSwiss('swiss', { rounds, uncounted: 0, games: 'two' }),
+  key: `swiss-r${rounds}-u0-2gm`,
+  tieMarginGames: 2,
+}));
+
 export const SYSTEMS: Record<SystemGroup, PoolingSystem[]> = {
   rooms: roomsSystems(),
   'head-to-head': headToHeadSystems(),
@@ -151,7 +163,7 @@ export const systemGroupOf = (mode: PoolingKind): SystemGroup =>
   mode === 'ffa' || mode === '2v2v2v2' ? 'rooms' : 'head-to-head';
 
 export function systemOf(mode: PoolingKind, key: string): PoolingSystem {
-  const found = SYSTEMS[systemGroupOf(mode)].find((system) => system.key === key);
+  const found = [...SYSTEMS[systemGroupOf(mode)], ...REVIEW_SYSTEMS].find((system) => system.key === key);
   if (!found) throw new Error(`no system ${key} for ${mode}`);
   return found;
 }

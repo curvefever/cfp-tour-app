@@ -40,6 +40,7 @@ export const POOLS: Record<PoolingKind, string[]> = {
   ffa: ['ffa-classic', 'ffa-colosseum', 'ffa-test-1792087808730'],
   '2v2v2v2': ['2v2v2v2-classic', '2v2v2v2-syb'],
   '1v1': HEAD_TO_HEAD_POOL,
+  '2v2': HEAD_TO_HEAD_POOL,
   '3v3': HEAD_TO_HEAD_POOL,
 };
 

@@ -1,6 +1,7 @@
 import { samePoints } from '../../src/domain/tournament/standing-compare';
 import {
   everyPairMet,
+  fidePlacedCount,
   orderGroup,
   roomShareOrder,
   VARIANTS,
@@ -21,6 +22,8 @@ export type ReadRounds = ReadonlyMap<
 export interface TiedGroup {
   members: string[];
   allMet: boolean;
+  /** The units FIDE 6.3 places by head to head: 0 means room share orders the whole group. */
+  f63Placed: number;
   /** Room share's order and each variant's, over the members. */
   orders: Record<'RS' | Variant, string[]>;
   meetings: Meeting[];
@@ -65,6 +68,7 @@ export function tiedGroupOf(units: GroupUnit[], reading: ReadRounds, win: number
   return {
     members,
     allMet: everyPairMet(members, meetings),
+    f63Placed: fidePlacedCount(input),
     meetings,
     orders: {
       RS: roomShareOrder(units),

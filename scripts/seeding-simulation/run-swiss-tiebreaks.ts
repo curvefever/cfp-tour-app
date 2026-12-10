@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cellPath } from './pooling-cells';
 import { jobKey } from './pooling-jobs';
 import {
-  differenceFromRS,
+  differenceFrom,
   loadTiebreakCells,
   meanOf,
   playTiebreakCell,
@@ -10,6 +10,7 @@ import {
 } from './swiss-tiebreak-cells';
 import { writeTiebreakReport } from './report-swiss-tiebreaks';
 import { runChecks } from './swiss-tiebreak-checks';
+import { runGate } from './swiss-tiebreak-gate';
 import { prodRunTables } from './swiss-tiebreak-real';
 import { tiebreakJobs } from './swiss-tiebreak-jobs';
 import { INVARIANTS } from './swiss-tiebreak-measures';
@@ -19,6 +20,7 @@ import { CANDIDATES } from './swiss-tiebreaks';
  * The Swiss tie-break study (E2, "The Swiss tie-break compared"). Report only: nothing in `src/` changes.
  *   the checks (a hand-built Swiss, then the real tournament's tables from its stored state, never committed):
  *     pnpm exec tsx scripts/seeding-simulation/run-swiss-tiebreaks.ts --check <state.json>
+ *   the gate (a tiny run of every cell, its invariants and twin checks): --gate [runs]
  *   the tied groups of the prod test run, as stored (D5, Part 1): --prod <state.json>
  *   the trial (100 runs a cell), one shard, each cell saved as <dir>/<key>.json:
  *     pnpm exec tsx scripts/seeding-simulation/run-swiss-tiebreaks.ts --trial --out <dir>
@@ -97,15 +99,17 @@ const shown = ({ mean, se }: { mean: number; se: number }) => `${mean.toFixed(3)
 function printLook(cell: TiebreakCell): void {
   const tied = cell.levelPairs.filter((pairs) => pairs > 0).length;
   console.log(`\n${jobKey(cell.job)}: ${cell.runs} runs, ${tied} with a level pair\n`);
-  console.log('| candidate | tie accuracy | − RS | own key leaves level | kept − RS | rank error − RS |');
+  console.log(
+    '| candidate | tie accuracy | − TODAY | own key leaves level | kept − TODAY | rank error − TODAY |',
+  );
   console.log('|---|---|---|---|---|---|');
   for (const candidate of CANDIDATES) {
     const row = [
       shown(meanOf(cell, candidate, 'tieAccuracy')),
-      shown(differenceFromRS(cell, candidate, 'tieAccuracy')),
+      shown(differenceFrom(cell, candidate, 'tieAccuracy', 'TODAY')),
       shown(meanOf(cell, candidate, 'ownLevel')),
-      shown(differenceFromRS(cell, candidate, 'kept')),
-      shown(differenceFromRS(cell, candidate, 'rankError')),
+      shown(differenceFrom(cell, candidate, 'kept', 'TODAY')),
+      shown(differenceFrom(cell, candidate, 'rankError', 'TODAY')),
     ];
     console.log(`| ${candidate} | ${row.join(' | ')} |`);
   }
@@ -124,6 +128,8 @@ function printSummary(dir: string, only: string | undefined): void {
 }
 
 function main(args: string[]): void {
+  const gate = option(args, '--gate');
+  if (gate) return runGate(Number(gate) || 40);
   const prod = option(args, '--prod');
   if (prod) return console.log(prodRunTables(JSON.parse(readFileSync(prod, 'utf8')) as unknown).join('\n'));
   const check = option(args, '--check');

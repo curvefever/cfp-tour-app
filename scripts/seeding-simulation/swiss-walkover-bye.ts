@@ -1,4 +1,6 @@
 import { walkoverNames } from '../../src/domain/tournament/advancement';
+import { lateJoinersOf } from '../../src/domain/tournament/late-joiners';
+import { likelyAbsentees } from '../../src/domain/tournament/likely-absentees';
 import { isAbsentBye } from '../../src/domain/tournament/room-results';
 import type { TournamentState } from '../../src/domain/tournament/types';
 
@@ -23,14 +25,17 @@ import type { TournamentState } from '../../src/domain/tournament/types';
  * afterwards (`ownByeCounts`). Counted Swiss rounds and uncounted ones alike: a free win is a free win.
  */
 
-/** Per unit, the free wins of every Swiss round through the one just played (`state.curRound`). */
-export function freeWinCounts(state: TournamentState): Record<string, number> {
+/** Per unit, the free wins of every Swiss round through `through` (default: the one just played, `state.curRound`). */
+export function freeWinCounts(
+  state: TournamentState,
+  through: number = state.curRound,
+): Record<string, number> {
   const counts: Record<string, number> = {};
   const add = (name: string) => {
     counts[name] = (counts[name] ?? 0) + 1;
   };
   state.rounds.forEach((round, roundIndex) => {
-    if (!round.isSwiss || roundIndex > state.curRound) return;
+    if (!round.isSwiss || roundIndex > through) return;
     for (const name of state.byes[roundIndex] ?? []) {
       if (!isAbsentBye(state, roundIndex, name)) add(name);
     }
@@ -67,4 +72,35 @@ export function walkoverThenBye(state: TournamentState): Array<{ name: string; b
     }
   });
   return [...found].map(([name, byeRounds]) => ({ name, byeRounds }));
+}
+
+/** The walkover rooms of a finished state: rooms of two with one unit present, in every Swiss round. */
+export function walkoverRoomCount(state: TournamentState): number {
+  return state.rounds.reduce(
+    (total, round, roundIndex) =>
+      total + (round.isSwiss ? walkoverNames(state, roundIndex, round).lone.size : 0),
+    0,
+  );
+}
+
+/**
+ * The rule's breaches: rounds in which a unit that already had a free win was given a bye it was present for while a
+ * unit the bye could go to had none. Eligible: seated in the round (a room or the bye), not a likely absentee (paired
+ * apart, as `swissPair` does) and not a late joiner (it takes the bye only when nobody else is left).
+ */
+export function ruleBreaches(state: TournamentState): number {
+  let breaches = 0;
+  state.rounds.forEach((round, roundIndex) => {
+    if (!round.isSwiss || roundIndex === 0) return;
+    const before = freeWinCounts(state, roundIndex - 1);
+    const left = new Set([...likelyAbsentees(state, roundIndex), ...lateJoinersOf(state, roundIndex - 1)]);
+    const eligible = [...new Set((state.assignments[roundIndex] ?? []).map((entry) => entry.name))].filter(
+      (name) => !left.has(name),
+    );
+    for (const taker of state.byes[roundIndex] ?? []) {
+      if (isAbsentBye(state, roundIndex, taker) || (before[taker] ?? 0) === 0) continue;
+      if (eligible.some((name) => (before[name] ?? 0) === 0)) breaches += 1;
+    }
+  });
+  return breaches;
 }

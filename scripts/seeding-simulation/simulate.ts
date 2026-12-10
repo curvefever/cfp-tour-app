@@ -39,15 +39,18 @@ const GAME_FORMAT: Record<PoolingKind, GameFormatKey> = {
   '2v2v2v2': 'team-2v2v2v2',
   ffa: 'ffa-individual',
   '1v1': 'individual-1v1',
+  '2v2': 'team-2v2',
   '3v3': 'team-3v3',
 };
 
 /**
  * Each community's close-game rule as a tie margin on the score model's scale, where a room averages 1000. The 1v1
  * sheet scores a win by 10 points or less as close (median room total 260: 10 × 2000 / 260 = 77); the 3v3 sheet gives
- * a full win only above 50 (median total 1156: 87). `fit-h2h.ts --real` prints both.
+ * a full win only above 50 (median total 1156: 87). `fit-h2h.ts --real` prints both. The 2v2 margin is the prod test run
+ * 1796907604309's own 50 over a round of two games, whose fully played rooms had a median total of 684: 50 × 4000 / 684
+ * = 292 on the model's scale for a two-game round, 146 for one game (the study scales a margin by the games of a round).
  */
-export const HEAD_TIE_MARGIN: Record<HeadKind, number> = { '1v1': 77, '3v3': 87 };
+export const HEAD_TIE_MARGIN: Record<HeadKind, number> = { '1v1': 77, '2v2': 146, '3v3': 87 };
 
 /** Head to head is scored by match results, which need a tie margin; neither format has one by default. */
 function headScoring(kind: HeadKind): Partial<PersistedSetup> {
@@ -59,6 +62,7 @@ const KIND_SETUP: Record<PoolingKind, Partial<PersistedSetup>> = {
   '2v2v2v2': { teamScoringRule: 'survival-teams' },
   ffa: {},
   '1v1': headScoring('1v1'),
+  '2v2': { teamScoringRule: 'survival-teams', ...headScoring('2v2') },
   '3v3': { teamScoringRule: 'sum-members', ...headScoring('3v3') },
 };
 
