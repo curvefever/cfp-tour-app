@@ -1,8 +1,10 @@
 import { isMarkedAbsent, oneScoreZeroCountsAsPlayed } from './absences';
 import { usesAbsences } from './rule-versions';
 import { getGameFormat, isOneScorePerTeam } from './formats';
-import { absenceMarks, markBack, unmarkBack, type AbsenceMarks } from './likely-absentees';
+import { canDeclare, declareAbsent, declareTeamAbsent, withdrawDeclaration } from './declared-absences';
+import { absenceMarks, isLikelyAbsent, markBack, unmarkBack, type AbsenceMarks } from './likely-absentees';
 import { buildTeamMap } from './roster';
+import { playersOfUnit } from './unit-seat';
 import { finalScoreKey, scoreKeysForPosition, scoreOrDefault } from './scoring';
 import type { TournamentState, TournamentTeam } from './types';
 
@@ -103,7 +105,7 @@ export function confirmationSource(
   scored: ReadonlySet<string> = scoredPlayers(state),
   marks: AbsenceMarks = absenceMarks(state),
 ): ConfirmationSource {
-  if (marks.absent.has(name)) return null;
+  if (marks.absent.has(name) || marks.declared.has(name)) return null;
   if (marks.back.has(name)) return 'back';
   if (scored.has(name)) return 'score';
   return isManuallyConfirmed(state, name) ? 'manual' : null;
@@ -118,15 +120,50 @@ export function isConfirmed(
   return confirmationSource(state, name, scored, marks) !== null;
 }
 
+/** Whether the name is a player of a unit in the tournament (not a reserve). */
+function isInField(state: TournamentState, name: string): boolean {
+  return (state.players as Array<string | TournamentTeam>).some((entry) =>
+    typeof entry === 'string' ? entry === name : entry.members.some((member) => member?.name === name),
+  );
+}
+
 /**
- * What a click on a name's toggle does: a likely absentee's "?" marks it back (and confirms it), a back mark's check
- * takes the mark away, and any other toggle confirms or unconfirms by hand.
+ * What a click on a name's toggle does. After Confirm & Start (`canDeclare`) a ✓ of a player in the tournament, whatever
+ * confirms it, declares the player absent from the next round (`declared-absences.ts`). A "?" of a likely absentee or a
+ * declared player marks it back (and confirms it): a declaration is deleted, a real absence is answered. Any other
+ * toggle (before the start, a reserve, a name the tournament does not track) confirms or unconfirms by hand, and a back
+ * mark's check takes the mark away.
  */
 export function clickConfirmation(state: TournamentState, name: string): TournamentState {
   const marks = absenceMarks(state);
-  if (marks.absent.has(name)) return setConfirmed(markBack(state, name), name, true);
+  if (marks.absent.has(name) || marks.declared.has(name)) {
+    return setConfirmed(markBack(state, name), name, true);
+  }
+  if (canDeclare(state) && isInField(state, name) && isConfirmed(state, name, scoredPlayers(state), marks)) {
+    return declareAbsent(state, name);
+  }
   if (marks.back.has(name)) return unmarkBack(state, name);
   return setConfirmed(state, name, !isManuallyConfirmed(state, name));
+}
+
+/**
+ * What a click on a team's box does. Before the start it confirms every member, or unconfirms them all when the
+ * organiser had confirmed them all. After it, a team that is likely absent is marked back (its declarations deleted, a
+ * real absence answered, every member confirmed) and any other team has every member declared absent from the next
+ * round. A team is absent only when every member is: no other click declares it.
+ */
+export function clickTeamConfirmation(state: TournamentState, teamId: string): TournamentState {
+  const team = buildTeamMap(state)[teamId];
+  if (!team) return state;
+  const names = playersOfUnit(buildTeamMap(state), teamId);
+  if (!canDeclare(state)) {
+    const allByHand = names.every((name) => isManuallyConfirmed(state, name));
+    return names.reduce((current, name) => setConfirmed(current, name, !allByHand), state);
+  }
+  if (!isLikelyAbsent(state, teamId)) return declareTeamAbsent(state, teamId);
+  const withdrawn = names.reduce(withdrawDeclaration, state);
+  const back = isLikelyAbsent(withdrawn, teamId) ? markBack(withdrawn, names[0]) : withdrawn;
+  return names.reduce((current, name) => setConfirmed(current, name, true), back);
 }
 
 /** Marks or unmarks a name by hand; the same state object comes back when nothing changes. */

@@ -1,5 +1,6 @@
 import { moveConfirmation } from './confirmations';
 import { withDefenderKeysMoved } from './defender-move';
+import { moveDeclaration } from './declared-absences';
 import { moveBackMark } from './likely-absentees';
 import { renameInSchedule } from './rename-unit';
 import { findUnit, findUnstorableNames, isWithdrawnName, teamNames } from './roster';
@@ -65,8 +66,17 @@ export function renameIndividualResult(
   };
   return {
     status: 'done',
-    state: moveBackMark(moveConfirmation(renamed, oldName, trimmed), oldName, trimmed),
+    state: followRename(renamed, oldName, trimmed),
   };
+}
+
+/** What follows a player to the new spelling of their name: the confirmation, the back mark and the declaration. */
+function followRename(state: TournamentState, oldName: string, newName: string): TournamentState {
+  return moveDeclaration(
+    moveBackMark(moveConfirmation(state, oldName, newName), oldName, newName),
+    oldName,
+    newName,
+  );
 }
 
 export function updateTeam(
@@ -103,9 +113,7 @@ export function renameTeamMember(
       index === memberIndex && item ? { ...item, name: trimmed } : item,
     ),
   }));
-  return renamed === state
-    ? state
-    : moveBackMark(moveConfirmation(renamed, oldName, trimmed), oldName, trimmed);
+  return renamed === state ? state : followRename(renamed, oldName, trimmed);
 }
 
 export function setTeamDefender(state: TournamentState, teamId: string, memberIdx: number): TournamentState {

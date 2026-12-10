@@ -457,6 +457,8 @@ export interface TournamentState {
   absences: Record<string, AbsenceAnswer>;
   /** Players the organiser marked back from an absence (likely-absentees.ts): player name -> the round index of the absence it answers. A unit is back while one of its players has the entry of its latest absence; a later absence has a later round index, so an old entry is harmless. */
   backFromAbsence: Record<string, number>;
+  /** Players the organiser declared absent from a round on, from the Players / Rankings tab (declared-absences.ts): player name -> the round index the declaration starts from. A team is absent only when every one of its players is declared; a declaration stops standing once the unit plays from that round on. Read as `?.`: a stored tournament without the field, and the database dropping an empty record, both mean none. */
+  declaredAbsent: Record<string, number>;
   /** The presses of Next Round in a Custom bracket of `dependencyPlayVersion`, oldest first (round-columns.ts reads which rounds are reached and done from them). Read as `?? []`: a stored tournament without the field, and the database dropping an empty list, both mean none. */
   waterfallSteps: WaterfallStep[];
   defenderChanges: Record<string, DefenderChange[]>;

@@ -26,6 +26,7 @@ export function createDefaultTournamentState(overrides: Partial<TournamentState>
     tieResolutions: {},
     absences: {},
     backFromAbsence: {},
+    declaredAbsent: {},
     waterfallSteps: [],
     defenderChanges: {},
     withdrawnUnits: [],

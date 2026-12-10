@@ -24,6 +24,7 @@ describe('emptySchedule', () => {
       tieResolutions: fresh.tieResolutions,
       absences: fresh.absences,
       backFromAbsence: fresh.backFromAbsence,
+      declaredAbsent: fresh.declaredAbsent,
       waterfallSteps: fresh.waterfallSteps,
       defenderChanges: fresh.defenderChanges,
       anonymousFinalists: fresh.anonymousFinalists,

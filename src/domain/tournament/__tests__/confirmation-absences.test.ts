@@ -114,21 +114,28 @@ describe('a likely absentee reads "?" and a unit marked back reads ✓ (absenceV
     expect(confirmationSource(state, 'Ann')).toBe('score');
   });
 
-  it('a click on the "?" marks it back and confirms it; a click on the ✓ takes the back mark away', () => {
+  it('a click on the "?" marks it back and confirms it; after the start a click on the ✓ declares it absent from the next round', () => {
     const back = clickConfirmation(annAbsentInRound2(), 'Ann');
     expect(back.backFromAbsence).toEqual({ Ann: 1 });
     expect(back.confirmations).toEqual({ Ann: true });
     expect(confirmationSource(back, 'Ann')).toBe('back');
-    const undone = clickConfirmation(back, 'Ann');
-    expect(undone.backFromAbsence).toEqual({});
-    expect(confirmationSource(undone, 'Ann')).toBeNull();
+    const declared = clickConfirmation(back, 'Ann');
+    expect(declared.declaredAbsent).toEqual({ Ann: 1 });
+    expect(declared.backFromAbsence).toEqual({});
+    expect(confirmationSource(declared, 'Ann')).toBeNull();
   });
 
-  it('any other click confirms or unconfirms by hand, as before', () => {
-    const state = annAbsentInRound2();
+  it('a click confirms or unconfirms by hand while nothing can be declared: before the start', () => {
+    const state = { ...annAbsentInRound2(), started: false };
     const marked = clickConfirmation(state, 'Cy');
     expect(marked.confirmations).toEqual({ Cy: true });
     expect(clickConfirmation(marked, 'Cy').confirmations).toEqual({});
+  });
+
+  it('after the start a click on a toggle that is not yet ✓ confirms it, and the next click declares it absent', () => {
+    const marked = clickConfirmation(annAbsentInRound2(), 'Di');
+    expect(marked.confirmations).toEqual({ Di: true });
+    expect(clickConfirmation(marked, 'Di').declaredAbsent).toEqual({ Di: 1 });
   });
 });
 

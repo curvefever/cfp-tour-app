@@ -6,7 +6,8 @@
  * Players already told their room are not moved for one player. Rooms of 2 (head to head) never lose a unit, so they keep
  * today's draw.
  */
-import { clickConfirmation } from './confirmations';
+import { clickConfirmation, clickTeamConfirmation } from './confirmations';
+import { declaredRoundOfUnit } from './declared-absences';
 import { roomLetter } from './bracket';
 import { lineupMoveCandidates, moveUnitToRoom, roomHasScore, type LineupEditResult } from './lineup-edit';
 import {
@@ -23,8 +24,9 @@ import {
   likelyAbsentees,
   unitsOfPlayer,
 } from './likely-absentees';
-import { unitDisplay } from './roster';
+import { buildTeamMap, unitDisplay } from './roster';
 import { roundInPlayOf } from './round-columns';
+import { playersOfUnit } from './unit-seat';
 import { roomChoiceCost } from './wave-fill';
 import type { TournamentState } from './types';
 
@@ -163,17 +165,37 @@ function returnNotice(state: TournamentState, unit: string, { outcome, room }: S
   return `${label} is back and stays in ${where}.`;
 }
 
+/** What a click leads to besides the new state: the notice to show, and a question about a returning unit's match. */
+interface ClickResult {
+  state: TournamentState;
+  notice: string | null;
+  question?: ReturnQuestion;
+}
+
 /**
  * A click on a name's toggle: what `clickConfirmation` does, and, when it marks a unit back after the round it is in
  * was drawn, the unit's seat and the notice to show. The notice is null for every other click.
  */
-export function clickConfirmationAndSeat(
-  state: TournamentState,
-  name: string,
-): { state: TournamentState; notice: string | null; question?: ReturnQuestion } {
+export function clickConfirmationAndSeat(state: TournamentState, name: string): ClickResult {
+  return seatAfterClick(state, clickConfirmation(state, name), name);
+}
+
+/** The same for a click on a team's box (`clickTeamConfirmation`); `teamId` is the team's unit. */
+export function clickTeamConfirmationAndSeat(state: TournamentState, teamId: string): ClickResult {
+  const [first] = unitMembers(state, teamId);
+  const clicked = clickTeamConfirmation(state, teamId);
+  return first === undefined ? { state: clicked, notice: null } : seatAfterClick(state, clicked, first);
+}
+
+/** The player names of a unit. */
+function unitMembers(state: TournamentState, unit: string): string[] {
+  return playersOfUnit(buildTeamMap(state), unit);
+}
+
+/** The seat and the notice that follow a click that took `state` to `clicked`, for the player `name`. */
+function seatAfterClick(state: TournamentState, clicked: TournamentState, name: string): ClickResult {
   const absentSince = absenceMarks(state).absent.get(name);
   const heldByeBefore = holdsAbsentBye(state, name);
-  const clicked = clickConfirmation(state, name);
   // A bye taken while likely absent is a normal bye once the unit is back and the round is not sent on.
   if (heldByeBefore && !holdsAbsentBye(clicked, name)) {
     return {
@@ -182,8 +204,9 @@ export function clickConfirmationAndSeat(
     };
   }
   const seat = absentSince === undefined ? null : seatOf(clicked, name);
-  // The round it was absent from is not a draw it could have been moved in.
-  if (!seat || absentSince === undefined || seat.roundIndex <= absentSince)
+  // The round a real absence was in is not a draw the unit could have been moved in; a declaration counts from its own round, so the draw of that round is one.
+  const declared = seat !== null && declaredRoundOfUnit(state, seat.unit) === absentSince;
+  if (!seat || absentSince === undefined || seat.roundIndex <= absentSince - (declared ? 1 : 0))
     return { state: clicked, notice: null };
   const result = seatReturningUnit(clicked, name);
   const shared = sharedRoomAnswer(result, clicked, seat);

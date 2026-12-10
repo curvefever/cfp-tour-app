@@ -9,19 +9,14 @@
  * so it follows a rename and a team's members, and a later absence (a later round index) never reads an old mark.
  */
 import { absentInRoom, seatHasPlayed } from './absences';
+import { declaredRoundOfUnit, partlyDeclared, withdrawDeclaration } from './declared-absences';
 import { isRoundDone } from './round-columns';
 import { pairsLikelyAbsentees, tracksLikelyAbsentees } from './rule-versions';
 import { buildTeamMap } from './roster';
+import { playersOfUnit, seatIn, unitsOfPlayer } from './unit-seat';
 import type { TournamentState } from './types';
 
-type TeamMap = ReturnType<typeof buildTeamMap>;
-
-/** The player names behind a unit: a team's members, or the player itself. */
-function playersOfUnit(teams: TeamMap, unit: string): string[] {
-  const team = teams[unit];
-  if (!team) return [unit];
-  return team.members.flatMap((member) => (member ? [member.name] : []));
-}
+export { unitsOfPlayer };
 
 /** The units that took over an absent seat of the round at a swap: the absence is the swapped-out unit's, not theirs. */
 export function inheritedAbsences(
@@ -35,39 +30,34 @@ export function inheritedAbsences(
   );
 }
 
-/** Where a unit sits in a round, if it has a room (a bye has none). */
-function seatIn(
-  state: TournamentState,
-  roundIndex: number,
-  unit: string,
-): { room: number; position: number } | null {
-  const seated: Record<number, number> = {};
-  for (const entry of state.assignments[roundIndex] ?? []) {
-    if (entry.room === null) continue;
-    const position = (seated[entry.room] = (seated[entry.room] ?? -1) + 1);
-    if (entry.name === unit) return { room: entry.room, position };
-  }
-  return null;
-}
-
 /**
  * The round index of the unit's latest absence that nothing has followed: scanning back from the round before
  * `beforeRound`, the first round that holds the unit in a room and either has it absent (that round) or has it play (null).
  * A round it is seated in but has no score in yet is skipped, as is a bye. Null when no such round exists.
+ *
+ * A declaration (`declared-absences.ts`, every player of the unit declared) acts as an absence from its round on: the
+ * scan stops at that round, and when no play or answered absence of a round from it on comes first, the declaration's
+ * round is the latest absence. A declaration of a later round than `beforeRound` does not apply yet.
  */
 export function latestAbsenceRound(
   state: TournamentState,
   unit: string,
   beforeRound: number = state.rounds.length,
 ): number | null {
-  for (let roundIndex = Math.min(beforeRound, state.rounds.length) - 1; roundIndex >= 0; roundIndex -= 1) {
+  const declared = declaredRoundOfUnit(state, unit);
+  const from = declared !== null && declared <= beforeRound ? declared : null;
+  for (
+    let roundIndex = Math.min(beforeRound, state.rounds.length) - 1;
+    roundIndex >= (from ?? 0);
+    roundIndex -= 1
+  ) {
     const seat = seatIn(state, roundIndex, unit);
     if (!seat) continue;
     if (inheritedAbsences(state, roundIndex).has(unit)) continue;
     if (absentInRoom(state, roundIndex, seat.room).includes(unit)) return roundIndex;
     if (seatHasPlayed(state, roundIndex, seat.room, seat.position)) return null;
   }
-  return null;
+  return from;
 }
 
 /** Whether one of the unit's players was marked back from the absence of round `absenceRound`. */
@@ -129,14 +119,6 @@ export function likelyAbsentInRound(state: TournamentState, roundIndex: number, 
   return marked;
 }
 
-/** The units a player stands for: the teams that have it as a member, or the player itself. */
-export function unitsOfPlayer(state: TournamentState, name: string): string[] {
-  const teams = Object.entries(buildTeamMap(state)).filter(([, team]) =>
-    team.members.some((member) => member?.name === name),
-  );
-  return teams.length ? teams.map(([unit]) => unit) : [name];
-}
-
 /** The rounds not sent on where the unit holds a bye taken while likely absent (`absentBye`). */
 function openAbsentByeRounds(state: TournamentState, unit: string): number[] {
   return state.assignments.flatMap((assignments, roundIndex) =>
@@ -174,16 +156,24 @@ function withoutAbsentBye(state: TournamentState, unit: string): TournamentState
  * Marks a player back from the absence of its unit's latest round (a team is back once any member is). The same state
  * comes back when the unit is not likely absent, so there is nothing to answer. A bye the unit took while likely absent
  * in a round not sent on becomes a normal bye (`absentBye` is deleted); after the round is sent on nothing changes.
+ * The player's declaration (`declared-absences.ts`) is deleted first: when it was the unit's latest absence, nothing
+ * is written to `backFromAbsence`; an absence the unit has besides it (a real one) is answered as usual.
  */
 export function markBack(state: TournamentState, playerName: string): TournamentState {
   if (!tracksLikelyAbsentees(state)) return state;
-  for (const unit of unitsOfPlayer(state, playerName)) {
-    const absenceRound = latestAbsenceRound(state, unit);
-    if (absenceRound === null || isBackFrom(state, unit, absenceRound)) continue;
-    const marked = { ...state, backFromAbsence: { ...state.backFromAbsence, [playerName]: absenceRound } };
+  const withdrawn = withdrawDeclaration(state, playerName);
+  for (const unit of unitsOfPlayer(withdrawn, playerName)) {
+    const absenceRound = latestAbsenceRound(withdrawn, unit);
+    if (absenceRound === null || isBackFrom(withdrawn, unit, absenceRound)) continue;
+    const marked = {
+      ...withdrawn,
+      backFromAbsence: { ...withdrawn.backFromAbsence, [playerName]: absenceRound },
+    };
     return withoutAbsentBye(marked, unit);
   }
-  return state;
+  return withdrawn === state
+    ? state
+    : unitsOfPlayer(withdrawn, playerName).reduce(withoutAbsentBye, withdrawn);
 }
 
 /**
@@ -230,6 +220,8 @@ export interface AbsenceMarks {
   absent: Map<string, number>;
   /** Players marked back from the absence of the round (the index): their toggle reads ✓. */
   back: Map<string, number>;
+  /** Players declared absent while their team as a whole is not (some of its players declared): their toggle reads "?", the team is present. */
+  declared: Map<string, number>;
 }
 
 /**
@@ -238,7 +230,7 @@ export interface AbsenceMarks {
  * with a member back are neither). Empty before `absenceVersion` 3.
  */
 export function absenceMarks(state: TournamentState): AbsenceMarks {
-  const marks: AbsenceMarks = { absent: new Map(), back: new Map() };
+  const marks: AbsenceMarks = { absent: new Map(), back: new Map(), declared: new Map() };
   if (!tracksLikelyAbsentees(state)) return marks;
   const teams = buildTeamMap(state);
   const seen = new Set<string>();
@@ -247,7 +239,10 @@ export function absenceMarks(state: TournamentState): AbsenceMarks {
       if (seen.has(name)) continue;
       seen.add(name);
       const absenceRound = latestAbsenceRound(state, name);
-      if (absenceRound === null) continue;
+      if (absenceRound === null) {
+        for (const [player, round] of partlyDeclared(state, name)) marks.declared.set(player, round);
+        continue;
+      }
       const players = playersOfUnit(teams, name);
       const back = players.filter((player) => state.backFromAbsence?.[player] === absenceRound);
       for (const player of back) marks.back.set(player, absenceRound);
