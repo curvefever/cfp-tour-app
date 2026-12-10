@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cellPath } from './pooling-cells';
 import { jobKey } from './pooling-jobs';
 import {
@@ -10,6 +10,7 @@ import {
 } from './swiss-tiebreak-cells';
 import { writeTiebreakReport } from './report-swiss-tiebreaks';
 import { runChecks } from './swiss-tiebreak-checks';
+import { prodRunTables } from './swiss-tiebreak-real';
 import { tiebreakJobs } from './swiss-tiebreak-jobs';
 import { INVARIANTS } from './swiss-tiebreak-measures';
 import { CANDIDATES } from './swiss-tiebreaks';
@@ -18,6 +19,7 @@ import { CANDIDATES } from './swiss-tiebreaks';
  * The Swiss tie-break study (E2, "The Swiss tie-break compared"). Report only: nothing in `src/` changes.
  *   the checks (a hand-built Swiss, then the real tournament's tables from its stored state, never committed):
  *     pnpm exec tsx scripts/seeding-simulation/run-swiss-tiebreaks.ts --check <state.json>
+ *   the tied groups of the prod test run, as stored (D5, Part 1): --prod <state.json>
  *   the trial (100 runs a cell), one shard, each cell saved as <dir>/<key>.json:
  *     pnpm exec tsx scripts/seeding-simulation/run-swiss-tiebreaks.ts --trial --out <dir>
  *   the full run (saved cells are skipped):
@@ -122,6 +124,8 @@ function printSummary(dir: string, only: string | undefined): void {
 }
 
 function main(args: string[]): void {
+  const prod = option(args, '--prod');
+  if (prod) return console.log(prodRunTables(JSON.parse(readFileSync(prod, 'utf8')) as unknown).join('\n'));
   const check = option(args, '--check');
   if (check) return runChecks(check);
   const timing = option(args, '--timing');

@@ -27,6 +27,8 @@ export interface PoolingJob {
   count: number;
   system: string;
   scenario: Scenario;
+  /** D5: the bye goes by free wins (`swiss-walkover-bye.ts`) instead of byes only; every other cell has today's rule. */
+  byeRule?: 'walkover';
 }
 
 export const COUNTS: Record<PoolingKind, { awkward: number[]; controls: number[] }> = {
@@ -63,7 +65,7 @@ export const REPRODUCTION: Array<[PoolingKind, number]> = [
 ];
 
 export const jobKey = (job: PoolingJob): string =>
-  `${job.mode}-${job.count}-${job.level}-${job.scenario}-${job.system}`;
+  `${job.mode}-${job.count}-${job.level}-${job.scenario}-${job.system}${job.byeRule ? '-walkover' : ''}`;
 
 /** The reference cell a job's runs are paired with: same mode, level, count and scenario; `streams` pairs with `main`. */
 export function referenceOf(job: PoolingJob): PoolingJob {

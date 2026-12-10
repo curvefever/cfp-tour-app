@@ -3,14 +3,23 @@ import { matchResultSettings, matchResultsWalkover } from '../../src/domain/tour
 import { presentUnitCount, roomUnitCount } from '../../src/domain/tournament/room-results';
 import { rankingPoints, samePoints } from '../../src/domain/tournament/standing-compare';
 import type { TournamentStanding, TournamentState } from '../../src/domain/tournament/types';
+import { VARIANTS, type GroupUnit, type Variant } from './swiss-h2h-variants';
+import { levelRunsOf, tiedGroupOf, type TiedGroup } from './swiss-tied-groups';
 
 /**
- * The Swiss tie-break candidates (E2, "The Swiss tie-break compared"): one reader of a finished Swiss, then each
- * candidate as a key after points. Every order is points, then the candidate, then room share, then the engine's order.
+ * The Swiss tie-break candidates (E2, "The Swiss tie-break compared", and D5, "The Swiss tie-break review"): one reader
+ * of a finished Swiss, then each candidate. A scalar candidate is a key after points: points, the key, room share, the
+ * engine's order. A head-to-head variant orders each group of units level on points (`swiss-h2h-variants.ts`).
+ *   RS room share alone; TODAY, F63, SWEEP, PAIR the head-to-head variants, TODAY being the engine's own rule;
+ *   BH, BH-C1, BH-M, SB, OMW the opponent-strength keys of E2, kept as reference columns.
  */
 
-export const CANDIDATES = ['RS', 'BH', 'BH-C1', 'BH-M', 'SB', 'OMW', 'H2H'] as const;
-export type Candidate = (typeof CANDIDATES)[number];
+export const SCALARS = ['RS', 'BH', 'BH-C1', 'BH-M', 'SB', 'OMW'] as const;
+export type Scalar = (typeof SCALARS)[number];
+export const CANDIDATES = ['RS', ...VARIANTS, 'BH', 'BH-C1', 'BH-M', 'SB', 'OMW'] as const;
+export type Candidate = Scalar | Variant;
+export const isVariant = (candidate: Candidate): candidate is Variant =>
+  (VARIANTS as readonly string[]).includes(candidate);
 
 /** One counted Swiss round of a unit: a real match (its opponent) or an unplayed round (no opponent). */
 export interface SwissRound {
@@ -24,13 +33,16 @@ export interface UnitValues {
   name: string;
   points: number;
   rounds: SwissRound[];
-  values: Record<Candidate, number>;
+  /** The scalar candidates' keys; a variant orders a group, it has no key. */
+  values: Record<Scalar, number>;
 }
 
 export interface TiebreakResult {
   /** The playing units in the engine's order, with their values. */
   units: UnitValues[];
   orders: Record<Candidate, string[]>;
+  /** The groups of playing units level on points, best group first. */
+  groups: TiedGroup[];
   /** M: the most a unit can take in each counted round (the Win points × the round's games). */
   most: Map<number, number>;
 }
@@ -41,8 +53,6 @@ export const countedSwissRounds = (state: TournamentState): number[] =>
 
 const pointsOf = (standing: TournamentStanding) => rankingPoints(standing) ?? 0;
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-const pairKey = (first: string, second: string) =>
-  first < second ? `${first}|${second}` : `${second}|${first}`;
 
 /** The opponent of a unit in a round: only when its room held two units, both present, and the opponent is ranked. */
 function realOpponent(
@@ -133,43 +143,7 @@ function opponentsMatchWin(context: Context, unit: string): number {
   return shares.length === 0 ? 1 / 3 : sum(shares) / shares.length;
 }
 
-/** The points each unit of a level group took from real matches against the others, when every pair met; else null. */
-function headToHead(context: Context, group: string[]): Map<string, number> | null {
-  const members = new Set(group);
-  const met = new Set<string>();
-  const taken = new Map(group.map((unit) => [unit, 0]));
-  for (const unit of group) {
-    for (const round of realRounds(context, unit)) {
-      if (!members.has(round.opponent as string)) continue;
-      met.add(pairKey(unit, round.opponent as string));
-      taken.set(unit, (taken.get(unit) ?? 0) + round.points);
-    }
-  }
-  return met.size === (group.length * (group.length - 1)) / 2 ? taken : null;
-}
-
-/** Runs of units level on points, in an order already sorted by points. */
-function levelGroups(units: string[], points: Map<string, number>): string[][] {
-  const groups: string[][] = [];
-  for (const unit of units) {
-    const last = groups.at(-1);
-    if (last && samePoints(points.get(last[0]) ?? 0, points.get(unit) ?? 0)) last.push(unit);
-    else groups.push([unit]);
-  }
-  return groups;
-}
-
-/** Each unit's head-to-head key: its points against its level group, or 0 where head to head does nothing. */
-function headToHeadKeys(context: Context, units: string[]): Map<string, number> {
-  const keys = new Map<string, number>();
-  for (const group of levelGroups(units, context.points)) {
-    const taken = group.length > 1 ? headToHead(context, group) : null;
-    for (const unit of group) keys.set(unit, taken?.get(unit) ?? 0);
-  }
-  return keys;
-}
-
-function valuesOf(context: Context, standing: TournamentStanding, h2h: number): Record<Candidate, number> {
+function valuesOf(context: Context, standing: TournamentStanding): Record<Scalar, number> {
   const entries = opponentEntries(context, standing.name);
   return {
     RS: standing.roomShare ?? 0,
@@ -178,21 +152,56 @@ function valuesOf(context: Context, standing: TournamentStanding, h2h: number): 
     'BH-M': medianBuchholz(entries),
     SB: sonnebornBerger(context, standing.name),
     OMW: opponentsMatchWin(context, standing.name),
-    H2H: h2h,
   };
 }
 
 const compareKeys = (first: number, second: number) => (Math.abs(first - second) < 1e-9 ? 0 : second - first);
 
-/** Points, then the candidate; the sort is stable, so the units still level keep the engine's order. */
-function orderBy(units: UnitValues[], candidate: Candidate): string[] {
+/** Points, then the key, then room share; the sort is stable, so the units still level keep the engine's order. */
+function orderBy(units: UnitValues[], candidate: Scalar): string[] {
   return [...units]
     .sort((first, second) =>
       samePoints(first.points, second.points)
-        ? compareKeys(first.values[candidate], second.values[candidate])
+        ? compareKeys(first.values[candidate], second.values[candidate]) ||
+          compareKeys(first.values.RS, second.values.RS)
         : second.points - first.points,
     )
     .map((unit) => unit.name);
+}
+
+/** The most a unit can take from one meeting: the largest round's Win points. */
+const winOf = (most: Map<number, number>) => Math.max(0, ...most.values());
+
+/**
+ * Every ranked unit's group (the engine reads head to head over all ranked units level on points, a unit that never
+ * played included): each variant's order of the whole standings, a group at a time.
+ */
+function variantOrders(context: Context, ordered: TournamentStanding[], playing: (name: string) => boolean) {
+  const share = new Map(ordered.map((standing) => [standing.name, standing.roomShare ?? 0]));
+  const win = winOf(context.most);
+  const runs = levelRunsOf(
+    ordered.map((standing) => standing.name),
+    (name) => context.points.get(name) ?? 0,
+  );
+  const unitsOf = (names: string[]): GroupUnit[] =>
+    names.map((name) => ({ name, roomShare: share.get(name) ?? 0 }));
+  const groups: TiedGroup[] = [];
+  const orders = Object.fromEntries(VARIANTS.map((variant) => [variant, [] as string[]])) as Record<
+    Variant,
+    string[]
+  >;
+  for (const run of runs) {
+    const whole = run.length > 1 ? tiedGroupOf(unitsOf(run), context.reading, win) : null;
+    for (const variant of VARIANTS) {
+      orders[variant].push(...(whole ? whole.orders[variant] : run).filter(playing));
+    }
+    const present = run.filter(playing);
+    if (present.length < 2) continue;
+    groups.push(
+      present.length === run.length && whole ? whole : tiedGroupOf(unitsOf(present), context.reading, win),
+    );
+  }
+  return { orders, groups };
 }
 
 /**
@@ -209,21 +218,25 @@ export function tiebreaksOf(
     points: new Map(ordered.map((standing) => [standing.name, pointsOf(standing)])),
     most: mostPerRound(state),
   };
-  const own = ordered.filter((standing) => !playing || playing.has(standing.name));
-  const h2h = headToHeadKeys(
-    context,
-    own.map((standing) => standing.name),
-  );
-  const units = own.map((standing) => ({
-    name: standing.name,
-    points: pointsOf(standing),
-    rounds: roundsOf(context, standing.name),
-    values: valuesOf(context, standing, h2h.get(standing.name) ?? 0),
-  }));
+  const isPlaying = (name: string) => !playing || playing.has(name);
+  const units = ordered
+    .filter((standing) => isPlaying(standing.name))
+    .map((standing) => ({
+      name: standing.name,
+      points: pointsOf(standing),
+      rounds: roundsOf(context, standing.name),
+      values: valuesOf(context, standing),
+    }));
+  const { orders: variants, groups } = variantOrders(context, ordered, isPlaying);
   const orders = Object.fromEntries(
-    CANDIDATES.map((candidate) => [candidate, orderBy(units, candidate)]),
+    CANDIDATES.map((candidate) => [
+      candidate,
+      (VARIANTS as readonly string[]).includes(candidate)
+        ? variants[candidate as Variant]
+        : orderBy(units, candidate as Scalar),
+    ]),
   ) as Record<Candidate, string[]>;
-  return { units, orders, most: context.most };
+  return { units, orders, groups, most: context.most };
 }
 
 /** The candidates on a finished Swiss as the engine ranks it (`orderedQualificationTable`, its tie cards decided). */

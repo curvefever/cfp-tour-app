@@ -1,10 +1,12 @@
 import { orderedQualificationTable } from '../../src/domain/tournament/advancement';
 import { compareStandings } from '../../src/domain/tournament/standing-compare';
 import type { TournamentStanding, TournamentState, TournamentTeam } from '../../src/domain/tournament/types';
+import { cutsOf, groupTables } from './swiss-tiebreak-groups';
 import { unmarshalFromFirebase } from '../../src/features/sync/firebase-marshal';
 import { normalizeLiveTournamentState } from '../../src/lib/persistence/live-state';
 import {
   CANDIDATES,
+  SCALARS,
   tiebreaksOf,
   type Candidate,
   type TiebreakResult,
@@ -60,12 +62,12 @@ const shown = (value: number) => (Number.isInteger(value) ? String(value) : valu
 function valuesTable(result: TiebreakResult, label: (unit: string) => string): string[] {
   const rows = result.units.map((unit: UnitValues) => {
     const real = unit.rounds.filter((round) => round.opponent !== null).length;
-    const values = CANDIDATES.map((candidate) => shown(unit.values[candidate]));
+    const values = SCALARS.map((candidate) => shown(unit.values[candidate]));
     return `| ${label(unit.name)} | ${unit.points} | ${real}/${unit.rounds.length - real} | ${values.join(' | ')} |`;
   });
   return [
-    `| team (tier) | points | real/unplayed | ${CANDIDATES.join(' | ')} |`,
-    `|---|---|---|${'---|'.repeat(CANDIDATES.length)}`,
+    `| team (tier) | points | real/unplayed | ${SCALARS.join(' | ')} |`,
+    `|---|---|---|${'---|'.repeat(SCALARS.length)}`,
     ...rows,
   ];
 }
@@ -91,11 +93,11 @@ function ordersTable(result: TiebreakResult, label: (unit: string) => string): s
 const AUDIT_CLAIMS: Array<[Candidate[], string, string]> = [
   [['RS'], TRACTOR, "Waky's Angels"],
   [['BH', 'BH-C1', 'BH-M', 'SB', 'OMW'], "Waky's Angels", TRACTOR],
-  [['RS', 'H2H'], 'Big Rusty Zombies', 'line game'],
-  [['RS', 'H2H'], 'line game', 'save your pudding'],
+  [['RS', 'TODAY'], 'Big Rusty Zombies', 'line game'],
+  [['RS', 'TODAY'], 'line game', 'save your pudding'],
   [['BH', 'SB'], 'line game', 'Big Rusty Zombies'],
   [['RS'], 'Anti Champ Curse', 'barca'],
-  [['SB', 'OMW', 'H2H'], 'barca', 'Anti Champ Curse'],
+  [['SB', 'OMW', 'TODAY'], 'barca', 'Anti Champ Curse'],
 ];
 
 /** The claims that do not hold, by team names. */
@@ -139,6 +141,7 @@ export function realTournamentTables(raw: unknown): { lines: string[]; failures:
     const result = tiebreaksOf(state, ordered);
     lines.push(`### Tournament ${TOURNAMENT_ID}, ${title}`, '', ...ordersTable(result, label), '');
     lines.push(...valuesTable(result, label), '');
+    lines.push('#### Tied groups', '', ...groupTables(result, cutsOf(state), label));
     return result;
   });
   return { lines, failures: auditFailures(results[1], idOf) };
@@ -150,4 +153,32 @@ export function checkRealTournament(raw: unknown): void {
   console.log(`\n${lines.join('\n')}`);
   if (failures.length) throw new Error(`real check failed (with the point):\n  ${failures.join('\n  ')}`);
   console.log(`Real check: the audit's ${AUDIT_CLAIMS.length} findings with the agreed point hold.`);
+}
+
+const PROD_ID = '1796907604309';
+
+/**
+ * The prod test run ${PROD_ID} (2v2 One score per team, a Swiss of 4, match results, pointsVersion 6): its tied groups. A
+ * team withdrawn (t17, removed in round 3 before it played a match) is left out, as E2 left out its removed units.
+ */
+export function prodRunTables(raw: unknown): string[] {
+  const state = normalizeLiveTournamentState(unmarshalFromFirebase(raw), { tournamentId: () => PROD_ID });
+  const names = teamNames(state);
+  const label = (unit: string) => names.get(unit) ?? unit;
+  const withdrawn = new Set((state.withdrawnUnits ?? []).map((entry) => entry.name));
+  const ordered = orderedQualificationTable(state).ordered.filter(
+    (standing) => !withdrawn.has(standing.name),
+  );
+  const result = tiebreaksOf(state, ordered);
+  return [
+    `### Tournament ${PROD_ID}, as stored (Swiss rounds only, withdrawn teams left out)`,
+    '',
+    ...ordersTable(result, label),
+    '',
+    ...valuesTable(result, label),
+    '',
+    '#### Tied groups',
+    '',
+    ...groupTables(result, cutsOf(state), label),
+  ];
 }

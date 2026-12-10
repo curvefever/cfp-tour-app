@@ -5,6 +5,7 @@ import type { PoolingRun } from './pooling-run';
 import {
   CANDIDATES,
   countedSwissRounds,
+  isVariant,
   swissTiebreaks,
   type Candidate,
   type TiebreakResult,
@@ -17,12 +18,18 @@ export const TIEBREAK_MEASURES = ['tieAccuracy', 'ownLevel', 'kept', 'top4', 'to
 export type TiebreakMeasure = (typeof TIEBREAK_MEASURES)[number];
 
 /**
- * Breaches, each counted, never silent. `rsEngine`: room share's order is not the engine's. `orderBreaks`: a candidate's
+ * Breaches, each counted, never silent. `todayEngine`: the TODAY variant's order is not the engine's. `orderBreaks`: a candidate's
  * order that is no permutation of the playing units or puts a unit above one with more points. `readerBreaks`: a unit
  * whose reader rounds are not the counted rounds or whose points do not sum to its total. `asymmetric`: a real match
  * read from one side only. `exitMismatch`: room share's first k are not the bracket entrants.
  */
-export const INVARIANTS = ['rsEngine', 'orderBreaks', 'readerBreaks', 'asymmetric', 'exitMismatch'] as const;
+export const INVARIANTS = [
+  'todayEngine',
+  'orderBreaks',
+  'readerBreaks',
+  'asymmetric',
+  'exitMismatch',
+] as const;
 export type Invariants = Record<(typeof INVARIANTS)[number], number>;
 
 export interface RunTiebreaks {
@@ -65,14 +72,14 @@ function measuresOf(order: string[], candidate: Candidate, truth: Truth): Record
   const right = pairs.filter(
     ([better, worse]) => (places.get(better.name) ?? 0) < (places.get(worse.name) ?? 0),
   );
-  const level = pairs.filter(
-    ([first, second]) => Math.abs(first.values[candidate] - second.values[candidate]) < 1e-9,
-  );
+  const level = isVariant(candidate)
+    ? null
+    : pairs.filter(([first, second]) => Math.abs(first.values[candidate] - second.values[candidate]) < 1e-9);
   const share = (part: unknown[]) => (pairs.length === 0 ? -1 : part.length / pairs.length);
   const top = (size: number) => countIn(truth.order.slice(0, size), order.slice(0, size));
   return {
     tieAccuracy: share(right),
-    ownLevel: share(level),
+    ownLevel: level ? share(level) : -1,
     kept: top(k),
     top4: top(4),
     top8: top(8),
@@ -120,9 +127,9 @@ function invariantsOf(
     .filter((unit) => playing.has(unit));
   const points = new Map(result.units.map((unit) => [unit.name, unit.points]));
   const entrants = bracketEntrants(run);
-  const firstK = result.orders.RS.slice(0, entrants.length);
+  const firstK = result.orders.TODAY.slice(0, entrants.length);
   return {
-    rsEngine: engine.join('|') === result.orders.RS.join('|') ? 0 : 1,
+    todayEngine: engine.join('|') === result.orders.TODAY.join('|') ? 0 : 1,
     orderBreaks: CANDIDATES.filter((candidate) => breaksOrder(result.orders[candidate], truth.order, points))
       .length,
     readerBreaks: readerBreaks(result, countedSwissRounds(run.pooling).length),

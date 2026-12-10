@@ -6,6 +6,7 @@ import { advanceTournamentRound } from '../../src/domain/tournament/transitions'
 import type { PersistedSetup, TournamentState } from '../../src/domain/tournament/types';
 import { answerZeros, markLateBack, planAbsences, removeUnits, type AbsencePlan } from './pooling-absences';
 import { applyDraw } from './pooling-draws';
+import { freeWinCounts, ownByeCounts } from './swiss-walkover-bye';
 import { ABSENT_RATE, type PoolingJob, type Scenario } from './pooling-jobs';
 import { systemGroupOf, systemOf, type PoolingSystem } from './pooling-systems';
 import { gaussian, scenarioSeed, seededRandom, shuffled } from './random';
@@ -103,19 +104,30 @@ function decideTies(state: TournamentState, random: () => number): { state: Tour
 function pressNextRound(
   state: TournamentState,
   random: () => number,
+  byeRule?: PoolingJob['byeRule'],
 ): { state: TournamentState; from: TournamentState; ties: number } {
   let current = state;
   let ties = 0;
+  const ownCounts = state.poolingByeCounts;
   for (let attempt = 0; attempt < 20; attempt += 1) {
-    const result = advanceTournamentRound(current);
-    if (result.status === 'advanced') return { state: result.state, from: current, ties };
+    // The walkover rule: the draw reads the free wins as the bye counts for this one press, the engine's own counts stand after it.
+    const given = byeRule === 'walkover' ? { ...current, poolingByeCounts: freeWinCounts(current) } : current;
+    const result = advanceTournamentRound(given);
+    if (result.status === 'advanced') {
+      const drawn = result.state.byes[current.curRound + 1] ?? [];
+      const next =
+        byeRule === 'walkover'
+          ? { ...result.state, poolingByeCounts: ownByeCounts(ownCounts, drawn) }
+          : result.state;
+      return { state: next, from: current, ties };
+    }
     if (result.status !== 'blocked' || result.reason !== 'pending-ties') {
       const why = result.status === 'blocked' ? `${result.reason}, ${result.message}` : result.reason;
       throw new Error(`Next Round refused: ${why}`);
     }
     const decided = decideTies(result.state, random);
     if (decided.count === 0) break;
-    current = decided.state;
+    current = byeRule === 'walkover' ? { ...decided.state, poolingByeCounts: ownCounts } : decided.state;
     ties += decided.count;
   }
   throw new Error('Next Round still asks for a tie after 20 attempts');
@@ -220,7 +232,7 @@ export function playPooling(job: PoolingJob, model: ScoreModel, run: number): Po
   for (let round = 0; ; round += 1) {
     state = playPoolingRound(state, scorer, round === 0 ? absences.roundOne : absences.noShows, tally);
     if (round === 0) state = beforeRoundTwo(state, job, absences);
-    const pressed = pressNextRound(state, tieRandom);
+    const pressed = pressNextRound(state, tieRandom, job.byeRule);
     tally.tiesDecided += pressed.ties;
     if (round === poolingRounds - 1) {
       const everyCut = job.scenario === 'repro' || job.scenario === 'october';
