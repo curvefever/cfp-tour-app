@@ -60,6 +60,20 @@ const TWO_TEAMS = {
   teamScoringRule: 'sum-members',
 } as const;
 
+describe('the Match results hints', () => {
+  it('say the round is one match, its games added up, and the margin applies to the round total', () => {
+    current = {
+      state: createDefaultTournamentState(),
+      setup: form({ ...ONE_V_ONE, poolingPhase: 'swiss', scoring: 'match-results' }),
+    };
+    render(<FormatPanel error='' onGenerate={() => {}} />);
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('Each round is one match: its games are added up');
+    expect(text).toContain("It applies to the round's total.");
+    expect(text).not.toContain('Each game is scored on its own');
+  });
+});
+
 describe('a change of the game format', () => {
   it('FFA to 1v1 takes the format and its default odd-count strategy', () => {
     const start = form();

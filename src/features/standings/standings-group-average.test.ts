@@ -164,15 +164,31 @@ describe('a group stage scored by match results (10 teams 4v4, one match void)',
     expect(detailOf(state, voided)[0]).toBe('Round 1 · Void');
   });
 
-  it('the explanation words the table, the margin and the Best-of-3 mapping from its own settings', () => {
+  it('the explanation words the table, the margin and the Best-of-3 mapping from its own settings: each round is scored by its games added up', () => {
     const display = describeStandings(state);
     if (!display) throw new Error('no standings');
     const text = standingsExplanation(state, display).join(' ');
     expect(text).toContain(
-      'Each game is scored by the points gap: W, a win by more than 100 = 3 · TW, a win by 100 or less = 2 · TL, a loss by 100 or less = 1 · L, a loss by more than 100 = 0 · T, equal scores = 1.5.',
+      'Each round is scored by the points gap of its games added up: W, a win by more than 100 = 3 · TW, a win by 100 or less = 2 · TL, a loss by 100 or less = 1 · L, a loss by more than 100 = 0 · T, equal scores = 1.5.',
     );
     expect(text).toContain('void for the team that turned up');
+    expect(text).not.toContain('Each game is scored');
     expect(text).not.toContain("A round's games add up");
+  });
+
+  it('a tournament of pointsVersion 5 keeps the per-game sentence, and says the games add up when a round has several', () => {
+    const earlier = {
+      ...state,
+      gamemodeConfig: { ...state.gamemodeConfig, pointsVersion: 5 as const },
+      rounds: state.rounds.map((round) => (round.isGroupStage ? { ...round, numGames: 2 } : round)),
+    };
+    const display = describeStandings(earlier);
+    if (!display) throw new Error('no standings');
+    const text = standingsExplanation(earlier, display).join(' ');
+    expect(text).toContain(
+      'Each game is scored by the points gap: W, a win by more than 100 = 3 · TW, a win by 100 or less = 2 · TL, a loss by 100 or less = 1 · L, a loss by more than 100 = 0 · T, equal scores = 1.5.',
+    );
+    expect(text).toContain("A round's games add up.");
   });
 
   it("the explanation's figures come from the tournament's own margin and points", () => {
@@ -191,14 +207,16 @@ describe('a group stage scored by match results (10 teams 4v4, one match void)',
     );
   });
 
-  it('a group round of several summed games says its games add up', () => {
+  it('a group round of several summed games under pointsVersion 6 says no more than the round sentence', () => {
     const summed = {
       ...state,
       rounds: state.rounds.map((round) => (round.isGroupStage ? { ...round, numGames: 2 } : round)),
     };
     const display = describeStandings(summed);
     if (!display) throw new Error('no standings');
-    expect(standingsExplanation(summed, display).join(' ')).toContain("A round's games add up.");
+    const text = standingsExplanation(summed, display).join(' ');
+    expect(text).toContain('Each round is scored by the points gap of its games added up');
+    expect(text).not.toContain("A round's games add up.");
   });
 
   it('a Best of 3 group round reads its Best of 3 mapping and does not say its games add up', () => {

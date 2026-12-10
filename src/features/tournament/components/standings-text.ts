@@ -8,6 +8,7 @@ import {
 } from '../../../domain/tournament/rule-versions';
 import { getGameFormat } from '../../../domain/tournament/formats';
 import { matchResultSettings } from '../../../domain/tournament/match-results';
+import { scoresMatchPerRound } from '../../../domain/tournament/rule-versions';
 import { formatStandingValue } from '../../../domain/tournament/scoring';
 import {
   isCountedRound,
@@ -47,8 +48,9 @@ function scaledRoomSentences(state: TournamentState, largestRoom: number): strin
 }
 
 /**
- * "Each game is scored by the points gap: W, a win by more than 100 = 3 · TW, …" from the tournament's own values,
- * then the Best of 3 mapping and the sum of a round's games when the group rounds have them.
+ * "Each round is scored by the points gap of its games added up: W, a win by more than 100 = 3 · TW, …" from the
+ * tournament's own values (`pointsVersion` 6; earlier "Each game is scored by the points gap", then "A round's games
+ * add up." when the rounds have several games), then the Best of 3 mapping when the group rounds have one.
  */
 function matchResultsSentence(state: TournamentState): string {
   const settings = matchResultSettings(state);
@@ -60,10 +62,15 @@ function matchResultsSentence(state: TournamentState): string {
   const bestOf = groupRounds.some((round) => round.bestOf !== undefined)
     ? ' A Best of 3 counts as one match: 2–0 is a win, 2–1 a tie win.'
     : '';
-  const summed = groupRounds.some((round) => round.bestOf === undefined && (round.numGames ?? 1) > 1)
-    ? " A round's games add up."
-    : '';
-  return `Each game is scored by the points gap: W, a win by more than ${margin} = ${win} · TW, a win by ${margin} or less = ${tieWin} · TL, a loss by ${margin} or less = ${tieLoss} · L, a loss by more than ${margin} = ${loss} · T, equal scores = ${tie}.${bestOf}${summed}`;
+  const perRound = scoresMatchPerRound(state);
+  const summed =
+    !perRound && groupRounds.some((round) => round.bestOf === undefined && (round.numGames ?? 1) > 1)
+      ? " A round's games add up."
+      : '';
+  const scored = perRound
+    ? 'Each round is scored by the points gap of its games added up'
+    : 'Each game is scored by the points gap';
+  return `${scored}: W, a win by more than ${margin} = ${win} · TW, a win by ${margin} or less = ${tieWin} · TL, a loss by ${margin} or less = ${tieLoss} · L, a loss by more than ${margin} = ${loss} · T, equal scores = ${tie}.${bestOf}${summed}`;
 }
 
 function pointsSentence(state: TournamentState): string {

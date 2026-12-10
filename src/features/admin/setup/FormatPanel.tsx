@@ -585,10 +585,10 @@ export function FormatPanel({
                   onChange={(e) => change('matchResultPoints', e.target.value)}
                 />
                 <p className='mt-1 text-xs text-muted'>
-                  Each game is scored on its own: a win by more than the tie margin is a Win, a win by the
-                  margin or less a Tie win, a loss by the margin or less a Tie loss, a larger loss a Loss.
-                  Equal scores are a Tie, worth the average of Tie win and Tie loss. The points must not
-                  increase from Win to Loss.
+                  Each round is one match: its games are added up, and a win by more than the tie margin is a
+                  Win, a win by the margin or less a Tie win, a loss by the margin or less a Tie loss, a
+                  larger loss a Loss. Equal totals are a Tie, worth the average of Tie win and Tie loss. The
+                  points must not increase from Win to Loss.
                 </p>
               </PresenceField>
             ) : null}
@@ -606,7 +606,7 @@ export function FormatPanel({
                   {defaultTieMargin(setup.gameFormat) === undefined
                     ? 'No default is known for this game format yet: enter the margin. '
                     : ''}
-                  The same margin applies when a team plays a player short.
+                  It applies to the round's total. The same margin applies when a team plays a player short.
                 </p>
               </PresenceField>
             ) : null}
