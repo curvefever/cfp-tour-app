@@ -6,6 +6,53 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## K1: the three bracket fixes from prod test run 1796907604309 (done — 2026-12-10)
+
+Implementer session, four stages, urgent, approved by the organiser on 2026-12-10 (plan `plans/2026-12-10-bracket-fixes-1796907604309.md`, goes before everything else in the queue); the planner-reviewer reviewed every stage. Stage 1 `90819d6` and its follow-up `c35b103`, stage 2 `2ff867d`, stage 3 `a376ba3`, then the live check and these docs.
+
+**Context.** The organiser's own Custom bracket (2v2, One score per team, Swiss of 4, 20 teams, Semi A set to `COLUMN 4`, read from the stored run, view only) showed three faults: Semi A, fed by the Quarter, waited for Round 7 Lower because `COLUMN` held it back; a walkover room needed a made-up score before it counted as scored; and the bracket's room boxes showed no points on a bye or a walkover and their columns did not line up with two games.
+
+**Decisions (organiser and planner, 2026-12-10).**
+1. `COLUMN` is layout only in dependency play from `dependencyPlayVersion` 2 (generation writes 2); a round is drawn as soon as its feeders are sent. Version 1 keeps the hold, and the Next Round line then names the held round ("Semi A waits for Round 7 Lower (it is set to column 4).").
+2. A press may only draw: when nothing is finished but a round is free to draw, Next Round draws it and sends nothing ("Draws Semi A. Round 6 Lower stays in play."). Previous undoes that draw first.
+3. A round fed only by Qual with a later `COLUMN` is drawn at bracket entry (version 2; `drawRoundsReadyAtEntry`, the follow-up).
+4. A walkover (exactly one unit present, the others absent in every game) is scored with no typed score (`absenceVersion` 6, `isUnplayedWalkover` in `scoring.ts`).
+5. Bye, lone-unit and walkover rows show their points where the room has a points column (pooling rooms of a counting round): "TW +2" for the present unit under match results, "+0" for the absent one. One cell, `PointsCell`. Column widths come from one place (`game-columns.ts`).
+
+**What was built.**
+- *Stage 1.* `rule-versions.ts`: `hasDependencyPlayVersion` reads `>= 1`, new `columnHoldsRound` (true below 2). `waterfall-steps.ts`: `isHeldBack` holds only the Final, or a `COLUMN` round when `columnHoldsRound`; `columnHoldWaitsFor`, `HeldRound` and `NextRoundPlan.held`; `roundsToSend` has a middle case for a draw-only press; `drawRounds` is shared by `advanceDependencyPlay` and `drawRoundsReadyAtEntry`. `waterfall-advance.ts` calls the entry draw after `enterNextWaterfallColumn`. `next-round-line.ts`: `heldText`. `types.ts` and `generation-plan-bracket.ts`: the version 2.
+- *Stage 2.* `rule-versions.ts`: `scoresWalkoverWithoutScore` (`absenceVersion >= 6`); `scoring.ts`: `isUnplayedWalkover`, tried first in `isRoomScored`; `types.ts` and `generation-plan-bracket.ts`: version 6.
+- *Stage 3.* `game-columns.ts`: `resultColumnClass`, `pointsColumnClass`, `pointsWidth`, `roomRowWidth` (and `roundColumnWidth` reads it); `PointsCell.tsx` (new); `GameScores.tsx`, `RoomRow.tsx`, `RoomCard.tsx`, `ByeCard.tsx`, `RoundBody.tsx`; `room-points.ts` now keeps bye and lone-unit entries. Round column 424 px wide under match results with a points column.
+
+**Notes the planner asked for.**
+- `absenceVersion` is 6 although no stored result changes: only the completeness gates (BEST tie cards, `fairCutTies`, the Rankings colours) read "scored" differently for an old run, and the version keeps those as they were.
+- Previous takes two clicks at bracket entry in the version 2 edge case of a Qual-fed round drawn at entry: the first undoes that draw, the second the entry.
+- `scoring.ts` now imports `absentInRoom` from `absences.ts` and `absences.ts` imports from `scoring.ts`: functions only, nothing runs at import time, eslint accepts it.
+- The plan's "no overflow class" test became "the column is at least as wide as the row": `overflow-x-auto` stays on cards of three or more games.
+
+**Tests.**
+- New: `waterfall-column-hold.test.ts` and `column-hold-fixtures.ts` (the organiser's graph; 19, 20 and 23 teams; versions 1 and 2; the Final's hold; the draw-only press and Previous; the entry draw), `walkover-without-score.test.ts` (11 tests; FFA 43 uses a normal-size room), `RoomPointsBoxes.render.test.tsx` (7 tests, viewer and admin). Added to: `next-round-line.test.ts`, `rule-versions.test.ts`, `game-columns.test.ts`, `room-points.test.ts` ("a bye has points too", size 33), `groups-line.test.ts` (one version 1 pin, one version 2 test). Updated expectations 1 to 2 and 5 to 6 in the version tests.
+- `vitest related` per stage: stage 1 343 files, 9323 tests; follow-up 240 files, 6609; stage 2 344 files, 9338; stage 3 39 files, 677. eslint, prettier and the filtered typecheck clean on the changed files each stage. Mutation checks were the reviewer's.
+- Awkward counts: 19 teams (a bye every Swiss round), 20 and 23 teams for the hold, 31 teams for the walkover room, FFA 43.
+
+**Live check** (test site, deploy run for `a376ba3` succeeded). Two throwaway runs, both deleted, both nodes read null after: `1796914527303` (2v2, One score per team, Swiss of 4, Custom bracket = the organiser's graph, Match results 3/2/1/0 with tie margin 50, 19 teams) and `1796914763394` (the first one's settings copied, a walkover in Swiss round 1).
+- Swiss round 4 done: the bye row reads "TW +2" (Team N).
+- Round 5 Upper Room A, Team F: a typed 0 in game 1, answered "absent", a 0 in game 2, answered "absent": the room counted as scored (4/4) with only those zeros, and Round 5 sent on. The room reads "ABS" for Team F.
+- Quarter scored and the press line read "Draws Semi A. Round 6 Lower stays in play."; after the press Semi A was drawn (Team R against Team H) while Round 6 Lower and Round 7 Lower were still to play, and the next line read "Nothing is finished: Next Round sends on Round 6 Lower and Semi A as they stand."
+- Two-game rooms in Round 5: G1, G2 and Total line up under their labels with no sideways scroll.
+- Second run, Swiss round 1, Room A, Team E 0 answered "absent": Team F "TW +2" and Team E "+0" under PTS, aligned with the "W +3" and "L +0" of the other rooms.
+- Not seen: a points column on a bracket round (a bracket round has none: the Pts column is for pooling rooms of a counting round), so the walkover points were checked in a Swiss round.
+
+Full suite: left for the reviewer.
+
+**Out of scope.**
+- A walkover win counting as a bye when the Swiss picks the bye: it belongs to the Swiss tie-break review (`plans/2026-12-10-swiss-tiebreak-review.md`).
+- Points on a bracket round's boxes (no points column there).
+- Changing runs already started in version 1 of dependency play: they keep the hold.
+- Group-stage rooms: a lone unit or a bye there stays "void".
+
+---
+
 ## F6: declaring a player or a team absent from the next round (done — 2026-12-10)
 
 Implementer session, three stages, urgent, approved by the organiser on 2026-12-10 (plan `plans/2026-12-10-declared-absences.md`, built after D6); the planner-reviewer reviewed every stage. Stage 1 `e0b8a85` (the domain) and its follow-up `ec7bd78`, stage 2 `8e758bc` (the Players tab), then these docs.
