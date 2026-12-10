@@ -2,6 +2,7 @@ import { hasBlockingAbsenceQuestionsInRound, PENDING_ABSENCES_MESSAGE } from './
 import { hasPendingTies } from './advancement';
 import { isUncontestedRoom } from './room-results';
 import { routeWaterfallRound } from './bracket-replay';
+import { columnHoldsRound } from './rule-versions';
 import {
   isRoundDone,
   reopenedRounds,
@@ -64,13 +65,29 @@ export function finishedRoundsInPlay(state: TournamentState): number[] {
   );
 }
 
-/** Whether `index` waits for rounds that are not done: a manual COLUMN holds a round behind every earlier column, the Final behind every other round. */
-function isHeldBack(state: TournamentState, index: number, done: ReadonlySet<number>): boolean {
-  const round = state.rounds[index];
-  if (round.isFinal) return state.rounds.some((_, other) => other !== index && !done.has(other));
-  if (!round.waterfallColumnSet) return false;
+/** The rounds of the columns before a hand-set COLUMN round that are not done: what an older tournament's hold waits for (empty from `dependencyPlayVersion` 2). */
+function columnHoldWaitsFor(state: TournamentState, index: number, done: ReadonlySet<number>): number[] {
+  if (!state.rounds[index].waterfallColumnSet || !columnHoldsRound(state)) return [];
   const { start } = roundColumn(state.rounds, index);
-  return state.rounds.slice(0, start).some((_, other) => !done.has(other));
+  return state.rounds.flatMap((_, other) => (other < start && !done.has(other) ? [other] : []));
+}
+
+/** Whether `index` waits for rounds that are not done: the Final behind every other round, and in older tournaments a manual COLUMN behind every earlier column. */
+function isHeldBack(state: TournamentState, index: number, done: ReadonlySet<number>): boolean {
+  if (state.rounds[index].isFinal)
+    return state.rounds.some((_, other) => other !== index && !done.has(other));
+  return columnHoldWaitsFor(state, index, done).length > 0;
+}
+
+/** The rounds with their feeders all done that an older tournament's manual COLUMN still holds back, with what each waits for. */
+function heldByColumn(state: TournamentState, done: ReadonlySet<number>): HeldRound[] {
+  return undrawnRounds(state).flatMap((index) => {
+    const feedersDone = state.rounds.every((round, source) => !routesTo(round, index) || done.has(source));
+    const waitsFor = columnHoldWaitsFor(state, index, done);
+    return feedersDone && waitsFor.length > 0
+      ? [{ round: index, waitsFor, column: state.rounds[index].waterfallColumn ?? 0 }]
+      : [];
+  });
 }
 
 /**
@@ -94,13 +111,23 @@ export function doneAfterPress(state: TournamentState, sent: readonly number[]):
 }
 
 /**
- * Which rounds a press would send on, without the question: the finished ones in play, or, when none is finished,
- * every live round in play, which the Next Round button confirms first. Empty when only the Final is in play.
+ * Which rounds a press would send on, without the question: the finished ones in play; when none is finished but a
+ * round is ready to draw (a live edit freed it), none, so the press only draws; else every live round in play, which
+ * the Next Round button confirms first. Empty when only the Final is in play.
  */
 function roundsToSend(state: TournamentState): { sent: number[]; confirmed: boolean } {
   const finished = finishedRoundsInPlay(state);
   if (finished.length > 0) return { sent: finished, confirmed: false };
+  if (roundsReadyToDraw(state, doneAfterPress(state, [])).length > 0) return { sent: [], confirmed: false };
   return { sent: liveRoundsInPlay(state).filter((index) => !state.rounds[index].isFinal), confirmed: true };
+}
+
+/** A round whose feeders are done that a hand-set COLUMN still holds back (tournaments below `dependencyPlayVersion` 2), with the rounds it waits for. */
+export interface HeldRound {
+  round: number;
+  waitsFor: number[];
+  /** The COLUMN number typed on the round. */
+  column: number;
 }
 
 /** What the next press does, read from the same functions the press uses, so what the Bracket says is what happens. */
@@ -113,6 +140,8 @@ export interface NextRoundPlan {
   clears: number[];
   /** The rounds it draws. */
   draws: number[];
+  /** The rounds a hand-set COLUMN holds back after this press, though their feeders are done (older tournaments only). */
+  held: HeldRound[];
   /** The rounds in play that it leaves in play. */
   staysInPlay: number[];
   /** Nothing is finished: the press sends the rounds in play as they are, and the organiser confirms it first. */
@@ -134,7 +163,8 @@ function roomsNotFullyScored(state: TournamentState, roundIndex: number): Unscor
 export function nextRoundPlan(state: TournamentState): NextRoundPlan {
   const { sent, confirmed } = roundsToSend(state);
   const clears = reopenedRounds(state);
-  const hidden = sent.length === 0 && clears.length === 0;
+  const draws = roundsReadyToDraw(state, doneAfterPress(state, sent));
+  const hidden = sent.length === 0 && clears.length === 0 && draws.length === 0;
   let blocked: NextRoundPlan['blocked'] = null;
   if (confirmed && sent.some((index) => hasPendingTies(state, index))) blocked = 'pending-ties';
   else if (confirmed && sent.some((index) => hasBlockingAbsenceQuestionsInRound(state, index))) {
@@ -146,7 +176,8 @@ export function nextRoundPlan(state: TournamentState): NextRoundPlan {
     hidden,
     sends: sent,
     clears,
-    draws: stops ? [] : roundsReadyToDraw(state, doneAfterPress(state, sent)),
+    draws: stops ? [] : draws,
+    held: hidden ? [] : heldByColumn(state, doneAfterPress(state, sent)),
     staysInPlay: roundsInPlay(state).filter((index) => !sent.includes(index) && !clears.includes(index)),
     confirm,
     roomsToConfirm: confirm ? sent.flatMap((index) => roomsNotFullyScored(state, index)) : [],

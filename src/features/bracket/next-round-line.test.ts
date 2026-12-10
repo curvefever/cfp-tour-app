@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { fixtureTournaments, loadedState } from '../../../e2e/screens/fixtures';
 import type { TournamentState } from '../../domain/tournament/types';
 import { nextRoundPlan } from '../../domain/tournament/waterfall-steps';
+import {
+  atBracketEntry,
+  columnRemovedAfterQuarter,
+  quarterSentOn,
+} from '../../domain/tournament/__tests__/column-hold-fixtures';
 import { nextRoundLine, reopenedNote } from './next-round-line';
 import { incompleteRoomsMessage } from './next-round-warning';
 
@@ -37,6 +42,23 @@ describe('the line under the Next Round button', () => {
     expect(lineOf('dependency-play-reopened')).toBe(
       'Sends on R6L; nothing to draw yet. SemiA and R6R stay in play. R5R and R5L are sent on again as they stand.',
     );
+  });
+
+  it('names a round its COLUMN holds back in an older tournament, with what it waits for', () => {
+    const state = quarterSentOn(atBracketEntry(20, 1));
+    expect(nextRoundLine(state, nextRoundPlan(state))).toBe(
+      'Nothing is finished: Next Round sends on Round 6 Lower as it stands. Semi A waits for Round 7 Lower (it is set to column 4).',
+    );
+  });
+
+  it('says nothing of a COLUMN from dependency play version 2', () => {
+    const state = quarterSentOn(atBracketEntry(20, 2));
+    expect(nextRoundLine(state, nextRoundPlan(state))).not.toContain('waits for');
+  });
+
+  it('says a press draws only, when nothing is finished but a round is free', () => {
+    const state = columnRemovedAfterQuarter();
+    expect(nextRoundLine(state, nextRoundPlan(state))).toBe('Draws Semi A. Round 6 Lower stays in play.');
   });
 
   it('is empty when there is no press', () => {

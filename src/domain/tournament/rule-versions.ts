@@ -54,9 +54,17 @@ export function ranksHeadToHeadFirst(
   );
 }
 
-/** `dependencyPlayVersion` 1: a Custom bracket plays by dependency play. Earlier: a column at a time, Next Round sends on the whole column in play. */
+/** `dependencyPlayVersion` 1 or more: a Custom bracket plays by dependency play. Earlier: a column at a time, Next Round sends on the whole column in play. */
 export function hasDependencyPlayVersion(state: WithOptionalConfig): boolean {
-  return state.gamemodeConfig?.dependencyPlayVersion === 1;
+  return (state.gamemodeConfig?.dependencyPlayVersion ?? 0) >= 1;
+}
+
+/**
+ * Below `dependencyPlayVersion` 2 a hand-set `COLUMN` also holds its round back until every earlier column is sent on.
+ * From 2 it only places the round in the layout: the round is drawn as soon as its own feeders are sent on.
+ */
+export function columnHoldsRound(state: WithOptionalConfig): boolean {
+  return (state.gamemodeConfig?.dependencyPlayVersion ?? 0) < 2;
 }
 
 /**

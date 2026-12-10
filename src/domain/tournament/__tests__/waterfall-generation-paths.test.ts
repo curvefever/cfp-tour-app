@@ -88,7 +88,7 @@ function generated(players: unknown[], count: number, setup: Record<string, unkn
     createTournamentRuntime(),
   );
   if (result.status !== 'generated') throw new Error(`generation failed: ${result.message}`);
-  expect(result.state.gamemodeConfig.dependencyPlayVersion).toBe(1);
+  expect(result.state.gamemodeConfig.dependencyPlayVersion).toBe(2);
   return { ...result.state, started: true };
 }
 

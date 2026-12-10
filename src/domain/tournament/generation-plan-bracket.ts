@@ -236,7 +236,7 @@ export function planStoredSettings(
     groupAverageVersion: 2,
     absenceVersion: 5,
     vacantSlotVersion: 1,
-    dependencyPlayVersion: 1,
+    dependencyPlayVersion: 2,
     roomSizeCutVersion: 1,
     ...(plan.entryRound ? { entryRoundVersion: 1 as const } : {}),
     ...(chosen === 'upper-lower' ? { upperLowerVersion: 2 as const, upperLowerPlay: plan.unitCount } : {}),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  columnHoldsRound,
   hasDependencyPlayVersion,
   hasAppWrittenMark,
   isLadderBracket,
@@ -43,6 +44,12 @@ describe('rule versions: a tournament stored without a switch keeps the earlier 
     ]);
     expect(usesScaledPoints(withConfig({ pointsVersion: 2 }))).toBe(true);
     expect(hasDependencyPlayVersion(withConfig({ dependencyPlayVersion: 1 }))).toBe(true);
+    expect(hasDependencyPlayVersion(withConfig({ dependencyPlayVersion: 2 }))).toBe(true);
+    expect(
+      [undefined, 1, 2].map((dependencyPlayVersion) =>
+        columnHoldsRound(withConfig({ dependencyPlayVersion })),
+      ),
+    ).toEqual([true, true, false]);
     expect(isUpperLowerBracket(withConfig({ upperLowerVersion: 1 }))).toBe(true);
     expect(isLayeredBracket(withConfig({ layeredVersion: 1 }))).toBe(true);
   });

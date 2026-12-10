@@ -31,7 +31,7 @@ function generated(scheduleLogic: 'waterfall-bracket' | 'single-elimination'): T
 describe('a newly generated Custom bracket', () => {
   it('stores the version and plays by dependency play from the pooling exit to the Final', () => {
     const generatedState = generated('waterfall-bracket');
-    expect(generatedState.gamemodeConfig.dependencyPlayVersion).toBe(1);
+    expect(generatedState.gamemodeConfig.dependencyPlayVersion).toBe(2);
     expect(generatedState.waterfallSteps).toEqual([]);
     let current = pressNextRound(playToQualificationExit(generatedState));
     expect(usesDependencyPlay(current)).toBe(true);
@@ -51,7 +51,7 @@ describe('a newly generated Custom bracket', () => {
 
   it('writes the version for a tournament that is not a Custom bracket, with no effect on it', () => {
     const state = generated('single-elimination');
-    expect(state.gamemodeConfig.dependencyPlayVersion).toBe(1);
+    expect(state.gamemodeConfig.dependencyPlayVersion).toBe(2);
     expect(usesDependencyPlay(state)).toBe(false);
   });
 });
