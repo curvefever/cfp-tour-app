@@ -117,7 +117,7 @@ describe('roomPoints', () => {
     expect(room.map((entry) => points.get(entry.name))).toEqual([10, 7, 5, 4, 3, 2, 1, 0]);
   });
 
-  it('leaves a bye out (head-to-head, 33 players): it earns points but sits in no room', () => {
+  it("has a bye too (head-to-head, 33 players): it earns the winner's points but sits in no room", () => {
     const state = scoreCurrentRound(
       start(33, { poolingPhase: 'qual-table', oddCountStrategy: 'bye' }, 'individual-1v1'),
       0,
@@ -125,8 +125,8 @@ describe('roomPoints', () => {
     const byeName = state.byes[0]?.[0];
     expect(byeName).toBeTruthy();
     const points = roomPoints(describeStandings(state), 0);
-    expect(points.has(byeName ?? '')).toBe(false);
-    expect(points.size).toBe(32);
+    expect(points.get(byeName ?? '')).toBeGreaterThan(0);
+    expect(points.size).toBe(33);
   });
 
   it('works in a group stage (13 head-to-head players)', () => {

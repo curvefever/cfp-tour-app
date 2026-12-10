@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { isUncontestedRoom } from '../../domain/tournament/room-results';
+import { isUncontestedRoom, isWalkoverRoom } from '../../domain/tournament/room-results';
 import { groupSeats } from '../../domain/tournament/group-standings';
 import { type bracketRoundLabels } from '../../domain/tournament/bracket';
 import { latestAbsenceRound, likelyAbsentInRound } from '../../domain/tournament/likely-absentees';
@@ -17,7 +17,13 @@ import { type ExitLine, poolingExitLines, roomExitLines } from '../tournament/co
 import { GamesHeader } from './GameScores';
 import { roomGameColumns } from '../../domain/tournament/game-columns';
 import { placesLine, type RankingRoomPlaces } from '../../domain/tournament/ranking-places';
-import { roomShowsGameColumns, scrollableCardClass, scrollableRowsClass } from './game-columns';
+import {
+  pointsColumnClass,
+  resultColumnClass,
+  roomShowsGameColumns,
+  scrollableCardClass,
+  scrollableRowsClass,
+} from './game-columns';
 import { LoneUnitRow, RoomRow } from './RoomRow';
 import { roomRowResult } from '../../domain/tournament/room-row-result';
 import { namesItsRooms, roomTitle } from '../tournament/components/room-title';
@@ -53,8 +59,8 @@ function PointsHeader({ wide }: { wide: boolean }) {
     <div className='flex h-5 items-center gap-2 px-3 text-[11px] font-extrabold tracking-[0.08em] text-cfp-text-dim'>
       <span className='w-4.5 shrink-0' />
       <span className='flex-1' />
-      <span className='w-11.5 shrink-0 text-right'>SCORE</span>
-      <span className={cn('shrink-0 text-right', wide ? 'w-16' : 'w-9')}>PTS</span>
+      <span className={cn('shrink-0 text-right', resultColumnClass(true))}>SCORE</span>
+      <span className={cn('shrink-0 text-right', pointsColumnClass(wide))}>PTS</span>
     </div>
   );
 }
@@ -182,7 +188,10 @@ export function RoomCard({
           followed={followKey === units[0].name}
           name={units[0].name}
           note={round.isGroupStage ? 'No opponent — the match is void, no score needed' : undefined}
+          points={round.isGroupStage || !points ? undefined : (points.get(units[0].name) ?? null)}
+          resultCode={resultCodes?.get(units[0].name)}
           state={state}
+          widePoints={resultCodes !== null}
         />
       </RoomFrame>
     );
@@ -195,6 +204,13 @@ export function RoomCard({
   // A group room with an absent or removed unit is void for the unit that turned up (per-match standings).
   const gone = round.isGroupStage ? voidingUnits(state, units, absentNames) : [];
   const voidMatch = gone.length > 0 && gone.length < units.length;
+  // A walkover room: the unit that showed up has its walkover points, the absent one 0 (a group room is void instead).
+  const walkover = !round.isGroupStage && isWalkoverRoom(state, roundIndex, room);
+  const walkoverEarned = walkover && rows.some((row) => !row.absent && points?.has(row.name));
+  const pointsOf = (entry: (typeof rows)[number]): number | null | undefined => {
+    if (!points) return undefined;
+    return points.get(entry.name) ?? (walkoverEarned && entry.absent ? 0 : null);
+  };
   const memberInputs = scoredTeamSize(state);
   const placesRange = rankingPlaces?.byRoom.get(room);
   const placesNote = placesRange ? placesLine(placesRange) : undefined;
@@ -214,6 +230,7 @@ export function RoomCard({
           columns={columns}
           label={points ? 'SCORE' : isMatchRound(round) ? 'WINS' : 'TOTAL'}
           points={Boolean(points)}
+          widePoints={resultCodes !== null}
         />
       ) : points ? (
         <PointsHeader wide={resultCodes !== null} />
@@ -244,7 +261,7 @@ export function RoomCard({
             key={entry.name}
             manual={Boolean(units.find((unit) => unit.name === entry.name)?.manual)}
             pendingTie={pendingTie}
-            points={points ? (points.get(entry.name) ?? null) : undefined}
+            points={pointsOf(entry)}
             resultCode={resultCodes?.get(entry.name)}
             voided={voidMatch && !gone.includes(entry.name)}
             widePoints={resultCodes !== null}

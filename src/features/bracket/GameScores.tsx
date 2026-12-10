@@ -1,6 +1,6 @@
 import { cn } from '../../components/ui';
 import { type GameColumn, gameColumnLabel } from '../../domain/tournament/game-columns';
-import { stickyEndClass, stickyLeadClass } from './game-columns';
+import { pointsColumnClass, resultColumnClass, stickyEndClass, stickyLeadClass } from './game-columns';
 
 const cellClassName = 'w-9.5 shrink-0 text-right whitespace-nowrap';
 
@@ -14,10 +14,13 @@ export function GamesHeader({
   columns,
   label,
   points,
+  widePoints = false,
 }: {
   columns: GameColumn[];
   label: 'WINS' | 'TOTAL' | 'SCORE';
   points: boolean;
+  /** The points column is wide enough for result codes, as the rows' is. */
+  widePoints?: boolean;
 }) {
   return (
     <div className='flex h-6 items-center gap-2 bg-surface px-3 text-[11px] font-extrabold tracking-[0.08em] text-cfp-text-dim'>
@@ -28,8 +31,8 @@ export function GamesHeader({
         </span>
       ))}
       <span className={cn('flex items-center justify-end gap-2', stickyEndClass)}>
-        <span className={cn('text-right', points ? 'w-11.5' : 'w-12')}>{label}</span>
-        {points ? <span className='w-9 text-right'>PTS</span> : null}
+        <span className={cn('text-right', resultColumnClass(points))}>{label}</span>
+        {points ? <span className={cn('text-right', pointsColumnClass(widePoints))}>PTS</span> : null}
       </span>
     </div>
   );

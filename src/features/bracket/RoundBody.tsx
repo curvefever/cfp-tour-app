@@ -142,7 +142,14 @@ export function RoundBody({
         <LuckyLoserStandingsPanel state={state} roundIndex={roundIndex} />
       ) : null}
       {(state.byes[roundIndex] ?? []).map((name) => (
-        <ByeCard followed={followKey === name} key={name} name={unitDisplay(state, name).label} />
+        <ByeCard
+          followed={followKey === name}
+          key={name}
+          name={unitDisplay(state, name).label}
+          points={points && !round.isGroupStage ? (points.get(name) ?? null) : undefined}
+          resultCode={resultCodes?.get(name)}
+          widePoints={resultCodes !== null}
+        />
       ))}
     </>
   );

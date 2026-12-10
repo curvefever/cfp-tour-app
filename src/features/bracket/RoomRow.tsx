@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { unitDisplay } from '../../domain/tournament/roster';
 import { unneededGames } from '../../domain/tournament/match-format';
-import { formatStandingValue, scoreKey, scoredMemberSlots } from '../../domain/tournament/scoring';
+import { scoreKey, scoredMemberSlots } from '../../domain/tournament/scoring';
 import type { TournamentState, TournamentTeam } from '../../domain/tournament/types';
 import { Badge, ScoreInput, cn } from '../../components/ui';
 import { LuckyStar } from '../tournament/components/LuckyStar';
@@ -19,7 +19,8 @@ import {
   compactScoreClass,
 } from './ScoreFields';
 import { GameCells } from './GameScores';
-import { stickyEndClass, stickyLeadClass } from './game-columns';
+import { resultColumnClass, stickyEndClass, stickyLeadClass } from './game-columns';
+import { PointsCell } from './PointsCell';
 import type { GameColumn } from '../../domain/tournament/game-columns';
 import { roomGameScores, unitScoreSummary, winsBox, winsSoFar } from './room-row-inputs';
 import { ordinal } from '../../lib/ordinal';
@@ -125,26 +126,39 @@ function NameWithMarks({
   );
 }
 
-/** A lone unit of a room: no opponent, so no score and no result. */
+/** A lone unit of a room: no opponent, so no score and no result; its points show once the round has begun, as a bye's do. */
 export function LoneUnitRow({
   followed,
   name,
   note = 'No opponent — treated as a bye, no score needed',
+  points,
+  resultCode,
   state,
+  widePoints = false,
 }: {
   followed: boolean;
   name: string;
   /** What the row says about the missing opponent. */
   note?: string;
+  /** What the unit earned: undefined when the round shows no points column, null before it has earned them. */
+  points?: number | null;
+  /** Match-result scoring: the result code beside the points ("TW"). */
+  resultCode?: string;
   state: TournamentState;
+  widePoints?: boolean;
 }) {
   const label = unitDisplay(state, name).label;
   return (
     <div className={cn(roomRowClass, rowSurfaceClasses(0, followed))}>
       <RowLine place={null} result=''>
-        <span className='flex min-w-0 flex-1 flex-col'>
-          <span className='wrap-break-word text-[15px] font-semibold'>{label}</span>
-          <span className='text-sm text-muted'>{note}</span>
+        <span className='flex min-w-0 flex-1 items-center gap-2'>
+          <span className='flex min-w-0 flex-1 flex-col'>
+            <span className='wrap-break-word text-[15px] font-semibold'>{label}</span>
+            <span className='text-sm text-muted'>{note}</span>
+          </span>
+          {points === undefined ? null : (
+            <PointsCell points={points} resultCode={resultCode} wide={widePoints} />
+          )}
         </span>
       </RowLine>
     </div>
@@ -263,7 +277,7 @@ export function RoomRow(props: RoomRowProps) {
   const pointsColumn = props.points !== undefined;
   const gameScores = gameColumns && !absent ? roomGameScores(state, roundIndex, room, position) : null;
   // The result sits in a fixed-width column when a points column or the game columns need to line up with their header.
-  const resultWidth = pointsColumn ? 'w-11.5' : gameColumns ? 'w-12' : undefined;
+  const resultWidth = pointsColumn || gameColumns ? resultColumnClass(pointsColumn) : undefined;
   // A Best-of match in progress shows the games won so far, in a lighter weight than a result.
   const playedSoFar = winsSoFar(state, roundIndex, room, position);
   // An uneven-wins room shows "1/2" (won over needed) from the start, whatever the room's result is.
@@ -345,23 +359,12 @@ export function RoomRow(props: RoomRowProps) {
         scoreText
       )}
       {pointsColumn ? (
-        <span
-          className={cn(
-            'shrink-0 text-right text-sm font-bold text-cfp-sky',
-            props.widePoints ? 'w-16' : 'w-9',
-          )}
-        >
-          {props.voided ? (
-            <span className='text-xs font-normal text-muted'>void</span>
-          ) : props.points === null || props.points === undefined ? null : (
-            <>
-              {props.resultCode ? (
-                <span className='mr-1 text-xs font-bold text-muted'>{props.resultCode}</span>
-              ) : null}
-              {`+${formatStandingValue(props.points)}`}
-            </>
-          )}
-        </span>
+        <PointsCell
+          points={props.points}
+          resultCode={props.resultCode}
+          voided={props.voided}
+          wide={props.widePoints === true}
+        />
       ) : null}
     </>
   );

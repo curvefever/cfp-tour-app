@@ -5,6 +5,10 @@ import { roundNoteNames } from '../../domain/tournament/round-notes';
 import type { TournamentState } from '../../domain/tournament/types';
 import {
   MAX_GAME_COLUMNS_IN_VIEW,
+  pointsColumnClass,
+  pointsWidth,
+  resultColumnClass,
+  roomRowWidth,
   ROUND_COLUMN_WIDTH,
   roomShowsGameColumns,
   roundColumnWidth,
@@ -87,5 +91,27 @@ describe('roomShowsGameColumns', () => {
     expect(roomShowsGameColumns(round({}), true)).toBe(false);
     expect(roomShowsGameColumns(round({ isFinal: true }), false)).toBe(false);
     expect(roomShowsGameColumns(round({ numGames: 1 }), false)).toBe(false);
+  });
+});
+
+describe('the points column, header and rows', () => {
+  it('has one width for both: the class and the pixels the column takes agree', () => {
+    expect([pointsColumnClass(false), pointsColumnClass(true)]).toEqual(['w-9', 'w-16']);
+    expect([pointsWidth(false), pointsWidth(true)]).toEqual([44, 72]);
+    expect([resultColumnClass(false), resultColumnClass(true)]).toEqual(['w-12', 'w-11.5']);
+  });
+
+  it('gives a pooling room under match results the width its wider points column needs: two games fit', () => {
+    const pooling = generated(37, {
+      qualAdv: '30',
+      poolingGames: '2',
+      gameFormat: 'individual-1v1',
+      poolingPhase: 'swiss',
+      oddCountStrategy: 'bye',
+      scoring: 'match-results',
+      tieMargin: '5',
+    });
+    expect(roundColumnWidth(pooling, [0], false)).toBe(roomRowWidth(2, pointsWidth(true)));
+    expect(roundColumnWidth(pooling, [0], false)).toBeGreaterThan(260 + 44 + 2 * 46);
   });
 });

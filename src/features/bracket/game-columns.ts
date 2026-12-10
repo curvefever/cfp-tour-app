@@ -1,4 +1,5 @@
 import { roomGameColumns } from '../../domain/tournament/game-columns';
+import { matchResultSettings } from '../../domain/tournament/match-results';
 import { roundExitRule } from '../../domain/tournament/room-exits';
 import { isCurrentRound } from '../../domain/tournament/round-columns';
 import type { TournamentRound, TournamentState } from '../../domain/tournament/types';
@@ -15,8 +16,23 @@ export const MAX_GAME_COLUMNS_IN_VIEW = 4;
 /** What the row keeps for everything but the game columns: the pinned name (a name of 16 characters) and the pinned result. */
 const ROW_BASE_WIDTH = 260;
 
-/** The points column beside the result of a pooling room. */
-const POINTS_WIDTH = 44;
+/** The result column of a room row and of the header above it ("SCORE", "WINS", "TOTAL"): narrower beside a points column. */
+export function resultColumnClass(hasPoints: boolean): string {
+  return hasPoints ? 'w-11.5' : 'w-12';
+}
+
+/**
+ * The points column of a room row, of a lone unit's row, of a bye and of the header above them: the one place its width
+ * is set, so a header can't drift from its rows. Wide enough for a result code ("TW +2") under match results.
+ */
+export function pointsColumnClass(wide: boolean): string {
+  return wide ? 'w-16' : 'w-9';
+}
+
+/** The points column beside the result of a pooling room, with the gap before it: its width as `pointsColumnClass` sets it (36 or 64 px). */
+export function pointsWidth(wide: boolean): number {
+  return 8 + (wide ? 64 : 36);
+}
 
 /** Whether the rooms of a round show the points each place earned: a pooling round that counts toward the standings. */
 export function showsPoints(state: TournamentState, roundIndex: number): boolean {
@@ -44,6 +60,11 @@ function gameColumnCount(state: TournamentState, roundIndex: number, editable: b
   return Math.max(0, ...round.rooms.map((_, room) => roomGameColumns(state, roundIndex, room + 1).length));
 }
 
+/** The width a room row needs for `shown` game columns, and a points column when `points` is its width (`pointsWidth`; 0 for none). */
+export function roomRowWidth(shown: number, points: number): number {
+  return ROW_BASE_WIDTH + points + GAME_COLUMN_WIDTH * shown;
+}
+
 /**
  * The width of a round column: 330 px, or wide enough for the game columns its cards show (at most
  * `MAX_GAME_COLUMNS_IN_VIEW`; the rest scroll inside the card), the names keeping their room beside them.
@@ -52,8 +73,10 @@ export function roundColumnWidth(state: TournamentState, roundIndexes: number[],
   const columns = Math.max(0, ...roundIndexes.map((index) => gameColumnCount(state, index, editable)));
   if (columns === 0) return ROUND_COLUMN_WIDTH;
   const shown = Math.min(columns, MAX_GAME_COLUMNS_IN_VIEW);
-  const points = roundIndexes.some((index) => showsPoints(state, index)) ? POINTS_WIDTH : 0;
-  return Math.max(ROUND_COLUMN_WIDTH, ROW_BASE_WIDTH + points + GAME_COLUMN_WIDTH * shown);
+  const points = roundIndexes.some((index) => showsPoints(state, index))
+    ? pointsWidth(matchResultSettings(state) !== null)
+    : 0;
+  return Math.max(ROUND_COLUMN_WIDTH, roomRowWidth(shown, points));
 }
 
 /** A card with game columns scrolls sideways inside itself, on every screen width; the names stay on the left, the result on the right. */
