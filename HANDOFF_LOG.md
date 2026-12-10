@@ -6,6 +6,52 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## F6: declaring a player or a team absent from the next round (done — 2026-12-10)
+
+Implementer session, three stages, urgent, approved by the organiser on 2026-12-10 (plan `plans/2026-12-10-declared-absences.md`, built after D6); the planner-reviewer reviewed every stage. Stage 1 `e0b8a85` (the domain) and its follow-up `ec7bd78`, stage 2 `8e758bc` (the Players tab), then these docs.
+
+**Context.** The organiser, on prod test run `1796892215404` (2v2, One score per team, Swiss): after round 1, before and after Next Round, there was no way to say a player or a team would not be there. A unit became a likely absentee only from a 0 answered "absent" in the last round it was drawn into, so a unit that played round 1 and then left could not be paired with other absentees in round 2.
+
+**History found.** There never was a team-level absent control: the team dot has been an indicator since `861ef9a` (2026-10-18). Until 2026-11-06 a team's score did not confirm its members in One score per team and Save your Buddy, so their member toggles stayed clickable after round 1; `898c551` (2026-11-06, "a score ticks every team mode") made a team score confirm and lock every member's toggle. The organiser's per-seat absence toggles were declined on 2026-10-27 in favour of the question on a typed 0. This build adds a mark ahead of a round, not per seat.
+
+**Decisions (organiser, 2026-12-10).**
+1. A box on each player and on each team, in the Players / Rankings tab only (MANAGE PLAYERS, MANAGE TEAMS). Nothing new on the Bracket: its ABS? mark and "Likely absent" line read the result and gain no control.
+2. A click marks the unit absent from the next round: a likely absentee (ABS?, paired with other absentees in a head-to-head pooling draw, placed first in draws of rooms of 3 or more) until it is marked back or it scores. A team's box marks every member at once.
+3. Scores of rounds already played are untouched, and nothing is written into the round in play (no automatic 0, no answer).
+4. **Invariant (restated at approval): a team that is present is in the schedule like every other team, even with one or several members marked absent; a team is absent only when every member is.** Every stage's tests pin both sides.
+
+**What was built.**
+- *Stage 1, the domain.*
+  - `unit-seat.ts` (new; `playersOfUnit`, `unitsOfPlayer`, `seatIn`, moved out of `likely-absentees.ts` to avoid an import cycle) and `declared-absences.ts` (new): `state.declaredAbsent` (player name → the round index it starts from, optional on load, read as `?.`), `canDeclare`, `declarationRound` (the round in play when the unit has not played in it, else the next one), `declareAbsent`, `declareTeamAbsent`, `withdrawDeclaration`, `moveDeclaration`, `declaredRoundOfUnit` (every member has a standing declaration), `partlyDeclared`.
+  - `likely-absentees.ts`: `latestAbsenceRound` reads a declaration as an absence at its round; `markBack` withdraws the declaration first and writes a back mark only when a real absence remains; `absenceMarks` gains `declared`.
+  - `confirmations.ts`: after the start a click on a ✓ of a player in the field declares; a "?" marks back; `clickTeamConfirmation` for the team box.
+  - `returning-unit.ts`: the seat move after a click is shared (`seatAfterClick`), with `clickTeamConfirmationAndSeat`; for a declared unit the draw of its own round counts.
+  - `roster-edits.ts`: `followRename`. `types.ts`, `state-defaults.ts`, `empty-schedule.ts`: the field, cleared by Back to draft and Clear roster.
+- *Stage 2, the Players tab.* `confirmation-view.ts` and `ConfirmToggle.tsx`: a score ✓ is disabled only before the start; after it the titles read "Present — click to mark absent from the next round" and, on a declaration, "Marked absent from <round> — click when back". `TeamConfirmationLabel` is a button in MANAGE TEAMS (`aria-pressed`, "All of <team> present" / "<team> absent"), with `useTeamConfirmationClick` (`useConfirmationClick.ts` shares `useApplyClick`); reserve teams keep the plain label. `likely-absent-line.ts` passes the new fields and adds no control.
+
+**Planner's calls (open to correction).**
+- A declaration stands only while the team's seat has no score of play in a round at or after it. Once the team has played, the entries of its members stop standing (a member's declaration ends when the team's seat has a score of play), so an old entry of one member never makes a later one-member declaration read as the whole team. Declaring prunes those entries and the back marks of the same round index.
+- An unconfirmed name's first click only confirms it by hand; the second declares.
+- Before Confirm & Start, for reserves and for `absenceVersion` 2 or earlier, a click confirms by hand as before.
+- Absent byes are unchanged: a declaration made after the draw flags nothing.
+- A declaration after the draw re-draws nothing; the unit reads ABS? in its room.
+
+**Tests.**
+- `declared-absences.test.ts` (new, 26 tests): a 1v1 Swiss of 37 before and after Next Round (two declared units pair, the third takes the absent bye; after the draw nothing is written); 2v2 One score per team, 31 teams (one member declared: the team plays as present; both: absent and paired; the team click declares both and, on an absent team, marks it back); 3v3, 13 teams (two of three declared: the draw equals the draw without declarations); an FFA qualification table of 43 (a declared player is placed first, one to a room); marking back (declaration removed; `markBack` when a real absence came after it); a declared unit that scores is present again with no write; before the start and `absenceVersion` 2 (a click confirms); rename; Back to draft and Clear roster; the seat move. The follow-up pins the play check (a member ✓ after the team plays; the outdated-declaration invariant).
+- Updated: `confirmation-absences.test.ts`, `empty-schedule.test.ts`, `confirmation-view.test.ts`, `ConfirmToggle.render.test.tsx`, `AppShell.render.test.tsx` (the old "locks the toggle of a player who has a score" split into enabled after the start and locked before it), `RankingsRoster.render.test.tsx` (four "Manage teams: the team box" tests).
+- Counts: stage 1 `vitest related` 333 files, 9100 tests; stage 2 235 files, 6421 tests; all passed, eslint, prettier and typecheck clean on the changed files each stage. Mutation checks (mine, then the reviewer's): play check removed (the two follow-up tests fail), score lock kept after the start (ConfirmToggle, AppShell fail), `teamAbsent` true for any member (the one-member box test fails), `team` not passed in `RankingsRoster` (4 fail), declared title dropped (1 fails).
+
+**Live check** (test site, deploy run for `8e758bc` succeeded). Throwaway run `1796901694413`, 2v2, One score per team, Swiss (5 rounds), Bye, 13 teams. After round 1 (T1 had the bye): teams T2 and T3 declared by their boxes (red, "T2 absent", members "?" titled "Marked absent from Round 2 — click when back"), member a4 of T4 and a5 of T5 by their ✓ (the teams stayed amber "1/2", the teammate's ✓ unchanged); the Bracket's chip read "2 likely absent". Round 2: T3 against T2 in Room F, both ABS?; T9 against T4 (Room A) and T11 against T5 (Room D) with no ABS?; the bye to T8. Marking T2 back from its box cleared the declaration (the box read "All of T2 present"); the Bracket then read "1 likely absent" (T3). The back-after-the-draw move was asked ("Move T2 to play T8, who had the bye?") and answered Cancel by the test browser, so it was not run live; the existing flow is covered by the seat tests of stage 1. No new control on the Bracket (only Next Round, Previous, "Mark T3 back" and the "likely absent" button). The run was deleted by its id; its node reads null (planner).
+
+Full suite: to be recorded by the reviewer (shared code: `src/domain/`, `src/features/`).
+
+**Out of scope.**
+- A control on the Bracket; writing a 0 or an answer into the round in play.
+- Re-drawing a drawn round when a unit is declared after the draw.
+- Listing declarations in the ABSENT panel.
+- Removing or replacing absentees automatically (F4).
+- The "Confirmed: <name>" `aria-label` on a "?" toggle: it has been there since `861ef9a` and `aria-pressed` carries the state; the title carries the reason.
+
 ## D6: match results score a round, not each of its games (done — 2026-12-10)
 
 Implementer session, three stages, urgent, approved by the organiser on 2026-12-10 (plan `plans/2026-12-10-points-per-round.md`); the planner-reviewer reviewed every stage. Stage 1 `7dbb611`, stage 2 `7d38bca`, the review's wording follow-up `8949718`, then these docs.
