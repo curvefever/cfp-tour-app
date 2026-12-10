@@ -32,6 +32,7 @@ Implementer session, three stages, urgent, approved by the organiser on 2026-12-
 **Planner's calls (open to correction).**
 - A declaration stands only while the team's seat has no score of play in a round at or after it. Once the team has played, the entries of its members stop standing (a member's declaration ends when the team's seat has a score of play), so an old entry of one member never makes a later one-member declaration read as the whole team. Declaring prunes those entries and the back marks of the same round index.
 - An unconfirmed name's first click only confirms it by hand; the second declares.
+- After the start a ✓ declares whatever confirmed it (a score, a hand confirm or a back mark); the old click that took a back mark away (`unmarkBack`) stays only for a name outside the field.
 - Before Confirm & Start, for reserves and for `absenceVersion` 2 or earlier, a click confirms by hand as before.
 - Absent byes are unchanged: a declaration made after the draw flags nothing.
 - A declaration after the draw re-draws nothing; the unit reads ABS? in its room.
@@ -43,7 +44,7 @@ Implementer session, three stages, urgent, approved by the organiser on 2026-12-
 
 **Live check** (test site, deploy run for `8e758bc` succeeded). Throwaway run `1796901694413`, 2v2, One score per team, Swiss (5 rounds), Bye, 13 teams. After round 1 (T1 had the bye): teams T2 and T3 declared by their boxes (red, "T2 absent", members "?" titled "Marked absent from Round 2 — click when back"), member a4 of T4 and a5 of T5 by their ✓ (the teams stayed amber "1/2", the teammate's ✓ unchanged); the Bracket's chip read "2 likely absent". Round 2: T3 against T2 in Room F, both ABS?; T9 against T4 (Room A) and T11 against T5 (Room D) with no ABS?; the bye to T8. Marking T2 back from its box cleared the declaration (the box read "All of T2 present"); the Bracket then read "1 likely absent" (T3). The back-after-the-draw move was asked ("Move T2 to play T8, who had the bye?") and answered Cancel by the test browser, so it was not run live; the existing flow is covered by the seat tests of stage 1. No new control on the Bracket (only Next Round, Previous, "Mark T3 back" and the "likely absent" button). The run was deleted by its id; its node reads null (planner).
 
-Full suite: to be recorded by the reviewer (shared code: `src/domain/`, `src/features/`).
+Full suite: passed on `93b9478` (385 files, 9680 tests; shared code: `src/domain/`, `src/features/`). Final review (planner, 2026-12-10): eslint, prettier and the filtered typecheck clean over the 21 changed src files (`eb78f6f..93b9478`); 11 mutation checks over stages 1 and 2, each caught after the follow-up `ec7bd78`.
 
 **Out of scope.**
 - A control on the Bracket; writing a 0 or an answer into the round in play.
