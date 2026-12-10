@@ -2,7 +2,7 @@ import { hasBlockingAbsenceQuestionsInRound, PENDING_ABSENCES_MESSAGE } from './
 import { hasPendingTies } from './advancement';
 import { isUncontestedRoom } from './room-results';
 import { routeWaterfallRound } from './bracket-replay';
-import { columnHoldsRound } from './rule-versions';
+import { columnHoldsRound, hasDependencyPlayVersion } from './rule-versions';
 import {
   isRoundDone,
   reopenedRounds,
@@ -185,6 +185,36 @@ export function nextRoundPlan(state: TournamentState): NextRoundPlan {
   };
 }
 
+/** Draws each round of `ready` from the units waiting for it (every shape checked before any draw); null, or what stops it. */
+function drawRounds(state: TournamentState, ready: readonly number[]) {
+  for (const index of ready) {
+    const shapeFailure = fitWaterfallRoundAt(state, index, (state.pendingBracketSeeds[index] ?? []).length);
+    if (shapeFailure) return shapeFailure;
+  }
+  for (const index of ready) {
+    const fitFailure = seedRoundFromPendingPool(state, index);
+    if (fitFailure) return fitFailure;
+  }
+  return null;
+}
+
+/**
+ * From `dependencyPlayVersion` 2, the rounds that are ready the moment the bracket is entered but are not in its entry
+ * column (a round fed only by the Qual, Swiss or Groups line with a later `COLUMN`) are drawn with the entry column:
+ * a `COLUMN` only places a round in the layout. `state` is the pooling exit just entered; the draw is recorded as a
+ * press that sends nothing. Returns `state` as it is when no round is ready, and the input state's refusal otherwise.
+ */
+export function drawRoundsReadyAtEntry(input: TournamentState, state: TournamentState): RoundAdvanceResult {
+  if (!hasDependencyPlayVersion(state) || columnHoldsRound(state)) return { status: 'advanced', state };
+  const ready = roundsReadyToDraw(state, doneAfterPress(state, []));
+  if (ready.length === 0) return { status: 'advanced', state };
+  const drawFailure = drawRounds(state, ready);
+  if (drawFailure) return { status: 'blocked', ...drawFailure, state: input };
+  state.waterfallSteps = [...(state.waterfallSteps ?? []), { sent: [], drew: ready }];
+  state.reserveOpen = reserveWindowAtCurrentRound(state);
+  return { status: 'advanced', state };
+}
+
 /**
  * Next Round in dependency play (`nextRoundPlan`). Sends on the finished rounds in play with no question, or when
  * none is finished every round in play (ties and absence questions block that); routes them into the pools; draws
@@ -212,15 +242,8 @@ export function advanceDependencyPlay(input: TournamentState): RoundAdvanceResul
       ...additions,
     ];
   }
-  for (const index of ready) {
-    const arriving = (state.pendingBracketSeeds[index] ?? []).length;
-    const shapeFailure = fitWaterfallRoundAt(state, index, arriving);
-    if (shapeFailure) return { status: 'blocked', ...shapeFailure, state: input };
-  }
-  for (const index of ready) {
-    const fitFailure = seedRoundFromPendingPool(state, index);
-    if (fitFailure) return { status: 'blocked', ...fitFailure, state: input };
-  }
+  const drawFailure = drawRounds(state, ready);
+  if (drawFailure) return { status: 'blocked', ...drawFailure, state: input };
 
   state.assignments = Array.from(
     { length: state.assignments.length },

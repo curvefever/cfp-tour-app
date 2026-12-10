@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import type { TournamentState } from '../types';
 import { goBack } from '../go-back';
 import { roundsInPlay, undrawnRounds } from '../round-columns';
 import { advanceTournamentRound } from '../transitions';
 import { nextRoundPlan } from '../waterfall-steps';
 import { indexOf, indexes, onlyFinalInPlay, pressed, scoreRound } from './dependency-play-fixtures';
 import { SETUP, atBracketEntry, columnRemovedAfterQuarter, quarterSentOn } from './column-hold-fixtures';
+import { buildQualWaterfall, playToQualificationExit } from './qual-waterfall';
 import { buildState } from './play-through';
 
 /**
@@ -94,5 +96,47 @@ describe('a press that only draws', () => {
     const scored = scoreRound(state, indexOf(state, 'Round 6 Lower'));
     const plan = nextRoundPlan(scored);
     expect(plan.sends).toEqual([indexOf(state, 'Round 6 Lower')]);
+  });
+});
+
+describe('a round fed only by the Qual with a later COLUMN', () => {
+  const GRAPH = `ROUNDS:
+A = 8
+B = 8 COLUMN 2
+Final = 8 FINAL
+
+ROUTES:
+Qual: 1-8->A, 9-16->B
+A: 1-4->Final, 5-8->eliminated
+B: 1-4->Final, 5-8->eliminated`;
+
+  /** The bracket entered from the qualification table, in the given version of dependency play. */
+  function entered(version: 1 | 2): TournamentState {
+    const exit = playToQualificationExit(buildQualWaterfall(16, GRAPH, { qualAdv: '16' }, { columns: true }));
+    return pressed({ ...exit, gamemodeConfig: { ...exit.gamemodeConfig, dependencyPlayVersion: version } });
+  }
+
+  it('version 2: is drawn at entry with the entry column, as a press that sends nothing', () => {
+    const state = entered(2);
+    const at = (label: string) => indexOf(state, label);
+    expect(roundsInPlay(state)).toEqual(indexes(state, 'A', 'B'));
+    expect(state.assignments[at('B')].length).toBe(8);
+    expect(state.waterfallSteps).toEqual([{ sent: [], drew: [at('B')] }]);
+  });
+
+  it('version 2: Previous takes the draw back, then goes to the last qualification round', () => {
+    const state = entered(2);
+    const back = goBack(state);
+    expect(back.waterfallSteps).toEqual([]);
+    expect(roundsInPlay(back)).toEqual(indexes(state, 'A'));
+    expect(back.pendingBracketSeeds[indexOf(state, 'B')]?.length).toBe(8);
+    expect(goBack(back).curRound).toBeLessThan(indexOf(state, 'A'));
+  });
+
+  it('version 1: only the entry column is drawn, B is held by its COLUMN', () => {
+    const state = entered(1);
+    expect(roundsInPlay(state)).toEqual(indexes(state, 'A'));
+    expect(state.waterfallSteps).toEqual([]);
+    expect(state.assignments[indexOf(state, 'B')] ?? []).toEqual([]);
   });
 });

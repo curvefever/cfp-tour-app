@@ -11,6 +11,7 @@ import {
 import { currentColumn, roundColumn } from './round-columns';
 import { unitCount } from './formats';
 import { hasEntryRound } from './rule-versions';
+import { drawRoundsReadyAtEntry } from './waterfall-steps';
 import type {
   GameFormatKey,
   PendingBracketSeed,
@@ -176,5 +177,11 @@ export function advanceFromStandings(
       roomShare: standing.roomShare ?? 0,
     })),
   };
-  return enterNextWaterfallColumn(input, state, roundIndex, routeStandings(ordered, round, roundIndex));
+  const entered = enterNextWaterfallColumn(
+    input,
+    state,
+    roundIndex,
+    routeStandings(ordered, round, roundIndex),
+  );
+  return entered.status === 'advanced' ? drawRoundsReadyAtEntry(input, entered.state) : entered;
 }

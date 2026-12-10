@@ -306,13 +306,31 @@ describe('the organiser example: 3 groups of 4, fair cut 8, Groups: 1-4->R1, 5-8
       'R2 = 2x2',
       'R2 = 2x2 COLUMN 3',
     );
+    // Held by its COLUMN: dependency play version 1 (version 2 draws it at entry, below).
+    const heldGenerated = generated(12, waiting, { groupExit: 'fair-cut' });
+    const heldVersion = {
+      ...heldGenerated,
+      gamemodeConfig: { ...heldGenerated.gamemodeConfig, dependencyPlayVersion: 1 as const },
+    };
+    const exit = atTheExit(heldVersion, (state) => scoreCurrentRound(state, 4));
+    const next = pressNextRound(exit);
+    const waitingIndex = indexOfLabel(next, 'R1C');
+    expect(next.pendingBracketSeeds[waitingIndex]).toHaveLength(4);
+    expect(next.assignments[waitingIndex]).toBeUndefined();
+  });
+
+  it('dependency play version 2 draws a band set to a later COLUMN with the entry column', () => {
+    const waiting = TWO_BANDS.replace('R1C = 2x2', 'R1C = 2x2 COLUMN 2').replace(
+      'R2 = 2x2',
+      'R2 = 2x2 COLUMN 3',
+    );
     const exit = atTheExit(generated(12, waiting, { groupExit: 'fair-cut' }), (state) =>
       scoreCurrentRound(state, 4),
     );
     const next = pressNextRound(exit);
     const waitingIndex = indexOfLabel(next, 'R1C');
-    expect(next.pendingBracketSeeds[waitingIndex]).toHaveLength(4);
-    expect(next.assignments[waitingIndex]).toBeUndefined();
+    expect(next.assignments[waitingIndex]).toHaveLength(4);
+    expect(next.waterfallSteps).toEqual([{ sent: [], drew: [waitingIndex] }]);
   });
 });
 
