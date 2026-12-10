@@ -70,7 +70,8 @@ function matchResultsSentence(state: TournamentState): string {
   const scored = perRound
     ? 'Each round is scored by the points gap of its games added up'
     : 'Each game is scored by the points gap';
-  return `${scored}: W, a win by more than ${margin} = ${win} · TW, a win by ${margin} or less = ${tieWin} · TL, a loss by ${margin} or less = ${tieLoss} · L, a loss by more than ${margin} = ${loss} · T, equal scores = ${tie}.${bestOf}${summed}`;
+  const equal = perRound ? 'equal totals' : 'equal scores';
+  return `${scored}: W, a win by more than ${margin} = ${win} · TW, a win by ${margin} or less = ${tieWin} · TL, a loss by ${margin} or less = ${tieLoss} · L, a loss by more than ${margin} = ${loss} · T, ${equal} = ${tie}.${bestOf}${summed}`;
 }
 
 function pointsSentence(state: TournamentState): string {

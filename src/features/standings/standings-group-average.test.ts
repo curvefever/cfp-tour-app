@@ -169,7 +169,7 @@ describe('a group stage scored by match results (10 teams 4v4, one match void)',
     if (!display) throw new Error('no standings');
     const text = standingsExplanation(state, display).join(' ');
     expect(text).toContain(
-      'Each round is scored by the points gap of its games added up: W, a win by more than 100 = 3 · TW, a win by 100 or less = 2 · TL, a loss by 100 or less = 1 · L, a loss by more than 100 = 0 · T, equal scores = 1.5.',
+      'Each round is scored by the points gap of its games added up: W, a win by more than 100 = 3 · TW, a win by 100 or less = 2 · TL, a loss by 100 or less = 1 · L, a loss by more than 100 = 0 · T, equal totals = 1.5.',
     );
     expect(text).toContain('void for the team that turned up');
     expect(text).not.toContain('Each game is scored');
@@ -203,7 +203,7 @@ describe('a group stage scored by match results (10 teams 4v4, one match void)',
     const display = describeStandings(own);
     if (!display) throw new Error('no standings');
     expect(standingsExplanation(own, display).join(' ')).toContain(
-      'W, a win by more than 50 = 5 · TW, a win by 50 or less = 3 · TL, a loss by 50 or less = 1 · L, a loss by more than 50 = 0 · T, equal scores = 2.',
+      'W, a win by more than 50 = 5 · TW, a win by 50 or less = 3 · TL, a loss by 50 or less = 1 · L, a loss by more than 50 = 0 · T, equal totals = 2.',
     );
   });
 
