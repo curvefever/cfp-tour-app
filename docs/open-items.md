@@ -14,6 +14,8 @@ The organiser's order for what is built next, by chunk of the build bundles belo
 
 **In this order** (organiser, 2026-12-08, reordering that of 2026-12-01). One implementer builds at a time: every build lands on `test` in the same checkout. Planning and the organiser's answers run alongside. A finished chunk leaves this list; its record is its `HANDOFF_LOG.md` entry. The chunks are in "Build bundles" below.
 
+**Urgent, before the order below** (organiser, 2026-12-10, from prod test run `1796907604309`): the bracket fixes (`COLUMN` layout only in dependency play, points on bye and walkover rows, match box columns, a walkover with no made-up score), then the Swiss tie-break review (**D5**, with the Idea "A walkover win counts as a bye when the Swiss picks the bye").
+
 1. **F1**, **F2**, **F3**, **F4**, then **F5**: the roster and the organiser's decisions.
 2. **I1** and **I2** as one polish pass, the schedule picture's entries first (organiser, 2026-12-10: fairly high, without breaking the order).
 3. **B2** (the rest of it), **B4**, then **B5**: app-written brackets for every format; B4 retires Kings Valley and upper and lower once the recipes cover their formats.
