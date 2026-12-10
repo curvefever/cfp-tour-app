@@ -32,7 +32,7 @@ Implementer session, three stages, urgent, approved by the organiser on 2026-12-
 
 **Live check** (test site, deploy run 467 for `7d38bca` succeeded). `1796899220386`, "D6 stage 2 live check (throwaway)": 1v1, Swiss, match results 3, 2, 1, 0, margin 50, 2 games a round, 8 players. Round 1 scored in the Bracket tab: room 1 130-100, 110-80 gave W 3 / L 0; room 2 150-100, 50-70 (game wins split) TW 2 / TL 1; room 3 100-80, 80-100 T 1.5 each; room 4 a clean W 3 / L 0. The Standings cells show one code and one points value per round, and the Setup hint and the Standings sentence read as above. The run was left on the test site.
 
-**Full suite:** not run by the implementer; `src/domain/` is shared code, so the reviewer runs it at the final review.
+Full suite: passed on `554ac34` (384 files, 9647 tests; the build touches `src/domain/` and `src/features/`). Final review (planner, 2026-12-10): every production hunk of the three commits read; eslint, prettier and types clean over the 15 changed source and test files; related tests and mutation checks at stages 1 and 2, 5 in all, each caught. Review corrections: `docs/rules.md` said generation writes `pointsVersion` 4 (stale since 5), now 6 with what 5 and 6 add; the work queue keeps F6 alone as urgent and bundle D loses its D6 line.
 
 **Notes.** `docs/rules.md`'s Standard points paragraph still says "generation writes `pointsVersion: 4`", stale since version 5; left as it was.
 

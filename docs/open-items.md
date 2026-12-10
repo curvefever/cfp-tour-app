@@ -14,7 +14,7 @@ The organiser's order for what is built next, by chunk of the build bundles belo
 
 **In this order** (organiser, 2026-12-08, reordering that of 2026-12-01). One implementer builds at a time: every build lands on `test` in the same checkout. Planning and the organiser's answers run alongside. A finished chunk leaves this list; its record is its `HANDOFF_LOG.md` entry. The chunks are in "Build bundles" below.
 
-**Urgent, before the order below** (organiser, 2026-12-10, from the tests of prod test run `1796892215404`): **D6**, points per round under match results, then **F6**, declaring a player or a team absent from the next round.
+**Urgent, before the order below** (organiser, 2026-12-10, from the tests of prod test run `1796892215404`): **F6**, declaring a player or a team absent from the next round (D6, points per round, is built).
 
 1. **F1**, **F2**, **F3**, **F4**, then **F5**: the roster and the organiser's decisions.
 2. **I1** and **I2** as one polish pass, the schedule picture's entries first (organiser, 2026-12-10: fairly high, without breaking the order).
@@ -40,7 +40,6 @@ Every To do, Decision pending and Gap of this file and every entry of `docs/road
   - D3. "Tie wins and tie losses in every format" (roadmap): a design question first; the consistency audit left match results in head-to-head pooling and any extension to this chunk (`HANDOFF_LOG.md`, "Consistency audit (C1)").
   - D4. "Counting only each unit's best games of a round" (roadmap), with "`totalScore` of a Best-of pooling round sums the wins" (the same score readers).
   - D5. "Head to head in a tie where not every unit met": the organiser's decision first (`group-standings.ts`, `advancement.ts`).
-  - D6. "Match results score a round, not each of its games" (urgent, see the work queue).
 - **E. Swiss and draws** (`swiss-pairing.ts`, the draws `docs/seeding.md` names, `roomHistory`).
   - E2. "Swiss as a system for the whole tournament" (roadmap).
   - E3. A level per unit: "Grading units into levels for the draw" (roadmap) and "Skill seeds for a Swiss"; the level is typed where the roster is managed, so it goes with F1.
