@@ -43,7 +43,7 @@ Implementer session, four stages, urgent, approved by the organiser on 2026-12-1
 - Second run, Swiss round 1, Room A, Team E 0 answered "absent": Team F "TW +2" and Team E "+0" under PTS, aligned with the "W +3" and "L +0" of the other rooms.
 - Not seen: a points column on a bracket round (a bracket round has none: the Pts column is for pooling rooms of a counting round), so the walkover points were checked in a Swiss round.
 
-Full suite: left for the reviewer.
+Full suite: passed on `aa6daab` (388 files, 9720 tests; shared code: `src/domain/`, `src/features/`). Final review (planner, 2026-12-10): eslint, prettier and the filtered typecheck clean over the 23 changed src files (`3826567..aa6daab`); 12 mutation checks over stages 1 to 3, 10 caught and 2 equivalent (a both-absent room is already scored by its typed 0s; in version 1 nothing extra is ever ready at entry); both live-check runs read null.
 
 **Out of scope.**
 - A walkover win counting as a bye when the Swiss picks the bye: it belongs to the Swiss tie-break review (`plans/2026-12-10-swiss-tiebreak-review.md`).
