@@ -35,7 +35,7 @@ Implementer session, four stages, approved by the organiser on 2026-12-11 after 
 
 **Out of scope.** A unit left alone by a removal after the draw is counted as a free win here (it is a lone row), not told apart from a walkover. Averaging repeated meetings. FIDE's Article 6.3 and the pairwise reading. Opponent-strength keys (Buchholz and the like). Sweep in the group stage. The bye rule in a fixed draw and in absentee pairing. Changing how tournaments under version 6 or earlier rank.
 
-Full suite: left for the planner.
+Full suite: passed on `576546d` (391 files, 9,771 tests), at the final review; lint, format and types clean over every changed source file.
 
 ---
 
