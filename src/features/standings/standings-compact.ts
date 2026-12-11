@@ -7,6 +7,8 @@ import {
   pointsCell,
   roundCells,
   type StandingsHeads,
+  type TieBreakCell,
+  tieBreakPhoneLine,
 } from '../tournament/components/standings-text';
 
 const DEFAULT_HEADS: StandingsHeads = { rank: 'Rank', points: 'Points', tieBreak: 'Tie-break' };
@@ -50,7 +52,8 @@ function roundLine(entry: Entry, roundIndex: number, label: string, rounds: Roun
  * What a tapped standings row unfolds on a phone: one line per counted round (`labels` align with `roundIndexes`),
  * then the tie-break, with its two-decimal value where another unit on the same points shows the same whole percent
  * (`sharesPercent`, from `sharesWholePercent`): a phone has no hover to hold that value. A table with per-match
- * standings (`heads`, from `standingsHeads`) names its points "per match" and its tie-break "Rel. score".
+ * standings (`heads`, from `standingsHeads`) names its points "per match". A table whose cells name what placed each unit
+ * (`cell`, from `tieBreakCell`) ends with that cell's word and hover in one line instead.
  */
 export function standingsDetailLines(
   entry: Entry,
@@ -59,12 +62,17 @@ export function standingsDetailLines(
   sharesPercent: boolean,
   rounds: Rounds = [],
   heads: StandingsHeads = DEFAULT_HEADS,
+  cell: TieBreakCell | null = null,
 ): string[] {
   const tieBreak = `${heads.tieBreak} ${formatTieBreak(entry.roomShare)}`;
   const { main, detail } = pointsCell(entry);
   return [
     ...roundIndexes.map((roundIndex, position) => roundLine(entry, roundIndex, labels[position], rounds)),
     ...(detail ? [`${heads.points} ${main} (${detail})`] : []),
-    sharesPercent ? `${tieBreak} (${formatTieBreakPrecise(entry.roomShare)})` : tieBreak,
+    cell
+      ? tieBreakPhoneLine(entry, cell)
+      : sharesPercent
+        ? `${tieBreak} (${formatTieBreakPrecise(entry.roomShare)})`
+        : tieBreak,
   ];
 }

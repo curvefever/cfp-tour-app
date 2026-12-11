@@ -266,6 +266,34 @@ describe.each([17, 23])('Sweep in a Swiss of %i (a bye every round)', (count) =>
     expect(sameTableStanding(heron, osprey)).toBe(false);
     expect(sameTableStanding(standingOf(state, K), osprey)).toBe(false);
   });
+
+  it('writes the note of each unit: who swept, who was left to room share, and what the block was', () => {
+    const [kestrel, heron, osprey, wren] = [K, H, O, W].map((name) => standingOf(state, name).tieBreak);
+    expect(kestrel).toMatchObject({ kind: 'beat-all', over: 3, level: expect.arrayContaining([H, O, W]) });
+    expect(wren).toMatchObject({ kind: 'lost-to-all', over: 3 });
+    expect(heron).toMatchObject({ kind: 'room-share', block: [O], anyMet: true });
+    expect(osprey).toMatchObject({ kind: 'room-share', block: [H] });
+    expect(heron?.swept?.map(({ name, kind }) => [name, kind])).toEqual([
+      [K, 'beat-all'],
+      [W, 'lost-to-all'],
+    ]);
+    expect(kestrel?.meetings.map(({ result }) => result)).toEqual(['beat', 'beat', 'beat']);
+  });
+
+  it('writes no note under pointsVersion 6 for units room share ordered, and the old order stays', () => {
+    const earlier = withPointsVersion6(state);
+    expect(standingOf(earlier, K).tieBreak?.kind).toBe('room-share');
+    expect(standingOf(earlier, K).tieBreak?.swept).toBeUndefined();
+  });
+
+  it('gives a unit alone on its points the note "none"', () => {
+    const table = computeQualificationStandings(state);
+    const alone = table.filter(
+      (entry) => table.filter((other) => other.totalFP === entry.totalFP).length === 1,
+    );
+    expect(alone.length).toBeGreaterThan(0);
+    expect(alone.map((entry) => entry.tieBreak?.kind)).toEqual(alone.map(() => 'none'));
+  });
 });
 
 describe('ties and ranks follow head to head', () => {

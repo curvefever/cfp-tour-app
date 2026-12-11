@@ -241,6 +241,36 @@ export interface StandingRoundResult {
   absentBye?: boolean;
 }
 
+/** One unit's meetings with another unit it was level with on points, added up (`TieBreakNote`). `points` are its own and the opponent's. `roundIndexes` are empty when the match carries none. */
+export interface TieBreakMeeting {
+  opponent: string;
+  result: 'beat' | 'lost' | 'level';
+  points: [number, number];
+  roundIndexes: number[];
+}
+
+/** How a unit was placed among the units level with it on points (`withHeadToHead`): what the Tie-break column reads. */
+export interface TieBreakNote {
+  /** None: alone on its points. Head to head: its mini-table placed it. Beat all, lost to all: Sweep placed it. Room share: nothing but room share (and the organiser) separates it from the units of `block`. */
+  kind: 'none' | 'head-to-head' | 'beat-all' | 'lost-to-all' | 'room-share';
+  /** The other units level with it on points, in the table's order at the time. */
+  level: string[];
+  /** Its meetings with those units, by opponent. */
+  meetings: TieBreakMeeting[];
+  /** Beat all, lost to all: how many units it beat, or lost to, when it was placed (the units left, less itself). */
+  over?: number;
+  /** Head to head: the points of the mini-table that placed it, best first. */
+  miniTable?: Array<{ name: string; points: number }>;
+  /** Room share: the other units it was left level with after head to head and Sweep; room share ordered them. */
+  block?: string[];
+  /** Room share: the units Sweep placed first or last before room share, in the order placed, with how many each beat or lost to. */
+  swept?: Array<{ name: string; kind: 'beat-all' | 'lost-to-all'; over: number }>;
+  /** Room share: every two of the level units played each other. */
+  allMet?: boolean;
+  /** Room share: some two of the level units played each other (not necessarily this one). */
+  anyMet?: boolean;
+}
+
 export interface TournamentStanding {
   name: string;
   /** Points total: the sum of the points of every counted round (a round not played earns 0, a bye earns 1st-place points); null until the unit has a result. The field name is persisted. Higher is better. */
@@ -260,6 +290,8 @@ export interface TournamentStanding {
   headToHead?: number;
   /** The position, within the run of level units, where the unit's final level starts: set with `headToHead`, and in a run Sweep placed units of, on every unit of the run. Units still level after every head-to-head split (a cycle), and the units Sweep left to room share, share it; `sameTableStanding` reads it. */
   headToHeadLevel?: number;
+  /** From `withHeadToHead`: how the unit was placed among those level with it on points; set on every unit with a result in a table that ranks head to head (a group stage, a Swiss or head-to-head qualification table from `pointsVersion` 5). */
+  tieBreak?: TieBreakNote;
 }
 
 export interface TournamentGroup {

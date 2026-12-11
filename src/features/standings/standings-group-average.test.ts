@@ -136,7 +136,7 @@ describe('a group stage with per-match standings (13 players, byes)', () => {
     );
     expect(text).toContain('Most points per match ranks first. The top');
     expect(text).toContain(
-      "On equal points per match: first your results against each other, then your relative score (Rel. score: how you scored compared with your rooms' average, 100% = average), then the organiser's decision.",
+      "On equal points per match: first your results against each other, then your relative score (how you scored compared with your rooms' average, 100% = average), then the organiser's decision.",
     );
     expect(text).not.toContain('A bye counts as a win');
   });
@@ -233,17 +233,19 @@ describe('a group stage scored by match results (10 teams 4v4, one match void)',
     expect(text).not.toContain("A round's games add up");
   });
 
-  it('the column heads of a per-match group read Result, Pts / match and Rel. score', () => {
+  it('the column heads of a per-match group read Result, Pts / match and Tie-break, with the order in the hover', () => {
     const display = describeStandings(state);
     if (!display) throw new Error('no standings');
     expect(standingsHeads(state, display)).toEqual({
       rank: 'Result',
       points: 'Pts / match',
-      tieBreak: 'Rel. score',
+      tieBreak: 'Tie-break',
+      tieBreakTitle:
+        "On the same points per match:\n1. Head to head.\n2. Relative score: how a team scored against its rooms' average (100% = average).\n3. The organiser decides.",
     });
     const [played] = entriesOf(state).filter((entry) => entry.matches !== undefined && entry.matches > 0);
     expect(detailOf(state, played).join(' ')).toContain('Pts / match ');
-    expect(detailOf(state, played).at(-1)).toContain('Rel. score ');
+    expect(detailOf(state, played).at(-1)).toContain('Tie-break ');
   });
 });
 

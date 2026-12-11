@@ -15,6 +15,8 @@ import {
   roundCells,
   standingsHeads,
   standingsRoundLabel,
+  type TieBreakTone,
+  tieBreakCell,
 } from '../tournament/components/standings-text';
 
 type Entry = StandingsDisplayTable['entries'][number];
@@ -24,6 +26,13 @@ const NUMBER_CELL = 'w-15 px-2 text-right tabular-nums';
 /** A team's cell keeps one width, so its members take two lines of average names; a name without spaces breaks rather than overflow. */
 const TEAM_CELL = 'w-60 max-w-60 min-w-60 wrap-break-word';
 const HEAD_CELL = 'bg-cfp-game-frame px-2 py-0 text-xs text-cfp-text-soft';
+/** The Tie-break cell's words by what placed the unit: results against each other in sky, the organiser in gold. */
+const TIE_BREAK_TONES: Record<TieBreakTone, string> = {
+  dim: 'text-cfp-text-dim',
+  results: 'font-semibold text-cfp-sky',
+  'room-share': 'text-muted',
+  organiser: 'font-semibold text-cfp-gold',
+};
 
 export function TieMark({ placed, pending }: { placed: boolean; pending: boolean }) {
   if (placed)
@@ -73,7 +82,15 @@ function StandingsHead({
         <TableHeadCell className={cn(HEAD_CELL, 'w-21 text-right text-foreground align-bottom')} rowSpan={2}>
           {heads.points}
         </TableHeadCell>
-        <TableHeadCell className={cn(HEAD_CELL, 'w-24 pr-4 text-right align-bottom')} rowSpan={2}>
+        <TableHeadCell
+          className={cn(
+            HEAD_CELL,
+            'w-28 pr-4 text-right align-bottom',
+            heads.tieBreakTitle && 'cursor-help underline decoration-dotted',
+          )}
+          rowSpan={2}
+          title={heads.tieBreakTitle}
+        >
           {heads.tieBreak}
         </TableHeadCell>
       </TableRow>
@@ -113,6 +130,48 @@ function RoundResultCells({
       <TableCell className={cn(NUMBER_CELL, 'border-0 py-0 text-sm text-muted')}>{cells.rank}</TableCell>
       <TableCell className={cn(NUMBER_CELL, 'border-0 py-0 text-base font-bold')}>{cells.points}</TableCell>
     </>
+  );
+}
+
+/** The Tie-break cell: what placed the unit among those on its points where the table ranks head to head, else its relative score as a percent. */
+function TieBreakCell({
+  entry,
+  placed,
+  sharesPercent,
+  state,
+  table,
+}: {
+  entry: Entry;
+  placed: boolean;
+  sharesPercent: boolean;
+  state: TournamentState;
+  table: StandingsDisplayTable;
+}) {
+  const cell = entry.tieBreak ? tieBreakCell(entry, table, state, placed) : null;
+  if (!cell) {
+    return (
+      <TableCell
+        className={cn(
+          'w-28 border-0 py-0 pr-4 text-right text-sm text-muted tabular-nums',
+          sharesPercent && 'cursor-help underline decoration-dotted',
+        )}
+        title={formatTieBreakPrecise(entry.roomShare)}
+      >
+        {formatTieBreak(entry.roomShare)}
+      </TableCell>
+    );
+  }
+  return (
+    <TableCell
+      className={cn(
+        'w-28 border-0 py-0 pr-4 text-right text-sm whitespace-nowrap',
+        TIE_BREAK_TONES[cell.tone],
+        cell.title && 'cursor-help underline decoration-dotted',
+      )}
+      title={cell.title}
+    >
+      {cell.label}
+    </TableCell>
   );
 }
 
@@ -189,15 +248,7 @@ function StandingsRow({
           </span>
         ) : null}
       </TableCell>
-      <TableCell
-        className={cn(
-          'w-24 border-0 py-0 pr-4 text-right text-sm text-muted tabular-nums',
-          sharesPercent && 'cursor-help underline decoration-dotted',
-        )}
-        title={formatTieBreakPrecise(entry.roomShare)}
-      >
-        {formatTieBreak(entry.roomShare)}
-      </TableCell>
+      <TieBreakCell entry={entry} placed={placed} sharesPercent={sharesPercent} state={state} table={table} />
     </TableRow>
   );
 }

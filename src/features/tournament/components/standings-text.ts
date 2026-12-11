@@ -1,9 +1,11 @@
 import { largestRoomSize, roomPointsByPlace } from '../../../domain/tournament/room-results';
-import { rankingPoints } from '../../../domain/tournament/standing-compare';
+import { rankingPoints, sameTableStanding } from '../../../domain/tournament/standing-compare';
+import { unitDisplay } from '../../../domain/tournament/roster';
 import {
   forfeitWinIsTieWin,
   ranksHeadToHeadFirst,
   scalesLargerRooms,
+  sweepsHeadToHead,
   usesScaledPoints,
 } from '../../../domain/tournament/rule-versions';
 import { getGameFormat } from '../../../domain/tournament/formats';
@@ -15,7 +17,7 @@ import {
   type StandingsDisplay,
   type StandingsDisplayTable,
 } from '../../../domain/tournament/standings-display';
-import type { StandingRoundResult, TournamentState } from '../../../domain/tournament/types';
+import type { StandingRoundResult, TieBreakNote, TournamentState } from '../../../domain/tournament/types';
 import { ordinal, placeOrdinal } from '../../../lib/ordinal';
 import { groupExitCutSentence } from './group-exit-text';
 
@@ -147,17 +149,19 @@ export function standingsExplanation(state: TournamentState, display: StandingsD
     perMatch
       ? `Most points per match ranks first. ${cutSentence(display)}`
       : `Points are added up; most points ranks first. ${cutSentence(display)}`,
-    tieBreakSentence(state, display),
+    tieBreakSentence(state, display, unit),
   ];
 }
 
 const REL_SCORE =
-  "your relative score (Rel. score: how you scored compared with your rooms' average, 100% = average), then the organiser's decision.";
+  "your relative score (how you scored compared with your rooms' average, 100% = average), then the organiser's decision.";
 
 /** How units on equal points are ordered: head to head first in a group stage, and from `pointsVersion` 5 in a Swiss or a head-to-head qualification table (only when all of them played each other); room share alone otherwise. */
-function tieBreakSentence(state: TournamentState, display: StandingsDisplay): string {
+function tieBreakSentence(state: TournamentState, display: StandingsDisplay, unit: string): string {
   if (display.perGroup)
     return `On equal points per match: first your results against each other, then ${REL_SCORE}`;
+  if (sweepsHeadToHead(state))
+    return `On equal points: first your results against each other, when all of you have played each other, or when one of you beat (or lost to) every other; then your relative score (how you scored compared with your rooms' average, 100% = average); then the organiser's decision. Once a ${unit} is placed, the others are compared again from the start.`;
   if (ranksHeadToHeadFirst(state))
     return `On equal points: first your results against each other, when all of you have played each other, then ${REL_SCORE}`;
   return "On equal points, the tie-break is how you scored compared with your rooms' average (100% = an average score in your room).";
@@ -168,25 +172,25 @@ export interface StandingsHeads {
   rank: string;
   points: string;
   tieBreak: string;
+  /** The hover on the tie-break head, in a table whose cells name what placed each unit (`tieBreakCell`). */
+  tieBreakTitle?: string;
 }
 
 /**
- * The column heads of a standings table. A group stage with per-match standings ranks by points per match and
- * breaks a tie by head to head first, so its tie-break column holds only the relative score; so does a Swiss or a
- * head-to-head qualification table from `pointsVersion` 5 (`ranksHeadToHeadFirst`).
+ * The column heads of a standings table. A group stage with per-match standings ranks by points per match. The tie-break
+ * head carries a hover with the order of the tie-break when the table's cells say what placed each unit (a group
+ * stage, or a Swiss or head-to-head qualification table from `pointsVersion` 5: `hasTieBreakNotes`).
  */
 export function standingsHeads(state: TournamentState, display: StandingsDisplay): StandingsHeads {
-  if (!display.perGroup) {
-    return {
-      rank: 'Rank',
-      points: 'Points',
-      tieBreak: ranksHeadToHeadFirst(state) ? 'Rel. score' : 'Tie-break',
-    };
-  }
+  const tieBreakTitle = hasTieBreakNotes(display)
+    ? { tieBreakTitle: tieBreakHeaderTitle(state, display) }
+    : {};
+  if (!display.perGroup) return { rank: 'Rank', points: 'Points', tieBreak: 'Tie-break', ...tieBreakTitle };
   return {
     rank: matchResultSettings(state) ? 'Result' : 'Rank',
     points: 'Pts / match',
-    tieBreak: 'Rel. score',
+    tieBreak: 'Tie-break',
+    ...tieBreakTitle,
   };
 }
 
@@ -319,4 +323,279 @@ export function entriesSharingPercent(entries: StandingsDisplayTable['entries'])
   return sharesWholePercent(
     entries.map((entry) => ({ points: rankingPoints(entry), share: entry.roomShare })),
   );
+}
+
+type Entry = StandingsDisplayTable['entries'][number];
+
+/** What the Tie-break cell shows and how it is dressed: muted for no tie and room share, sky for results against each other, gold for the organiser. */
+export type TieBreakTone = 'dim' | 'results' | 'room-share' | 'organiser';
+
+export interface TieBreakCell {
+  label: string;
+  /** The hover, lines split by a line break; undefined for a unit with no result yet. */
+  title: string | undefined;
+  tone: TieBreakTone;
+}
+
+const NUMBER_WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+/** "three", "ten"; the digits beyond ten. */
+function countWord(count: number): string {
+  return NUMBER_WORDS[count] ?? String(count);
+}
+
+/** "A", "A and B", "A, B and C". */
+function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+const capitalize = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+/** What every hover of one cell reads from: the table, the unit's row and its note. */
+interface HoverContext {
+  state: TournamentState;
+  table: StandingsDisplayTable;
+  entry: Entry;
+  note: TieBreakNote;
+}
+
+const labelOf = (context: HoverContext, name: string): string => unitDisplay(context.state, name).label;
+
+/** "9 points", "1 point", "1.5 pts per match": what the level units are on, as the table shows it. */
+function levelPoints(entry: Entry): string {
+  const { main } = pointsCell(entry);
+  if (entry.averagePoints !== undefined) return `${main} pts per match`;
+  return `${main} ${main === '1' ? 'point' : 'points'}`;
+}
+
+/** "Level on 9 points with A and B": the start of every hover but "no tie". */
+function levelPhrase(context: HoverContext): string {
+  const names = context.note.level.map((name) => labelOf(context, name));
+  return `Level on ${levelPoints(context.entry)} with ${joinNames(names)}`;
+}
+
+/** " in Round 3", " in Rounds 1 and 3"; nothing when the meetings carry no round. */
+function inRounds(state: TournamentState, roundIndexes: readonly number[]): string {
+  const nums = roundIndexes.flatMap((index) =>
+    state.rounds[index] ? [String(state.rounds[index].roundNum)] : [],
+  );
+  return nums.length === 0 ? '' : ` in Round${nums.length > 1 ? 's' : ''} ${joinNames(nums)}`;
+}
+
+/** "153.4%": one decimal, two where another of `names` would read the same. */
+function percentOf(table: StandingsDisplayTable, name: string, names: readonly string[]): string {
+  const share = (unitName: string) => table.entries.find((entry) => entry.name === unitName)?.roomShare;
+  const own = share(name);
+  if (own === null || own === undefined) return '—';
+  const tenth = (value: number) => (value * 100).toFixed(1);
+  const clash = names.some((other) => {
+    const value = share(other);
+    return other !== name && value !== null && value !== undefined && tenth(value) === tenth(own);
+  });
+  return clash ? formatTieBreakPrecise(own) : `${tenth(own)}%`;
+}
+
+/** What the unit's own meetings with the level units say: "You beat A and B beat you". */
+function meetingsSentence(context: HoverContext): string {
+  const parts = context.note.meetings.map(({ opponent, result }) => {
+    const name = labelOf(context, opponent);
+    if (result === 'beat') return `you beat ${name}`;
+    return result === 'lost' ? `${name} beat you` : `you drew with ${name}`;
+  });
+  return capitalize(joinNames(parts));
+}
+
+/** "drew 0–0": the points each took in a meeting that left them level. */
+function drewText(points: readonly [number, number]): string {
+  return `drew ${formatStandingValue(points[0])}–${formatStandingValue(points[1])}`;
+}
+
+/** Why head to head did not decide, for units room share ordered, as the start of a clause: "None of you played each other". */
+function notDecidedClause(context: HoverContext): string {
+  const { note } = context;
+  const size = note.level.length + 1;
+  if (note.allMet && size === 2) return `You played each other and ${drewText(note.meetings[0].points)}`;
+  if (note.allMet) return 'All of you played each other, but the results left you level';
+  if (!note.anyMet) return size === 2 ? "You didn't play each other" : 'None of you played each other';
+  const notAll = `not all ${countWord(size)} of you played each other`;
+  return note.meetings.length === 0 ? capitalize(notAll) : `${meetingsSentence(context)}, but ${notAll}`;
+}
+
+/** How a unit Sweep placed won its place: "beat all three" / "lost to all three", or of the units still below (above) it. */
+function sweepClause(
+  kind: 'beat-all' | 'lost-to-all',
+  over: number,
+  size: number,
+): { reason: string; place: string } {
+  const beat = kind === 'beat-all';
+  const whole = over === size;
+  const others = whole ? `all ${countWord(over)}` : `the ${countWord(over)} ${beat ? 'below' : 'above'} it`;
+  const place = whole ? (beat ? 'first' : 'last') : beat ? 'next' : 'next to last';
+  return { reason: `${beat ? 'beat' : 'lost to'} ${others}`, place };
+}
+
+/** What Sweep placed before room share: "Kestrel beat all three and goes first; Wren lost to all three and goes last." */
+function sweptSentence(context: HoverContext): string {
+  const size = context.note.level.length;
+  const placed = (context.note.swept ?? []).map(({ name, kind, over }) => {
+    const { reason, place } = sweepClause(kind, over, size);
+    return `${labelOf(context, name)} ${reason} and goes ${place}`;
+  });
+  return `${capitalize(placed.join('; '))}.`;
+}
+
+/** The units left to room share after Sweep took some out, and whether they met: "Heron and Osprey never played each other". */
+function blockClause(context: HoverContext): string {
+  const { entry, note } = context;
+  const block = note.block ?? [];
+  const names = joinNames([entry.name, ...block].map((name) => labelOf(context, name)));
+  const met = note.meetings.filter(({ opponent }) => block.includes(opponent));
+  if (block.length > 1) return `${names} did not all play each other`;
+  return met.length === 0
+    ? `${names} never played each other`
+    : `${names} played each other and ${drewText(met[0].points)}`;
+}
+
+/** "relative score decides: 153.4% (Space Jam 151.1%, Rotisserie otter 129.7%).": the figures room share ordered them by. */
+function roomShareSentence(context: HoverContext): string {
+  const { entry, note, table } = context;
+  const others = note.block ?? [];
+  const names = [entry.name, ...others];
+  const rest = others.map((name) => `${labelOf(context, name)} ${percentOf(table, name, names)}`);
+  return `relative score decides: ${percentOf(table, entry.name, names)}${rest.length ? ` (${rest.join(', ')})` : ''}.`;
+}
+
+function roomShareTitle(context: HoverContext): string {
+  const reason = context.note.swept?.length
+    ? `${sweptSentence(context)} ${blockClause(context)}`
+    : notDecidedClause(context);
+  return `${levelPhrase(context)}. ${reason}, so ${roomShareSentence(context)}`;
+}
+
+/** The units of the block that nothing but the organiser separates from this one (level on points, room share and head to head). */
+function organiserTied(context: HoverContext): string[] {
+  const { entry, note, table } = context;
+  return (note.block ?? []).filter((name) => {
+    const other = table.entries.find((candidate) => candidate.name === name);
+    return other !== undefined && sameTableStanding(other, entry);
+  });
+}
+
+function organiserTitle(context: HoverContext, tied: string[], placed: boolean): string {
+  const share = formatTieBreakPrecise(context.entry.roomShare);
+  const verdict = `the organiser ${placed ? 'decided' : 'decides'}.`;
+  if (tied.length === context.note.level.length) {
+    return `${levelPhrase(context)}, and the same relative score (${share}): ${verdict}`;
+  }
+  const names = joinNames(tied.map((name) => labelOf(context, name)));
+  return `${levelPhrase(context)}. ${names} ${tied.length > 1 ? 'have' : 'has'} the same relative score (${share}): ${verdict}`;
+}
+
+function headToHeadTitle(context: HoverContext): string {
+  const { note, entry } = context;
+  if (note.level.length === 1) {
+    const [meeting] = note.meetings;
+    const name = labelOf(context, meeting.opponent);
+    const when = inRounds(context.state, meeting.roundIndexes);
+    return meeting.result === 'beat'
+      ? `${levelPhrase(context)}. You beat ${name}${when}, so you go first.`
+      : `${levelPhrase(context)}. ${name} beat you${when}, so ${name} goes first.`;
+  }
+  const rows = (note.miniTable ?? []).map(
+    ({ name, points }) =>
+      `${name === entry.name ? 'you' : labelOf(context, name)} ${formatStandingValue(points)}`,
+  );
+  return `${levelPhrase(context)}. Results against each other: ${rows.join(', ')}.`;
+}
+
+function sweepTitle(context: HoverContext): string {
+  const { note, entry } = context;
+  const { reason, place } = sweepClause(
+    note.kind === 'beat-all' ? 'beat-all' : 'lost-to-all',
+    note.over ?? note.level.length,
+    note.level.length,
+  );
+  return `${levelPhrase(context)}; not all of you played each other. ${labelOf(context, entry.name)} ${reason}, so it goes ${place}.`;
+}
+
+/**
+ * The Tie-break cell of a unit in a table that ranks head to head first (`entry.tieBreak`, written by
+ * `withHeadToHead`): the word for what placed it among the units on its points, and the hover with the names and the
+ * figures. The words come from the note and the table only: the order is never worked out again here. `placed` is
+ * whether the organiser's pick placed the unit at a cut-off tie. A unit with no note (no result yet) reads "—" with no
+ * hover.
+ */
+export function tieBreakCell(
+  entry: Entry,
+  table: StandingsDisplayTable,
+  state: TournamentState,
+  placed = false,
+): TieBreakCell {
+  const note = entry.tieBreak;
+  if (!note) return { label: '—', title: undefined, tone: 'dim' };
+  const context: HoverContext = { state, table, entry, note };
+  if (note.kind === 'none') {
+    const unit = (getGameFormat(state.gameFormat)?.unitLabel ?? 'Player').toLowerCase();
+    return { label: '—', title: `No tie: the only ${unit} on ${levelPoints(entry)}.`, tone: 'dim' };
+  }
+  if (note.kind === 'head-to-head')
+    return { label: 'Head to head', title: headToHeadTitle(context), tone: 'results' };
+  if (note.kind !== 'room-share') {
+    return {
+      label: note.kind === 'beat-all' ? 'Beat all' : 'Lost to all',
+      title: sweepTitle(context),
+      tone: 'results',
+    };
+  }
+  const tied = organiserTied(context);
+  if (tied.length > 0)
+    return { label: 'Organiser', title: organiserTitle(context, tied, placed), tone: 'organiser' };
+  return { label: 'Rel. score', title: roomShareTitle(context), tone: 'room-share' };
+}
+
+/** Whether a standings display has Tie-break notes: a table that ranks head to head first, with a result in it. */
+export function hasTieBreakNotes(display: StandingsDisplay): boolean {
+  return display.tables.some((table) => table.entries.some((entry) => entry.tieBreak !== undefined));
+}
+
+/**
+ * The header's hover: the order units on the same points are placed in. A Swiss from `pointsVersion` 7 adds the Sweep
+ * line and the restart; the group stage has its own order (per match, no Sweep).
+ */
+export function tieBreakHeaderTitle(state: TournamentState, display: StandingsDisplay): string {
+  const unit = (getGameFormat(state.gameFormat)?.unitLabel ?? 'Player').toLowerCase();
+  const relative = `Relative score: how a ${unit} scored against its rooms' average (100% = average).`;
+  if (display.perGroup) {
+    return [
+      'On the same points per match:',
+      `1. Head to head.`,
+      `2. ${relative}`,
+      '3. The organiser decides.',
+    ].join('\n');
+  }
+  const sweep = sweepsHeadToHead(state);
+  const steps = [
+    'Head to head, when all of them played each other.',
+    ...(sweep ? [`A ${unit} that beat every other goes first; one that lost to every other goes last.`] : []),
+    relative,
+    'The organiser decides.',
+  ];
+  return [
+    'On the same points:',
+    ...steps.map((step, index) => `${index + 1}. ${step}`),
+    ...(sweep ? [`Once a ${unit} is placed, the rest start again at 1.`] : []),
+  ].join('\n');
+}
+
+/** The cell word as a phone row reads it in a sentence: "head to head", "relative score 153%", "the organiser's decision". */
+function phoneWord(cell: TieBreakCell, entry: Entry): string {
+  if (cell.label === 'Rel. score') return `relative score ${formatTieBreak(entry.roomShare)}`;
+  if (cell.label === 'Organiser') return "the organiser's decision";
+  return cell.label === '—' ? 'none' : cell.label.toLowerCase();
+}
+
+/** The unfolded phone row's last line: "Tie-break: head to head. Level on 2 points with Swift. …"; a phone has no hover. */
+export function tieBreakPhoneLine(entry: Entry, cell: TieBreakCell): string {
+  return `Tie-break: ${phoneWord(cell, entry)}.${cell.title ? ` ${cell.title}` : ''}`;
 }

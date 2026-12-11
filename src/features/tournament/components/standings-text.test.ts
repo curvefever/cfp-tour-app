@@ -7,6 +7,7 @@ import {
   qualTableOf,
   swissOf,
   withPointsVersion4,
+  withPointsVersion6,
 } from '../../../domain/tournament/__tests__/qual-head-to-head-fixtures';
 import { buildRound, generated } from '../../../domain/tournament/__tests__/test-fixtures';
 import { createDefaultTournamentState } from '../../../domain/tournament/state-defaults';
@@ -400,7 +401,9 @@ describe('roundCells: a round the unit was absent from', () => {
 
 describe('the tie-break text of a table that ranks head to head first (pointsVersion 5)', () => {
   const HEAD_TO_HEAD_FIRST =
-    "On equal points: first your results against each other, when all of you have played each other, then your relative score (Rel. score: how you scored compared with your rooms' average, 100% = average), then the organiser's decision.";
+    "On equal points: first your results against each other, when all of you have played each other, then your relative score (how you scored compared with your rooms' average, 100% = average), then the organiser's decision.";
+  const SWEEP_AS_WELL =
+    "On equal points: first your results against each other, when all of you have played each other, or when one of you beat (or lost to) every other; then your relative score (how you scored compared with your rooms' average, 100% = average); then the organiser's decision. Once a player is placed, the others are compared again from the start.";
   const ROOM_SHARE_ALONE =
     "On equal points, the tie-break is how you scored compared with your rooms' average (100% = an average score in your room).";
 
@@ -411,15 +414,17 @@ describe('the tie-break text of a table that ranks head to head first (pointsVer
     return [standingsHeads(state, shown).tieBreak, standingsExplanation(state, shown).at(-1)];
   }
 
-  it('a 1v1 Swiss of 17 heads the column "Rel. score" and puts head to head first', () => {
-    expect(tieBreakText(playedRounds(swissOf(17, 3), A_BEAT_B))).toEqual(['Rel. score', HEAD_TO_HEAD_FIRST]);
+  it('a 1v1 Swiss of 17 heads the column "Tie-break" and puts head to head first, then Sweep (pointsVersion 7)', () => {
+    expect(tieBreakText(playedRounds(swissOf(17, 3), A_BEAT_B))).toEqual(['Tie-break', SWEEP_AS_WELL]);
+  });
+
+  it('a Swiss stored under pointsVersion 6 has no Sweep in its sentence', () => {
+    const earlier = withPointsVersion6(playedRounds(swissOf(17, 3), A_BEAT_B));
+    expect(tieBreakText(earlier)).toEqual(['Tie-break', HEAD_TO_HEAD_FIRST]);
   });
 
   it('so does a 1v1 qualification table of 23', () => {
-    expect(tieBreakText(playedRounds(qualTableOf(23, 3), A_BEAT_B))).toEqual([
-      'Rel. score',
-      HEAD_TO_HEAD_FIRST,
-    ]);
+    expect(tieBreakText(playedRounds(qualTableOf(23, 3), A_BEAT_B))).toEqual(['Tie-break', SWEEP_AS_WELL]);
   });
 
   it('a Swiss stored under pointsVersion 4 keeps "Tie-break" and room share alone', () => {

@@ -5,7 +5,12 @@ import { cn } from '../../components/ui';
 import { ResultStripe } from '../tournament/components/ResultStripe';
 import { rowSurfaceClasses, standingsRowResult } from '../tournament/components/result-row';
 import { compactRoundPoints, standingsDetailLines } from './standings-compact';
-import { pointsCell, standingsHeads, standingsRoundLabel } from '../tournament/components/standings-text';
+import {
+  pointsCell,
+  standingsHeads,
+  standingsRoundLabel,
+  tieBreakCell,
+} from '../tournament/components/standings-text';
 import { standingsTableParts, tieMarksOf, type StandingsTableProps } from './standings-table-parts';
 import { TieMark } from './StandingsTable';
 
@@ -107,6 +112,7 @@ export function StandingsCompactList({
               sharesPercent[index],
               state.rounds,
               heads,
+              entry.tieBreak ? tieBreakCell(entry, table, state, tieMarksOf(marks, entry.name).placed) : null,
             )}
           />
         ) : null}
