@@ -97,13 +97,15 @@ function splitIntoLevels<T extends { name: string }>(run: T[], matches: readonly
  * One run of units level on points per match, best first: by head to head, and units still level on it by room share.
  * Each carries the points it took from the run's matches (`headToHead`, the first mini-table, for display) and the
  * position its final head-to-head level starts at (`headToHeadLevel`): units still level after every split share it.
+ * `firstPosition` is where the run starts inside the level run it was cut from (after units Sweep placed first).
  */
 function orderByHeadToHead(
   run: TournamentStanding[],
   matches: readonly GroupMatchPoints[],
+  firstPosition = 0,
 ): TournamentStanding[] {
   const points = miniTable(run, matches);
-  let position = 0;
+  let position = firstPosition;
   return splitIntoLevels(run, matches).flatMap((level) => {
     const start = position;
     position += level.length;
@@ -133,6 +135,69 @@ function everyPairMet(run: readonly { name: string }[], matches: readonly GroupM
   );
 }
 
+/** The points each of two units took in their meetings, summed, by pair. */
+type Meetings = Map<string, Record<string, number>>;
+
+function meetingsOf(matches: readonly GroupMatchPoints[]): Meetings {
+  const meetings: Meetings = new Map();
+  for (const { points } of matches) {
+    const [first, second] = Object.keys(points);
+    const key = pairKey(first, second);
+    const total = meetings.get(key) ?? { [first]: 0, [second]: 0 };
+    total[first] += points[first];
+    total[second] += points[second];
+    meetings.set(key, total);
+  }
+  return meetings;
+}
+
+/** Whether a unit took more points than another in the meetings they had (two meetings are added up; a level meeting, or none, is nobody's win). */
+function beats(meetings: Meetings, unit: string, other: string): boolean {
+  const total = meetings.get(pairKey(unit, other));
+  return total !== undefined && !samePoints(total[unit], total[other]) && total[unit] > total[other];
+}
+
+/**
+ * A run of units level on points in which not every two met, ordered by Sweep: a unit that beat every other goes
+ * first, else a unit that lost to every other goes last, and the units left start again (all met: head to head; else
+ * Sweep; else room share). Units no placement reaches keep the room-share order the run came in, level with each other
+ * for the organiser if their room share is level too. The placed units each have their own level; the units left share
+ * the block's. A run Sweep places nobody of comes back as it is.
+ */
+function orderWithSweep(
+  run: TournamentStanding[],
+  matches: readonly GroupMatchPoints[],
+  meetings: Meetings,
+): TournamentStanding[] {
+  const top: TournamentStanding[] = [];
+  const bottom: TournamentStanding[] = [];
+  let rest = run;
+  let middle: TournamentStanding[] | null = null;
+  while (rest.length >= 2 && middle === null) {
+    if (everyPairMet(rest, matches)) {
+      middle = orderByHeadToHead(rest, matches, top.length);
+      break;
+    }
+    const sweeper = rest.find((unit) =>
+      rest.every((other) => other === unit || beats(meetings, unit.name, other.name)),
+    );
+    const loser = sweeper
+      ? undefined
+      : rest.find((unit) => rest.every((other) => other === unit || beats(meetings, other.name, unit.name)));
+    if (sweeper) top.push(sweeper);
+    else if (loser) bottom.unshift(loser);
+    else break;
+    rest = rest.filter((unit) => unit !== (sweeper ?? loser));
+  }
+  if (top.length === 0 && bottom.length === 0) return run;
+  const block = middle ?? rest.map((unit) => ({ ...unit, headToHeadLevel: top.length }));
+  return [
+    ...top.map((unit, index) => ({ ...unit, headToHeadLevel: index })),
+    ...block,
+    ...bottom.map((unit, index) => ({ ...unit, headToHeadLevel: run.length - bottom.length + index })),
+  ];
+}
+
 export interface HeadToHeadOptions {
   /**
    * A run of level units is split by head to head only when every two of its units played each other (a Swiss or a
@@ -140,6 +205,11 @@ export interface HeadToHeadOptions {
    * group of such a run met in full too, so the splits inside it need no check of their own.
    */
   everyPairMet?: boolean;
+  /**
+   * With `everyPairMet`: a run in which not every two met is ordered by Sweep (`orderWithSweep`) before room share
+   * (`pointsVersion` 7, `sweepsHeadToHead`).
+   */
+  sweep?: boolean;
 }
 
 /**
@@ -155,15 +225,17 @@ export function withHeadToHead(
   options: HeadToHeadOptions = {},
 ): TournamentStanding[] {
   const output: TournamentStanding[] = [];
+  const meetings = options.everyPairMet && options.sweep ? meetingsOf(matches) : null;
   for (const { first, last } of levelRuns(table, (entry, start) =>
     samePoints(rankingPoints(entry), rankingPoints(start)),
   )) {
     const run = table.slice(first, last + 1);
-    const split =
-      run.length >= 2 &&
-      table[first].totalFP !== null &&
-      (!options.everyPairMet || everyPairMet(run, matches));
-    output.push(...(split ? orderByHeadToHead(run, matches) : run));
+    const counted = run.length >= 2 && table[first].totalFP !== null;
+    if (counted && (!options.everyPairMet || everyPairMet(run, matches))) {
+      output.push(...orderByHeadToHead(run, matches));
+    } else {
+      output.push(...(counted && meetings ? orderWithSweep(run, matches, meetings) : run));
+    }
   }
   return output;
 }

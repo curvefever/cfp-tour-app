@@ -846,7 +846,7 @@ describe('generateTournament -- positional-points scoring', () => {
         createTournamentRuntime(),
       );
       expect(result.status).toBe('generated');
-      if (result.status === 'generated') expect(result.state.gamemodeConfig.pointsVersion).toBe(6);
+      if (result.status === 'generated') expect(result.state.gamemodeConfig.pointsVersion).toBe(7);
     }
   });
 

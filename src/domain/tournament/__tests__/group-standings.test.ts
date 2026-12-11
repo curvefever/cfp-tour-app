@@ -711,3 +711,116 @@ describe('withHeadToHead: a group still level after the first mini-table', () =>
     expect(sameTableStanding(table[0], table[1])).toBe(false);
   });
 });
+
+describe('withHeadToHead with Sweep (a Swiss from pointsVersion 7)', () => {
+  const swiss = { everyPairMet: true, sweep: true };
+  /** Units level on points and on points per match; `roomShare` lists decide the order they come in. */
+  function level(name: string, roomShare = 1): TournamentStanding {
+    return { name, totalFP: 5, totalScore: 0, played: 3, roomShare, matches: 3, averagePoints: 5 / 3 };
+  }
+  const won = (winner: string, loser: string): GroupMatchPoints => ({
+    group: 'Swiss',
+    points: { [winner]: 3, [loser]: 0 },
+  });
+  const drew = (first: string, second: string): GroupMatchPoints => ({
+    group: 'Swiss',
+    points: { [first]: 1.5, [second]: 1.5 },
+  });
+  const sweptTable = (names: string[], matches: GroupMatchPoints[], shares: number[] = []) =>
+    withHeadToHead(
+      names.map((name, index) => level(name, shares[index])),
+      matches,
+      swiss,
+    );
+  const namesOf = (table: TournamentStanding[]) => table.map((entry) => entry.name);
+
+  it('puts the unit that beat all the others first and the one that lost to all last, the rest by room share', () => {
+    /** Kestrel beat all three, Wren lost to all three, Heron and Osprey never met; the room share order is W, O, H, K. */
+    const matches = [won('K', 'H'), won('K', 'O'), won('K', 'W'), won('H', 'W'), won('O', 'W')];
+    const table = sweptTable(['W', 'O', 'H', 'K'], matches, [1.4, 1.1, 1, 0.9]);
+    expect(namesOf(table)).toEqual(['K', 'O', 'H', 'W']);
+    expect(table.map((entry) => entry.headToHeadLevel)).toEqual([0, 1, 1, 3]);
+    expect(sameTableStanding(table[0], table[1])).toBe(false);
+    expect(sameTableStanding(table[2], table[3])).toBe(false);
+    expect(table.map((entry) => entry.headToHead)).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it('leaves Heron and Osprey level for the organiser when their room share is level too', () => {
+    const matches = [won('K', 'H'), won('K', 'O'), won('K', 'W'), won('H', 'W'), won('O', 'W')];
+    const table = sweptTable(['K', 'H', 'O', 'W'], matches);
+    expect(namesOf(table)).toEqual(['K', 'H', 'O', 'W']);
+    expect(sameTableStanding(table[1], table[2])).toBe(true);
+  });
+
+  it('puts a unit that lost to all the others last when nobody beat all of them', () => {
+    const table = sweptTable(['W', 'A', 'B', 'C'], [won('A', 'W'), won('B', 'W'), won('C', 'W')]);
+    expect(namesOf(table)).toEqual(['A', 'B', 'C', 'W']);
+    expect(table.map((entry) => entry.headToHeadLevel)).toEqual([0, 0, 0, 3]);
+  });
+
+  it('starts again after a placement: the unit left that beat all the rest goes next, then room share', () => {
+    /** Kestrel beat A, B and C; A beat B and C; B and C never met. Room share order: C, B, A, K. */
+    const matches = [won('K', 'A'), won('K', 'B'), won('K', 'C'), won('A', 'B'), won('A', 'C')];
+    const table = sweptTable(['C', 'B', 'A', 'K'], matches, [1.3, 1.2, 1.1, 1]);
+    expect(namesOf(table)).toEqual(['K', 'A', 'C', 'B']);
+    expect(table.map((entry) => entry.headToHeadLevel)).toEqual([0, 1, 2, 2]);
+  });
+
+  it("does not sweep when a meeting was level: a draw is nobody's win", () => {
+    /** A beat B and drew with C; B and C never met. */
+    const table = sweptTable(['C', 'B', 'A'], [won('A', 'B'), drew('A', 'C')]);
+    expect(namesOf(table)).toEqual(['C', 'B', 'A']);
+    expect(table.map((entry) => entry.headToHeadLevel)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('adds up two meetings of one pair', () => {
+    /** A won 3-0 and lost 1-2: 4 against 2, a win over B; A beat C once; B and C never met. */
+    const added = sweptTable(
+      ['C', 'B', 'A'],
+      [won('A', 'B'), { group: 'Swiss', points: { A: 1, B: 2 } }, won('A', 'C')],
+    );
+    expect(namesOf(added)).toEqual(['A', 'C', 'B']);
+    /** Won 3-0, then lost 0-3: level, so no win. */
+    const level3 = sweptTable(['C', 'B', 'A'], [won('A', 'B'), won('B', 'A'), won('A', 'C')]);
+    expect(namesOf(level3)).toEqual(['C', 'B', 'A']);
+    expect(level3.map((entry) => entry.headToHeadLevel)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('changes nothing without Sweep (an earlier version) and nothing when no unit beat or lost to all', () => {
+    const matches = [won('K', 'H'), won('K', 'O'), won('K', 'W'), won('H', 'W'), won('O', 'W')];
+    const names = ['W', 'O', 'H', 'K'];
+    const without = withHeadToHead(
+      names.map((name) => level(name)),
+      matches,
+      { everyPairMet: true },
+    );
+    expect(namesOf(without)).toEqual(names);
+    expect(without.map((entry) => entry.headToHeadLevel)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    /** A beat B, B beat C, nobody met D. */
+    const none = sweptTable(['D', 'C', 'B', 'A'], [won('A', 'B'), won('B', 'C')]);
+    expect(namesOf(none)).toEqual(['D', 'C', 'B', 'A']);
+  });
+
+  it('still uses the mini-table when every two met', () => {
+    const cycle = sweptTable(['A', 'B', 'C'], [won('A', 'B'), won('B', 'C'), won('C', 'A')]);
+    expect(cycle.map((entry) => entry.headToHeadLevel)).toEqual([0, 0, 0]);
+    const leader = sweptTable(['B', 'A'], [won('A', 'B')]);
+    expect(namesOf(leader)).toEqual(['A', 'B']);
+    expect(leader.map((entry) => entry.headToHead)).toEqual([3, 0]);
+  });
+
+  it('a group stage run is not swept: no every-pair option, no Sweep', () => {
+    const matches = [won('K', 'H'), won('K', 'O'), won('K', 'W'), won('H', 'W'), won('O', 'W')];
+    const table = withHeadToHead(
+      ['W', 'O', 'H', 'K'].map((name) => level(name)),
+      matches,
+    );
+    expect(namesOf(table)).toEqual(['K', 'O', 'H', 'W']);
+    expect(table.map((entry) => entry.headToHead)).toEqual([9, 3, 3, 0]);
+  });
+});

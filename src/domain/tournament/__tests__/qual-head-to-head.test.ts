@@ -7,18 +7,21 @@ import {
 } from '../advancement';
 import { computeRankings } from '../rankings';
 import { ranksHeadToHeadFirst } from '../rule-versions';
+import { sameTableStanding } from '../standing-compare';
 import { swissPair } from '../swiss-pairing';
 import type { TournamentStanding, TournamentState } from '../types';
 import { pressNextRound, scoreCurrentRound } from './play-through';
 import {
   A_BEAT_B,
   absentIn,
+  KESTREL_SWEEPS,
   type Meeting,
   playedRounds,
   qualTableOf,
   swissIntoBracketOf,
   swissOf,
   withPointsVersion4,
+  withPointsVersion6,
 } from './qual-head-to-head-fixtures';
 import { generated, rosterFor } from './test-fixtures';
 
@@ -51,8 +54,8 @@ const headToHeadOf = (state: TournamentState, names: string[]) =>
 describe('head to head first in a 1v1 Swiss of 17 (a bye every round)', () => {
   const state = playedRounds(swissOf(17, 3), A_BEAT_B);
 
-  it('stores pointsVersion 6 and turns the rule on', () => {
-    expect(state.gamemodeConfig.pointsVersion).toBe(6);
+  it('stores pointsVersion 7 and turns the rule on', () => {
+    expect(state.gamemodeConfig.pointsVersion).toBe(7);
     expect(ranksHeadToHeadFirst(state)).toBe(true);
     expect(levelWith(state, A)).toEqual([A, B]);
   });
@@ -234,6 +237,37 @@ const ranksOf = (state: TournamentState, names: string[]) => {
   return names.map((name) => ranked.find((entry) => entry.name === name)?.rank);
 };
 
+describe.each([17, 23])('Sweep in a Swiss of %i (a bye every round)', (count) => {
+  const [K, H, O, W] = ['P1', 'P2', 'P3', 'P4'];
+  const state = playedRounds(swissOf(count, 5), KESTREL_SWEEPS);
+
+  it('puts the unit that beat the other three first and the one that lost to them last, the other two by room share', () => {
+    expect(levelWith(state, K)).toEqual([K, H, O, W]);
+    expect(standingOf(state, O).roomShare as number).toBeGreaterThan(
+      standingOf(state, H).roomShare as number,
+    );
+    expect(orderOf(state, [K, H, O, W])).toEqual([K, O, H, W]);
+    expect(headToHeadOf(state, [K, O, H, W]).map(([, level]) => level)).toEqual([0, 1, 1, 3]);
+  });
+
+  it('keeps the room-share order under pointsVersion 6', () => {
+    const earlier = withPointsVersion6(state);
+    expect(orderOf(earlier, [K, H, O, W])).toEqual([W, O, K, H]);
+    expect(headToHeadOf(earlier, [K, H, O, W]).map(([, level]) => level)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('leaves Heron and Osprey two units the organiser has no say over: room share separates them', () => {
+    const [heron, osprey] = [standingOf(state, H), standingOf(state, O)];
+    expect(sameTableStanding(heron, osprey)).toBe(false);
+    expect(sameTableStanding(standingOf(state, K), osprey)).toBe(false);
+  });
+});
+
 describe('ties and ranks follow head to head', () => {
   const state = playedRounds(swissOf(17, 3), LEVEL_ON_SHARE);
 
@@ -354,10 +388,10 @@ describe('which qualification tables rank head to head first', () => {
   it.each([
     ['an FFA table of 37', 37, 'ffa-individual', 0],
     ['a 2v2v2v2 table of 31 teams', 31, 'team-2v2v2v2', 2],
-  ] as const)('%s does not, under pointsVersion 6 too', (_label, count, gameFormat, teamSize) => {
+  ] as const)('%s does not, under pointsVersion 7 too', (_label, count, gameFormat, teamSize) => {
     const base = generated(count, { gameFormat, poolingPhase: 'qual-table', nonCountingRounds: '0' });
     const state = scoreCurrentRound({ ...base, started: true }, teamSize);
-    expect(state.gamemodeConfig.pointsVersion).toBe(6);
+    expect(state.gamemodeConfig.pointsVersion).toBe(7);
     expect(ranksHeadToHeadFirst(state)).toBe(false);
     const table = computeQualificationStandings(state);
     expect(table).toEqual(computeQualificationStandings(withPointsVersion4(state)));

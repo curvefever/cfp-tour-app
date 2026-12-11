@@ -119,7 +119,7 @@ describe('a bye under match results is a Tie Win', () => {
 
   it('from pointsVersion 4 a unit left alone because its opponent was removed earns a Tie Win, as a bye does', () => {
     const state = scoreCurrentRound(matchResultsState(15, {}), 0);
-    expect(state.gamemodeConfig.pointsVersion).toBe(6);
+    expect(state.gamemodeConfig.pointsVersion).toBe(7);
     const [first, second] = state.assignments[0]
       .filter((entry) => entry.room === 1)
       .map((entry) => entry.name);

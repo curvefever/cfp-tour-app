@@ -54,6 +54,24 @@ export function ranksHeadToHeadFirst(
   );
 }
 
+/**
+ * `pointsVersion` 7: in a Swiss or a head-to-head qualification table that ranks head to head first
+ * (`ranksHeadToHeadFirst`), a run of units level on points in which not every two met is also ordered by Sweep: a unit
+ * that beat every other goes first, one that lost to every other goes last, and the units left start again. Earlier
+ * (versions 5 and 6): such a run keeps its room-share order. The group stage has its own head to head, with no Sweep.
+ */
+export function sweepsHeadToHead(state: WithConfig & Pick<TournamentState, 'cfg' | 'gameFormat'>): boolean {
+  return ranksHeadToHeadFirst(state) && (state.gamemodeConfig.pointsVersion ?? 0) >= 7;
+}
+
+/**
+ * `pointsVersion` 7: a walkover win counts as a bye when the Swiss picks the bye, so a unit that already took a free win
+ * (a bye it was present for, or a walkover win) is passed over for the units with fewer. Earlier: only the byes counted.
+ */
+export function countsWalkoverAsBye(state: WithConfig): boolean {
+  return (state.gamemodeConfig.pointsVersion ?? 0) >= 7;
+}
+
 /** `dependencyPlayVersion` 1 or more: a Custom bracket plays by dependency play. Earlier: a column at a time, Next Round sends on the whole column in play. */
 export function hasDependencyPlayVersion(state: WithOptionalConfig): boolean {
   return (state.gamemodeConfig?.dependencyPlayVersion ?? 0) >= 1;

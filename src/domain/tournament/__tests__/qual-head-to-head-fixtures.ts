@@ -107,6 +107,11 @@ export function withPointsVersion4(state: TournamentState): TournamentState {
   return { ...state, gamemodeConfig: { ...state.gamemodeConfig, pointsVersion: 4 } };
 }
 
+/** The same tournament stored under `pointsVersion` 6: head to head first, with no Sweep. */
+export function withPointsVersion6(state: TournamentState): TournamentState {
+  return { ...state, gamemodeConfig: { ...state.gamemodeConfig, pointsVersion: 6 } };
+}
+
 /**
  * Round by round, units P1 to P6 (A to F): A beat B, and both end on 10 points, the lowest; B has the higher room
  * share. A: W 60-40 v B, L 1-100 v C, L 1-100 v E (10; share 0.41). B: L 40-60 v A, TW 55-50 v D, TL 50-55 v F (10;
@@ -127,5 +132,40 @@ export const A_BEAT_B: Meeting[][] = [
     ['P1', 1, 'P5', 100],
     ['P2', 50, 'P6', 55],
     ['P3', 50, 'P4', 50],
+  ],
+];
+
+/**
+ * Five rounds in which P1 (Kestrel) beat P2 (Heron), P3 (Osprey) and P4 (Wren) by a Tie Win, Wren lost to all three
+ * of them (a Tie Loss each), and Heron and Osprey never met. Each ends on 26 points: Kestrel two Tie Losses besides,
+ * Heron and Osprey a Win, a Tie Win and a Loss, Wren a Win and a Tie Loss. P5 and P6 beat Heron and Osprey in the last
+ * round (no other unit ends on 26 in a Swiss of 17 or 23). Osprey's room share is a little the higher of the two, Wren's
+ * the highest of the four.
+ */
+export const KESTREL_SWEEPS: Meeting[][] = [
+  [
+    ['P1', 51, 'P2', 50],
+    ['P3', 51, 'P4', 50],
+  ],
+  [
+    ['P1', 51, 'P3', 50],
+    ['P2', 51, 'P4', 50],
+  ],
+  [
+    ['P1', 51, 'P4', 50],
+    ['P2', 100, 'P5', 1],
+    ['P3', 100, 'P6', 1],
+  ],
+  [
+    ['P7', 51, 'P1', 50],
+    ['P4', 100, 'P8', 1],
+    ['P2', 51, 'P9', 50],
+    ['P3', 55, 'P10', 50],
+  ],
+  [
+    ['P11', 51, 'P1', 50],
+    ['P12', 51, 'P4', 50],
+    ['P5', 100, 'P2', 1],
+    ['P6', 100, 'P3', 1],
   ],
 ];

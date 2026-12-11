@@ -430,7 +430,7 @@ describe('the tie-break text of a table that ranks head to head first (pointsVer
   it('an FFA qualification table of 37 keeps them under pointsVersion 6 too', () => {
     const base = generated(37, { poolingPhase: 'qual-table', nonCountingRounds: '0' });
     const ffa = scoreCurrentRound({ ...base, started: true }, 0);
-    expect(ffa.gamemodeConfig.pointsVersion).toBe(6);
+    expect(ffa.gamemodeConfig.pointsVersion).toBe(7);
     expect(tieBreakText(ffa)).toEqual(['Tie-break', ROOM_SHARE_ALONE]);
   });
 });

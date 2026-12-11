@@ -28,7 +28,7 @@ import {
   orderRoomByScore,
   orderRoomWithPlaces,
 } from './scoring';
-import { forfeitWinIsTieWin, ranksHeadToHeadFirst } from './rule-versions';
+import { forfeitWinIsTieWin, ranksHeadToHeadFirst, sweepsHeadToHead } from './rule-versions';
 import { rosterKeys } from './roster';
 import { plainRoundName } from './round-name';
 import type { TournamentRound, TournamentStanding, TournamentState } from './types';
@@ -612,7 +612,8 @@ function qualMatchOf(
 /**
  * The cumulative standings of the Swiss or qualification rounds, best first. From `pointsVersion` 5, in a Swiss or a
  * head-to-head qualification table (`ranksHeadToHeadFirst`), units level on points that all played each other are
- * ordered by head to head before room share.
+ * ordered by head to head before room share. From `pointsVersion` 7 (`sweepsHeadToHead`), units level in which not every two
+ * met are also ordered by Sweep (a unit that beat every other first, one that lost to every other last).
  */
 export function computeQualificationStandings(
   state: TournamentState,
@@ -646,7 +647,9 @@ export function computeQualificationStandings(
     for (const name of lone) accumulators.get(name)?.rounds.push(walkoverOutcome(state, roundIndex, loneWin));
   }
   const table = materializeStandings([...accumulators.values()]);
-  return ranksHeadToHeadFirst(state) ? withHeadToHead(table, matches, { everyPairMet: true }) : table;
+  return ranksHeadToHeadFirst(state)
+    ? withHeadToHead(table, matches, { everyPairMet: true, sweep: sweepsHeadToHead(state) })
+    : table;
 }
 
 export function computeGroupStandings(
