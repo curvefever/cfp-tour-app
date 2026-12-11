@@ -37,6 +37,16 @@ Implementer session, four stages, approved by the organiser on 2026-12-11 after 
 
 Full suite: passed on `576546d` (391 files, 9,771 tests), at the final review; lint, format and types clean over every changed source file.
 
+**Live check** (planner, test site after the push of `3457b76`, built-in browser already signed in). An existing Swiss stored before `pointsVersion` 5 ("Absentee pairing live check B") keeps its percentage cells and its old sentence. A new throwaway Test run, "D5 Sweep live check (throwaway)", `1796987351115`, left on the test site: 17 players, 1v1 Swiss, match results 3, 2, 1, 0, a single game a round, copied from the D6 live check. Generated and started; stored `pointsVersion` 7 (REST read). The five Swiss rounds were scored by script, with clear wins, wins within the margin and one level game a round. The Swiss Standings show:
+- the TIE-BREAK head, with the header hover in the planned order (Sweep line and restart included);
+- the version 7 explanation sentence;
+- "—" with "No tie: the only player on 13 points." for units alone on their points;
+- Head to head from both sides ("You beat Sw13 in Round 4, so you go first." / "Sw11 beat you in Round 4, so Sw11 goes first.");
+- Rel. score for a pair that never met, each naming the other's figure;
+- Organiser for two pairs on the same relative score, with tied positions.
+
+Tones and underlines are as in the mockup, and there were no console errors. Not seen live: Beat all / Lost to all (no level group of 3+ came up; the render test covers them at 17 and 23), the phone line, a group stage, and a version 5–6 head-to-head table.
+
 ---
 
 ## D5: the Swiss tie-break review (simulation, report only) (done — 2026-12-10)
