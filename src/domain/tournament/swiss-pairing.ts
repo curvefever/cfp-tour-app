@@ -1,8 +1,10 @@
-import { computeQualificationStandings } from './advancement';
+import { computeQualificationStandings, walkoverNames } from './advancement';
 import { rankingPoints, samePoints } from './standing-compare';
 import { lateJoinersOf } from './late-joiners';
 import { levelRuns } from './level-runs';
 import { meetingCounts, roomPairKey } from './room-history';
+import { isAbsentBye } from './room-results';
+import { countsWalkoverAsBye } from './rule-versions';
 import { closestPairing, type Pair, type PairingSearch } from './swiss-closest-pairing';
 import type { RoomSize, RoundAssignment, TournamentState } from './types';
 
@@ -30,7 +32,32 @@ function rankedField(state: TournamentState, activeNames: string[], throughRound
   return { ranked, joiners, points };
 }
 
-/** The bye of an odd field: of the units with the fewest byes so far, the lowest ranked. A late joiner takes it only when nobody else is left. */
+/**
+ * Per unit, the free wins of the Swiss rounds through `throughRoundIndex`: a bye it was present for (a bye taken while
+ * likely absent earns nothing and is not one) and a walkover win (a room of two whose other unit was absent or removed
+ * while it was present; a room both missed gives nobody one). Counted and uncounted rounds alike.
+ */
+export function freeWinCounts(state: TournamentState, throughRoundIndex: number): Record<string, number> {
+  const counts: Record<string, number> = {};
+  const add = (name: string) => {
+    counts[name] = (counts[name] ?? 0) + 1;
+  };
+  state.rounds.forEach((round, roundIndex) => {
+    if (!round.isSwiss || roundIndex > throughRoundIndex) return;
+    for (const name of state.byes[roundIndex] ?? []) {
+      if (!isAbsentBye(state, roundIndex, name)) add(name);
+    }
+    for (const name of walkoverNames(state, roundIndex, round).lone) add(name);
+  });
+  return counts;
+}
+
+/** What the bye counts: the byes each unit was given (`poolingByeCounts`), and from `pointsVersion` 7 its free wins, a walkover win counting as a bye. */
+function byeCountsOf(state: TournamentState, throughRoundIndex: number): Record<string, number> {
+  return countsWalkoverAsBye(state) ? freeWinCounts(state, throughRoundIndex) : state.poolingByeCounts;
+}
+
+/** The bye of an odd field: of the units with the fewest byes so far (from `pointsVersion` 7, free wins), the lowest ranked. A late joiner takes it only when nobody else is left. */
 function pickBye(field: RankedField, byeCounts: Record<string, number>): string {
   const eligible = field.ranked.length ? field.ranked : field.joiners;
   const fewest = Math.min(...eligible.map((name) => byeCounts[name] ?? 0));
@@ -177,7 +204,10 @@ function byeAndAbsentees(field: RankedField, options: SwissPairOptions) {
   const oddField = (field.ranked.length + field.joiners.length) % 2 !== 0;
   let byeName: string | null = null;
   if (oddField && absentees.length % 2 !== 0) byeName = absentees[absentees.length - 1];
-  else if (oddField) byeName = pickBye(without(field, new Set(absentees)), options.state.poolingByeCounts);
+  else if (oddField) {
+    const counts = byeCountsOf(options.state, options.throughRoundIndex);
+    byeName = pickBye(without(field, new Set(absentees)), counts);
+  }
   // The absentees that pair together: all but the bye-taker, and in an even field with an odd number, all but the last.
   const waiting = absentees.filter((name) => name !== byeName);
   const together = waiting.slice(0, waiting.length - (waiting.length % 2));
@@ -219,7 +249,8 @@ export function swissPairingSearch(options: SwissPairOptions): PairingSearch {
 
 /**
  * The draw of an adaptive Swiss round (head-to-head rooms of two). An odd field gives the bye first (the lowest ranked
- * unit with the fewest byes). The rest are grouped by standing points, best group first. No pair meets twice while a
+ * unit with the fewest byes, from `pointsVersion` 7 the fewest free wins: a walkover win counts as a bye). The rest
+ * are grouped by standing points, best group first. No pair meets twice while a
  * pairing without a rematch exists, and of those pairings the one with the closest points is drawn: the lowest sum of
  * the squared points gaps of its pairs (a late joiner counts the points of the score group it is placed in). Of equally
  * close pairings the one nearest the plain rule wins: each group pairs its top half against its bottom half, and an odd
