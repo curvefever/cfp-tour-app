@@ -6,6 +6,39 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## D5 build: Sweep, a walkover win counted as a bye, and one Tie-break column (done — 2026-12-11)
+
+Implementer session, four stages, approved by the organiser on 2026-12-11 after the Swiss tie-break review ("D5" below); the planner-reviewer reviewed every stage. Stage 1 `d9ed0d6`, stage 2 `7042fd2`, stage 3 `bef6669`, stage 4 the docs and this entry. Nothing pushed by the implementer.
+
+**Context.** The review found no variant better than today's rule (head to head when all level units met, then room share) and the organiser chose today's rule plus a Sweep step. The prod test run `1796907604309` also showed a walkover Tie Win that the Swiss bye did not count, and a Tie-break column that said only "Rel. score" while head to head decided many places.
+
+**Decisions (organiser, 2026-12-11).**
+1. **Sweep** in a Swiss and a head-to-head qualification table, for a run of units level on points: (1) all met: head to head as before; (2) otherwise a unit that beat every other goes first, else one that lost to every other goes last; (3) start again after each placement; (4) otherwise room share, and units level on room share too stay level for the organiser. "Beat" is more points in their meetings, two meetings of a pair summed; a level meeting is nobody's win; walkovers and byes are not meetings. The group stage keeps its own head to head, with no Sweep.
+2. **A walkover win counts as a bye for the Swiss bye** (`pickBye`): fewest free wins, a free win being a bye the unit was present for or a walkover win; a room with both units absent counts for neither; counted over the Swiss rounds through the one just played. `poolingByeCounts` still counts every bye.
+3. **One Tie-break column** wherever head to head is part of the rule: the cell says what placed the unit, the names and figures are in a native hover. FFA tables, rooms of three or more and Swiss before `pointsVersion` 5 keep the percentage.
+4. **Rule mark `pointsVersion` 7** (new tournaments only): `sweepsHeadToHead` and `countsWalkoverAsBye` in `rule-versions.ts`. The order of a tournament stored under 6 or earlier is unchanged, byte for byte (`old-tournaments.test.ts` untouched).
+
+**What was built.**
+- *Stage 1.* `group-standings.ts`: `withHeadToHead` takes `sweep` (only with every-pair-met); `orderWithSweep`, `meetingsOf`, `beats`. `advancement.ts` passes it for a Swiss and a head-to-head qualification table under version 7. `types.ts`, `generation-plan-bracket.ts` write version 7.
+- *Stage 2.* `swiss-pairing.ts`: `freeWinCounts(state, throughRoundIndex)` and the choice between it and `poolingByeCounts` by version; `pickBye` itself is unchanged.
+- *Stage 3.* The ordering function records how it placed each unit (`TournamentStanding.tieBreak`, `TieBreakNote`, `tie-break-note.ts`): the kind (none, head to head, beat all, lost to all, room share), the units level with it, its meetings with them, the mini-table, the block left to room share, who Sweep placed. `standings-text.ts` builds the cell, the header hover, the phone line and the version 7 explanation sentence from that note and the table only; `StandingsTable.tsx` draws the cell; `standings-compact.ts` and `StandingsCompactList.tsx` the phone line. A Sweep placement counts the units on the far side that were placed earlier, so a unit that lost to everyone reads "all three, goes last" and a second one "the two above it, goes next to last".
+- *Stage 4.* `docs/rules.md`, `docs/views.md`, `docs/seeding.md`, `docs/open-items.md`, `HANDOFF.md`.
+
+**Decisions (implementer, accepted at review).**
+1. The relative-score hover lists every other unit left in the block with one decimal, two where two of them would read the same at one.
+2. A loop (all met, results level) reads "All of you played each other, but the results left you level, so relative score decides: …".
+3. The Organiser text names only the units on the same relative score when others are also level on points; the others read "Rel. score".
+4. The phone line is "Tie-break: " plus the word in lower case ("relative score 153%", "head to head", "none") and the hover text.
+5. A unit with no note (FFA, rooms of three or more, before version 5) keeps the old percentage cell; a unit alone with no result yet reads "—" with no hover.
+
+**Testing.** Awkward counts: a Swiss of 17 and of 23 (a bye every round) for Sweep, the notes and the render of the Standings tab; 20 teams where an even field is needed (the free-win counts, 2v2 teams for the "team" wording). Tests: nine in `group-standings.test.ts` (Sweep: sweeper first and loser last, Heron and Osprey left level for the organiser, a loser last when nobody beat all, the restart, a level meeting is nobody's win, two meetings of a pair added up, no Sweep without the version, the mini-table when every two met, no Sweep in a group stage), `qual-head-to-head.test.ts` (Kestrel group at 17 and 23, version 6 order unchanged, notes, "none" for units alone), `walkover-bye.test.ts` (seven: counts, the bye skips a unit with a walkover win, version 6 unchanged, a lone row left by a removal counts, an absent bye does not, both-absent room counts for neither, the fewest then lowest ranked), `tie-break-cell.test.ts` (20: the exact `title` of every kind, the phone lines and the header hover for versions 7 and 6), `StandingsTable.tie-break.render.test.tsx` (the real Standings tab at 17 and 23). The review mutations (level meeting as a win, no restart, an absent bye counted, a walkover not counted, the version switch ignored, the organiser always "decides", a lost-to-all noted as beat-all, the other units' figures dropped from the hover) were all killed. `vitest related`: 9362 tests after stage 1, 6333 after stage 2, 8949 after stage 3, all passed.
+
+**Out of scope.** A unit left alone by a removal after the draw is counted as a free win here (it is a lone row), not told apart from a walkover. Averaging repeated meetings. FIDE's Article 6.3 and the pairwise reading. Opponent-strength keys (Buchholz and the like). Sweep in the group stage. The bye rule in a fixed draw and in absentee pairing. Changing how tournaments under version 6 or earlier rank.
+
+Full suite: left for the planner.
+
+---
+
 ## D5: the Swiss tie-break review (simulation, report only) (done — 2026-12-10)
 
 Implementer session, three stages on `test`, urgent (organiser, 2026-12-10, from prod test run `1796907604309`), approved by the organiser the same day; the planner-reviewer reviewed every stage. Stage 1 `5fbecfd` (the variants, hand-built checks, the walkover bye rule, the tied groups of the two real runs), stage 2 `5cd6d4b` (PAIR-UP, 2v2 mode and the review systems, the new measures and invariants, the absent20 grid, the gate, the trial), stage 3 the commit after it (the full run's report script and this entry); nothing pushed. A dev tool only: nothing in `src/` changes.
