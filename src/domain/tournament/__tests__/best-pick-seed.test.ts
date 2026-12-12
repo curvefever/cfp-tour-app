@@ -228,6 +228,35 @@ describe('the room’s listed order: a pick is listed after the other units of i
     expect(roomRows(swapped, r6(swapped), room).rows.map((row) => row.name)).toEqual([q8, q12]);
   });
 
+  it('lists two picks of one room by their race rank, the 1st pick above the 2nd', () => {
+    // Q7 (carried seed 7, 1st pick) is seated in Q12's room (carried seed 5, 2nd pick) by hand: the race, not the seed, orders them.
+    const together = (state: TournamentState) => {
+      const [q7, q12] = [7, 12].map((rank) => exitOrder(state)[rank - 1]);
+      const room = state.assignments[r6(state)].find((unit) => unit.name === q12)?.room ?? 0;
+      const moved = state.assignments.map((round, index) =>
+        index === r6(state) ? round.map((unit) => (unit.name === q7 ? { ...unit, room } : unit)) : round,
+      );
+      return listed({ ...state, assignments: moved }, room);
+    };
+    expect(together(sent)).toEqual([1, 7, 12]);
+    expect(together(pressed(round5Scored(entry, { q7: 35, q12: 96 })))).toEqual([3, 12, 7]);
+  });
+
+  it('lists a pick last even when a unit of its room has no stored seed', () => {
+    // Q3 lost its last round by less than Q7 did (a better last result than the pick), and has no seed here.
+    const q = exitOrder(sent);
+    const room = sent.assignments[r6(sent)].find((unit) => unit.name === q[6])?.room ?? 0;
+    const unseeded: TournamentState = {
+      ...sent,
+      assignments: sent.assignments.map((round, index) =>
+        index === r6(sent)
+          ? round.map((unit) => (unit.name === q[2] ? { ...unit, seed: undefined } : unit))
+          : round,
+      ),
+    };
+    expect(listed(unseeded, room)).toEqual([3, 7]);
+  });
+
   it('keeps the old order of a tournament without the mark: the pick that carried seed 5 is listed first', () => {
     const old = pressed(round5Scored(withoutMark(entry)));
     // The old draw seats Q11 with Q12: Q12 carried seed 5 and was listed first; with the mark Q12 would come last.

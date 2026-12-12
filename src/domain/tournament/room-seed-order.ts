@@ -19,13 +19,14 @@ import type { TournamentStanding, TournamentState } from './types';
 type SeedKey = (name: string) => readonly number[] | undefined;
 
 /**
- * The names of one room (or the Final's units) of a round, best seed first, by these keys in turn: the stored seed,
+ * The names of one room (or the Final's units) of a round, best seed first, by these keys in turn: a pick last, the stored seed,
  * the table going into the round, the bracket side, the last result. A key that some of the units lack is skipped for
  * them all; units level on every key keep the order they are given in (their seats).
  */
 export function seedOrder(state: TournamentState, roundIndex: number, names: readonly string[]): string[] {
   const sources = new Map(names.map((name) => [name, sourceRoundOf(state, roundIndex, name)]));
   const keys = [
+    pickKey(state, roundIndex),
     storedSeedKey(state, roundIndex),
     tableKey(state, roundIndex),
     bracketSideKey(state, roundIndex, sources),
@@ -53,23 +54,34 @@ function compareValues(
 const NO_KEY: SeedKey = () => undefined;
 
 /**
- * Key 1: the seed a Custom bracket round stored on the unit's assignment. A unit a BEST line sent on (`pick`,
- * `bestPickSeedVersion` 1) counts as a lower seed than every unit that came by its room's line: it comes after them, the
- * picks among themselves by their rank in the race.
+ * Key 1: whether the unit is a pick. A unit a BEST line sent on (`pick`, `bestPickSeedVersion` 1) comes after every unit that
+ * came by its room's line, the picks among themselves by their rank in the race. Every unit has this key, so a room with a
+ * unit that has no stored seed still lists its picks last. Without the mark no unit has a pick and the key is level.
  */
+function pickKey(state: TournamentState, roundIndex: number): SeedKey {
+  const picks = new Map(
+    (state.assignments[roundIndex] ?? []).flatMap((entry) =>
+      entry.pick === undefined ? [] : [[entry.name, entry.pick] as const],
+    ),
+  );
+  return (name) => {
+    const pick = picks.get(name);
+    return pick === undefined ? [0, 0] : [1, pick];
+  };
+}
+
+/** Key 2: the seed a Custom bracket round stored on the unit's assignment. */
 function storedSeedKey(state: TournamentState, roundIndex: number): SeedKey {
   const seeds = new Map(
     (state.assignments[roundIndex] ?? []).flatMap((entry) =>
-      entry.seed === undefined
-        ? []
-        : [[entry.name, entry.pick === undefined ? [0, entry.seed] : [1, entry.pick]] as const],
+      entry.seed === undefined ? [] : [[entry.name, [entry.seed]] as const],
     ),
   );
   return (name) => seeds.get(name);
 }
 
 /**
- * Key 2: the table going into the round. A qualification or Swiss round reads the table of the rounds before it, a
+ * Key 3: the table going into the round. A qualification or Swiss round reads the table of the rounds before it, a
  * group round its group's table of the group rounds before it, the first round after a pooling exit the exit order the
  * draw used. Units level in a table share its place; a unit with no counted round lacks the key.
  */
@@ -104,7 +116,7 @@ function placeKey(ranked: ReadonlyArray<TournamentStanding & { rank: number | nu
 }
 
 /**
- * Key 3: the bracket side. Outside a losers-bracket round, a unit whose latest round was a winners-bracket round ranks
+ * Key 4: the bracket side. Outside a losers-bracket round, a unit whose latest round was a winners-bracket round ranks
  * above one whose latest round was a losers-bracket round (where the two sides meet: a Grand Final, a shared Final).
  */
 function bracketSideKey(
@@ -122,7 +134,7 @@ function bracketSideKey(
 }
 
 /**
- * Key 4: the last result, the unit's tier and relative share in its latest round, as the draws read them
+ * Key 5: the last result, the unit's tier and relative share in its latest round, as the draws read them
  * (`buildAdvancementTiers`: a bye is a win, an absentee comes after its room, a late joiner is the average unit).
  */
 function lastResultKey(state: TournamentState, sources: ReadonlyMap<string, number | undefined>): SeedKey {
