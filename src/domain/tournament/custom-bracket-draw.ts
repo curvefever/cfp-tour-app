@@ -2,7 +2,8 @@
  * The draw of a Custom bracket round from the units waiting for it (`pendingBracketSeeds`), in the order the rules apply:
  *  1. fed only by the pooling exit: drawn in standings order (`seedPoolByStanding`);
  *  2. seed lines: every room has two seats (a short round keeps its fitted shape, the short room last) and every unit
- *     carries a seed: sorted by seed and snaked into the rooms, so
+ *     carries a seed: sorted by seed (the units a BEST line picked, `bestPickSeedVersion` 1, after all the others, in the
+ *     order their race picked them) and snaked into the rooms, so
  *     the bracket's lines are fixed (1 v 8, 2 v 7, ... and, a round later, the winner of room 1 v the winner of room 4);
  *  3. one scale: every unit carries a seed and the units come from more than one round: each source's tiers are shifted
  *     after the tiers of the sources with better seeds, then the balanced draw (`tieredBracketSeed`);
@@ -29,7 +30,20 @@ function everyUnitHasSeed(pool: PendingBracketSeed[]): boolean {
   return pool.length > 0 && pool.every((entry) => entry.seed !== undefined);
 }
 
+/**
+ * The order of the seed lines: the units that arrived by their room's line first, by the seed they carry; then the picks of
+ * BEST lines (`pick`), by the round they were picked in (the earlier source round first) and their rank in that race.
+ */
 function bySeedLine(first: PendingBracketSeed, second: PendingBracketSeed): number {
+  if ((first.pick === undefined) !== (second.pick === undefined)) return first.pick === undefined ? -1 : 1;
+  if (first.pick !== undefined && second.pick !== undefined) {
+    return (
+      (first.from ?? 0) - (second.from ?? 0) ||
+      first.pick - second.pick ||
+      first.tierRank - second.tierRank ||
+      first.name.localeCompare(second.name)
+    );
+  }
   return (
     (first.seed as number) - (second.seed as number) ||
     first.tierRank - second.tierRank ||

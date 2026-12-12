@@ -173,6 +173,8 @@ export interface RoundAssignment {
   absentBye?: true;
   /** The seed the unit arrived with in a Custom bracket round fed by a pooling phase (`PendingBracketSeed.seed`); its room's seed for the round it feeds. */
   seed?: number;
+  /** A unit that arrived through a BEST line under `bestPickSeedVersion` 1: its rank in the race that picked it, 1 for the first pick (`PendingBracketSeed.pick`). It is seeded after every unit that arrived by its room's line, and listed after them in its room. Absent on every other unit. */
+  pick?: number;
   /** The game wins this unit needs in a WINS round, taken from the round it came from (`TournamentRound.winTargets`). Absent in every other round. */
   winsNeeded?: number;
 }
@@ -204,6 +206,9 @@ export interface AnonymousFinalist {
  * arrival: its source room's seed, the best seed of the seats drawn into that room) and `from` (the index of the
  * round the unit comes from: the pooling round holding `standingsRoutes` for a qualifier). Absent on a double
  * elimination route and on a pool pushed before they existed.
+ * `pick` is written under `bestPickSeedVersion` 1 on a unit a BEST line sent on: its rank in the race that picked it, from 1
+ * (the order `bestPlaceChoice` gives), stored here when Next Round makes the pick. A pick is seeded after every unit that
+ * arrived by its room's line, the picks among themselves by `from` (the earlier source round first) and then `pick`.
  */
 export interface PendingBracketSeed {
   name: string;
@@ -212,6 +217,7 @@ export interface PendingBracketSeed {
   pct: number;
   seed?: number;
   from?: number;
+  pick?: number;
 }
 
 /** One press of Next Round in a Custom bracket of `dependencyPlayVersion`. */
@@ -408,6 +414,8 @@ export interface MaterializedGamemodeConfig {
   dependencyPlayVersion?: 1 | 2;
   /** 1 = rooms and groups of different sizes are compared the fair cut's way (`comparesBySize`): a Custom bracket round whose rooms all route one boundary (places 1 to k to one round, the rest to one other or out) shares those seats across rooms of different present sizes by the fair cut, and Rankings order the units a fair cut leaves out by the cut (`waterfall-fair-cut.ts`); units out of a group stage rank by group size, place first within a size (`groupOutOrder`), and the group exit's cross-group ties are one card per level. Absent = fixed places per room, Rankings place first, and one merged group exit tie card. generation.ts writes 1 for every new tournament; a hand edit of an app-written graph keeps it. */
   roomSizeCutVersion?: 1;
+  /** 1 = a unit a BEST line sends on (a best loser, a best of a place) is seeded after every other arrival of the round it joins, the picks in the order their race picked them, and listed after the other units of its room (`PendingBracketSeed.pick`, `seedsBestLosersLast`). Absent = a pick carries its source room's seed, level with that room's winner. generation.ts writes 1; a stored tournament without it keeps its draws. */
+  bestPickSeedVersion?: 1;
   /** Marks a Custom bracket the app works out itself: the built-in upper and lower bracket (upper-lower.ts). `scheduleLogic` stays 'waterfall-bracket'; this is what `bracketLogicOf` reads. */
   upperLowerVersion?: 1 | 2;
   /** 1 = the qualification table in front of the bracket is an entry round: the Setup form held no pooling phase, and the tournament plays one warm-up and one entry round, whose results place everyone who plays (`entry-round.ts`). It changes wording only (`hasEntryRound`) and lets a short field at the entry exit through (`advanceFromStandings`); the rest is the table it is. Read only in `rule-versions.ts`. */

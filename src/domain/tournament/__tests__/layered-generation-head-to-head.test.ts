@@ -197,15 +197,15 @@ describe('playing the 53-registered 1v1 layered bracket to the Final', () => {
     for (const out of [29, 30, 37, 40]) expect(lowerPlaces).not.toContain(out);
   });
 
-  it('pins the draw of Round 5 - Lower: the Upper level’s losers meet the lowest seeds of the Lower level', () => {
+  it('pins the draw of Round 5 - Lower: the Upper level’s losers meet the 4 best losers, the last seeds, the 1st pick the highest', () => {
     expect(placesByRoom(afterFirst, 'Round 5 - Lower')).toEqual([
-      [8, 25],
-      [7, 24],
+      [8, 28],
+      [7, 27],
       [6, 26],
-      [5, 23],
-      [9, 28],
-      [10, 22],
-      [11, 27],
+      [5, 25],
+      [9, 24],
+      [10, 23],
+      [11, 22],
       [12, 21],
       [13, 20],
       [14, 19],
@@ -229,3 +229,45 @@ describe('playing the 53-registered 1v1 layered bracket to the Final', () => {
     expect(namesIn(state, 'Final')).toHaveLength(2);
   });
 });
+
+/**
+ * The best losers by pooling place are the last seeds of the round they join, in their race order (`bestPickSeedVersion`
+ * 1): the pick with the k-th best place meets the k-th best of the units that came by a line, counted from the other end.
+ */
+/** Only the plan for 53 registered has best losers: the awkward counts of a BEST line are in `best-pick-seed.test.ts`. */
+describe.each([53])('the best losers of a 1v1 layered bracket at %i registered', (count) => {
+  it('are seeded after every other arrival of each round, in the order of their pooling places', () => {
+    let state = playToBracketEntry(built(count, ONE_V_ONE_QUAL));
+    let checked = 0;
+    for (let guard = 0; guard < 12 && !state.rounds[state.curRound].isFinal; guard += 1) {
+      for (const index of roundsInPlay(state)) {
+        state = scoreBetterPlaceWins(state, state.rounds[index].customLabel ?? '');
+      }
+      state = pressNextRound(state);
+      for (const index of roundsInPlay(state)) checked += checkPicksSeededLast(state, index);
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+});
+
+/** Checks the picks of a drawn round are its last seeds; the number of picks it holds. */
+function checkPicksSeededLast(state: TournamentState, roundIndex: number): number {
+  const place = poolingPlaces(state);
+  const seats = (state.assignments[roundIndex] ?? []).filter((seat) => seat.room !== null);
+  const picks = seats
+    .filter((seat) => seat.pick !== undefined)
+    .sort((first, second) => (first.pick ?? 0) - (second.pick ?? 0));
+  if (picks.length === 0 || picks.length * 2 > seats.length) return 0;
+  expect(picks.map((seat) => place(seat.name))).toEqual(
+    [...picks.map((seat) => place(seat.name))].sort((first, second) => (first ?? 0) - (second ?? 0)),
+  );
+  const others = seats
+    .filter((seat) => seat.pick === undefined)
+    .map((seat) => seat.seed ?? 0)
+    .sort((first, second) => first - second);
+  picks.forEach((pick, index) => {
+    const opponent = seats.find((seat) => seat.room === pick.room && seat.name !== pick.name);
+    expect(opponent?.seed, `pick ${index + 1} of round ${roundIndex}`).toBe(others[picks.length - 1 - index]);
+  });
+  return picks.length;
+}

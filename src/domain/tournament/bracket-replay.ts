@@ -1,5 +1,5 @@
 import { absentInRoom } from './absences';
-import { routesAbsenteesByLastPlace } from './rule-versions';
+import { routesAbsenteesByLastPlace, seedsBestLosersLast } from './rule-versions';
 import { bestPlaceChoice } from './best-place';
 import { customFairCutAdvancement } from './fair-cut';
 import {
@@ -150,17 +150,23 @@ function fairCutDestination(
 /**
  * A room's seed in a round: the best (lowest) seed of the seats drawn into it that have one, or null when none has (a
  * round drawn before seeds were stored, or from a pool without them). A unit placed into the room by hand has no seed
- * and does not cancel the others'. The seed every arrival from that room carries on.
+ * and does not cancel the others'. A pick (`RoundAssignment.pick`) counts only when no other unit of the room has a
+ * seed: it is seeded after the units that came by a line, so it never gives its room a better line than they do. The
+ * seed every arrival from that room carries on.
  */
 function roomSeeds(state: TournamentState, roundIndex: number): (room: number) => number | null {
-  const seedsByRoom = new Map<number, number[]>();
+  const seedsByRoom = new Map<number, { lines: number[]; picks: number[] }>();
   for (const entry of state.assignments[roundIndex] ?? []) {
     if (entry.room === null || entry.seed === undefined) continue;
-    seedsByRoom.set(entry.room, [...(seedsByRoom.get(entry.room) ?? []), entry.seed]);
+    const seeds = seedsByRoom.get(entry.room) ?? { lines: [], picks: [] };
+    (entry.pick === undefined ? seeds.lines : seeds.picks).push(entry.seed);
+    seedsByRoom.set(entry.room, seeds);
   }
   return (room) => {
     const seeds = seedsByRoom.get(room);
-    return seeds ? Math.min(...seeds) : null;
+    if (!seeds) return null;
+    const counted = seeds.lines.length > 0 ? seeds.lines : seeds.picks;
+    return Math.min(...counted);
   };
 }
 
@@ -192,12 +198,16 @@ export function routeWaterfallRound(
   const tiers = buildAdvancementTiers(state, roundIndex, names);
   const destinationOf = memberDestination(state, roundIndex, round);
   const roster = new Set(rosterKeys(state.players));
-  const bestChosen = new Set(bestPlaceChoice(state, roundIndex, round)?.chosen);
+  const bestChosen = new Map(
+    (bestPlaceChoice(state, roundIndex, round)?.chosen ?? []).map((name, place) => [name, place + 1]),
+  );
+  const marksPicks = seedsBestLosersLast(state);
 
   const roomSeedOf = roomSeeds(state, roundIndex);
   const additionsByDestination = new Map<number, PendingBracketSeed[]>();
   for (const tier of tiers) {
     for (const member of tier.members) {
+      const pick = marksPicks ? bestChosen.get(member.name) : undefined;
       const destination = bestChosen.has(member.name)
         ? (round.waterfallBest?.destination ?? null)
         : destinationOf(member.name, member.sourceRoom, tier.rank);
@@ -212,6 +222,7 @@ export function routeWaterfallRound(
         pct: member.pct,
         ...(seed === null ? {} : { seed }),
         from: roundIndex,
+        ...(pick === undefined ? {} : { pick }),
       });
       additionsByDestination.set(destination, additions);
     }

@@ -238,6 +238,7 @@ export function planStoredSettings(
     vacantSlotVersion: 1,
     dependencyPlayVersion: 2,
     roomSizeCutVersion: 1,
+    bestPickSeedVersion: 1,
     ...(plan.entryRound ? { entryRoundVersion: 1 as const } : {}),
     ...(chosen === 'upper-lower' ? { upperLowerVersion: 2 as const, upperLowerPlay: plan.unitCount } : {}),
     ...(layeredPlay !== undefined ? { layeredVersion: 1 as const, layeredPlay } : {}),

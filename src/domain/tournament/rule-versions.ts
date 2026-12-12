@@ -95,6 +95,15 @@ export function comparesBySize(state: WithOptionalConfig): boolean {
   return state.gamemodeConfig?.roomSizeCutVersion === 1;
 }
 
+/**
+ * `bestPickSeedVersion` 1: a unit a BEST line sends on is a pick, seeded after every other arrival of the round it joins and
+ * listed after the other units of its room; the picks go in the order their race picked them. Earlier: a pick carries its source
+ * room's seed, level with that room's winner.
+ */
+export function seedsBestLosersLast(state: WithOptionalConfig): boolean {
+  return state.gamemodeConfig?.bestPickSeedVersion === 1;
+}
+
 /** `absenceVersion` 1 or more: a typed 0 asks whether the unit was absent. Earlier: no questions, no marks, no per-player weighting. */
 export function usesAbsences(state: WithConfig): boolean {
   return (state.gamemodeConfig.absenceVersion ?? 0) >= 1;

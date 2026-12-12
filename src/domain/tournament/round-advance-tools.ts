@@ -8,7 +8,13 @@ import { unitCount } from './formats';
 import { plainRoundName } from './round-name';
 import { type SeedCandidate } from './seeding';
 import { recordRoomHistory } from './room-history';
-import type { GameFormatKey, PendingBracketSeed, TournamentRound, TournamentState } from './types';
+import type {
+  GameFormatKey,
+  PendingBracketSeed,
+  RoundAssignment,
+  TournamentRound,
+  TournamentState,
+} from './types';
 import { declaredWaterfallSeats, fitWaterfallRound } from './waterfall-bracket';
 import { winsNeededByName, withWinsNeeded } from './win-stamps';
 
@@ -140,6 +146,12 @@ function poolSeeds(pool: PendingBracketSeed[]): Map<string, number> | null {
   return new Map(pool.map((entry) => [entry.name, entry.seed as number]));
 }
 
+/** The assignment with the race rank of the BEST line that sent it on, when it has one (`PendingBracketSeed.pick`). */
+function withPick(entry: RoundAssignment, pickOf: ReadonlyMap<string, number>): RoundAssignment {
+  const pick = pickOf.get(entry.name);
+  return pick === undefined ? entry : { ...entry, pick };
+}
+
 /**
  * Shape-agnostic core shared by every "finalize a round from its
  * accumulated pendingBracketSeeds pool" path: read the pool, pull out any
@@ -158,6 +170,9 @@ export function seedRoundFromPendingPool(
   let pool = [...(state.pendingBracketSeeds[roundIndex] ?? [])];
   delete state.pendingBracketSeeds[roundIndex];
   const seedOf = poolSeeds(pool);
+  const pickOf = new Map(
+    pool.flatMap((entry) => (entry.pick === undefined ? [] : [[entry.name, entry.pick] as const])),
+  );
   const byeNames = (options.chosenByes ?? []).map((candidate) => candidate.name);
   if (byeNames.length) {
     const byeSet = new Set(byeNames);
@@ -186,7 +201,7 @@ export function seedRoundFromPendingPool(
   }
   const winsOf = winsNeededByName(state.rounds[roundIndex], pool);
   state.assignments[roundIndex] = assignments.map((entry) =>
-    withWinsNeeded(seedOf ? { ...entry, seed: seedOf.get(entry.name) } : entry, winsOf),
+    withWinsNeeded(withPick(seedOf ? { ...entry, seed: seedOf.get(entry.name) } : entry, pickOf), winsOf),
   );
   state.roomHistory = recordRoomHistory(state.roomHistory, assignments, roundIndex);
   return null;
