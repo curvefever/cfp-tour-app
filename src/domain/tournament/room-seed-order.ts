@@ -52,17 +52,20 @@ function compareValues(
 
 const NO_KEY: SeedKey = () => undefined;
 
-/** Key 1: the seed a Custom bracket round stored on the unit's assignment. */
+/**
+ * Key 1: the seed a Custom bracket round stored on the unit's assignment. A unit a BEST line sent on (`pick`,
+ * `bestPickSeedVersion` 1) counts as a lower seed than every unit that came by its room's line: it comes after them, the
+ * picks among themselves by their rank in the race.
+ */
 function storedSeedKey(state: TournamentState, roundIndex: number): SeedKey {
   const seeds = new Map(
     (state.assignments[roundIndex] ?? []).flatMap((entry) =>
-      entry.seed === undefined ? [] : [[entry.name, entry.seed] as const],
+      entry.seed === undefined
+        ? []
+        : [[entry.name, entry.pick === undefined ? [0, entry.seed] : [1, entry.pick]] as const],
     ),
   );
-  return (name) => {
-    const seed = seeds.get(name);
-    return seed === undefined ? undefined : [seed];
-  };
+  return (name) => seeds.get(name);
 }
 
 /**

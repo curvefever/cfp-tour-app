@@ -6,6 +6,8 @@ import { goBack } from '../go-back';
 import { resolveTournamentTie } from '../score-edits';
 import type { TournamentState } from '../types';
 import { applyWaterfallGraphEdit } from '../waterfall-live-edit';
+import { roomRows } from '../room-rows';
+import { A, B, C, EXAMPLE as FFA_EXAMPLE, scoreRooms } from './best-place-fixtures';
 import { withDependencyPlay } from './qual-waterfall';
 import {
   atBracketEntry,
@@ -132,26 +134,31 @@ describe('the organiser’s case: Round 6 Lower after Round 5', () => {
   });
 });
 
+/** Round 6 Lower with Q12 (a pick, carried seed 5) seated beside Q8 (seed 8) instead of Q1, by hand. */
+function q12BesideQ8(sent: TournamentState) {
+  const [q1, q8, q12] = [1, 8, 12].map((rank) => exitOrder(sent)[rank - 1]);
+  const roomOf = (name: string) => seat(sent, exitOrder(sent).indexOf(name) + 1)?.room ?? null;
+  const swapped: TournamentState = {
+    ...sent,
+    assignments: sent.assignments.map((round, index) =>
+      index !== r6(sent)
+        ? round
+        : round.map((unit) =>
+            unit.name === q8
+              ? { ...unit, room: roomOf(q1) }
+              : unit.name === q1
+                ? { ...unit, room: roomOf(q8) }
+                : unit,
+          ),
+    ),
+  };
+  return { swapped, q8, q12 };
+}
+
 describe('the next round’s lines follow the units that came by a line', () => {
   it('gives a room with a pick the seed of its non-pick unit, not the pick’s carried seed', () => {
     const sent = pressed(round5Scored(entry));
-    const [q1, q8, q12] = [1, 8, 12].map((rank) => exitOrder(sent)[rank - 1]);
-    const roomOf = (name: string) => seat(sent, exitOrder(sent).indexOf(name) + 1)?.room ?? null;
-    // Q12 (a pick, carried seed 5) sits beside Q8 (seed 8) instead of Q1: its room is line 8, not line 5.
-    const swapped: TournamentState = {
-      ...sent,
-      assignments: sent.assignments.map((round, index) =>
-        index !== r6(sent)
-          ? round
-          : round.map((unit) =>
-              unit.name === q8
-                ? { ...unit, room: roomOf(q1) }
-                : unit.name === q1
-                  ? { ...unit, room: roomOf(q8) }
-                  : unit,
-            ),
-      ),
-    };
+    const { swapped, q8, q12 } = q12BesideQ8(sent);
     const played = scoreByName(swapped, 'Round 6 Lower', { [q12]: 100, [q8]: 10 });
     const routed = routeWaterfallRound(played, r6(played), played.rounds[r6(played)]);
     const seeds = Object.fromEntries([...routed.values()].flat().map((unit) => [unit.name, unit.seed]));
@@ -202,5 +209,40 @@ describe.each([31, 37, 43, 53])('a BEST line of 2 best losers at %i registered',
     };
     expect(opponentSeed(picks[0].name)).toBe(others[1]);
     expect(opponentSeed(picks[1].name)).toBe(others[0]);
+  });
+});
+
+describe('the room’s listed order: a pick is listed after the other units of its room', () => {
+  const sent = pressed(round5Scored(entry));
+  const listed = (state: TournamentState, room: number) =>
+    roomRows(state, r6(state), room).rows.map((row) => exitOrder(state).indexOf(row.name) + 1);
+
+  it('lists the better seed first in every room of Round 6 Lower: Q1 over Q12, Q3 over Q7, Q5 over Q8, Q11 over Q10', () => {
+    const rooms = sent.rounds[r6(sent)].rooms.map((_, index) => listed(sent, index + 1));
+    expect(rooms.map((places) => places.join(' '))).toEqual(['1 12', '3 7', '5 8', '11 10']);
+  });
+
+  it('lists Q8 (seed 8) above the pick Q12 (carried seed 5) when they share a room', () => {
+    const { swapped, q8, q12 } = q12BesideQ8(sent);
+    const room = swapped.assignments[r6(swapped)].find((unit) => unit.name === q12)?.room ?? 0;
+    expect(roomRows(swapped, r6(swapped), room).rows.map((row) => row.name)).toEqual([q8, q12]);
+  });
+
+  it('keeps the old order of a tournament without the mark: the pick that carried seed 5 is listed first', () => {
+    const old = pressed(round5Scored(withoutMark(entry)));
+    // The old draw seats Q11 with Q12: Q12 carried seed 5 and was listed first; with the mark Q12 would come last.
+    expect(listed(old, 4)).toEqual([12, 11]);
+  });
+
+  it('lists the pick last of its room in an FFA round fed by a BEST 3rd as well', () => {
+    const start = withDependencyPlay(atEntry(37, FFA_EXAMPLE));
+    const r4 = indexOf(start, 'R4');
+    const scoredFfa = scoreRooms(start, r4, [A, B, C]);
+    const pick = bestPlaceChoice(scoredFfa, r4)?.chosen[0];
+    const after = pressed(scoredFfa);
+    const r5 = indexOf(after, 'R5');
+    const room = (after.assignments[r5] ?? []).find((unit) => unit.name === pick)?.room ?? 0;
+    expect(pick).toBeDefined();
+    expect(roomRows(after, r5, room).rows.at(-1)?.name).toBe(pick);
   });
 });
