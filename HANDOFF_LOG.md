@@ -8,7 +8,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ## K2: best losers seeded last, and the race boxes kept as a record (done — 2026-12-12)
 
-Implementer session, four stages, urgent ("both fixes are rather urgent", organiser, 2026-12-12), plan `plans/2026-12-12-k2-best-loser-seeds-and-race-boxes.md`; the planner-reviewer reviewed every stage. The organiser was away for the build and authorised pushes to test and the live check (throwaway run only, no main, no production).
+Implementer session, four stages, urgent ("both fixes are rather urgent", organiser, 2026-12-12); the planner-reviewer reviewed every stage. The organiser was away for the build and authorised pushes to test and the live check (throwaway run only, no main, no production).
 
 **Context.** Prod test run `1797073128742` (view only, read by REST for its graph): Round 6 Lower drew Torcida (Q12, a best 2nd place, carrying its source room's seed 5) against Space Jam (Q11, a winner, seed 6) and listed Torcida first; and the lucky-loser and best-of-a-place boxes vanished once their round was sent on.
 
@@ -29,7 +29,7 @@ Implementer session, four stages, urgent ("both fixes are rather urgent", organi
 
 **Live check** (test site, deploy of `d0de16c`). Throwaway run `1797097971476` (2v2, One score per team, Swiss of 4, 15 teams, a Custom bracket with `Round 5 Lower.BEST: 2 OF 2 -> Round 6 Lower`), deleted afterwards. After Round 5, Round 6 Lower read T2 v T11, T7 v T12, T4 v T8, T5 v T6: the two picks last in race order (T12 first, so against the 2nd seed; T11 second, against the 1st), the better seed listed first in each room. The box stayed under Round 5 Lower: "✓ → Round 6 Lower" for T12 and T11, "out" for T14 and T10. Previous brought back the in-play box and the Expected draw. Not seen from a signed-out tab: the record has one render path with no admin condition and the render tests cover it. The first setup was lost to a deploy mid-edit (the stale-tab guard refused the writes) and redone on the new build.
 
-Full suite: (reviewer, final review).
+Full suite: passed on `827102b` (392 files, 9802 tests; reviewer, final review). Lint, format and typecheck clean over the build's 15 source files.
 
 **Out of scope.**
 - The structural preview (`projectFutureRoundSlots`): a pick slot has no seed there, so before the feeders finish the preview does not follow the new rule (open-items Gap, gateable by the mark).
