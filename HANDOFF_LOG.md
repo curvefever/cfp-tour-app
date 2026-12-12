@@ -6,6 +6,38 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## K2: best losers seeded last, and the race boxes kept as a record (done — 2026-12-12)
+
+Implementer session, four stages, urgent ("both fixes are rather urgent", organiser, 2026-12-12), plan `plans/2026-12-12-k2-best-loser-seeds-and-race-boxes.md`; the planner-reviewer reviewed every stage. The organiser was away for the build and authorised pushes to test and the live check (throwaway run only, no main, no production).
+
+**Context.** Prod test run `1797073128742` (view only, read by REST for its graph): Round 6 Lower drew Torcida (Q12, a best 2nd place, carrying its source room's seed 5) against Space Jam (Q11, a winner, seed 6) and listed Torcida first; and the lucky-loser and best-of-a-place boxes vanished once their round was sent on.
+
+**Decisions.**
+1. *Organiser (2026-12-12), in their own words:* the lucky qualifiers "need to be sorted in the order they reach the next round": the best losers rank after every other arrival of the round they join, the picks in the order their race picked them, the last of the race the lowest seed who plays the highest; their qualifying place does not matter. With SSJBLUE the 1st best 2nd and Torcida the 2nd, Round 6 Lower draws Gorilla Jump v Torcida, gomu gomu v SSJBLUE, Law & Justice v human rivalry, Space Jam v underdogs.
+2. *Organiser:* the race boxes stay under their round for the rest of the tournament, for every viewer and every format, as a record of who went on and why.
+3. New tournaments only, behind `gamemodeConfig.bestPickSeedVersion: 1` (`seedsBestLosersLast`); a stored tournament draws and lists as before. The box record is display only and needs no mark.
+4. *Reviewer decisions, open to the organiser's correction:* (a) two BEST lines into one round: the picks of the earlier source round come first, then each by race order; (b) a unit removed after the round drops out of the record box; (c) the "still playing" line and the live spare-cut line are hidden in the record form (a sent-on round has every room scored, so the first is empty anyway).
+5. A pick still carries its source room's seed to the room it plays in (room seed rules read it); only the ranking in the draw and the listed order change.
+
+**What was built.**
+- *Stage 1* (`1e2aa72`). `types.ts` (`pick` on `RoundAssignment` and `PendingBracketSeed`, `bestPickSeedVersion`), `rule-versions.ts` (`seedsBestLosersLast`), `generation-plan-bracket.ts` (writes the mark), `bracket-replay.ts` (`routeWaterfallRound` stores the pick's place in the race order, `bestPlaceChoice(...).chosen`; `roomSeeds` uses the room's non-pick units first), `round-advance-tools.ts` (`seedRoundFromPendingPool` copies `pick` to the assignment), `custom-bracket-draw.ts` (`bySeedLine`: non-picks by seed, picks after, by source round then pick). The snake draw and rules 3 and 4 do not change.
+- *Stage 2* (`d760686`, fix-up `93d4c35`). `room-seed-order.ts`: `pickKey` is the first key of `seedOrder`, defined for every unit (`[0, 0]`, a pick `[1, pick]`), so a pick is listed last even in a room with a unit that has no stored seed.
+- *Stage 3* (`d0de16c`). `race-record.ts` (`raceIsRecord`, `raceFates`, `pickedBeyond`), `RaceFate.tsx` (`FateLine`, `RecordedPicks`), `RoundNotes.tsx` (`showsRace = isCurrentRound || raceIsRecord` for the lucky-loser, best-of-a-place and fair-cut boxes; fate lines under each name; stored extra picks appended). Fates are read from what was stored at send-on, not recomputed.
+- *Stage 4.* `docs/seeding.md`, `docs/rules.md`, `docs/views.md`, `docs/open-items.md`, this entry.
+
+**Tests.** New `best-pick-fixtures.ts` (the prod graph) and `best-pick-seed.test.ts`: the organiser's case; the old draw without the mark; the expected draw; two picks by race rank and flipped scoring; a pick last in a room, also with an unseeded unit; FFA BEST 6th (37 registered); awkward counts 31, 37, 43 and 53 through a `R1.BEST: 2 OF 2 -> R2` graph. The pinned Round 5 Lower draw of the head-to-head layered test at 53 registered changed on purpose (`[8,28],[7,27],[6,26],[5,25],[9,24],...`) and a walk to the Final checks the picks come last. `BestPlaceRacePanel.render.test.tsx` and `RoundNotes.test.tsx`: the box stays once sent on, back in play after Previous, score correction, an extra stored pick, FFA 32 one size, 2v2v2v2 31 two sizes. `vitest related` per stage: stage 1 349 files, 9414 tests; stage 2 256 files, 6776; stage 3 40 files, 680. eslint, prettier and the filtered typecheck clean each stage. The reviewer's mutation checks all caught except one equivalent (see decision 4c).
+
+**Live check** (test site, deploy of `d0de16c`). Throwaway run `1797097971476` (2v2, One score per team, Swiss of 4, 15 teams, a Custom bracket with `Round 5 Lower.BEST: 2 OF 2 -> Round 6 Lower`), deleted afterwards. After Round 5, Round 6 Lower read T2 v T11, T7 v T12, T4 v T8, T5 v T6: the two picks last in race order (T12 first, so against the 2nd seed; T11 second, against the 1st), the better seed listed first in each room. The box stayed under Round 5 Lower: "✓ → Round 6 Lower" for T12 and T11, "out" for T14 and T10. Previous brought back the in-play box and the Expected draw. Not seen from a signed-out tab: the record has one render path with no admin condition and the render tests cover it. The first setup was lost to a deploy mid-edit (the stale-tab guard refused the writes) and redone on the new build.
+
+Full suite: (reviewer, final review).
+
+**Out of scope.**
+- The structural preview (`projectFutureRoundSlots`): a pick slot has no seed there, so before the feeders finish the preview does not follow the new rule (open-items Gap, gateable by the mark).
+- The FFA and multi-team draws (balanced draw, rules 3 and 4): a pick keeps its source room's seed there (bundle E4).
+- Unfolding past columns, B6, and changing the stored run `1797073128742`.
+
+---
+
 ## D5 build: Sweep, a walkover win counted as a bye, and one Tie-break column (done — 2026-12-11)
 
 Implementer session, four stages, approved by the organiser on 2026-12-11 after the Swiss tie-break review ("D5" below); the planner-reviewer reviewed every stage. Stage 1 `d9ed0d6`, stage 2 `7042fd2`, stage 3 `bef6669`, stage 4 the docs and this entry. Nothing pushed by the implementer.
