@@ -4,6 +4,7 @@ import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket'
 import { decidedByFairCut, fairCutRace } from '../../domain/tournament/fair-cut';
 import { lateJoinersOf } from '../../domain/tournament/late-joiners';
 import { cn } from '../../components/ui';
+import { raceIsRecord } from '../../domain/tournament/race-record';
 import { isCurrentRound } from '../../domain/tournament/round-columns';
 import { unitDisplay } from '../../domain/tournament/roster';
 import type { TournamentState } from '../../domain/tournament/types';
@@ -13,19 +14,26 @@ import {
   formatTieBreakPrecise,
   sharesWholePercent,
 } from '../tournament/components/standings-text';
+import { FateLine, fatesOf, RecordedPicks } from './RaceFate';
 import { spareCutText } from './spare-cut-text';
 import { roomsStillPlaying, stillPlayingText } from './still-playing';
 
+/** Whether a round's race box shows: while the round is in play as the live race, once it is sent on as the record of who went on. */
+function showsRace(state: TournamentState, roundIndex: number): boolean {
+  return isCurrentRound(state, roundIndex) || raceIsRecord(state, roundIndex);
+}
+
 /**
- * Whether the round in play has a lucky-loser race to show: an elimination round with stored lucky-loser spots, or
- * any round the fair cut decides (it can have spots that the stored `luckyCount` does not, e.g. 2v2v2v2 37 round 1).
+ * Whether the round has a lucky-loser race to show: an elimination round with stored lucky-loser spots, or any round
+ * the fair cut decides (it can have spots that the stored `luckyCount` does not, e.g. 2v2v2v2 37 round 1). It stays
+ * under the round's rooms after the round is sent on.
  */
 export function showsLuckyRace(state: TournamentState, roundIndex: number): boolean {
   const round = state.rounds[roundIndex];
   return (
     (round.luckyCount > 0 || decidedByFairCut(state, roundIndex)) &&
     !round.isNoElim &&
-    isCurrentRound(state, roundIndex)
+    showsRace(state, roundIndex)
   );
 }
 
@@ -49,7 +57,8 @@ export function LuckyLoserStandingsPanel({
   const sharesPercent = sharesWholePercent(
     standings.map((entry) => ({ points: null, share: entry.hasPoints ? entry.share : null })),
   );
-  const playing = stillPlayingText(roomsStillPlaying(state, roundIndex));
+  const fateOf = fatesOf(state, roundIndex);
+  const playing = fateOf ? '' : stillPlayingText(roomsStillPlaying(state, roundIndex));
   return (
     <div className='flex flex-col gap-1.5 rounded-xs bg-cfp-game-deep px-3 py-2.5 outline-2 outline-dashed outline-cfp-green-dim'>
       <div className='text-[13px] font-extrabold tracking-[0.05em] text-cfp-green'>
@@ -58,8 +67,9 @@ export function LuckyLoserStandingsPanel({
       {standings.map((entry, index) => (
         <div className='flex items-center gap-2 text-[15px]' key={entry.name}>
           <span className='w-4 shrink-0 font-bold text-muted'>{index + 1}</span>
-          <span className='min-w-0 flex-1 wrap-break-word font-bold'>
-            {unitDisplay(state, entry.name).label}
+          <span className='min-w-0 flex-1'>
+            <span className='wrap-break-word font-bold'>{unitDisplay(state, entry.name).label}</span>
+            {fateOf ? <FateLine state={state} roundIndex={roundIndex} fate={fateOf(entry.name)} /> : null}
           </span>
           <span className='shrink-0 text-muted'>Room {roomLetter(entry.room)}</span>
           <span
@@ -73,14 +83,20 @@ export function LuckyLoserStandingsPanel({
           </span>
         </div>
       ))}
+      <RecordedPicks
+        state={state}
+        roundIndex={roundIndex}
+        candidates={standings.map((entry) => entry.name)}
+        fateOf={fateOf}
+      />
       {playing ? <div className='text-[13px] text-muted'>{playing}</div> : null}
     </div>
   );
 }
 
-/** Whether the round in play has a best of a place: its race is shown until the round is sent on. */
+/** Whether the round has a best of a place: its race is shown in play and, as the record, after the round is sent on. */
 export function showsBestPlaceRace(state: TournamentState, roundIndex: number): boolean {
-  return Boolean(state.rounds[roundIndex]?.waterfallBest) && isCurrentRound(state, roundIndex);
+  return Boolean(state.rounds[roundIndex]?.waterfallBest) && showsRace(state, roundIndex);
 }
 
 /**
@@ -99,7 +115,8 @@ export function BestPlaceRacePanel({ state, roundIndex }: { state: TournamentSta
   const sharesPercent = sharesWholePercent(
     candidates.map((entry) => ({ points: null, share: entry.hasPoints ? entry.share : null })),
   );
-  const playing = stillPlayingText(roomsStillPlaying(state, roundIndex));
+  const fateOf = fatesOf(state, roundIndex);
+  const playing = fateOf ? '' : stillPlayingText(roomsStillPlaying(state, roundIndex));
   return (
     <div className='flex flex-col gap-1.5 rounded-xs bg-cfp-game-deep px-3 py-2.5 outline-2 outline-dashed outline-cfp-green-dim'>
       <div className='text-[13px] font-extrabold tracking-[0.05em] text-cfp-green'>
@@ -112,8 +129,9 @@ export function BestPlaceRacePanel({ state, roundIndex }: { state: TournamentSta
       {candidates.map((entry, index) => (
         <div className='flex items-center gap-2 text-[15px]' key={entry.name}>
           <span className='w-4 shrink-0 font-bold text-muted'>{index + 1}</span>
-          <span className='min-w-0 flex-1 wrap-break-word font-bold'>
-            {unitDisplay(state, entry.name).label}
+          <span className='min-w-0 flex-1'>
+            <span className='wrap-break-word font-bold'>{unitDisplay(state, entry.name).label}</span>
+            {fateOf ? <FateLine state={state} roundIndex={roundIndex} fate={fateOf(entry.name)} /> : null}
           </span>
           <span className='shrink-0 text-muted'>Room {roomLetter(entry.room)}</span>
           {best.byPoolingPlace ? (
@@ -131,6 +149,12 @@ export function BestPlaceRacePanel({ state, roundIndex }: { state: TournamentSta
           )}
         </div>
       ))}
+      <RecordedPicks
+        state={state}
+        roundIndex={roundIndex}
+        candidates={candidates.map((entry) => entry.name)}
+        fateOf={fateOf}
+      />
       {playing ? <div className='text-[13px] text-muted'>{playing}</div> : null}
     </div>
   );
@@ -169,7 +193,8 @@ function FairCutRacePanel({
   roundIndex: number;
   race: NonNullable<ReturnType<typeof fairCutRace>>;
 }) {
-  const playing = stillPlayingText(roomsStillPlaying(state, roundIndex));
+  const fateOf = fatesOf(state, roundIndex);
+  const playing = fateOf ? '' : stillPlayingText(roomsStillPlaying(state, roundIndex));
   const label = (name: string) => unitDisplay(state, name).label;
   const round = state.rounds[roundIndex];
   const spare = spareCutText(race.spareCuts, label, round.bracket === 'winners' && round.losersTo != null);
@@ -189,10 +214,15 @@ function FairCutRacePanel({
             {group.units.map((entry, index) => (
               <div className='flex items-center gap-2 text-[15px]' key={entry.name}>
                 <span className='w-4 shrink-0 font-bold text-muted'>{index + 1}</span>
-                <span className='min-w-0 flex-1 wrap-break-word font-bold'>
-                  {label(entry.name)}
-                  {entry.spareCut ? (
-                    <span className='ml-1.5 text-[12px] font-bold text-cfp-green'>spare cut?</span>
+                <span className='min-w-0 flex-1'>
+                  <span className='wrap-break-word font-bold'>
+                    {label(entry.name)}
+                    {entry.spareCut ? (
+                      <span className='ml-1.5 text-[12px] font-bold text-cfp-green'>spare cut?</span>
+                    ) : null}
+                  </span>
+                  {fateOf ? (
+                    <FateLine state={state} roundIndex={roundIndex} fate={fateOf(entry.name)} />
                   ) : null}
                 </span>
                 <span className='shrink-0 text-muted'>Room {roomLetter(entry.room)}</span>
@@ -210,7 +240,13 @@ function FairCutRacePanel({
           </div>
         );
       })}
-      {spare ? <div className='text-[13px] text-cfp-text-soft'>{spare}</div> : null}
+      <RecordedPicks
+        state={state}
+        roundIndex={roundIndex}
+        candidates={race.groups.flatMap((group) => group.units.map((entry) => entry.name))}
+        fateOf={fateOf}
+      />
+      {spare && !fateOf ? <div className='text-[13px] text-cfp-text-soft'>{spare}</div> : null}
       {playing ? <div className='text-[13px] text-muted'>{playing}</div> : null}
     </div>
   );

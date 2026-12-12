@@ -7,9 +7,12 @@ import {
   firstEliminationIndex,
   generate,
   randomScores,
+  scoreRooms,
   seatedAndScored,
 } from '../../domain/tournament/__tests__/fair-cut-fixtures';
 import { withEarlierCutRule } from '../../domain/tournament/__tests__/play-through';
+import { fairCutResultOf } from '../../domain/tournament/fair-cut';
+import type { TournamentState } from '../../domain/tournament/types';
 import { LuckyLoserStandingsPanel, showsLuckyRace } from './RoundNotes';
 
 afterEach(cleanup);
@@ -98,5 +101,57 @@ describe('showsLuckyRace', () => {
   it('does not show for a warm-up round or a round not in play', () => {
     expect(showsLuckyRace({ ...atRound, curRound: 0 }, 0)).toBe(false);
     expect(showsLuckyRace({ ...atRound, curRound: 0 }, index)).toBe(false);
+  });
+});
+
+describe('the race record once the round is sent on', () => {
+  /** The round seated, scored and sent on: Next Round stored the lucky losers on the winners round. */
+  function sentOn(base: TournamentState, scores: number[][]) {
+    const index = firstEliminationIndex(base);
+    const played = seatedAndScored(base, index, scores);
+    const lucky = fairCutResultOf(played, index)?.luckyNames ?? [];
+    const destination = played.rounds[index].winnersTo ?? index + 1;
+    const luckyLosers = played.luckyLosers.map((names, round) => (round === destination ? lucky : names));
+    return { index, lucky, played, sent: { ...played, curRound: index + 1, luckyLosers } };
+  }
+
+  describe('one room size (FFA, 32 units)', () => {
+    const ffa = generate('FFA 32', 32, SE_FFA);
+    const index = firstEliminationIndex(ffa);
+    const { lucky, played, sent } = sentOn(ffa, randomScores(ffa.rounds[index].rooms, 7));
+    const textOf = (state: TournamentState) =>
+      render(<LuckyLoserStandingsPanel roundIndex={index} state={state} />).container.textContent ?? '';
+
+    it('shows after the round is sent on, with the lucky losers marked and the others out', () => {
+      expect(showsLuckyRace(sent, index)).toBe(true);
+      expect(lucky.length).toBeGreaterThan(0);
+      expect(textOf(sent)).toContain('★ LUCKY LOSER RACE');
+      expect(textOf(sent).match(/✓ →/gu)).toHaveLength(lucky.length);
+      expect(textOf(sent)).toContain('out');
+    });
+
+    it('keeps who went on when a score correction would pick other units now', () => {
+      const flipped = scoreRooms(sent, index, randomScores(sent.rounds[index].rooms, 99));
+      expect(fairCutResultOf(flipped, index)?.luckyNames).not.toEqual(lucky);
+      // Every unit sent on is still marked: as a candidate, or by name when the new scores do not list it.
+      expect(textOf(flipped).match(/✓ →/gu)).toHaveLength(lucky.length);
+      for (const name of lucky) expect(textOf(flipped)).toContain(name);
+    });
+
+    it('is the live race again while the round is in play', () => {
+      expect(textOf(played)).not.toContain('✓');
+    });
+  });
+
+  describe('two room sizes (2v2v2v2, 31 teams)', () => {
+    const base = generate('2v2v2v2 31', 31, SE_2V2V2V2);
+    const { index, lucky, sent } = sentOn(base, WORKED);
+
+    it('keeps a list per room size with the units that went on marked, and drops the live spare-cut line', () => {
+      const text = render(<LuckyLoserStandingsPanel roundIndex={index} state={sent} />).container.textContent;
+      expect(text).toContain('★ ROOMS OF 4 · 2–3 SPOTS');
+      expect(text?.match(/✓ →/gu)).toHaveLength(lucky.length);
+      expect(text).not.toContain('Spare cut: ');
+    });
   });
 });

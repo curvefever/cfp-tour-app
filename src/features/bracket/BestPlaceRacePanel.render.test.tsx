@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { bestPlaceTieKey } from '../../domain/tournament/best-place';
+import { bestPlaceChoice, bestPlaceTieKey } from '../../domain/tournament/best-place';
+import { goBack } from '../../domain/tournament/go-back';
 import { resolveTournamentTie } from '../../domain/tournament/score-edits';
 import { unitDisplay } from '../../domain/tournament/roster';
 import type { TournamentState } from '../../domain/tournament/types';
@@ -105,10 +106,56 @@ describe('when the race is shown', () => {
     expect(showsBestPlaceRace(plain, r4)).toBe(false);
   });
 
-  it('is hidden on a round that is not in play, and once the round is sent on', () => {
+  it('is hidden on a round that is not drawn yet', () => {
     const state = scored([A, B, C]);
     expect(showsBestPlaceRace(state, indexOf(state, 'R5'))).toBe(false);
-    expect(showsBestPlaceRace(pressed(state), r4)).toBe(false);
+  });
+
+  it('stays once the round is sent on, and is in play again after Previous', () => {
+    const sent = pressed(scored([A, B, C]));
+    expect(showsBestPlaceRace(sent, r4)).toBe(true);
+    expect(showsBestPlaceRace(goBack(sent), r4)).toBe(true);
+    expect(textOf(goBack(sent))).not.toContain('✓');
+  });
+});
+
+describe('the record of the race once the round is sent on', () => {
+  const sent = pressed(scored([A, B, C]));
+  const picked = seatOf(sent, 3, 5);
+  const text = textOf(sent);
+
+  it('keeps the heading and marks the unit that went on with its destination', () => {
+    expect(text).toContain('★ BEST 6TH · 1 SPOT → R5');
+    expect(text).toContain(`${labelOf(sent, 3)}✓ → R5`);
+    expect(picked).toBeDefined();
+  });
+
+  it('says out for the others, and no longer says which rooms are still playing', () => {
+    expect(text).toContain(`${labelOf(sent, 2)}out`);
+    expect(text).toContain(`${labelOf(sent, 1)}out`);
+    expect(text).not.toContain('still playing');
+  });
+
+  it('is not changed by a score correction that would pick another unit now', () => {
+    // Room C's 6th place now scores 5: the live race would send room B's 6th on, the record keeps who went.
+    const corrected = scoreRooms(sent, r4, [A, B, [85, 70, 60, 50, 40, 5, 15, 8]]);
+    expect(bestPlaceChoice(corrected, r4)?.chosen).not.toEqual([picked]);
+    const after = textOf(corrected);
+    expect(after).toContain(`${labelOf(sent, 3)}✓ → R5`);
+    expect(after).toContain(`${labelOf(sent, 2)}out`);
+  });
+
+  it('still names a unit the round sent on that the candidates no longer list', () => {
+    const fifth = seatOf(sent, 1, 6);
+    const listed = sent.assignments[indexOf(sent, 'R5')];
+    const unknown = {
+      ...sent,
+      assignments: sent.assignments.map((round, index) =>
+        index === indexOf(sent, 'R5') ? [...round, { name: fifth, room: 1, pick: 2 }] : round,
+      ),
+    };
+    expect(listed.some((unit) => unit.name === fifth)).toBe(false);
+    expect(textOf(unknown)).toContain(`${unitDisplay(unknown, fifth).label}✓ → R5`);
   });
 });
 
