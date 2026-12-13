@@ -3,7 +3,7 @@ import { patchFutureFixedDrawRounds, rebuildFixedDrawHistory } from './fixed-dra
 import { replanFutureRounds } from './replan-future-rounds';
 import { invalidateStaleTieResolutions } from './room-ties';
 import { findUnit, unitDisplay, withoutUnit } from './roster';
-import { membersWhoPlayed } from './players-who-played';
+import { namesWhoPlayed } from './players-who-played';
 import { roundInPlayOf } from './round-columns';
 import { scoredTeamSize, scoreKeysForPosition } from './scoring';
 import type { TournamentRound, TournamentState, WithdrawnUnit } from './types';
@@ -195,15 +195,9 @@ export function removeRosterUnit(state: TournamentState, key: string): Tournamen
   return replanFutureRounds(patchPublishedFutureRounds(next, key, null));
 }
 
-/** The names of the members of team `key` who played, read from its slots as they are now; undefined for a player. */
+/** The names of the members of team `key` who played, by round (`namesWhoPlayed`); undefined for a player. */
 function membersWhoPlayedOf(state: TournamentState, key: string): string[] | undefined {
-  const unit = findUnit(state.players, key);
-  if (typeof unit !== 'object') return undefined;
-  return membersWhoPlayed(
-    state,
-    key,
-    unit.members.map((member) => member?.name ?? null),
-  );
+  return typeof findUnit(state.players, key) === 'object' ? namesWhoPlayed(state, key) : undefined;
 }
 
 /**

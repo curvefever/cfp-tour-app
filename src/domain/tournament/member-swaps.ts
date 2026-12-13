@@ -6,7 +6,7 @@ import { setTeamDefender, updateTeam } from './roster-edits';
 import { findUnit, findUnstorableNames, rosterNames, unstorableNamesMessage } from './roster';
 import { roundInPlayOf, roundsInPlay } from './round-columns';
 import { getDefenderIndex } from './scoring';
-import { slotPlayed } from './players-who-played';
+import { teamMemberPlayed } from './players-who-played';
 import type { TeamMember, TournamentState, TournamentTeam } from './types';
 
 /**
@@ -115,7 +115,7 @@ function withoutSlotMarks(
 function withLeaverRecorded(state: TournamentState, teamId: string, memberIndex: number): TournamentState {
   const leaving = teamOf(state, teamId)?.members[memberIndex];
   if (!leaving || state.membersWhoLeftAfterPlaying.includes(leaving.name)) return state;
-  if (!hasPlayedAnyMatch(state, teamId) || !slotPlayed(state, teamId, memberIndex)) return state;
+  if (!hasPlayedAnyMatch(state, teamId) || !teamMemberPlayed(state, teamId, leaving.name)) return state;
   return { ...state, membersWhoLeftAfterPlaying: [...state.membersWhoLeftAfterPlaying, leaving.name] };
 }
 

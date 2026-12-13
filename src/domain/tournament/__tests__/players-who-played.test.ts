@@ -181,10 +181,10 @@ describe('playersWhoPlayed, members who left a team after playing', () => {
       scores: { 'r0-rm1-p0': 60, 'r0-rm1-p1': 50, 'r0-rm1-p2': 40 },
     });
 
-  it('2v2: a member swapped out after playing is listed, with the newcomer', () => {
+  it('2v2: a member swapped out after playing is listed, and the newcomer is not until they play', () => {
     const swapped = swapTeamMember(twoVTwo(), 'Red', 1, { name: 'x' });
     expect(swapped.membersWhoLeftAfterPlaying).toEqual(['b']);
-    expect(playersWhoPlayed(swapped)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'x']);
+    expect(playersWhoPlayed(swapped)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
   });
 
   it('2v2: a member swapped out before ever playing is not listed', () => {
@@ -220,13 +220,13 @@ describe('playersWhoPlayed, members who left a team after playing', () => {
 
   it('3v3: a team withdrawn with a vacant middle slot lists exactly the members who played', () => {
     // Red's last member c is absent for round 1 and the middle member b is removed after playing. Once b's slot is
-    // dropped from the stored members, c sits where b was, so reading the slots again would list c wrongly.
+    // dropped from the stored members, c sits where b was: the members who played are read by name, per round, before.
     const marked = markOneScoreTeamMemberAbsent(threeVThree(), 0, 1, 0, 2);
     const vacated = removeTeamMember(marked, 'Red', 1);
     if (typeof vacated === 'string') throw new Error(vacated);
     const withdrawn = removeRosterUnit({ ...vacated.state, curRound: 1 }, 'Red');
 
-    expect(withdrawn.withdrawnUnits[0]).toMatchObject({ name: 'Red', playedMembers: ['a'] });
+    expect(withdrawn.withdrawnUnits[0]).toMatchObject({ name: 'Red', playedMembers: ['a', 'b'] });
     expect(withdrawn.withdrawnUnits[0]?.members).toEqual(['a', 'c']);
     expect(playersWhoPlayed(withdrawn)).toEqual(['a', 'b', 'd', 'e', 'f', 'g', 'h', 'i']);
   });

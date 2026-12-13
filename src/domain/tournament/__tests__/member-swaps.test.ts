@@ -155,11 +155,12 @@ describe('swapTeamMember and the record of who played', () => {
     expect(swapTeamMember(pair(), 'Red', 1, { name: 'Gus' }).membersWhoLeftAfterPlaying).toEqual([]);
   });
 
-  it('does not record twice a member who comes back and goes out again', () => {
+  it('records once a member who comes back and goes out again, and not a newcomer who never played', () => {
     let state = swapTeamMember(played(), 'Red', 1, { name: 'Gus' });
     state = swapTeamMember(state, 'Red', 1, { name: 'Bob' }, 0);
     state = swapTeamMember(state, 'Red', 1, { name: 'Gus' }, 0);
-    expect(state.membersWhoLeftAfterPlaying).toEqual(['Bob', 'Gus']);
+    // Gus never played: only Bob left after playing.
+    expect(state.membersWhoLeftAfterPlaying).toEqual(['Bob']);
   });
 });
 
