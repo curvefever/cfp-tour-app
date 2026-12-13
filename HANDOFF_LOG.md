@@ -6,6 +6,27 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## F5: past rooms show who played (done — 2026-12-13)
+
+Implementer session, four stages, approved by the organiser on 2026-12-13 (built on `test`: `1551aab`, `857512b`, `3f8f988`, this entry). Bundle F of `docs/open-items.md`, the Gap "Past rooms show a team's current members", asked for ahead of F2–F4. A member swap, a filled vacant slot or a member removal changed `team.members` for every round, so a past room named whoever holds the slot now, and Copy players listed a newcomer who took a played slot as having played (F1, "Out of scope").
+
+**What the organiser decided (2026-12-13).** (1) The newcomer shows from the team's round in play onward, with one exception: if the leaver already has a score in that round's room, that round stays the leaver's and the newcomer starts in the next round. "Has a score" is the slot's own score when members score (Sum of members), any score of the team's seat otherwise (One score per team, Save your Buddy), and any game in a Best of N room. (2) Copy players reads the same record: it lists the people who sat in a room, by name per round, not by slot.
+
+**Decisions of the planner and the build.** The record is `memberChanges` by team id (stable under team renames), oldest first: `{ round, slot, before? }`, `before` absent for a vacant slot (the database rejects undefined). A round's line-up is the current members with every later change put back, newest first, so several changes in one round and a member swapped out and back both read right. A member rename stays a correction (the new name everywhere, past rooms included). Only rooms read the record (room rows and the Final's rows: the member line, the score box labels, the defender line; the absence question banners); standings, Rankings, the Players tab, the podium and the image keep the line-up as it is now. No version flag: an empty record reads the current members in every round, which is today's reading. The leaver's hand absent mark (One score per team) stays when the round stays theirs; from the round the newcomer starts in it is cleared. A typed 0 counts as a score (planner, 2026-12-13: the game was played without that member, so the room belongs to the no-show; a hand mark with no score still lets the newcomer take the round in play). The record is cleared with the drawn schedule (`emptySchedule`, so also Back to draft and Clear roster). Copy players, the leaver record (`membersWhoLeftAfterPlaying`, kept for changes made before the record existed) and a withdrawn team's `playedMembers` all read through `namesWhoPlayed`; a team withdrawn before `playedMembers` existed reads by slot as before.
+
+**Testing.** Pure and render tests on every stage: `member-history.test.ts` (teams of two at 23, 31 and 37: a swap read in rounds 0, 1 and 2, a scored slot keeping the round with the leaver; Best of 3 with only game 1 scored; One score per team; Save your Buddy; the Final; a fill; a removal; a swap out and back; two changes in one round; an empty record; the resets), `MemberHistory.render.test.tsx`, `absence-banners.test.ts`, `players-who-played-by-round.test.ts` (23, 31 and 37 teams; a newcomer who plays; one who leaves before playing; a withdrawn team; the Final on both sides of the boundary), a persistence case in `live-state.test.ts`. Three older expectations changed because they encoded the F1 gap (a newcomer listed before playing; a newcomer recorded as having left after playing; a withdrawn team's `playedMembers` now holds a leaver removed after playing). The stage reviews ran three to five mutation checks each, every one failing a test. Live check on the test site as an admin, throwaway run only (23 teams of 2 in 2v2v2v2, three individual reserves, Sum of members): a swap by drag and drop on a slot with no score in round 2 shows the leaver in round 1's room and the newcomer in round 2's; a swap on a slot already scored in round 2 keeps the leaver in round 2 (its score and box label) and shows the newcomer in round 3. A scripted score is stored only a few seconds after a `focusout` event, and not at all by `blur()` while the pane has no focus.
+
+Full suite:
+
+**Known edges.** (a) A tournament running when F5 shipped has history only for changes made after it: earlier swaps, fills and removals are unrecorded, so those rooms keep reading the current members. (b) A change made before Previous went back below it still reads from its recorded round. (c) A 0 typed in the round in play keeps that round with the leaver; in a Best of N room, games the newcomer plays afterwards show under the leaver. (d) Scores the newcomer types into a room kept by the leaver show under the leaver's name.
+
+**Out of scope.**
+- Per-member rankings.
+- The line-up shown outside rooms (standings, Rankings, the Players tab, the podium, the image).
+- Filling in history for changes made before the record existed.
+
+---
+
 ## F1: roster administration (done — 2026-12-13)
 
 Implementer session, five stages, approved by the organiser on 2026-12-13 (built on `test`: `48378e5`, `856dae7`, `b12c7f9` + fix-up `5a10d65`, `460e5a4`, this entry). Bundle F of `docs/open-items.md`, from the roadmap's "One place for the roster".
