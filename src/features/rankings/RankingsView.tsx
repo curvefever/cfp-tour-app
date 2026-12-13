@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { unitLabelPluralLower } from '../../domain/tournament/formats';
 import { computeRankings } from '../../domain/tournament/rankings';
 import type { TournamentState } from '../../domain/tournament/types';
+import { rankingsTabLabel } from '../shell/tabs';
 import { useTournamentApp } from '../tournament/TournamentProvider';
 import { useTournamentTitle } from '../tournament/useTournamentTitle';
 import { downloadRankingsImage } from './rankings-image';
@@ -106,7 +107,7 @@ export function RankingsView() {
         actions={
           data ? <RankingsActions copyPlayers={app.state.started && !app.isViewer} state={app.state} /> : null
         }
-        label={app.state.started ? 'Rankings' : 'Players'}
+        label={rankingsTabLabel({ started: app.state.started, canAdmin: app.unlocked })}
         title={title}
       />
       <RankingsContent

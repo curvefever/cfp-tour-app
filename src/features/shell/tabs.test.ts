@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { createDefaultTournamentState } from '../../domain/tournament/state-defaults';
 import type { TournamentPhase, TournamentRound, TournamentState } from '../../domain/tournament/types';
 import type { TournamentSummary } from '../tournaments/tournament-summary';
-import { effectiveTab, loadedPhase, tabContextFor, visibleTabs, type TabContext } from './tabs';
+import {
+  effectiveTab,
+  loadedPhase,
+  rankingsTabLabel,
+  tabContextFor,
+  visibleTabs,
+  type TabContext,
+} from './tabs';
 
 const context = (overrides: Partial<TabContext> = {}): TabContext => ({
   canAdmin: false,
@@ -97,7 +104,7 @@ describe('visibleTabs', () => {
     const labels = visibleTabs(
       context({ canAdmin: true, phase: 'ongoing', standingsTitle: 'Qualification' }),
     ).map((tab) => tab.label);
-    expect(labels).toEqual(['Tournaments', 'Info', 'Admin', 'Bracket', 'Qualification', 'Rankings']);
+    expect(labels).toEqual(['Tournaments', 'Info', 'Admin', 'Bracket', 'Qualification', 'Players']);
   });
 
   it('names the standings tab after the pooling phase', () => {
@@ -115,6 +122,23 @@ describe('visibleTabs', () => {
     expect(label('draft')).toBe('Players');
     expect(label('ongoing')).toBe('Rankings');
     expect(label('finished')).toBe('Rankings');
+  });
+
+  it('labels the rankings tab Players for an admin in every phase', () => {
+    const label = (phase: TournamentPhase) =>
+      visibleTabs(context({ canAdmin: true, phase })).find((tab) => tab.key === 'rankings')?.label;
+    for (const phase of ['draft', 'upcoming', 'ongoing', 'finished'] as const) {
+      expect(label(phase)).toBe('Players');
+    }
+  });
+});
+
+describe('rankingsTabLabel', () => {
+  it('is Players for an admin whatever the start, and for a viewer before it', () => {
+    expect(rankingsTabLabel({ started: false, canAdmin: true })).toBe('Players');
+    expect(rankingsTabLabel({ started: true, canAdmin: true })).toBe('Players');
+    expect(rankingsTabLabel({ started: false, canAdmin: false })).toBe('Players');
+    expect(rankingsTabLabel({ started: true, canAdmin: false })).toBe('Rankings');
   });
 });
 

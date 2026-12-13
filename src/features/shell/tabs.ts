@@ -62,11 +62,19 @@ function isAvailable(tab: ActiveTab, context: TabContext): boolean {
 }
 
 /**
- * The players, listed before the tournament starts, become the rankings from Confirm & Start; the standings tab is
- * named after the pooling phase.
+ * The name of the rankings tab and its page heading. An admin always works the roster there, so reads "Players"; a
+ * viewer reads the players before Confirm & Start and the rankings from then on.
  */
-function labelFor(tab: { key: ActiveTab; label: string }, { phase, standingsTitle }: TabContext): string {
-  if (tab.key === 'rankings' && !hasStarted(phase)) return 'Players';
+export function rankingsTabLabel({ started, canAdmin }: { started: boolean; canAdmin: boolean }): string {
+  return canAdmin || !started ? 'Players' : 'Rankings';
+}
+
+/** The standings tab is named after the pooling phase; the rankings tab follows `rankingsTabLabel`. */
+function labelFor(
+  tab: { key: ActiveTab; label: string },
+  { canAdmin, phase, standingsTitle }: TabContext,
+): string {
+  if (tab.key === 'rankings') return rankingsTabLabel({ started: hasStarted(phase), canAdmin });
   if (tab.key === 'standings') return standingsTitle ?? tab.label;
   return tab.label;
 }
