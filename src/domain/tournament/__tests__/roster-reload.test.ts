@@ -80,19 +80,29 @@ describe('Load compares the typed roster with the roster in use: FFA', () => {
     expect(state.players).toEqual([...(start.players as string[])].reverse());
   });
 
-  it('pasting the original 37 again after a swap and a removal skips both and names them in the typed order', () => {
+  it('pasting the original 37 again skips a unit swapped out and one removed, and keeps the replacement in its place', () => {
     const original = generated(37, FFA_QUAL);
-    const swapped = swapIndividual(original, 'P5', 'Newcomer');
-    const removed = removeRosterUnit(swapped, 'P3');
+    const swapped = swapIndividual(original, 'P3', 'Zed');
+    const removed = removeRosterUnit(swapped, 'P5');
     const { state, skipped } = load(removed, { roster: names('P', 37).join('\n') });
     expect(skipped).toEqual(['P3', 'P5']);
+    expect(state.players).toHaveLength(36);
     expect(state.players).not.toContain('P3');
     expect(state.players).not.toContain('P5');
-    expect(state.players).toHaveLength(35);
+    expect((state.players as string[]).indexOf('Zed')).toBe(2);
     // A registration correction, not a withdrawal: only the two earlier ones are on record.
     expect(state.withdrawnUnits.map((unit) => unit.name)).toEqual(
       removed.withdrawnUnits.map((unit) => unit.name),
     );
+  });
+
+  it('a replacement stays once, along a chain of swaps, when the old list is pasted again', () => {
+    const first = swapIndividual(generated(37, FFA_QUAL), 'P3', 'Zed');
+    const chained = swapIndividual(first, 'Zed', 'Yan');
+    const { state, skipped } = load(chained, { roster: names('P', 37).join('\n') });
+    expect(skipped).toEqual(['P3']);
+    expect((state.players as string[]).filter((name) => name === 'Yan')).toHaveLength(1);
+    expect(state.players).toHaveLength(37);
   });
 
   it('the first load of an empty roster behaves as before: stored with its count', () => {
@@ -157,7 +167,7 @@ describe('Load compares the typed roster with the roster in use: 2v2v2v2', () =>
     expect(state.players.slice(0, 2)).toEqual(start.players.slice(0, 2));
   });
 
-  it('a team swapped out earlier is skipped when its line is typed again', () => {
+  it('a team swapped out earlier is skipped when its line is typed again, and its replacement stays in its place', () => {
     const start = generatedTeams(23);
     const outgoing = teams(start)[6];
     const replacement = {
@@ -167,11 +177,11 @@ describe('Load compares the typed roster with the roster in use: 2v2v2v2', () =>
     };
     const result = swapTeamResult(start, outgoing?.teamId ?? '', replacement);
     if (result.status !== 'done') throw new Error(`swap refused: ${result.status}`);
-    const typed = [...teamLines(23), 'Walk-up team, w1, w2'].join('\n');
-    const { state, skipped } = load(result.state, { roster: typed });
+    const { state, skipped } = load(result.state, { roster: teamLines(23).join('\n') });
     expect(skipped).toEqual([outgoing?.teamName]);
     expect(teams(state).map((team) => team.teamName)).not.toContain(outgoing?.teamName);
-    expect(teams(state).map((team) => team.teamName)).toContain('Walk-up team');
+    expect(teams(state)[6]).toBe(teams(result.state).find((team) => team.teamId === 'walkup'));
+    expect(teams(state)).toHaveLength(23);
   });
 
   it('individual reserves are taken as typed, with their user ids', () => {

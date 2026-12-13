@@ -1,4 +1,4 @@
-import { isTournamentTeam, parseIndividualLines, parseMemberLine, parseTeamLines } from './roster';
+import { isTournamentTeam, parseIndividualLines, parseMemberLine, parseTeamLines, rosterKey } from './roster';
 import type { IdSource } from './runtime';
 import type { PersistedSetup, TeamMember, TournamentState, TournamentTeam } from './types';
 
@@ -129,6 +129,26 @@ export function compareTypedRoster(state: RosterHistory, typed: RosterLists, ids
   const gone = new Set(state.withdrawnUnits.map((unit) => unit.label));
   const skipped: string[] = [];
 
+  const typedLabels = new Set([...typed.players, ...typed.reserves].map((unit) => labelOf(unit)));
+  const byKey = new Map<string, Unit>(
+    [...state.players, ...state.reserves].map((unit) => [rosterKey(unit), unit]),
+  );
+
+  /** The unit in use that came in by a swap for a unit that left (followed along a chain of swaps), if it is not typed. */
+  function replacementOf(label: string): Unit | undefined {
+    let step = state.withdrawnUnits.find((unit) => unit.label === label);
+    for (let hops = 0; step?.reason === 'swapped' && step.replacedBy !== undefined && hops < 100; hops += 1) {
+      const key = step.replacedBy;
+      const replacement = byKey.get(key);
+      if (replacement !== undefined) return typedLabels.has(labelOf(replacement)) ? undefined : replacement;
+      step = state.withdrawnUnits.find((unit) => unit.name === key);
+    }
+    return undefined;
+  }
+
+  /** Swapped-in units already kept, so two skipped units of one chain of swaps keep theirs once. */
+  const stayed = new Set<string>();
+
   function place(unit: Unit): Placed[] {
     const match = inUse.get(labelOf(unit));
     if (match !== undefined && isTournamentTeam(match) === isTournamentTeam(unit)) {
@@ -136,7 +156,11 @@ export function compareTypedRoster(state: RosterHistory, typed: RosterLists, ids
     }
     if (gone.has(labelOf(unit))) {
       skipped.push(labelOf(unit));
-      return [];
+      // A unit that came in by a swap stays, in the place of the one it replaced.
+      const replacement = replacementOf(labelOf(unit));
+      if (replacement === undefined || stayed.has(rosterKey(replacement))) return [];
+      stayed.add(rosterKey(replacement));
+      return [{ unit: replacement, isNew: false }];
     }
     return [{ unit, isNew: true }];
   }

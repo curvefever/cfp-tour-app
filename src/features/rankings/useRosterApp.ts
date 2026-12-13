@@ -17,9 +17,11 @@ export function useRosterApp() {
   const { state, updateState } = app;
 
   function updateRoster(updater: StateUpdate) {
+    // The stored state is always the caller's own update, run on the latest state: only the boxes read the render's.
+    updateState(updater);
+    if (state.started) return;
     const next = typeof updater === 'function' ? updater(state) : updater;
-    updateState(next);
-    if (state.started || next === state) return;
+    if (next === state) return;
     updateSetup((current) => {
       const texts = mirroredRosterBox(state, next, current);
       const same =
