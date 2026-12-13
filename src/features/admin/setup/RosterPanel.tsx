@@ -2,21 +2,15 @@ import { useState } from 'react';
 import { getGameFormat } from '../../../domain/tournament/formats';
 import { resetRoster } from '../../../domain/tournament/tournament-resets';
 import { reloadRosterBeforeStart } from '../../../domain/tournament/pre-start-edits';
-import {
-  parseIndividualLines,
-  parseMemberLine,
-  parseTeamLines,
-  rosterFitsFormat,
-  rosterKeys,
-  typedRosterProblem,
-} from '../../../domain/tournament/roster';
+import { parseTypedRoster, rosterBoxTexts } from '../../../domain/tournament/roster-box';
+import { rosterFitsFormat, rosterKeys, typedRosterProblem } from '../../../domain/tournament/roster';
 import type { TournamentState } from '../../../domain/tournament/types';
 import { Button, ButtonRow, SectionPanel, Textarea } from '../../../components/ui';
 import { PresenceField } from '../../presence/PresenceField';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
 import { plural } from './plural';
-import { rosterLoadStatus, scheduleReloadStatus } from './roster-status';
-import { useSetupChange } from './useSetupChange';
+import { rosterLoadStatus, scheduleReloadStatus, skippedStatus } from './roster-status';
+import { useSetupChange, useSetupUpdate } from './useSetupChange';
 import { useSetupNumbering } from './useWaterfallNumbering';
 
 /** The header count of the roster: "37 players · 2 reserves", or a nudge while none is loaded. */
@@ -30,6 +24,7 @@ function rosterCount(state: TournamentState, unit: string): string {
 export function RosterPanel({ onLoaded }: { onLoaded: () => void }) {
   const { state, setup, runtime, updateState } = useTournamentApp();
   const change = useSetupChange();
+  const updateSetup = useSetupUpdate();
   const numbering = useSetupNumbering();
   const [status, setStatus] = useState('');
   const format = getGameFormat(setup.gameFormat);
@@ -37,50 +32,39 @@ export function RosterPanel({ onLoaded }: { onLoaded: () => void }) {
   const unit = teamSize ? 'teams' : 'players';
   const staleFormat = state.confirmedCount !== null && !rosterFitsFormat(state, setup.gameFormat);
 
-  /** Stores the loaded roster; before the start a schedule already generated is redone for it, or cleared. */
-  function applyRoster(loaded: Pick<TournamentState, 'players' | 'reserves' | 'reserveIndividuals'>): string {
-    const edit = reloadRosterBeforeStart(state, setup.gameFormat, loaded, runtime);
-    updateState(edit.state);
-    numbering?.renumberForRoster(rosterKeys(edit.state.players).length);
-    return scheduleReloadStatus(state.rounds.length > 0, edit.redrawRefusal);
+  /**
+   * Stores the typed roster, compared with the roster in use; before the start a schedule already generated is redone
+   * for it, or cleared. The boxes are then rewritten from the stored roster, so they show the roster in use.
+   */
+  function applyRoster(typed: Pick<TournamentState, 'players' | 'reserves' | 'reserveIndividuals'>): string {
+    const edit = reloadRosterBeforeStart(state, setup.gameFormat, typed, runtime);
+    const stored = edit.state;
+    const changed = stored !== state;
+    if (changed) {
+      updateState(stored);
+      numbering?.renumberForRoster(rosterKeys(stored.players).length);
+    }
+    updateSetup((current) => ({ ...current, ...rosterBoxTexts(stored) }));
+    return (
+      rosterLoadStatus(
+        stored.players.length,
+        stored.reserves.length,
+        teamSize ? stored.reserveIndividuals.length : undefined,
+      ) +
+      (changed ? scheduleReloadStatus(state.rounds.length > 0, edit.redrawRefusal) : ' · nothing changed') +
+      skippedStatus(edit.skipped ?? [])
+    );
   }
 
   function loadRoster() {
     if (!format) return;
-    if (teamSize) {
-      const players = parseTeamLines({
-        value: setup.roster.trim(),
-        idPrefix: 'team',
-        teamSize,
-        ids: runtime.ids,
-      });
-      const reserves = parseTeamLines({
-        value: setup.reserves.trim(),
-        idPrefix: 'reserveteam',
-        teamSize,
-        ids: runtime.ids,
-      });
-      const reserveIndividuals = parseIndividualLines(setup.reserveIndividuals).map(parseMemberLine);
-      const problem = typedRosterProblem([...players, ...reserves], reserveIndividuals);
-      if (problem) {
-        window.alert(problem);
-        return;
-      }
-      const scheduleStatus = applyRoster({ players, reserves, reserveIndividuals });
-      setStatus(
-        rosterLoadStatus(players.length, reserves.length, reserveIndividuals.length) + scheduleStatus,
-      );
-    } else {
-      const players = parseIndividualLines(setup.roster.trim());
-      const reserves = parseIndividualLines(setup.reserves.trim());
-      const problem = typedRosterProblem([...players, ...reserves], []);
-      if (problem) {
-        window.alert(problem);
-        return;
-      }
-      const scheduleStatus = applyRoster({ players, reserves, reserveIndividuals: [] });
-      setStatus(rosterLoadStatus(players.length, reserves.length) + scheduleStatus);
+    const typed = parseTypedRoster(setup, teamSize, runtime.ids);
+    const problem = typedRosterProblem([...typed.players, ...typed.reserves], typed.reserveIndividuals);
+    if (problem) {
+      window.alert(problem);
+      return;
     }
+    setStatus(applyRoster(typed));
     onLoaded();
   }
 

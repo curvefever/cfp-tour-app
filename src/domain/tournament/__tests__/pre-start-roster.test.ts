@@ -304,7 +304,7 @@ describe('a pre-start removal whose redraw is refused, in a group stage', () => 
 });
 
 describe('reloading the roster in Setup after Generate', () => {
-  /** The same teams parsed again: every one gets a new id, as `parseTeamLines` gives them. */
+  /** The same teams parsed again: every one gets a new id, as `parseTeamLines` gives them (the load keeps the old ones). */
   const reparsed = (teams: TournamentTeam[]) =>
     teams.map((team) => ({ ...team, teamId: `new_${team.teamId}` }));
   const nothingStale = (state: TournamentState, staleIds: string[]) => {
@@ -329,12 +329,13 @@ describe('reloading the roster in Setup after Generate', () => {
     );
     expect(redrawRefusal).toBeUndefined();
     expect(state.confirmedCount).toBe(21);
+    // The 20 teams typed again keep their ids; only the new one is added.
+    expect((state.players as TournamentTeam[]).map((team) => team.teamId)).toEqual([
+      ...oldTeams.map((team) => team.teamId),
+      'new_late',
+    ]);
     expect(state.assignments[0].map((entry) => entry.name).sort()).toEqual(
-      players.map((team) => team.teamId).sort(),
-    );
-    nothingStale(
-      state,
-      oldTeams.map((team) => team.teamId),
+      (state.players as TournamentTeam[]).map((team) => team.teamId).sort(),
     );
     expect(scheduleMatchesRoster(state)).toBe(true);
   });
@@ -394,7 +395,7 @@ describe('reloading the roster in Setup after Generate', () => {
     const { state, redrawRefusal } = reloadRosterBeforeStart(
       start,
       'ffa-individual',
-      { players: rosterFor('ffa-individual', 37), reserves: [], reserveIndividuals: [] },
+      { players: rosterFor('ffa-individual', 36), reserves: [], reserveIndividuals: [] },
       testRuntime(),
     );
     expect(redrawRefusal).toBeDefined();

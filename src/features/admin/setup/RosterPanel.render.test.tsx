@@ -9,6 +9,8 @@ import { RosterPanel } from './RosterPanel';
 let current: { state: TournamentState; setup: PersistedSetup };
 /** What the panel handed to `updateState`, in order. */
 const saved: TournamentState[] = [];
+/** What the panel wrote into Setup's form after a Load, in order. */
+const boxes: PersistedSetup[] = [];
 let loaded: number;
 let alerts: string[];
 
@@ -17,12 +19,15 @@ vi.mock('../../tournament/TournamentProvider', () => ({
     ...current,
     runtime: testRuntime(),
     updateState: (next: TournamentState) => saved.push(next),
-    updateSetup: () => {},
+    updateSetup: (update: (setup: PersistedSetup) => PersistedSetup) => {
+      boxes.push(update(current.setup));
+    },
   }),
 }));
 
 beforeEach(() => {
   saved.length = 0;
+  boxes.length = 0;
   loaded = 0;
   alerts = [];
   vi.spyOn(window, 'alert').mockImplementation((message) => void alerts.push(String(message)));
@@ -131,5 +136,32 @@ describe('Load roster & reserves, teams: the first problem of a typed roster', (
     alerts.length = 0;
     teams('Red, Ann, Bob\nRed, Cy, Dee');
     expect(alerts).toEqual([duplicateMessage('Red')]);
+  });
+});
+
+describe('Load roster & reserves compares with the roster in use', () => {
+  const inUse = createDefaultTournamentState({
+    players: ['Ann', 'Bob', 'Cy'],
+    reserves: ['Dee'],
+    confirmedCount: 3,
+    withdrawnUnits: [{ name: 'Eve', label: 'Eve', members: null, playedAnyMatch: false, reason: 'removed' }],
+  });
+  const loadOver = (setup: Partial<PersistedSetup>) => {
+    current = { state: inUse, setup: createDefaultSetup({ gameFormat: 'ffa-individual', ...setup }) };
+    render(<RosterPanel onLoaded={() => (loaded += 1)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Load roster & reserves' }));
+  };
+
+  it('says nothing changed, and stores nothing, when the boxes show the roster in use', () => {
+    loadOver({ roster: 'Ann\nBob\nCy', reserves: 'Dee' });
+    expect(saved).toHaveLength(0);
+    expect(screen.getByText(/nothing changed/)).toBeTruthy();
+  });
+
+  it('skips a unit removed earlier, names it, and rewrites the boxes from the stored roster', () => {
+    loadOver({ roster: 'Ann\nEve\nBob\nCy\nFay', reserves: 'Dee' });
+    expect(saved[0].players).toEqual(['Ann', 'Bob', 'Cy', 'Fay']);
+    expect(screen.getByText(/skipped, removed or swapped out earlier: Eve/)).toBeTruthy();
+    expect(boxes.at(-1)).toMatchObject({ roster: 'Ann\nBob\nCy\nFay', reserves: 'Dee' });
   });
 });

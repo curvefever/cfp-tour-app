@@ -12,3 +12,8 @@ export function scheduleReloadStatus(hadSchedule: boolean, redrawRefusal?: strin
   if (redrawRefusal) return ` · schedule cleared: ${redrawRefusal} Click Generate again.`;
   return hadSchedule ? ' · schedule redrawn' : '';
 }
+
+/** The typed units a load left out because they were removed or swapped out earlier; nothing to say when none. */
+export function skippedStatus(skipped: readonly string[]): string {
+  return skipped.length ? ` · skipped, removed or swapped out earlier: ${skipped.join(', ')}` : '';
+}

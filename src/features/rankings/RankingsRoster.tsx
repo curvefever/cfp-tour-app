@@ -33,7 +33,8 @@ import type { TournamentState, TournamentTeam } from '../../domain/tournament/ty
 import { TournamentUnit } from '../../components/tournament/TournamentUnit';
 import { destinationLabel } from '../tournament/components/exit-text';
 import { Button, Input, cn } from '../../components/ui';
-import { useTournamentApp } from '../tournament/TournamentProvider';
+import { useRosterApp } from './useRosterApp';
+import type { useTournamentApp } from '../tournament/TournamentProvider';
 import { refuseUnstorableNames } from '../tournament/unstorable-names';
 import { ConfirmToggle, TeamConfirmationLabel } from './ConfirmToggle';
 import {
@@ -344,7 +345,7 @@ function ReserveIndividuals({
   confirmations: ConfirmationView;
   state: TournamentState;
 }) {
-  const app = useTournamentApp();
+  const app = useRosterApp();
   const [name, setName] = useState('');
   const add = () => {
     if (!name.trim()) return;
@@ -401,7 +402,7 @@ function ReserveIndividuals({
 }
 
 export function ReservePanel({ state }: { state: TournamentState }) {
-  const app = useTournamentApp();
+  const app = useRosterApp();
   const [walkup, setWalkup] = useState('');
   const format = getGameFormat(state.gameFormat);
   const keys = state.reserves.map((entry) => (typeof entry === 'string' ? entry : entry.teamId));
@@ -511,7 +512,7 @@ export function ReservePanel({ state }: { state: TournamentState }) {
 }
 
 export function ManageRoster({ state }: { state: TournamentState }) {
-  const app = useTournamentApp();
+  const app = useRosterApp();
   const format = getGameFormat(state.gameFormat);
   if (!state.players.length) return null;
   const swapsOpen = swapWindowOpen(state);

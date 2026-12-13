@@ -8,7 +8,7 @@ import {
 import { renameTeamMember, setTeamDefender } from '../../domain/tournament/roster-edits';
 import type { TeamMember, TournamentState, TournamentTeam } from '../../domain/tournament/types';
 import { Button, Select } from '../../components/ui';
-import { useTournamentApp } from '../tournament/TournamentProvider';
+import { useRosterApp } from './useRosterApp';
 import { refuseUnstorableNames } from '../tournament/unstorable-names';
 import { ConfirmToggle } from './ConfirmToggle';
 import { removeMemberWithNotice } from './member-removal-text';
@@ -78,7 +78,7 @@ export function VacantSlot({
   state: TournamentState;
   team: TournamentTeam;
 }) {
-  const app = useTournamentApp();
+  const app = useRosterApp();
   const fill = (member: TeamMember, reserveIndex?: number) => {
     const refusal = slotFillRefusal(state, team.teamId, memberIndex, member, reserveIndex);
     if (refusal) {
@@ -121,7 +121,7 @@ export function TeamMemberRow({
   state: TournamentState;
   team: TournamentTeam;
 }) {
-  const app = useTournamentApp();
+  const app = useRosterApp();
   const [swapping, setSwapping] = useState(false);
   const designated = state.gamemodeConfig.teamScoringRule === 'designated-player';
   const swapIn = (incoming: TeamMember, reserveIndex?: number) => {

@@ -1,3 +1,4 @@
+import { compareTypedRoster } from './roster-box';
 import { removeRosterUnit } from './unit-removal';
 import { withLoadedRoster, withoutDrawnSchedule } from './tournament-resets';
 import { regenerateForRoster } from './pre-start-roster';
@@ -12,12 +13,17 @@ export interface PreStartEdit {
   redrawRefusal?: string;
   /** The redraw was refused and the drawn schedule dropped, so the organiser generates again. */
   scheduleCleared?: boolean;
+  /** A reload: the typed units left out because they were removed or swapped out earlier. */
+  skipped?: string[];
 }
 
 const withRosterCount = (state: TournamentState): TournamentState => ({
   ...state,
   confirmedCount: rosterKeys(state.players).length,
 });
+
+/** The three lists a loaded roster is made of. */
+type LoadedRoster = Pick<TournamentState, 'players' | 'reserves' | 'reserveIndividuals'>;
 
 const hasGroupStage = (state: TournamentState) => state.rounds.some((round) => round.isGroupStage);
 
@@ -54,27 +60,43 @@ export function removeUnitBeforeStart(
 const FORMAT_CHANGED = 'The game format changed, so the drawn schedule no longer fits.';
 const NO_SETTINGS = 'This schedule was generated before its settings were stored, so it cannot be redone.';
 
+/** Whether the roster to store is the one in use, unit for unit, in the same order, in the same format. */
+function isRosterInUse(state: TournamentState, gameFormat: GameFormatKey, stored: LoadedRoster): boolean {
+  const lists = (roster: LoadedRoster) =>
+    JSON.stringify([roster.players, roster.reserves, roster.reserveIndividuals]);
+  return (
+    state.gameFormat === gameFormat &&
+    state.confirmedCount === stored.players.length &&
+    lists(state) === lists(stored)
+  );
+}
+
 /**
- * Loads a roster in Setup. A roster loaded after Generate gives every unit a new id, so the drawn schedule
- * would seat ids that are no longer on the roster: before the start the schedule is redone for the new
- * roster, or dropped (the organiser generates again) when it can't be. `redrawRefusal` says why.
+ * Loads the roster typed in Setup, compared with the roster in use (`compareTypedRoster`): a unit typed again keeps
+ * its id, one not typed any more goes, a new one is added, one that left earlier is skipped (`skipped`). A roster
+ * that comes out the same is no change: the state is returned as it is and nothing is redrawn. Otherwise, with a
+ * schedule already generated, the schedule is redone for the new roster before the start, or dropped (the organiser
+ * generates again) when it can't be; `redrawRefusal` says why.
  */
 export function reloadRosterBeforeStart(
   state: TournamentState,
   gameFormat: GameFormatKey,
-  loaded: Pick<TournamentState, 'players' | 'reserves' | 'reserveIndividuals'>,
+  typed: LoadedRoster,
   runtime: TournamentRuntime,
 ): PreStartEdit {
-  const reloaded = withLoadedRoster(state, gameFormat, loaded);
-  if (!state.rounds.length) return { state: reloaded };
+  const { skipped, ...stored } = compareTypedRoster(state, typed, runtime.ids);
+  if (isRosterInUse(state, gameFormat, stored)) return { state, skipped };
+  const reloaded = withLoadedRoster(state, gameFormat, stored);
+  if (!state.rounds.length) return { state: reloaded, skipped };
   const dropped = (redrawRefusal: string): PreStartEdit => ({
     state: withoutDrawnSchedule(reloaded),
     redrawRefusal,
+    skipped,
   });
   const settings = readTournamentSettings(state.settings);
   if (!settings) return dropped(NO_SETTINGS);
   if (settings.gameFormat !== gameFormat) return dropped(FORMAT_CHANGED);
   const regenerated = regenerateForRoster(reloaded, runtime);
-  if (regenerated.status === 'generated') return { state: regenerated.state };
+  if (regenerated.status === 'generated') return { state: regenerated.state, skipped };
   return dropped(regenerated.status === 'invalid' ? regenerated.message : NO_SETTINGS);
 }
