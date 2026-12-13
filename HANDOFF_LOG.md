@@ -6,6 +6,31 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## F1: roster administration (done — 2026-12-13)
+
+Implementer session, five stages, approved by the organiser on 2026-12-13 (plan `plans/2026-12-13-f1-roster-administration.md`, built on `test`: `48378e5`, `856dae7`, `b12c7f9` + fix-up `5a10d65`, `460e5a4`, this entry). Bundle F of `docs/open-items.md`, from the roadmap's "One place for the roster".
+
+**What the organiser chose (2026-12-13).** (1) The tab reads "Players" for an admin at every phase and in its page heading; a viewer keeps "Players" before the start and "Rankings" after (`rankingsTabLabel`). (2) A team's line-up is changed by drag and drop **from RESERVES only** (little administration is done on a phone, so no touch drag, and no dragging a member between teams). (3) The ⇄ box opens in place, under the row; only the prompts of the swap path are replaced, the other browser prompts, confirms and alerts stay. (4) Setup's roster boxes mirror the roster in use, and "Load roster & reserves" compares what is typed with it: a unit still typed keeps its id, a name no longer typed is removed, a new one is added, a unit removed or swapped out earlier stays out and is named in the status ("skipped, removed or swapped out earlier"). (5) Copy players lists a member who played and then left.
+
+**Decisions of the planner and the build.** The member's reserve `<select>` and "＋ New" prompt are gone (the box replaces both). The mirrored box keeps the lines it cannot recompute (a line typed but not loaded stays as typed). A swap replacement of a skipped unit keeps its typed place on a re-paste (`replacementOf`, followed through chains). The Players-tab wrapper (`useRosterApp`) forwards the caller's updater unchanged and only derives the Setup text from the result, so it can never write a finished state over another admin's concurrent change. Copy players records the leaver as the member leaves (`membersWhoLeftAfterPlaying`) and a withdrawn team keeps `playedMembers`; a team withdrawn before the record reads its slots as before. Pushing to `test` for the live check was right: the drop needs a deployed build and a throwaway run.
+
+**Testing.** Pure and render tests on every stage (`tabs.test.ts`, `players-who-played.test.ts`, `member-swaps.test.ts`, `live-state.test.ts`, `roster-box.test.ts`, `roster-reload.test.ts`, `pre-start-roster.test.ts`, `RosterMirror`, `useRosterApp`, `RosterPanel`, `RosterDrop`, `MemberSwapBox` and `RankingsRoster` render tests, `roster-drop.test.ts`), the stage reviews with four, two and three mutation checks that each failed a test. Awkward counts: FFA 31, 37 and 43; teams of two at 23, 31, 37 and 43. Live check on the test site as an admin, throwaway runs only: an FFA of 37 with 2 reserves (a drop, a ⇄ swap, boxes mirrored, "nothing changed", the original list pasted again: "schedule redrawn · skipped, removed or swapped out earlier: P5, P7" with the replacements in their places) and a 2v2v2v2 of 23 teams with 2 reserve teams and 3 individual reserves (a reserve team on a team, an individual reserve on a member, a team swapped for a walk-up, "nothing changed", a new team typed: 24 registered and redrawn, the swaps standing; started, round 1 scored, Next Round, a drop on a member of round 2, Copy players listing both the leaver and the newcomer, the tab reading "Players" while ongoing).
+
+Full suite: <filled at final review> (the build touches `src/domain/`).
+
+**Known edges.** (a) A team left with no named member mirrors as its name alone and Load refuses it until the box is fixed. (b) A member correction typed in the box but not loaded is lost when a Players-tab edit rewrites that team's line. (c) A member swap is not a withdrawal, so pasting an old list brings the old member back. (d) A swap's replacement is stored at the end of the roster (engine, unchanged), so the mirrored box shows it last until a re-paste puts it back in place, and a re-paste after swaps that changes the order redraws the schedule. (e) A refused drop's line is also cleared by a change from another admin. (f) ABSENT's ⇄ box has no render test of its own (the same `UnitSwapBox`). (g) A drop before Generate shows its hint, then is refused ("isn't in the current round"), as ⇄ was: a Gap in `docs/open-items.md`.
+
+**Out of scope.**
+- Moving the roster's loading from Setup into the Players tab (I3).
+- The roster's order as a seed and the level column (E3).
+- Dragging a member between teams.
+- The other browser prompts, confirms and alerts.
+- A newcomer inheriting the earlier presence or scores of the slot it takes (F5); the same root: a newcomer who takes a slot that had played and leaves before playing is recorded as having played.
+- A removed unit coming back under its own name (F4).
+- Touch drag on phones.
+
+---
+
 ## K2: best losers seeded last, and the race boxes kept as a record (done — 2026-12-12)
 
 Implementer session, four stages, urgent ("both fixes are rather urgent", organiser, 2026-12-12); the planner-reviewer reviewed every stage. The organiser was away for the build and authorised pushes to test and the live check (throwaway run only, no main, no production).
