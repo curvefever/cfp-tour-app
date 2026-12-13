@@ -6,7 +6,7 @@ import { matchResultSettings } from '../../domain/tournament/match-results';
 import { heldTieDecision, type TiedUnits } from '../../domain/tournament/scoring';
 import { describeStandings } from '../../domain/tournament/standings-display';
 import { roundExitRule } from '../../domain/tournament/room-exits';
-import { buildTeamMap, unitDisplay } from '../../domain/tournament/roster';
+import { unitDisplay } from '../../domain/tournament/roster';
 import type { TournamentState } from '../../domain/tournament/types';
 import { ByeCard } from './ByeCard';
 import { FinalColumn } from './FinalColumn';
@@ -103,7 +103,6 @@ export function RoundBody({
   // Under match results a pooling room also shows the result of each game beside the points.
   const resultCodes = standings && matchResultSettings(state) ? roomResultCodes(standings, roundIndex) : null;
   if (resultCodes && swapped) withSwappedNames(resultCodes, state);
-  const teamMap = buildTeamMap(state);
   const rankingPlaces = rankingRoomPlaces(state, roundIndex);
   const rowsEditable = editable && isCurrentRound(state, roundIndex);
   const luckyNames = luckyLoserNames(state, roundIndex);
@@ -132,7 +131,6 @@ export function RoundBody({
           points={points}
           resultCodes={resultCodes}
           rankingPlaces={rankingPlaces}
-          teamMap={teamMap}
         />
       ))}
       {showsBestPlaceRace(state, roundIndex) ? (

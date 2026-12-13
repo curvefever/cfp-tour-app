@@ -5,7 +5,8 @@ import {
 } from '../../domain/tournament/absences';
 import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
 import { withRoomName } from '../tournament/components/room-title';
-import { buildTeamMap, unitDisplay } from '../../domain/tournament/roster';
+import { teamMembersInRound } from '../../domain/tournament/member-history';
+import { unitDisplay } from '../../domain/tournament/roster';
 import type { AbsenceAnswer, TournamentState } from '../../domain/tournament/types';
 
 /** A button of the bar: answers every key in `keys` with `answer`. */
@@ -31,7 +32,7 @@ function questionLabel(state: TournamentState, question: AbsenceQuestion): strin
   const member =
     question.memberIndex === undefined
       ? null
-      : buildTeamMap(state)[question.unit]?.members[question.memberIndex]?.name;
+      : teamMembersInRound(state, question.unit, question.roundIndex)[question.memberIndex]?.name;
   const who = member ? `${member} (${unit})` : unit;
   return question.game === undefined ? who : `${who} · game ${question.game}`;
 }

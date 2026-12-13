@@ -5,7 +5,7 @@ import { type bracketRoundLabels } from '../../domain/tournament/bracket';
 import { latestAbsenceRound, likelyAbsentInRound } from '../../domain/tournament/likely-absentees';
 import { getGameFormat } from '../../domain/tournament/formats';
 import { type RoundExitRule } from '../../domain/tournament/room-exits';
-import { type buildTeamMap } from '../../domain/tournament/roster';
+import { teamInRound } from '../../domain/tournament/member-history';
 import { roomRows } from '../../domain/tournament/room-rows';
 import { isMatchRound } from '../../domain/tournament/match-format';
 import { roundMatchTag } from '../tournament/components/match-format-tag';
@@ -148,7 +148,6 @@ export function RoomCard({
   luckyNames,
   resolvedTieNames,
   pendingTieNames,
-  teamMap,
   points,
   resultCodes,
   rankingPlaces,
@@ -163,7 +162,6 @@ export function RoomCard({
   luckyNames: string[];
   resolvedTieNames: Set<string>;
   pendingTieNames: Set<string>;
-  teamMap: ReturnType<typeof buildTeamMap>;
   /** What each unit earned in this round (a pooling round that counts), or null when the round shows no points. */
   points: Map<string, number> | null;
   /** Match-result scoring: each unit's result codes in this round, shown beside its points; null otherwise. */
@@ -274,7 +272,7 @@ export function RoomCard({
             showResults={showResults}
             star={star}
             state={state}
-            team={teamMap[entry.name]}
+            team={teamInRound(state, entry.name, roundIndex)}
             teamSize={getGameFormat(state.gameFormat)?.teamSize ?? 0}
           />
         );

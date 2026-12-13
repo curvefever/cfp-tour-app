@@ -3,7 +3,8 @@ import { roomGameColumns } from '../../domain/tournament/game-columns';
 import { getGameFormat } from '../../domain/tournament/formats';
 import { isMatchRound, unneededGames } from '../../domain/tournament/match-format';
 import { flagFinalGameAnonymous, unflagFinalGameAnonymous } from '../../domain/tournament/score-edits';
-import { buildTeamMap, unitDisplay } from '../../domain/tournament/roster';
+import { teamInRound } from '../../domain/tournament/member-history';
+import { unitDisplay } from '../../domain/tournament/roster';
 import { seedOrder } from '../../domain/tournament/room-seed-order';
 import { scoredTeamSize } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
@@ -105,7 +106,6 @@ export function FinalColumn({
   const assignments = state.assignments[roundIndex] ?? [];
   const progress = finalsProgressState(state, roundIndex, round);
   const teamSize = getGameFormat(state.gameFormat)?.teamSize ?? 0;
-  const teamMap = buildTeamMap(state);
   const games = round.numGames ?? 1;
   const columns = roomGameColumns(state, roundIndex, 1);
   const showsWins = progress.isGrandFinal || isMatchRound(round);
@@ -194,7 +194,7 @@ export function FinalColumn({
                   perGame={unit.perGame.map((score, game) => (notNeeded.includes(game + 1) ? null : score))}
                   roundIndex={roundIndex}
                   state={state}
-                  team={teamMap[name]}
+                  team={teamInRound(state, name, roundIndex)}
                   teamSize={teamSize}
                   showsWins={showsWins}
                   total={showsWins ? unit.wins : unit.total}

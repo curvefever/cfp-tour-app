@@ -162,3 +162,20 @@ describe('absenceBannerRows', () => {
     );
   });
 });
+
+describe('absenceBannerRows and the line-up of the round', () => {
+  it('names the member who held the slot in the round of the zero, not whoever holds it now', () => {
+    const state = {
+      ...oneRoomState({
+        gameFormat: 'team-2v2v2v2',
+        rule: 'sum-members',
+        players: [teamOf('Red', ['Gus', 'Bob']), teamOf('Blue', ['Cy', 'Di'])],
+        scores: { 'r0-rm1-p0-m0': 0 },
+      }),
+      memberChanges: { Red: [{ round: 1, slot: 0, before: { name: 'Ann' } }] },
+    };
+    expect(absenceBannerRows(state)[0].detail).toContain('Ann (Red)');
+    const current = { ...state, memberChanges: { Red: [{ round: 0, slot: 0, before: { name: 'Ann' } }] } };
+    expect(absenceBannerRows(current)[0].detail).toContain('Gus (Red)');
+  });
+});

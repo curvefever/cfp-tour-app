@@ -1,3 +1,4 @@
+import { buildTeamMap } from './roster';
 import { roundInPlayOf } from './round-columns';
 import { finalScoreKey, scoreKey, scoredTeamSize, scoreOrDefault } from './scoring';
 import type { MemberChange, TeamMember, TournamentState, TournamentTeam } from './types';
@@ -10,9 +11,7 @@ import type { MemberChange, TeamMember, TournamentState, TournamentTeam } from '
  */
 
 function teamOf(state: TournamentState, teamId: string): TournamentTeam | undefined {
-  return (state.players as Array<string | TournamentTeam>).find(
-    (unit): unit is TournamentTeam => typeof unit === 'object' && unit.teamId === teamId,
-  );
+  return buildTeamMap(state)[teamId];
 }
 
 const range = (size: number) => Array.from({ length: size }, (_, index) => index);
@@ -101,4 +100,18 @@ export function teamMembersInRound(
     if (change.round > roundIndex) members[change.slot] = change.before ?? null;
   }
   return members;
+}
+
+/**
+ * The team as its round saw it: `members` are the round's line-up (`teamMembersInRound`). The team itself, untouched,
+ * when no change is recorded for it; undefined when it is not on the roster (a team that left keeps its name and members in `withdrawnUnits`).
+ */
+export function teamInRound(
+  state: TournamentState,
+  teamId: string,
+  roundIndex: number,
+): TournamentTeam | undefined {
+  const team = teamOf(state, teamId);
+  if (!team || !state.memberChanges?.[teamId]?.length) return team;
+  return { ...team, members: teamMembersInRound(state, teamId, roundIndex) };
 }

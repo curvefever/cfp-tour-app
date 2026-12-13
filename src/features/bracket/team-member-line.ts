@@ -4,7 +4,8 @@ import {
   oneScoreTeamMemberKey,
 } from '../../domain/tournament/absences';
 import { countedGames } from '../../domain/tournament/match-format';
-import { buildTeamMap, unitDisplay } from '../../domain/tournament/roster';
+import { teamInRound } from '../../domain/tournament/member-history';
+import { unitDisplay } from '../../domain/tournament/roster';
 import {
   getDefenderIndex,
   scoreKeysForPosition,
@@ -87,6 +88,20 @@ function memberAbsent(
 }
 
 /**
+ * The members of a team as the round saw them, each with its slot: the round's line-up (a vacant slot left out), or, for
+ * a team that left the roster, the members it left with, numbered in order.
+ */
+function membersOfRound(
+  state: TournamentState,
+  name: string,
+  roundIndex: number,
+): Array<{ name: string; slot: number }> {
+  const team = teamInRound(state, name, roundIndex);
+  if (!team) return (unitDisplay(state, name).members ?? []).map((member, slot) => ({ name: member, slot }));
+  return team.members.flatMap((member, slot) => (member ? [{ name: member.name, slot }] : []));
+}
+
+/**
  * The members in the line under a team's name in a room (`TeamMembers` joins them with " · ", wrapping only between members): the designated defender marked, and
  * with each member's own score after the name when `seat` is given (the room is complete) and the team scoring
  * rule scores members one by one, or "ABS" for a member who was absent. One score per team scores one number per team,
@@ -99,16 +114,13 @@ export function teamMemberParts(
   seat: { room: number; position: number } | null = null,
   markSeat: { room: number; position: number } | null = seat,
 ): MemberPart[] {
-  const info = unitDisplay(state, name);
-  if (!info.members?.length) return [];
-  const team = buildTeamMap(state)[name];
+  const members = membersOfRound(state, name, roundIndex);
+  if (!members.length) return [];
   const teamSize = scoredTeamSize(state);
   // Save your Buddy: the defender's score is the team's, shown on the right of the row, not after the name.
   const everyMemberScored =
     teamSize !== undefined && scoredMemberSlots(state, name, roundIndex, teamSize).length === teamSize;
-  return info.members.map((member, index) => {
-    const found = team?.members.findIndex((entry) => entry?.name === member) ?? -1;
-    const rawIndex = found === -1 ? index : found;
+  return members.map(({ name: member, slot: rawIndex }) => {
     const part = (after: string): MemberPart => ({
       name: member.replaceAll(' ', NO_BREAK_SPACE),
       defender: isDesignatedDefender(state, name, roundIndex, rawIndex),
