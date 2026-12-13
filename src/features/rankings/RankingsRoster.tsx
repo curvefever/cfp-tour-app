@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { bracketRoundLabels } from '../../domain/tournament/bracket';
 import { getGameFormat } from '../../domain/tournament/formats';
 import {
@@ -6,7 +6,7 @@ import {
   removeReserveIndividual,
   reserveIndividualRefusal,
 } from '../../domain/tournament/member-swaps';
-import { swapIndividualResult, swapTeamResult, swapWindowOpen } from '../../domain/tournament/unit-swaps';
+import { swapWindowOpen } from '../../domain/tournament/unit-swaps';
 import {
   addReserveUnit,
   addWalkUpIndividual,
@@ -16,7 +16,7 @@ import {
   type ReserveAddResult,
 } from '../../domain/tournament/reserves';
 import { removeRosterUnit } from '../../domain/tournament/unit-removal';
-import { renameIndividual, updateTeam, type RosterEditResult } from '../../domain/tournament/roster-edits';
+import { renameIndividual, updateTeam } from '../../domain/tournament/roster-edits';
 import { removeUnitBeforeStart } from '../../domain/tournament/pre-start-edits';
 import {
   findUnit,
@@ -47,7 +47,10 @@ import { benchedMessage, reserveAddHint } from './reserve-hint';
 import { TeamMemberRow, VacantSlot } from './TeamSlots';
 import { ToolIconButton, ToolPanel, ToolRow } from './ToolPanel';
 import { CHIP_BUTTON, ICON_BUTTON } from './tool-buttons';
-import { memberPlaceholders, noMembersMessage, parseWalkUpTeam, teamLinePlaceholder } from './walk-up-team';
+import { noMembersMessage, parseWalkUpTeam, teamLinePlaceholder } from './walk-up-team';
+import type { DragSource } from './roster-drop';
+import { DropRefusal, DropZone, useDragSource } from './RosterDrag';
+import { UnitSwapBox } from './UnitSwapBox';
 import { nextColumnStart, roundInPlayOf } from '../../domain/tournament/round-columns';
 
 /** The confirm a reserve add can ask for, with the option that answers it; null when the add needs none. */
@@ -128,27 +131,6 @@ const SWAPS_CLOSED_TITLE = 'Swaps closed — eliminations have started';
 const TEAM_SWAPS_CLOSED_NOTE =
   'Team swaps closed — eliminations have started (a player can still be swapped)';
 
-/**
- * Applies a swap, or says so when the engine refuses it. The pre-checks of the callers have worded the refusals the
- * organiser can cause; what reaches here is a unit that is neither seated in the current round nor waiting for a later
- * one, and every other reason the engine can give (a closed window, a name taken) is told the same way.
- */
-function applySwap(
-  state: TournamentState,
-  apply: (updater: (current: TournamentState) => TournamentState) => void,
-  swap: (current: TournamentState) => RosterEditResult,
-  unitLabel: string,
-) {
-  if (swap(state).status === 'refused') {
-    window.alert(`Can't swap "${unitLabel}" — it isn't in the current round or waiting for a later one.`);
-    return;
-  }
-  apply((current) => {
-    const result = swap(current);
-    return result.status === 'done' ? result.state : current;
-  });
-}
-
 /** What the Reserves panel says once eliminations have started: the window is closed; the waiting list stays visible. */
 function ClosedReserves({ state }: { state: TournamentState }) {
   const format = getGameFormat(state.gameFormat);
@@ -195,24 +177,6 @@ function renamePlayer(state: TournamentState, name: string, apply: UpdateState) 
   apply((current) => renameIndividual(current, name, value));
 }
 
-export function swapPlayer(state: TournamentState, name: string, apply: UpdateState) {
-  const value = window.prompt(`Swap out "${name}". Enter the replacement's name:`);
-  if (value === null || !value.trim()) return;
-  if (refuseUnstorableNames([value])) return;
-  // Only the active roster is a real conflict here -- a name matching an existing reserve is legitimately
-  // consumed by swapIndividual() (it promotes that reserve), matching the "+" reserve-add button's own
-  // effect, so that case is not blocked.
-  if (findUnit(state.players, value.trim()) !== undefined) {
-    window.alert(`"${value.trim()}" is already registered — pick a different name.`);
-    return;
-  }
-  if (isWithdrawnName(state, value)) {
-    window.alert(withdrawnNameMessage(value));
-    return;
-  }
-  applySwap(state, apply, (current) => swapIndividualResult(current, name, value), name);
-}
-
 type RosterApp = Pick<ReturnType<typeof useTournamentApp>, 'runtime' | 'updateState'>;
 
 /**
@@ -243,49 +207,6 @@ export function removePlayer(state: TournamentState, name: string, app: RosterAp
     removeUnit(state, name, name, app);
 }
 
-/** Swaps a team out for a reserve team or a new walk-up team, asking which; says so when the team isn't in play. */
-export function swapTeamUnit(state: TournamentState, team: TournamentTeam, teamSize: number, app: RosterApp) {
-  const reserves = state.reserves as TournamentTeam[];
-  let replacement: TournamentTeam | undefined;
-  if (reserves.length) {
-    const menu = `Swap out "${team.teamName}".\n\n  0 — type a brand-new walk-up team\n${reserves.map((entry, index) => `  ${index + 1} — ${entry.teamName}`).join('\n')}\n\nEnter a number:`;
-    const choice = window.prompt(menu);
-    if (choice === null || !choice.trim()) return;
-    const selected = Number.parseInt(choice, 10);
-    if (String(selected) !== choice.trim() || selected < 0 || selected > reserves.length) {
-      window.alert(`"${choice}" isn't one of the listed numbers.`);
-      return;
-    }
-    if (selected > 0) replacement = reserves[selected - 1];
-  }
-  if (!replacement) {
-    const placeholders = memberPlaceholders(teamSize);
-    const line = window.prompt(
-      `Enter the replacement team, same format as the roster:\n\nTeamName, ${placeholders}`,
-      `Team name, ${placeholders}`,
-    );
-    if (line === null) return;
-    const parsed = parseWalkUpTeam(line, teamSize, app.runtime.ids);
-    if (parsed.status === 'empty') return;
-    if (parsed.status === 'no-members') {
-      window.alert(parsed.message);
-      return;
-    }
-    replacement = parsed.team;
-  }
-  if (refuseUnstorableNames(teamNames(replacement))) return;
-  if (isDisplayNameTaken(state, replacement.teamName, [team.teamId, replacement.teamId])) {
-    window.alert(`A team called "${replacement.teamName}" is already registered — pick a different name.`);
-    return;
-  }
-  applySwap(
-    state,
-    app.updateState,
-    (current) => swapTeamResult(current, team.teamId, replacement),
-    team.teamName,
-  );
-}
-
 /**
  * Removes a team after a confirmation. It is never refused: the strict odd-count setting governs generation only, so
  * a room of the round in play that loses a team plays short, as it does for a player.
@@ -297,6 +218,27 @@ export function removeTeamUnit(state: TournamentState, team: TournamentTeam, app
 
 const RESERVE_CHIP =
   'flex items-center gap-2 rounded-full border border-surface-hover bg-surface-low px-3 py-1 text-xs';
+
+/** A reserve chip a reserve can be dragged by (the grip ⠿): onto a player, a team, a member or a vacant slot. */
+function DraggableChip({
+  children,
+  label,
+  source,
+}: {
+  children: ReactNode;
+  label: string;
+  source: DragSource;
+}) {
+  const drag = useDragSource(source, label);
+  return (
+    <div className={cn(RESERVE_CHIP, 'cursor-grab')} {...drag}>
+      <span aria-hidden className='text-muted'>
+        ⠿
+      </span>
+      {children}
+    </div>
+  );
+}
 
 /** A reserve chip's name: an individual with their toggle, or a team behind its dot with each member and their toggle. */
 function ReserveChipName({
@@ -378,7 +320,11 @@ function ReserveIndividuals({
       <div aria-label='Individual reserves' className='flex flex-wrap gap-2' role='group'>
         <span className='self-center text-xs text-muted'>Individual reserves</span>
         {state.reserveIndividuals.map((member, index) => (
-          <div className={RESERVE_CHIP} key={`${member.name}-${index}`}>
+          <DraggableChip
+            key={`${member.name}-${index}`}
+            label={member.name}
+            source={{ kind: 'reserve-individual', index }}
+          >
             {member.name}
             <ConfirmToggle mark={confirmations.toggle(member.name)} name={member.name} size='chip' />
             <Button
@@ -390,7 +336,7 @@ function ReserveIndividuals({
             >
               ✕
             </Button>
-          </div>
+          </DraggableChip>
         ))}
       </div>
       <div className='text-xs text-muted'>
@@ -407,6 +353,8 @@ export function ReservePanel({ state }: { state: TournamentState }) {
   const format = getGameFormat(state.gameFormat);
   const keys = state.reserves.map((entry) => (typeof entry === 'string' ? entry : entry.teamId));
   const confirmations = confirmationView(state);
+  const chipSource = (key: string): DragSource =>
+    format?.teamSize ? { kind: 'reserve-team', teamId: key } : { kind: 'reserve-player', name: key };
   const add = (key: string) =>
     handleReserveResult(
       state,
@@ -475,7 +423,7 @@ export function ReservePanel({ state }: { state: TournamentState }) {
             </div>
             <div className='my-2.5 flex flex-wrap gap-2'>
               {keys.map((key) => (
-                <div className={RESERVE_CHIP} key={key}>
+                <DraggableChip key={key} label={key} source={chipSource(key)}>
                   <ReserveChipName confirmations={confirmations} name={key} state={state} />
                   <Button
                     aria-label={`Add ${key}`}
@@ -495,7 +443,7 @@ export function ReservePanel({ state }: { state: TournamentState }) {
                   >
                     ✕
                   </Button>
-                </div>
+                </DraggableChip>
               ))}
             </div>
             <div className='mt-1 text-xs text-muted'>
@@ -511,12 +459,162 @@ export function ReservePanel({ state }: { state: TournamentState }) {
   );
 }
 
-export function ManageRoster({ state }: { state: TournamentState }) {
+/** A player of MANAGE PLAYERS: its tools, the ⇄ box under it and the drop of a waiting reserve on it. */
+function PlayerRow({
+  confirmations,
+  name,
+  state,
+  swapsOpen,
+}: {
+  confirmations: ConfirmationView;
+  name: string;
+  state: TournamentState;
+  swapsOpen: boolean;
+}) {
   const app = useRosterApp();
+  const [swapping, setSwapping] = useState(false);
+  return (
+    <DropZone className='break-inside-avoid' state={state} target={{ kind: 'player', name }}>
+      <ToolRow
+        controls={
+          <>
+            <ConfirmToggle mark={confirmations.toggle(name)} name={name} />
+            <ToolIconButton
+              glyph='✎'
+              label={`Rename ${name}`}
+              onClick={() => renamePlayer(state, name, app.updateState)}
+              title='Rename'
+            />
+            <ToolIconButton
+              disabled={!swapsOpen}
+              glyph='⇄'
+              label={`Swap ${name}`}
+              onClick={() => setSwapping((open) => !open)}
+              title={swapsOpen ? 'Swap' : SWAPS_CLOSED_TITLE}
+            />
+            <ToolIconButton
+              danger
+              glyph='✕'
+              label={`Remove ${name}`}
+              onClick={() => removePlayer(state, name, app)}
+              title='Remove'
+            />
+          </>
+        }
+      >
+        {name}
+      </ToolRow>
+      {swapping ? (
+        <div className='border-b border-surface-hover px-4.5 py-2'>
+          <UnitSwapBox onClose={() => setSwapping(false)} state={state} unit={name} />
+        </div>
+      ) : null}
+    </DropZone>
+  );
+}
+
+/** A team of MANAGE TEAMS: its tools, the ⇄ box, its member rows and vacant slots, and the drop of a reserve team on it. */
+function TeamCard({
+  confirmations,
+  state,
+  swapsOpen,
+  team,
+  teamSize,
+}: {
+  confirmations: ConfirmationView;
+  state: TournamentState;
+  swapsOpen: boolean;
+  team: TournamentTeam;
+  teamSize: number;
+}) {
+  const app = useRosterApp();
+  const [swapping, setSwapping] = useState(false);
+  const defender = getDefenderIndex(state, team.teamId, roundInPlayOf(state, team.teamId));
+  return (
+    <DropZone
+      className='flex min-w-0 flex-col items-stretch gap-2 rounded-[5px] border border-surface-hover bg-surface-low px-3 py-2'
+      state={state}
+      target={{ kind: 'team', teamId: team.teamId }}
+    >
+      <div className='flex items-center justify-between gap-2'>
+        <TeamConfirmationLabel
+          absent={confirmations.teamAbsent(team)}
+          confirmation={confirmations.team(team)}
+          team={team}
+        >
+          <strong>{team.teamName}</strong>
+        </TeamConfirmationLabel>
+        <span className='flex gap-1'>
+          <Button
+            aria-label={`Rename team ${team.teamName}`}
+            className={ICON_BUTTON}
+            size='sm'
+            title='Rename team'
+            onClick={() => {
+              const value = window.prompt(`Rename team "${team.teamName}" to:`, team.teamName);
+              if (!value?.trim()) return;
+              if (refuseUnstorableNames([value])) return;
+              if (isDisplayNameTaken(state, value, [team.teamId])) {
+                window.alert(
+                  `A team called "${value.trim()}" is already registered — pick a different name.`,
+                );
+                return;
+              }
+              app.updateState((current) =>
+                updateTeam(current, team.teamId, (entry) => ({ ...entry, teamName: value.trim() })),
+              );
+            }}
+          >
+            ✎
+          </Button>
+          <Button
+            aria-expanded={swapping}
+            aria-label={`Swap team ${team.teamName}`}
+            className={ICON_BUTTON}
+            size='sm'
+            disabled={!swapsOpen}
+            title={swapsOpen ? 'Swap team' : SWAPS_CLOSED_TITLE}
+            onClick={() => setSwapping((open) => !open)}
+          >
+            ⇄
+          </Button>
+          <Button
+            aria-label={`Remove team ${team.teamName}`}
+            className={ICON_BUTTON}
+            size='sm'
+            title='Remove team'
+            variant='danger'
+            onClick={() => removeTeamUnit(state, team, app)}
+          >
+            ✕
+          </Button>
+        </span>
+      </div>
+      {swapping ? <UnitSwapBox onClose={() => setSwapping(false)} state={state} unit={team} /> : null}
+      {Array.from({ length: teamSize }, (_, memberIndex) => {
+        const member = team.members[memberIndex];
+        return member ? (
+          <TeamMemberRow
+            confirmations={confirmations}
+            defender={defender}
+            key={memberIndex}
+            member={member}
+            memberIndex={memberIndex}
+            state={state}
+            team={team}
+          />
+        ) : (
+          <VacantSlot key={memberIndex} memberIndex={memberIndex} state={state} team={team} />
+        );
+      })}
+    </DropZone>
+  );
+}
+
+export function ManageRoster({ state }: { state: TournamentState }) {
   const format = getGameFormat(state.gameFormat);
   if (!state.players.length) return null;
   const swapsOpen = swapWindowOpen(state);
-  const swapTitle = (open: string) => (swapsOpen ? open : SWAPS_CLOSED_TITLE);
   const confirmations = confirmationView(state);
   const count = confirmationCountText(confirmations.summary);
   if (!format?.teamSize) {
@@ -530,39 +628,16 @@ export function ManageRoster({ state }: { state: TournamentState }) {
         note={swapsOpen ? null : SWAPS_CLOSED_TITLE}
         title='Manage players'
       >
+        <DropRefusal />
         <div className='[columns:2_260px] gap-x-0'>
           {names.map((name) => (
-            <ToolRow
-              className='break-inside-avoid'
-              controls={
-                <>
-                  <ConfirmToggle mark={confirmations.toggle(name)} name={name} />
-                  <ToolIconButton
-                    glyph='✎'
-                    label={`Rename ${name}`}
-                    onClick={() => renamePlayer(state, name, app.updateState)}
-                    title='Rename'
-                  />
-                  <ToolIconButton
-                    disabled={!swapsOpen}
-                    glyph='⇄'
-                    label={`Swap ${name}`}
-                    onClick={() => swapPlayer(state, name, app.updateState)}
-                    title={swapTitle('Swap')}
-                  />
-                  <ToolIconButton
-                    danger
-                    glyph='✕'
-                    label={`Remove ${name}`}
-                    onClick={() => removePlayer(state, name, app)}
-                    title='Remove'
-                  />
-                </>
-              }
+            <PlayerRow
+              confirmations={confirmations}
               key={name}
-            >
-              {name}
-            </ToolRow>
+              name={name}
+              state={state}
+              swapsOpen={swapsOpen}
+            />
           ))}
         </div>
       </ToolPanel>
@@ -579,89 +654,18 @@ export function ManageRoster({ state }: { state: TournamentState }) {
       note={swapsOpen ? null : TEAM_SWAPS_CLOSED_NOTE}
       title='Manage teams'
     >
+      <DropRefusal />
       <div className='grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-2.5 p-3'>
-        {sortedTeams.map((team) => {
-          const defender = getDefenderIndex(state, team.teamId, roundInPlayOf(state, team.teamId));
-          return (
-            <div
-              className='flex min-w-0 flex-col items-stretch gap-2 rounded-[5px] border border-surface-hover bg-surface-low px-3 py-2'
-              key={team.teamId}
-            >
-              <div className='flex items-center justify-between gap-2'>
-                <TeamConfirmationLabel
-                  absent={confirmations.teamAbsent(team)}
-                  confirmation={confirmations.team(team)}
-                  team={team}
-                >
-                  <strong>{team.teamName}</strong>
-                </TeamConfirmationLabel>
-                <span className='flex gap-1'>
-                  <Button
-                    aria-label={`Rename team ${team.teamName}`}
-                    className={ICON_BUTTON}
-                    size='sm'
-                    title='Rename team'
-                    onClick={() => {
-                      const value = window.prompt(`Rename team "${team.teamName}" to:`, team.teamName);
-                      if (!value?.trim()) return;
-                      if (refuseUnstorableNames([value])) return;
-                      if (isDisplayNameTaken(state, value, [team.teamId])) {
-                        window.alert(
-                          `A team called "${value.trim()}" is already registered — pick a different name.`,
-                        );
-                        return;
-                      }
-                      app.updateState((current) =>
-                        updateTeam(current, team.teamId, (entry) => ({
-                          ...entry,
-                          teamName: value.trim(),
-                        })),
-                      );
-                    }}
-                  >
-                    ✎
-                  </Button>
-                  <Button
-                    aria-label={`Swap team ${team.teamName}`}
-                    className={ICON_BUTTON}
-                    size='sm'
-                    disabled={!swapsOpen}
-                    title={swapTitle('Swap team')}
-                    onClick={() => swapTeamUnit(state, team, format.teamSize ?? 0, app)}
-                  >
-                    ⇄
-                  </Button>
-                  <Button
-                    aria-label={`Remove team ${team.teamName}`}
-                    className={ICON_BUTTON}
-                    size='sm'
-                    title='Remove team'
-                    variant='danger'
-                    onClick={() => removeTeamUnit(state, team, app)}
-                  >
-                    ✕
-                  </Button>
-                </span>
-              </div>
-              {Array.from({ length: format.teamSize ?? 0 }, (_, memberIndex) => {
-                const member = team.members[memberIndex];
-                return member ? (
-                  <TeamMemberRow
-                    confirmations={confirmations}
-                    defender={defender}
-                    key={memberIndex}
-                    member={member}
-                    memberIndex={memberIndex}
-                    state={state}
-                    team={team}
-                  />
-                ) : (
-                  <VacantSlot key={memberIndex} memberIndex={memberIndex} state={state} team={team} />
-                );
-              })}
-            </div>
-          );
-        })}
+        {sortedTeams.map((team) => (
+          <TeamCard
+            confirmations={confirmations}
+            key={team.teamId}
+            state={state}
+            swapsOpen={swapsOpen}
+            team={team}
+            teamSize={format.teamSize ?? 0}
+          />
+        ))}
       </div>
     </ToolPanel>
   );

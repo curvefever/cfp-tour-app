@@ -11,6 +11,7 @@ import { CopyPlayersButton } from './CopyPlayersButton';
 import { PlayersList } from './PlayersList';
 import { RankingsLists } from './RankingsLists';
 import { ManageRoster, ReservePanel } from './RankingsRoster';
+import { RosterDragScope } from './RosterDrag';
 import { Alert, Button, PageHeading, columnTitleClassName } from '../../components/ui';
 
 /** Admins only, below the lists: manage the roster, the reserves and the absentees, in the middle look. */
@@ -23,13 +24,15 @@ function OrganiserTools({ state }: { state: TournamentState }) {
         </h2>
         <div className='text-[13px] text-muted'>Only admins see this part</div>
       </div>
-      <div className='flex flex-wrap items-start gap-4'>
-        <ManageRoster state={state} />
-        <div className='flex min-w-0 flex-[1_1_300px] flex-col gap-4'>
-          <ReservePanel state={state} />
-          <AbsentPanel state={state} />
+      <RosterDragScope state={state}>
+        <div className='flex flex-wrap items-start gap-4'>
+          <ManageRoster state={state} />
+          <div className='flex min-w-0 flex-[1_1_300px] flex-col gap-4'>
+            <ReservePanel state={state} />
+            <AbsentPanel state={state} />
+          </div>
         </div>
-      </div>
+      </RosterDragScope>
     </section>
   );
 }

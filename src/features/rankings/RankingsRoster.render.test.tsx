@@ -55,6 +55,15 @@ function show(state: TournamentState) {
 
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
+/** Opens the ⇄ box of a unit and swaps with the typed text (Enter); the refusal line under the box, if any. */
+function swapWith(unit: string, text: string, button = `Swap ${unit}`): string | null {
+  click(button);
+  const input = screen.getByRole('textbox', { name: `Replacement for ${unit}` });
+  fireEvent.change(input, { target: { value: text } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  return screen.queryByRole('alert')?.textContent ?? null;
+}
+
 const NOT_IN_PLAY = (unit: string) =>
   `Can't swap "${unit}" — it isn't in the current round or waiting for a later one.`;
 
@@ -113,56 +122,54 @@ describe('Manage players: what a refused rename says', () => {
 describe('Manage players: what a refused swap says', () => {
   const players = () => started(generated(20, { scheduleLogic: 'single-elimination' }));
 
-  it('swaps for a free name', () => {
+  it('swaps for a free name, and the box closes', () => {
     show(players());
-    prompts = ['Zed'];
-    click('Swap P1');
+    expect(swapWith('P1', 'Zed')).toBeNull();
     expect(alerts).toEqual([]);
     expect(saved).toHaveLength(1);
     expect(saved[0].players).toContain('Zed');
     expect(saved[0].withdrawnUnits.map((unit) => unit.name)).toEqual(['P1']);
+    expect(screen.queryByRole('textbox', { name: 'Replacement for P1' })).toBeNull();
   });
 
-  it('says nothing for a cancelled or empty name', () => {
+  it('closes on Cancel and on Escape without a swap, and asks for a name when Enter finds none', () => {
     show(players());
-    for (const typed of [null, '  ']) {
-      prompts = [typed];
-      click('Swap P1');
-    }
+    click('Swap P1');
+    click('Cancel swap of P1');
+    expect(screen.queryByRole('textbox', { name: 'Replacement for P1' })).toBeNull();
+    click('Swap P1');
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Replacement for P1' }), { key: 'Escape' });
+    expect(screen.queryByRole('textbox', { name: 'Replacement for P1' })).toBeNull();
+    expect(swapWith('P1', '  ')).toBe('Enter a name.');
     expect(alerts).toEqual([]);
     expect(saved).toHaveLength(0);
   });
 
-  it('refuses a name that cannot be stored', () => {
+  it('refuses a name that cannot be stored, in the box and not in an alert', () => {
     show(players());
-    prompts = ['a/b'];
-    click('Swap P1');
-    expect(alerts).toEqual([
+    expect(swapWith('P1', 'a/b')).toBe(
       `"a/b" contains a character that can't be used (. # $ / [ ]) — pick a different name.`,
-    ]);
+    );
+    expect(alerts).toEqual([]);
+    expect(screen.getByRole('textbox', { name: 'Replacement for P1' })).toBeTruthy();
   });
 
   it('refuses a name on the roster, but takes one from the reserves', () => {
     show(players());
-    prompts = ['P2'];
-    click('Swap P1');
-    expect(alerts).toEqual(['"P2" is already registered — pick a different name.']);
+    expect(swapWith('P1', 'P2')).toBe('"P2" is already registered — pick a different name.');
     expect(saved).toHaveLength(0);
     cleanup();
     show({ ...players(), reserves: ['Res1'] });
-    prompts = ['Res1'];
-    click('Swap P1');
+    expect(swapWith('P1', 'Res1')).toBeNull();
     expect(saved).toHaveLength(1);
     expect(saved[0].reserves).toEqual([]);
   });
 
   it('refuses the name of a player who left', () => {
     show(removeRosterUnit(players(), 'P3'));
-    prompts = ['P3'];
-    click('Swap P1');
-    expect(alerts).toEqual([
+    expect(swapWith('P1', 'P3')).toBe(
       '"P3" left this tournament earlier — a new player needs a different name (for example "P3 2").',
-    ]);
+    );
   });
 
   it('says the unit is not in play when the engine refuses the swap', () => {
@@ -172,9 +179,8 @@ describe('Manage players: what a refused swap says', () => {
       0,
     );
     show({ ...state, players: [...(state.players as string[]), 'Ghost'] });
-    prompts = ['Zed'];
-    click('Swap Ghost');
-    expect(alerts).toEqual([NOT_IN_PLAY('Ghost')]);
+    expect(swapWith('Ghost', 'Zed')).toBe(NOT_IN_PLAY('Ghost'));
+    expect(alerts).toEqual([]);
     expect(saved).toHaveLength(0);
   });
 });
@@ -254,37 +260,36 @@ describe('Manage teams: what a refused change says', () => {
     expect(saved).toHaveLength(0);
   });
 
-  it('swaps a team for a reserve team', () => {
+  it('swaps a team for a reserve team typed by its name', () => {
     show(teamState({ reserves: [reserveTeam('rt1', 'Reserve 1')] }));
-    prompts = ['1'];
-    click('Swap team Team 1');
+    expect(swapWith('Team 1', 'reserve 1', 'Swap team Team 1')).toBeNull();
     expect(alerts).toEqual([]);
     expect(saved).toHaveLength(1);
     expect((saved[0].players as TournamentTeam[]).map((team) => team.teamId)).toContain('rt1');
   });
 
-  it('says a menu choice is not one of the listed numbers', () => {
-    show(teamState({ reserves: [reserveTeam('rt1', 'Reserve 1')] }));
-    prompts = ['7'];
-    click('Swap team Team 1');
-    expect(alerts).toEqual([`"7" isn't one of the listed numbers.`]);
-    expect(saved).toHaveLength(0);
+  it('swaps a team for a walk-up team typed as a line', () => {
+    show(teamState());
+    expect(swapWith('Team 1', 'Newcomers, Anna, Bo', 'Swap team Team 1')).toBeNull();
+    expect((saved[0].players as TournamentTeam[]).map((team) => team.teamName)).toContain('Newcomers');
   });
 
   it('refuses a walk-up team with no players, one that cannot be stored, and one with a taken name', () => {
     show(teamState());
-    prompts = ['Newcomers'];
-    click('Swap team Team 1');
-    prompts = ['Newcomers, A.b, C'];
-    click('Swap team Team 1');
-    prompts = ['Team 2, Anna, Bo'];
-    click('Swap team Team 1');
-    expect(alerts).toHaveLength(3);
-    expect(alerts[0]).toMatch(/no players/i);
-    expect(alerts[1]).toBe(
+    expect(swapWith('Team 1', 'Newcomers', 'Swap team Team 1')).toMatch(/no players/i);
+    const input = screen.getByRole('textbox', { name: 'Replacement for Team 1' });
+    const type = (value: string) => {
+      fireEvent.change(input, { target: { value } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      return screen.getByRole('alert').textContent;
+    };
+    expect(type('Newcomers, A.b, C')).toBe(
       `"A.b" contains a character that can't be used (. # $ / [ ]) — pick a different name.`,
     );
-    expect(alerts[2]).toBe('A team called "Team 2" is already registered — pick a different name.');
+    expect(type('Team 2, Anna, Bo')).toBe(
+      'A team called "Team 2" is already registered — pick a different name.',
+    );
+    expect(alerts).toEqual([]);
     expect(saved).toHaveLength(0);
   });
 
@@ -295,9 +300,8 @@ describe('Manage teams: what a refused change says', () => {
     );
     const ghost = reserveTeam('ghost', 'Ghost team');
     show({ ...state, players: [...(state.players as TournamentTeam[]), ghost] });
-    prompts = ['Fresh, Anna, Bo'];
-    click('Swap team Ghost team');
-    expect(alerts).toEqual([NOT_IN_PLAY('Ghost team')]);
+    expect(swapWith('Ghost team', 'Fresh, Anna, Bo', 'Swap team Ghost team')).toBe(NOT_IN_PLAY('Ghost team'));
+    expect(alerts).toEqual([]);
     expect(saved).toHaveLength(0);
   });
 

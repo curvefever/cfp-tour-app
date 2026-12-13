@@ -1,13 +1,10 @@
 import { useState } from 'react';
-import {
-  fillTeamSlot,
-  memberSwapRefusal,
-  slotFillRefusal,
-  swapTeamMember,
-} from '../../domain/tournament/member-swaps';
 import { renameTeamMember, setTeamDefender } from '../../domain/tournament/roster-edits';
 import type { TeamMember, TournamentState, TournamentTeam } from '../../domain/tournament/types';
-import { Button, Select } from '../../components/ui';
+import { Button } from '../../components/ui';
+import { DropZone } from './RosterDrag';
+import { applyAttempt, memberSwapAttempt, slotFillAttempt } from './roster-swaps';
+import { SwapBox } from './SwapBox';
 import { useRosterApp } from './useRosterApp';
 import { refuseUnstorableNames } from '../tournament/unstorable-names';
 import { ConfirmToggle } from './ConfirmToggle';
@@ -18,57 +15,9 @@ import { DefenderShield, ShieldShape } from '../tournament/components/DefenderSh
 
 const SLOT_ROW = 'flex items-center justify-between gap-2 border-t border-surface-hover pt-1.5 text-xs';
 
-/** Who can take a slot: an individual reserve from the list, or a new name typed in. */
-function SlotControls({
-  label,
-  newPrompt,
-  onNew,
-  onReserve,
-  reserves,
-}: {
-  label: string;
-  newPrompt: string;
-  onNew: (name: string) => void;
-  onReserve: (reserve: TeamMember, index: number) => void;
-  reserves: readonly TeamMember[];
-}) {
-  return (
-    <span className='flex gap-1'>
-      {reserves.length ? (
-        <Select
-          className='py-1 text-xs'
-          aria-label={`Reserve for ${label}`}
-          defaultValue=''
-          onChange={(event) => {
-            const index = Number.parseInt(event.target.value, 10);
-            const reserve = reserves[index];
-            if (reserve) onReserve(reserve, index);
-          }}
-        >
-          <option value=''>— pick a reserve —</option>
-          {reserves.map((reserve, index) => (
-            <option key={`${reserve.name}-${index}`} value={index}>
-              {reserve.name}
-            </option>
-          ))}
-        </Select>
-      ) : null}
-      <Button
-        className='shrink-0 whitespace-nowrap'
-        size='sm'
-        variant='warning'
-        onClick={() => {
-          const value = window.prompt(newPrompt);
-          if (value?.trim() && !refuseUnstorableNames([value])) onNew(value.trim());
-        }}
-      >
-        ＋ New
-      </Button>
-    </span>
-  );
-}
+const SLOT_PLACEHOLDER = "Player's name, or an individual reserve's name";
 
-/** A vacant slot of a team: filled from the individual reserves or with a new name, at any time. */
+/** A vacant slot of a team: filled with a typed name or an individual reserve's name (or by dropping a reserve on it), at any time. */
 export function VacantSlot({
   memberIndex,
   state,
@@ -79,25 +28,34 @@ export function VacantSlot({
   team: TournamentTeam;
 }) {
   const app = useRosterApp();
-  const fill = (member: TeamMember, reserveIndex?: number) => {
-    const refusal = slotFillRefusal(state, team.teamId, memberIndex, member, reserveIndex);
-    if (refusal) {
-      window.alert(refusal);
-      return;
-    }
-    app.updateState((current) => fillTeamSlot(current, team.teamId, memberIndex, member, reserveIndex));
-  };
+  const [filling, setFilling] = useState(false);
+  const label = `${team.teamName} slot ${memberIndex + 1}`;
   return (
-    <div className={SLOT_ROW}>
-      <span className='text-muted'>Vacant slot</span>
-      <SlotControls
-        label={`${team.teamName} slot ${memberIndex + 1}`}
-        newPrompt='Name of the new/walk-up player filling this slot:'
-        onNew={(name) => fill({ name })}
-        onReserve={fill}
-        reserves={state.reserveIndividuals}
-      />
-    </div>
+    <DropZone state={state} target={{ kind: 'vacant', teamId: team.teamId, memberIndex }}>
+      <div className={SLOT_ROW}>
+        <span className='text-muted'>Vacant slot</span>
+        <Button
+          aria-expanded={filling}
+          aria-label={`Fill ${label}`}
+          className='shrink-0 whitespace-nowrap'
+          onClick={() => setFilling((open) => !open)}
+          size='sm'
+          variant='warning'
+        >
+          ＋ Fill
+        </Button>
+      </div>
+      {filling ? (
+        <SwapBox
+          label={label}
+          onClose={() => setFilling(false)}
+          placeholder={SLOT_PLACEHOLDER}
+          submit={(text) =>
+            applyAttempt(slotFillAttempt(state, team.teamId, memberIndex, text), app.updateState)
+          }
+        />
+      ) : null}
+    </DropZone>
   );
 }
 
@@ -124,17 +82,8 @@ export function TeamMemberRow({
   const app = useRosterApp();
   const [swapping, setSwapping] = useState(false);
   const designated = state.gamemodeConfig.teamScoringRule === 'designated-player';
-  const swapIn = (incoming: TeamMember, reserveIndex?: number) => {
-    const refusal = memberSwapRefusal(state, team.teamId, memberIndex, incoming, reserveIndex);
-    if (refusal) {
-      window.alert(refusal);
-      return;
-    }
-    app.updateState((current) => swapTeamMember(current, team.teamId, memberIndex, incoming, reserveIndex));
-    setSwapping(false);
-  };
   return (
-    <>
+    <DropZone state={state} target={{ kind: 'member', teamId: team.teamId, memberIndex }}>
       <div className={SLOT_ROW}>
         <span>
           {member.name}
@@ -208,17 +157,15 @@ export function TeamMemberRow({
         </span>
       </div>
       {swapping ? (
-        <div className='flex items-center justify-between gap-2 text-xs'>
-          <span className='text-muted'>Swap {member.name} for</span>
-          <SlotControls
-            label={`${team.teamName} · ${member.name}`}
-            newPrompt={`Name of the player taking ${member.name}'s place:`}
-            onNew={(name) => swapIn({ name })}
-            onReserve={(reserve, index) => swapIn(reserve, index)}
-            reserves={state.reserveIndividuals}
-          />
-        </div>
+        <SwapBox
+          label={`${team.teamName} · ${member.name}`}
+          onClose={() => setSwapping(false)}
+          placeholder={SLOT_PLACEHOLDER}
+          submit={(text) =>
+            applyAttempt(memberSwapAttempt(state, team.teamId, memberIndex, text), app.updateState)
+          }
+        />
       ) : null}
-    </>
+    </DropZone>
   );
 }

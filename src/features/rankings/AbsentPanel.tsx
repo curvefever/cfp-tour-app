@@ -13,17 +13,27 @@ import {
   oneScoreTeamMarkChoices,
   oneScoreTeamMarkRows,
 } from './absent-panel';
-import { removePlayer, removeTeamUnit, swapPlayer, swapTeamUnit } from './RankingsRoster';
+import { removePlayer, removeTeamUnit } from './RankingsRoster';
+import { UnitSwapBox } from './UnitSwapBox';
 import { ToolIconButton, ToolPanel, ToolRow } from './ToolPanel';
 
 type App = ReturnType<typeof useTournamentApp>;
 
 /** The swap and remove buttons of an absent unit still on the roster; the swap is closed once eliminations start. */
-function UnitTools({ app, row, state }: { app: App; row: AbsentMatchRow; state: TournamentState }) {
+function UnitTools({
+  app,
+  onSwap,
+  row,
+  state,
+}: {
+  app: App;
+  onSwap: () => void;
+  row: AbsentMatchRow;
+  state: TournamentState;
+}) {
   const unit = findUnit(state.players, row.unit);
   if (unit === undefined) return null;
   const team = typeof unit === 'object' ? unit : undefined;
-  const teamSize = team?.members.length ?? 0;
   const swapsOpen = swapWindowOpen(state);
   return (
     <>
@@ -31,9 +41,7 @@ function UnitTools({ app, row, state }: { app: App; row: AbsentMatchRow; state: 
         disabled={!swapsOpen}
         glyph='⇄'
         label={`Swap ${row.label}`}
-        onClick={() =>
-          team ? swapTeamUnit(state, team, teamSize, app) : swapPlayer(state, row.unit, app.updateState)
-        }
+        onClick={onSwap}
         title={swapsOpen ? 'Swap' : 'Swaps closed — eliminations have started'}
       />
       <ToolIconButton
@@ -48,30 +56,41 @@ function UnitTools({ app, row, state }: { app: App; row: AbsentMatchRow; state: 
 }
 
 function MatchRow({ app, row, state }: { app: App; row: AbsentMatchRow; state: TournamentState }) {
+  const [swapping, setSwapping] = useState(false);
   const streak = row.latest ? streakText(row.streak) : '';
+  const unit = findUnit(state.players, row.unit);
   return (
-    <ToolRow
-      controls={
-        <>
-          {row.canMarkPlayed ? (
-            <ToolIconButton
-              glyph='↺'
-              label={`Mark ${row.label} as played`}
-              onClick={() => app.updateState((current) => answerAbsence(current, row.keys, 'played'))}
-              title='Mark as played'
-            />
-          ) : null}
-          {row.latest ? <UnitTools app={app} row={row} state={state} /> : null}
-        </>
-      }
-    >
-      {row.label}
-      <span className='font-normal text-muted'>
-        {' '}
-        · {row.where}
-        {streak ? ` · ${streak}` : ''}
-      </span>
-    </ToolRow>
+    <>
+      <ToolRow
+        controls={
+          <>
+            {row.canMarkPlayed ? (
+              <ToolIconButton
+                glyph='↺'
+                label={`Mark ${row.label} as played`}
+                onClick={() => app.updateState((current) => answerAbsence(current, row.keys, 'played'))}
+                title='Mark as played'
+              />
+            ) : null}
+            {row.latest ? (
+              <UnitTools app={app} onSwap={() => setSwapping((open) => !open)} row={row} state={state} />
+            ) : null}
+          </>
+        }
+      >
+        {row.label}
+        <span className='font-normal text-muted'>
+          {' '}
+          · {row.where}
+          {streak ? ` · ${streak}` : ''}
+        </span>
+      </ToolRow>
+      {swapping && unit !== undefined ? (
+        <div className='border-b border-surface-hover px-4.5 py-2'>
+          <UnitSwapBox onClose={() => setSwapping(false)} state={state} unit={unit} />
+        </div>
+      ) : null}
+    </>
   );
 }
 
