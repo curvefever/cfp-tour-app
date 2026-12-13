@@ -27,6 +27,7 @@ describe('emptySchedule', () => {
       declaredAbsent: fresh.declaredAbsent,
       waterfallSteps: fresh.waterfallSteps,
       defenderChanges: fresh.defenderChanges,
+      memberChanges: fresh.memberChanges,
       anonymousFinalists: fresh.anonymousFinalists,
       cfg: fresh.cfg,
       reserveOpen: fresh.reserveOpen,

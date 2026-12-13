@@ -24,6 +24,7 @@ export type ScheduleParts = Pick<
   | 'declaredAbsent'
   | 'waterfallSteps'
   | 'defenderChanges'
+  | 'memberChanges'
   | 'anonymousFinalists'
   | 'cfg'
   | 'reserveOpen'
@@ -63,6 +64,7 @@ export function emptySchedule(): ScheduleParts {
     declaredAbsent: {},
     waterfallSteps: [],
     defenderChanges: {},
+    memberChanges: {},
     anonymousFinalists: [],
     cfg: {},
     reserveOpen: true,

@@ -243,11 +243,11 @@ describe('swapTeamMember and the hand absent marks of One score per team', () =>
   it('leaves the answers to scored 0s alone', () => {
     const state = {
       ...markOneScoreTeamMemberAbsent(oneScore(), 0, 1, 0, 1),
-      scores: { 'r0-rm1-p0': 0 },
-      absences: { 'r0-rm1-p0': 'absent', 'r0-rm1-p0-m1': 'absent' },
+      scores: { 'r0-rm1-p1': 0 },
+      absences: { 'r0-rm1-p1': 'absent', 'r0-rm1-p0-m1': 'absent' },
     } as TournamentState;
     const swapped = swapTeamMember(state, 'Red', 1, { name: 'Gus' });
-    expect(swapped.absences).toEqual({ 'r0-rm1-p0': 'absent' });
+    expect(swapped.absences).toEqual({ 'r0-rm1-p1': 'absent' });
   });
 });
 

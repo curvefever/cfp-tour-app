@@ -36,6 +36,18 @@ describe('normalizeLiveTournamentState', () => {
     );
   });
 
+  it('reads a tournament stored without the member changes back with none, and a stored record as it was (a vacant slot has no "before")', () => {
+    expect(normalizeLiveTournamentState({ title: 'Old Cup' }, fixedIds).memberChanges).toEqual({});
+    const record = {
+      t1: [
+        { round: 2, slot: 1, before: { name: 'Ann' } },
+        { round: 3, slot: 0 },
+      ],
+    };
+    const stored = unmarshalFromFirebase(marshalForFirebase({ title: 'Cup', memberChanges: record }));
+    expect(normalizeLiveTournamentState(stored, fixedIds).memberChanges).toEqual(record);
+  });
+
   it('keeps the lifecycle, info and annotations of a stored tournament', () => {
     const stored = {
       lifecycle: { status: 'published', testRun: false, createdAt: 5, finishedAt: null },

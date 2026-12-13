@@ -31,6 +31,7 @@ export function createDefaultTournamentState(overrides: Partial<TournamentState>
     defenderChanges: {},
     withdrawnUnits: [],
     membersWhoLeftAfterPlaying: [],
+    memberChanges: {},
     anonymousFinalists: [],
     reserveOpen: true,
     started: false,

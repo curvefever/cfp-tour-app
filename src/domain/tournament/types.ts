@@ -305,6 +305,13 @@ export interface TournamentGroup {
   members: string[];
 }
 
+/** A team slot that changed hands: the first round the new holder counts in, and who held it until then (absent: it was vacant). */
+export interface MemberChange {
+  round: number;
+  slot: number;
+  before?: TeamMember;
+}
+
 interface DefenderChange {
   round: number;
   memberIdx: number;
@@ -507,6 +514,8 @@ export interface TournamentState {
   withdrawnUnits: WithdrawnUnit[];
   /** Team formats: the names of members who played and then left a team that stayed (swapped out or removed from a slot), recorded as they left. Copy players lists them. Absent in a tournament stored before it existed: read it as empty. */
   membersWhoLeftAfterPlaying: string[];
+  /** Team formats: who held a slot until each swap, fill or removal, by teamId, oldest first (member-history.ts). A room reads the line-up of its round from it. Absent in a tournament stored before it existed, and dropped by the database when empty: read it as empty (every round then reads the current members). */
+  memberChanges: Record<string, MemberChange[]>;
   /** The Final's placeholder roster, generated once a Final game is first flagged anonymous (see TournamentRound.anonymousGames) and held stable across the rest of that Final. */
   anonymousFinalists: AnonymousFinalist[];
   reserveOpen: boolean;
