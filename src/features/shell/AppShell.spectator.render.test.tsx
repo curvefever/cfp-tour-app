@@ -92,6 +92,15 @@ function pageText(view: ReturnType<typeof renderApp>): { nav: string; main: stri
 }
 
 describe('the spectator view shows every tab as a viewer sees it', () => {
+  // The fixtures' scheduled time is read from the clock at each render (`scheduledAtOf`): a minute boundary between
+  // the two renders compared below would show two different times. Only `Date` is frozen; timers run as usual.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-13T12:00:30Z') });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it.each(
     TABS.flatMap((tab) => [
       [tab, 'a pending 0', pending] as const,
