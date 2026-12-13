@@ -322,6 +322,8 @@ export interface WithdrawnUnit {
   label: string;
   members: string[] | null;
   playedAnyMatch: boolean;
+  /** A team that left: the names of its members who played, worked out before it was stripped (so a vacant slot cannot shift the reading). Absent on a unit recorded before it was stored; Copy players then reads `members` by slot. */
+  playedMembers?: string[];
   reason: 'removed' | 'swapped';
   /** `curRound` when the unit left. Absent on a unit recorded before it was stored; a group stage reads that as left during the group stage (group-standings.ts). */
   round?: number;
@@ -503,6 +505,8 @@ export interface TournamentState {
   waterfallSteps: WaterfallStep[];
   defenderChanges: Record<string, DefenderChange[]>;
   withdrawnUnits: WithdrawnUnit[];
+  /** Team formats: the names of members who played and then left a team that stayed (swapped out or removed from a slot), recorded as they left. Copy players lists them. Absent in a tournament stored before it existed: read it as empty. */
+  membersWhoLeftAfterPlaying: string[];
   /** The Final's placeholder roster, generated once a Final game is first flagged anonymous (see TournamentRound.anonymousGames) and held stable across the rest of that Final. */
   anonymousFinalists: AnonymousFinalist[];
   reserveOpen: boolean;

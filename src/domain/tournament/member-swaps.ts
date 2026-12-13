@@ -1,9 +1,11 @@
 import { unmarkOneScoreTeamMemberAbsent } from './absence-answers';
+import { hasPlayedAnyMatch } from './absences';
 import { getGameFormat } from './formats';
 import { setTeamDefender, updateTeam } from './roster-edits';
 import { findUnit, findUnstorableNames, rosterNames, unstorableNamesMessage } from './roster';
 import { roundInPlayOf, roundsInPlay } from './round-columns';
 import { getDefenderIndex } from './scoring';
+import { slotPlayed } from './players-who-played';
 import type { TeamMember, TournamentState, TournamentTeam } from './types';
 
 /**
@@ -99,6 +101,17 @@ function withoutSlotMarks(state: TournamentState, teamId: string, memberIndex: n
 }
 
 /**
+ * Records a member who is leaving a team's slot, when that slot played (the same reading as Copy players), so Copy
+ * players still lists them once the slot holds someone else or nobody. Read before the slot changes.
+ */
+function withLeaverRecorded(state: TournamentState, teamId: string, memberIndex: number): TournamentState {
+  const leaving = teamOf(state, teamId)?.members[memberIndex];
+  if (!leaving || state.membersWhoLeftAfterPlaying.includes(leaving.name)) return state;
+  if (!hasPlayedAnyMatch(state, teamId) || !slotPlayed(state, teamId, memberIndex)) return state;
+  return { ...state, membersWhoLeftAfterPlaying: [...state.membersWhoLeftAfterPlaying, leaving.name] };
+}
+
+/**
  * Puts `incoming` in the slot of a team member, in any round and before the start. The member who goes out becomes
  * an individual reserve (and can be swapped back); the newcomer leaves the individual reserves when they came from
  * there. Scores, confirmations and the defender stay with the slot and the names they were stored under.
@@ -115,11 +128,12 @@ export function swapTeamMember(
   if (!outgoing) return state;
   const name = incoming.name.trim();
   const newcomer: TeamMember = incoming.userId ? { name, userId: incoming.userId } : { name };
-  const swapped = updateTeam(state, teamId, (team) => ({
+  const recorded = withLeaverRecorded(state, teamId, memberIndex);
+  const swapped = updateTeam(recorded, teamId, (team) => ({
     ...team,
     members: team.members.map((member, index) => (index === memberIndex ? newcomer : member)),
   }));
-  if (swapped === state) return state;
+  if (swapped === recorded) return state;
   return withoutSlotMarks(
     {
       ...swapped,
@@ -189,7 +203,7 @@ export function removeTeamMember(state: TournamentState, teamId: string, memberI
   const team = teamOf(state, teamId);
   if (!team) return "That team isn't in the tournament.";
   if (!team.members[memberIndex]) return 'That slot is already vacant.';
-  const emptied = updateTeam(state, teamId, (entry) => ({
+  const emptied = updateTeam(withLeaverRecorded(state, teamId, memberIndex), teamId, (entry) => ({
     ...entry,
     members: entry.members.map((member, index) => (index === memberIndex ? null : member)),
   }));

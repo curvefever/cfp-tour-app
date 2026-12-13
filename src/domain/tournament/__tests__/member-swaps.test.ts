@@ -146,6 +146,23 @@ describe('swapTeamMember', () => {
   });
 });
 
+describe('swapTeamMember and the record of who played', () => {
+  const played = () =>
+    pair({ scores: { 'r0-rm1-p0-m0': 10, 'r0-rm1-p0-m1': 20, 'r0-rm1-p1-m0': 5, 'r0-rm1-p1-m1': 6 } });
+
+  it('records the outgoing member when their slot played, and no one before a score is in', () => {
+    expect(swapTeamMember(played(), 'Red', 1, { name: 'Gus' }).membersWhoLeftAfterPlaying).toEqual(['Bob']);
+    expect(swapTeamMember(pair(), 'Red', 1, { name: 'Gus' }).membersWhoLeftAfterPlaying).toEqual([]);
+  });
+
+  it('does not record twice a member who comes back and goes out again', () => {
+    let state = swapTeamMember(played(), 'Red', 1, { name: 'Gus' });
+    state = swapTeamMember(state, 'Red', 1, { name: 'Bob' }, 0);
+    state = swapTeamMember(state, 'Red', 1, { name: 'Gus' }, 0);
+    expect(state.membersWhoLeftAfterPlaying).toEqual(['Bob', 'Gus']);
+  });
+});
+
 describe('swapTeamMember in play (13 teams, 4v4 group stage)', () => {
   it('works in a group-stage round in play, and the past round score and the standings are unchanged', () => {
     const played = scoreThenPress(groups13(), 4);

@@ -38,6 +38,7 @@ export function resetRoster(state: TournamentState): TournamentState {
     confirmations: {},
     confirmedCount: null,
     withdrawnUnits: [],
+    membersWhoLeftAfterPlaying: [],
   };
 }
 

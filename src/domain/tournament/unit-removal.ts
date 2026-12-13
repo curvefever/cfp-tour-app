@@ -2,7 +2,8 @@ import { hasPlayedAnyMatch, isUnitAbsentFromRoom, withSeatsShiftedUp } from './a
 import { patchFutureFixedDrawRounds, rebuildFixedDrawHistory } from './fixed-draws';
 import { replanFutureRounds } from './replan-future-rounds';
 import { invalidateStaleTieResolutions } from './room-ties';
-import { unitDisplay, withoutUnit } from './roster';
+import { findUnit, unitDisplay, withoutUnit } from './roster';
+import { membersWhoPlayed } from './players-who-played';
 import { roundInPlayOf } from './round-columns';
 import { scoredTeamSize, scoreKeysForPosition } from './scoring';
 import type { TournamentRound, TournamentState, WithdrawnUnit } from './types';
@@ -194,6 +195,17 @@ export function removeRosterUnit(state: TournamentState, key: string): Tournamen
   return replanFutureRounds(patchPublishedFutureRounds(next, key, null));
 }
 
+/** The names of the members of team `key` who played, read from its slots as they are now; undefined for a player. */
+function membersWhoPlayedOf(state: TournamentState, key: string): string[] | undefined {
+  const unit = findUnit(state.players, key);
+  if (typeof unit !== 'object') return undefined;
+  return membersWhoPlayed(
+    state,
+    key,
+    unit.members.map((member) => member?.name ?? null),
+  );
+}
+
 /**
  * Records `key`'s outgoing display info before it's stripped from
  * state.players -- must be called with the pre-removal `state`, since
@@ -210,11 +222,14 @@ export function recordWithdrawal(
 ): TournamentState {
   const info = unitDisplay(state, key);
   const absentRound = reason === 'swapped' ? inheritedAbsentRound(state, key) : undefined;
+  const playedAnyMatch = hasPlayedAnyMatch(state, key);
+  const playedMembers = playedAnyMatch ? membersWhoPlayedOf(state, key) : undefined;
   const entry: WithdrawnUnit = {
     name: key,
     label: info.label,
     members: info.members,
-    playedAnyMatch: hasPlayedAnyMatch(state, key),
+    playedAnyMatch,
+    ...(playedMembers === undefined ? {} : { playedMembers }),
     reason,
     round: state.curRound,
     ...(replacedBy === undefined ? {} : { replacedBy }),

@@ -30,6 +30,12 @@ describe('normalizeLiveTournamentState', () => {
     expect(normalizeLiveTournamentState(filled, fixedIds).confirmations).toEqual({ Ann: true });
   });
 
+  it('reads a tournament stored without the members who left after playing back with an empty list', () => {
+    expect(normalizeLiveTournamentState({ title: 'Old Cup' }, fixedIds).membersWhoLeftAfterPlaying).toEqual(
+      [],
+    );
+  });
+
   it('keeps the lifecycle, info and annotations of a stored tournament', () => {
     const stored = {
       lifecycle: { status: 'published', testRun: false, createdAt: 5, finishedAt: null },

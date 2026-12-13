@@ -5,7 +5,7 @@
 import { hasPlayedAnyMatch, membersPresentAtSeat, playedTheFinal } from './absences';
 import { getGameFormat } from './formats';
 import { rosterKeys } from './roster';
-import type { TournamentState, TournamentTeam } from './types';
+import type { TournamentState, TournamentTeam, WithdrawnUnit } from './types';
 
 /** The slots of a unit's members that showed up at any seat of the unit in a room round (the Final is read apart). */
 function slotsPresentInRooms(state: TournamentState, unit: string): Set<number> {
@@ -23,14 +23,24 @@ function slotsPresentInRooms(state: TournamentState, unit: string): Set<number> 
 }
 
 /**
- * The members of a team that played: every member when the team played the Final (its 0s are never asked), else the
- * ones that showed up at a seat of the team. `members` are the slots in order (a vacant slot is null).
+ * Whether the member of this slot of a team played: every slot when the team played the Final (its 0s are never
+ * asked), else a slot that showed up at a seat of the team. The one reading of "played" for a slot, shared by Copy
+ * players and by the record of a member who leaves a team.
  */
-function membersWhoPlayed(state: TournamentState, unit: string, members: Array<string | null>): string[] {
-  const slots = playedTheFinal(state, unit) ? null : slotsPresentInRooms(state, unit);
-  return members.flatMap((name, slot) =>
-    name !== null && (slots === null || slots.has(slot)) ? [name] : [],
-  );
+export function slotPlayed(state: TournamentState, unit: string, slot: number): boolean {
+  return playedTheFinal(state, unit) || slotsPresentInRooms(state, unit).has(slot);
+}
+
+/**
+ * The members of a team that played, by `slotPlayed`. `members` are the slots in order (a vacant slot is null).
+ * Read it while the team is still where its rooms were played: a later change of the slots shifts the reading.
+ */
+export function membersWhoPlayed(
+  state: TournamentState,
+  unit: string,
+  members: Array<string | null>,
+): string[] {
+  return members.flatMap((name, slot) => (name !== null && slotPlayed(state, unit, slot) ? [name] : []));
 }
 
 function teamWhoPlayed(state: TournamentState, team: TournamentTeam): string[] {
@@ -42,6 +52,14 @@ function teamWhoPlayed(state: TournamentState, team: TournamentTeam): string[] {
   );
 }
 
+/**
+ * The members of a team that left the roster after playing: the ones recorded as it went. A team stored without that
+ * record (an older tournament) keeps its members as they were, a vacant slot dropped, so slot numbers are theirs.
+ */
+function withdrawnTeamWhoPlayed(state: TournamentState, unit: WithdrawnUnit): string[] {
+  return unit.playedMembers ?? membersWhoPlayed(state, unit.name, unit.members ?? []);
+}
+
 /** The people who played, from the roster and from the units that left it after playing (removed or swapped out). */
 function unsortedPlayers(state: TournamentState): string[] {
   const teamSize = getGameFormat(state.gameFormat)?.teamSize ?? 0;
@@ -51,8 +69,9 @@ function unsortedPlayers(state: TournamentState): string[] {
     return [...current, ...left.map((unit) => unit.name)];
   }
   const current = (state.players as TournamentTeam[]).flatMap((team) => teamWhoPlayed(state, team));
-  // A team that left the roster keeps its members as they were (a vacant slot was dropped), so slot numbers are theirs.
-  return [...current, ...left.flatMap((unit) => membersWhoPlayed(state, unit.name, unit.members ?? []))];
+  // A member who left a staying team after playing was recorded as they went.
+  const leftSlots = state.membersWhoLeftAfterPlaying;
+  return [...current, ...leftSlots, ...left.flatMap((unit) => withdrawnTeamWhoPlayed(state, unit))];
 }
 
 /** The names of the people who played, no duplicates, in natural alphabetical order ("Player 9" before "Player 10"). */

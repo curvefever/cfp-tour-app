@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { markOneScoreTeamMemberAbsent } from '../absences';
 import { answerAbsence } from '../absence-answers';
 import { ONE_SCORE_PER_TEAM } from '../formats';
+import { removeTeamMember, swapTeamMember } from '../member-swaps';
 import { swapIndividual } from '../unit-swaps';
 import { removeRosterUnit } from '../unit-removal';
 import { playersWhoPlayed } from '../players-who-played';
@@ -157,5 +158,93 @@ describe('playersWhoPlayed, team formats', () => {
     const removed = removeRosterUnit(final, 'Red');
     expect(removed.withdrawnUnits[0]).toMatchObject({ name: 'Red', playedAnyMatch: true });
     expect(playersWhoPlayed(removed)).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
+describe('playersWhoPlayed, members who left a team after playing', () => {
+  const twoVTwo = () =>
+    oneRoomState({
+      gameFormat: 'team-2v2v2v2',
+      rule: ONE_SCORE_PER_TEAM,
+      players: [teamOf('Red', ['a', 'b']), teamOf('Blue', ['c', 'd']), teamOf('Gold', ['e', 'f'])],
+      scores: { 'r0-rm1-p0': 60, 'r0-rm1-p1': 50, 'r0-rm1-p2': 40 },
+    });
+  const threeVThree = () =>
+    oneRoomState({
+      gameFormat: 'team-3v3v3',
+      rule: ONE_SCORE_PER_TEAM,
+      players: [
+        teamOf('Red', ['a', 'b', 'c']),
+        teamOf('Blue', ['d', 'e', 'f']),
+        teamOf('Gold', ['g', 'h', 'i']),
+      ],
+      scores: { 'r0-rm1-p0': 60, 'r0-rm1-p1': 50, 'r0-rm1-p2': 40 },
+    });
+
+  it('2v2: a member swapped out after playing is listed, with the newcomer', () => {
+    const swapped = swapTeamMember(twoVTwo(), 'Red', 1, { name: 'x' });
+    expect(swapped.membersWhoLeftAfterPlaying).toEqual(['b']);
+    expect(playersWhoPlayed(swapped)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'x']);
+  });
+
+  it('2v2: a member swapped out before ever playing is not listed', () => {
+    const before = oneRoomState({
+      gameFormat: 'team-2v2v2v2',
+      rule: ONE_SCORE_PER_TEAM,
+      players: [teamOf('Red', ['a', 'b']), teamOf('Blue', ['c', 'd'])],
+    });
+    const swapped = swapTeamMember(before, 'Red', 1, { name: 'x' });
+    expect(swapped.membersWhoLeftAfterPlaying).toEqual([]);
+    expect(playersWhoPlayed(swapped)).toEqual([]);
+  });
+
+  it('2v2: a member marked absent for the round is not recorded when swapped out', () => {
+    const marked = markOneScoreTeamMemberAbsent(twoVTwo(), 0, 1, 0, 1);
+    const swapped = swapTeamMember(marked, 'Red', 1, { name: 'x' });
+    expect(swapped.membersWhoLeftAfterPlaying).toEqual([]);
+    expect(playersWhoPlayed(swapped)).not.toContain('b');
+  });
+
+  it('3v3: a member removed after playing is listed, and a removed one who never played is not', () => {
+    const removed = removeTeamMember(threeVThree(), 'Red', 1);
+    if (typeof removed === 'string') throw new Error(removed);
+    expect(removed.state.membersWhoLeftAfterPlaying).toEqual(['b']);
+    expect(playersWhoPlayed(removed.state)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i']);
+
+    const marked = markOneScoreTeamMemberAbsent(threeVThree(), 0, 1, 0, 2);
+    const absentRemoved = removeTeamMember(marked, 'Red', 2);
+    if (typeof absentRemoved === 'string') throw new Error(absentRemoved);
+    expect(absentRemoved.state.membersWhoLeftAfterPlaying).toEqual([]);
+    expect(playersWhoPlayed(absentRemoved.state)).not.toContain('c');
+  });
+
+  it('3v3: a team withdrawn with a vacant middle slot lists exactly the members who played', () => {
+    // Red's last member c is absent for round 1 and the middle member b is removed after playing. Once b's slot is
+    // dropped from the stored members, c sits where b was, so reading the slots again would list c wrongly.
+    const marked = markOneScoreTeamMemberAbsent(threeVThree(), 0, 1, 0, 2);
+    const vacated = removeTeamMember(marked, 'Red', 1);
+    if (typeof vacated === 'string') throw new Error(vacated);
+    const withdrawn = removeRosterUnit({ ...vacated.state, curRound: 1 }, 'Red');
+
+    expect(withdrawn.withdrawnUnits[0]).toMatchObject({ name: 'Red', playedMembers: ['a'] });
+    expect(withdrawn.withdrawnUnits[0]?.members).toEqual(['a', 'c']);
+    expect(playersWhoPlayed(withdrawn)).toEqual(['a', 'b', 'd', 'e', 'f', 'g', 'h', 'i']);
+  });
+
+  it('an old-shape withdrawn team without playedMembers reads its members by slot, as before', () => {
+    // Round 1 is played and round 2 is in play, so the removal leaves round 1's seats alone.
+    const withdrawn = removeRosterUnit({ ...twoVTwo(), curRound: 1 }, 'Red');
+    const { playedMembers: _stored, ...oldShape } = withdrawn.withdrawnUnits[0];
+    expect(playersWhoPlayed({ ...withdrawn, withdrawnUnits: [oldShape] })).toEqual(
+      playersWhoPlayed(withdrawn),
+    );
+    expect(playersWhoPlayed({ ...withdrawn, withdrawnUnits: [oldShape] })).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+      'e',
+      'f',
+    ]);
   });
 });
