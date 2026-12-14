@@ -155,6 +155,22 @@ describe('the Decided strip on the Bracket', () => {
     expect(after.queryByText(chips[2].text)).toBeNull();
   });
 
+  it('has a toggle for phones that shows the count, starts folded and opens on a click', () => {
+    const view = bracketOf(state, 'admin');
+    const toggle = view.getByRole('button', { name: `Decided · ${chips.length} ▾` });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    const opened = view.getByRole('button', { name: `Decided · ${chips.length} ▴` });
+    expect(opened.getAttribute('aria-expanded')).toBe('true');
+    for (const chip of chips) {
+      expect(view.getByRole('button', { name: `Change ${chip.text}` })).toBeTruthy();
+    }
+    fireEvent.click(opened);
+    expect(
+      view.getByRole('button', { name: `Decided · ${chips.length} ▾` }).getAttribute('aria-expanded'),
+    ).toBe('false');
+  });
+
   it('shows a viewer nothing', () => {
     const view = bracketOf(state, 'viewer');
     expect(view.queryByText('Decided')).toBeNull();
@@ -187,5 +203,7 @@ describe('the Decided strip with the Likely absent line', () => {
     expect(line.textContent).toContain('Decided');
     expect(line.textContent).toContain(chips[0].text);
     expect(view.getAllByText('Decided')).toHaveLength(1);
+    expect(line.textContent).toContain('Decided · 1');
+    expect(line.querySelector('button[aria-expanded]')).toBeTruthy();
   });
 });
