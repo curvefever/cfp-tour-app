@@ -379,6 +379,34 @@ The Bracket tab. Most sentences here are generated from the tournament's own set
 | `Corrected {14 Dec, 18:05}: {P22 120 → 160, P07 80 → 90}` | built | viewer | [correction-text.ts:72](src/features/bracket/correction-text.ts:72) | pop-up of the mark; a game reads "P22 G2 120 → 160", no score "–" |
 | `As sent before this correction: {P07 to Round 3, P22 out}.` | built | viewer | [correction-text.ts:82](src/features/bracket/correction-text.ts:82) | line under the rows, only when a unit's destination changed |
 
+### SeatSwap.tsx and seat-swap-text.ts — The ⇄ Swap line on a round of the Bracket
+
+| Text | Kind | Who | Where | Note |
+| --- | --- | --- | --- | --- |
+| `⇄ Swap` | fixed | admin | [SeatSwap.tsx:103](src/features/bracket/SeatSwap.tsx:103) | button on the line at the top of a round that allows a swap |
+| `Swap two units` | fixed | admin | [SeatSwap.tsx:100](src/features/bracket/SeatSwap.tsx:100) | title of that button |
+| `Pick a unit, then one in another room or on a bye.` | fixed | admin | [seat-swap-text.ts:10](src/features/bracket/seat-swap-text.ts:10) | the hint while swap mode is on |
+| `Pick {P07} for a swap` | built | admin | [SeatSwap.tsx:130](src/features/bracket/SeatSwap.tsx:130) | aria-label of a unit's name while no unit is picked, and of the picked one |
+| `Swap {P07} with {P28}` | built | admin | [SeatSwap.tsx:128](src/features/bracket/SeatSwap.tsx:128) | aria-label of a unit that can trade with the picked one |
+| `Swapping {P18} and {P01} clears the {Round 1} scores of {Room A and Room B}. Swap?` | built | admin | [seat-swap-text.ts:26](src/features/bracket/seat-swap-text.ts:26) | `window.confirm`, only when a room with results is cleared |
+
+### seat-swap.ts — Generated: why a swap is refused (shown in the line's danger alert)
+
+| Text | Kind | Who | Where | Note |
+| --- | --- | --- | --- | --- |
+| `The tournament has not started.` | fixed | admin | [seat-swap.ts:37](src/domain/tournament/seat-swap.ts:37) |  |
+| `This round doesn't exist.` | fixed | admin | [seat-swap.ts:38](src/domain/tournament/seat-swap.ts:38) |  |
+| `In a group stage, use ⇄ Swap groups on the Standings tab.` | fixed | admin | [seat-swap.ts:41](src/domain/tournament/seat-swap.ts:41) | group swap window closed |
+| `Groups are fixed from here: a swap would break the round robin.` | fixed | admin | [seat-swap.ts:42](src/domain/tournament/seat-swap.ts:42) | group swap window open |
+| `A swap isn't available in this kind of round.` | fixed | admin | [seat-swap.ts:44](src/domain/tournament/seat-swap.ts:44) | Kings Valley, upper and lower, the Final, the grand final |
+| `{Round 2} is not in play.` | built | admin | [seat-swap.ts:46](src/domain/tournament/seat-swap.ts:46) |  |
+| `{Round 2} has no line-up yet.` | built | admin | [seat-swap.ts:48](src/domain/tournament/seat-swap.ts:48) |  |
+| `{Round 2} has one room: there is nothing to swap.` | built | admin | [seat-swap.ts:49](src/domain/tournament/seat-swap.ts:49) |  |
+| `Pick two different units.` | fixed | admin | [seat-swap.ts:62](src/domain/tournament/seat-swap.ts:62) |  |
+| `{P07} is not in {Round 2}.` | built | admin | [seat-swap.ts:65](src/domain/tournament/seat-swap.ts:65) |  |
+| `{P07} and {P12} both have a bye.` | built | admin | [seat-swap.ts:68](src/domain/tournament/seat-swap.ts:68) |  |
+| `{P07} and {P12} are in the same room.` | built | admin | [seat-swap.ts:69](src/domain/tournament/seat-swap.ts:69) |  |
+
 ### exit-text.ts — Generated: round name as a destination
 
 | Text | Kind | Who | Where | Note |
