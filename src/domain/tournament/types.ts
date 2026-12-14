@@ -317,6 +317,56 @@ interface DefenderChange {
   memberIdx: number;
 }
 
+/** What a removal changed in the rounds in play, kept so that it can be undone (removal-undo.ts). */
+export interface RemovalInPlayUndo {
+  /** `curRound` when the unit left. */
+  curRound: number;
+  /** The unit's seat in its round in play, when it had one. */
+  seat?: {
+    roundIndex: number;
+    /** Its place in that round's assignments. */
+    assignmentIndex: number;
+    entry: RoundAssignment;
+    /** Null for a bye: such a seat has no scores or answers. */
+    room: number | null;
+    /** Its place among the units of its room. */
+    position: number;
+    /** Its score entries (every game and member), by score key. */
+    scores?: Record<string, number | null>;
+    /** Its absence answers, by key. */
+    absences?: Record<string, AbsenceAnswer>;
+    /** The names of its room (or of the byes) right after the removal. */
+    lineup?: string[];
+  };
+  qualTable?: Array<{ index: number; entry: TournamentStanding }>;
+  /** Its places in the pending pools of the rounds it was waiting for, and the pools right after the removal. */
+  pools?: Array<{ destination: string; index: number; seed: PendingBracketSeed }>;
+  poolsAfter?: Record<string, PendingBracketSeed[]>;
+  luckyLosers?: Array<{ round: number; index: number }>;
+  byes?: Array<{ round: number; index: number }>;
+  groups?: Array<{ group: number; index: number }>;
+  /** The rounds after `curRound` (and their line-ups, byes and lucky losers) before the removal and right after it. */
+  future: { before: FutureRounds; after: FutureRounds };
+}
+
+/** The part of a tournament after `curRound` that a removal can change. */
+export interface FutureRounds {
+  rounds?: TournamentRound[];
+  assignments?: RoundAssignment[][];
+  byes?: string[][];
+  luckyLosers?: string[][];
+}
+
+/** What undoing a removal puts back. Written for every removal; `inPlay` only after the start. */
+export interface RemovalUndo {
+  /** The unit itself: a name, or a whole team (the roster no longer holds it). */
+  unit: string | TournamentTeam;
+  list: 'players' | 'reserves';
+  /** Its place in that list. */
+  index: number;
+  inPlay?: RemovalInPlayUndo;
+}
+
 /**
  * A roster unit removed or swapped out mid-tournament. Snapshotted at the
  * moment of departure (via unitDisplay(), before the unit is stripped from
@@ -338,6 +388,8 @@ export interface WithdrawnUnit {
   replacedBy?: string;
   /** The round whose absent seat (its 0 and mark) the replacement took over at the swap; set only when the swapped-out unit was absent from its room. The ABSENT panel leaves that absence out for the replacement. */
   absentRound?: number;
+  /** Set on a removal; a removal stored without it cannot be undone. */
+  undo?: RemovalUndo;
 }
 
 export interface GeneratedTournamentConfig {

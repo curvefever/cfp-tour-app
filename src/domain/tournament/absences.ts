@@ -540,6 +540,42 @@ export function withSeatsShiftedUp(
   return shifted;
 }
 
+/** The answers of one seat (every game and member, and the hand mark of a member of a team with one score), by key. */
+export function seatAbsenceAnswers(
+  absences: TournamentState['absences'],
+  roundIndex: number,
+  room: number,
+  position: number,
+): TournamentState['absences'] {
+  const own = scoreKey(roundIndex, room, position);
+  const prefix = seatKeyPrefix(roundIndex, room, position);
+  return Object.fromEntries(
+    Object.entries(absences ?? {}).filter(([key]) => key === own || key.startsWith(prefix)),
+  );
+}
+
+/**
+ * The answers of a room after a unit came back to `position`: the inverse of `withSeatsShiftedUp`. Each seat from
+ * `position` on moves down one seat with its unit, and `own` (the answers the unit had at that seat) is put back.
+ */
+export function withSeatsShiftedDown(
+  absences: TournamentState['absences'],
+  roundIndex: number,
+  room: number,
+  position: number,
+  own: TournamentState['absences'],
+): TournamentState['absences'] {
+  const seatPattern = new RegExp(`^${roomKeyPrefix(roundIndex, room)}p(\\d+)(-.*)?$`);
+  const shifted: TournamentState['absences'] = {};
+  for (const [key, answer] of Object.entries(absences ?? {})) {
+    const match = seatPattern.exec(key);
+    const seat = match ? Number(match[1]) : -1;
+    shifted[match && seat >= position ? scoreKey(roundIndex, room, seat + 1) + (match[2] ?? '') : key] =
+      answer;
+  }
+  return { ...shifted, ...own };
+}
+
 /** The answers without those of one seat (every game and member, and the hand mark of a member of a team with one score): for a swapped-out unit. */
 export function withoutSeatAbsences(
   absences: TournamentState['absences'],

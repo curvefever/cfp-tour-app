@@ -45,6 +45,16 @@ export function withUnit(roster: TournamentRoster, unit: string | TournamentTeam
   return [...entriesOf(roster), unit] as TournamentRoster;
 }
 
+/** The roster with the unit added at `index` (at the end when the roster is shorter). */
+export function insertingUnit(
+  roster: TournamentRoster,
+  index: number,
+  unit: string | TournamentTeam,
+): TournamentRoster {
+  const entries = entriesOf(roster);
+  return [...entries.slice(0, index), unit, ...entries.slice(index)] as TournamentRoster;
+}
+
 /** The roster with the unit with key `oldKey` replaced by `unit`, in the same place (unchanged if `oldKey` is not there). */
 export function replacingUnit(
   roster: TournamentRoster,

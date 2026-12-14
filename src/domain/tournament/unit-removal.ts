@@ -1,12 +1,13 @@
 import { hasPlayedAnyMatch, isUnitAbsentFromRoom, withSeatsShiftedUp } from './absences';
 import { patchFutureFixedDrawRounds, rebuildFixedDrawHistory } from './fixed-draws';
+import { removalUndoRecord } from './removal-undo';
 import { replanFutureRounds } from './replan-future-rounds';
 import { invalidateStaleTieResolutions } from './room-ties';
 import { findUnit, unitDisplay, withoutUnit } from './roster';
 import { namesWhoPlayed } from './players-who-played';
 import { roundInPlayOf } from './round-columns';
 import { scoredTeamSize, scoreKeysForPosition } from './scoring';
-import type { TournamentRound, TournamentState, WithdrawnUnit } from './types';
+import type { RemovalUndo, TournamentRound, TournamentState, WithdrawnUnit } from './types';
 
 /** Removing a unit from the roster, and what a removal shares with a swap: the withdrawal record, the published rounds, the absence handed on. */
 
@@ -192,7 +193,18 @@ export function removeRosterUnit(state: TournamentState, key: string): Tournamen
     groups: next.groups.map((group) => ({ ...group, members: strip(group.members) })),
     tieResolutions,
   };
-  return replanFutureRounds(patchPublishedFutureRounds(next, key, null));
+  const removed = replanFutureRounds(patchPublishedFutureRounds(next, key, null));
+  const undo = removalUndoRecord(state, removed, key);
+  return undo ? withUndoRecord(removed, key, undo) : removed;
+}
+
+/** The withdrawal the removal just recorded for `key`, with what its undo needs. */
+function withUndoRecord(state: TournamentState, key: string, undo: RemovalUndo): TournamentState {
+  const last = state.withdrawnUnits.map((unit) => unit.name).lastIndexOf(key);
+  return {
+    ...state,
+    withdrawnUnits: state.withdrawnUnits.map((unit, index) => (index === last ? { ...unit, undo } : unit)),
+  };
 }
 
 /** The names of the members of team `key` who played, by round (`namesWhoPlayed`); undefined for a player. */

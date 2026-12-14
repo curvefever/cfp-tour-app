@@ -1,0 +1,322 @@
+import { describe, expect, it } from 'vitest';
+import { answerAbsence } from '../absence-answers';
+import { sameStoredValue } from '../app-written-bracket';
+import { roundsInPlay } from '../round-columns';
+import { canUndoRemoval, undoRemoval } from '../removal-undo';
+import { setRoundScore } from '../score-edits';
+import { removeUnitBeforeStart, undoRemovalBeforeStart } from '../pre-start-edits';
+import { rosterKeys } from '../roster';
+import { createDefaultTournamentState } from '../state-defaults';
+import { removeRosterUnit } from '../unit-removal';
+import { swapIndividual } from '../unit-swaps';
+import type { TournamentState, TournamentTeam } from '../types';
+import { atEntry, pressed, scoreRound, THREE_CHAIN_GRAPH } from './dependency-play-fixtures';
+import { buildState, pressNextRound, scoreCurrentRound } from './play-through';
+import { withDependencyPlay } from './qual-waterfall';
+import { generated, rosterFor, testRuntime } from './test-fixtures';
+
+/**
+ * Undoing a removal puts back what the removal changed, so the state is the one before it (the withdrawal entry aside),
+ * for as long as the round in play is the one the unit left and nothing the removal touched has changed since.
+ */
+
+const QUAL_ONE_ROUND = {
+  poolingPhase: 'qual-table',
+  qualRoundsOverride: '1',
+  nonCountingRounds: '0',
+} as const;
+
+/** What a stored tournament has lost: the database drops nulls, empty lists and empty objects, so the record is read back without them. */
+function throughDatabase<T>(value: T): T {
+  const keep = (item: unknown): unknown => {
+    if (item === null || item === undefined) return undefined;
+    if (Array.isArray(item)) {
+      const items = item.map(keep);
+      return items.every((entry) => entry === undefined) ? undefined : items;
+    }
+    if (typeof item === 'object') {
+      const entries = Object.entries(item).flatMap(([key, entry]) => {
+        const kept = keep(entry);
+        return kept === undefined ? [] : [[key, kept] as const];
+      });
+      return entries.length ? Object.fromEntries(entries) : undefined;
+    }
+    return item;
+  };
+  return JSON.parse(JSON.stringify(keep(value))) as T;
+}
+
+const withoutWithdrawals = (state: TournamentState): TournamentState => ({ ...state, withdrawnUnits: [] });
+
+/** Removes `name`, undoes it, and expects the state before the removal back. Returns the state after the removal. */
+function expectBack(state: TournamentState, name: string): TournamentState {
+  const removed = removeRosterUnit(state, name);
+  expect(canUndoRemoval(removed, name)).toBe(true);
+  const back = undoRemoval(removed, name);
+  expect(back.withdrawnUnits).toEqual(state.withdrawnUnits);
+  expect(sameStoredValue(withoutWithdrawals(back), withoutWithdrawals(state))).toBe(true);
+  return removed;
+}
+
+const seatedIn = (state: TournamentState, room: number, roundIndex = state.curRound) =>
+  state.assignments[roundIndex].filter((entry) => entry.room === room).map((entry) => entry.name);
+
+/** FFA of 37 (rooms 8, 8, 7, 7, 7), round 1 in play and scored, a 0 answered "absent" in room 3. */
+function ffa37(): TournamentState {
+  const built = buildState({
+    label: 'FFA 37',
+    count: 37,
+    teams: false,
+    setup: { ...QUAL_ONE_ROUND, qualAdv: '24' },
+  }) as TournamentState;
+  const scored = scoreCurrentRound(built, 0);
+  const zeroed = { ...scored, scores: { ...scored.scores, 'r0-rm3-p5': 0 } };
+  return answerAbsence(zeroed, ['r0-rm3-p5'], 'absent');
+}
+
+describe('FFA of 37, round 1 in play', () => {
+  it('a unit seated third of a scored room: its seat, scores, answers and roster place are back', () => {
+    const state = ffa37();
+    const third = seatedIn(state, 3)[2];
+    const removed = expectBack(state, third);
+    // The removal moved the later seats up: the 0 of the sixth seat sat at the fifth.
+    expect(removed.absences['r0-rm3-p4']).toBe('absent');
+    expect(removed.absences['r0-rm3-p5']).toBeUndefined();
+  });
+
+  it('the last seat of a room', () => {
+    const state = ffa37();
+    const last = seatedIn(state, 2).at(-1) as string;
+    expectBack(state, last);
+  });
+
+  it('the first seat of the first room', () => {
+    const state = ffa37();
+    expectBack(state, seatedIn(state, 1)[0]);
+  });
+
+  it('works when the record has been through the database', () => {
+    const state = ffa37();
+    const name = seatedIn(state, 3)[2];
+    const removed = removeRosterUnit(state, name);
+    const stored = { ...removed, withdrawnUnits: throughDatabase(removed.withdrawnUnits) };
+    expect(canUndoRemoval(stored, name)).toBe(true);
+    const back = undoRemoval(stored, name);
+    // The stored tournament has lost its empty lists too, on both sides of the comparison.
+    expect(
+      sameStoredValue(throughDatabase(withoutWithdrawals(back)), throughDatabase(withoutWithdrawals(state))),
+    ).toBe(true);
+  });
+
+  it('a score typed in another seat of the room after the removal does not stop it', () => {
+    const state = ffa37();
+    const name = seatedIn(state, 3)[2];
+    const removed = removeRosterUnit(state, name);
+    const edited = setRoundScore(removed, 'r0-rm3-p0', 111, 0, 3);
+    expect(canUndoRemoval(edited, name)).toBe(true);
+    const back = undoRemoval(edited, name);
+    expect(back.scores['r0-rm3-p0']).toBe(111);
+    expect(seatedIn(back, 3)[2]).toBe(name);
+  });
+});
+
+describe('refused', () => {
+  it('after Next Round', () => {
+    const state = ffa37();
+    const name = seatedIn(state, 3)[2];
+    const removed = removeRosterUnit(state, name);
+    const answered = answerAbsence(removed, ['r0-rm3-p4'], 'played');
+    const sentOn = pressNextRound(answered);
+    expect(sentOn.curRound).toBe(1);
+    expect(canUndoRemoval(sentOn, name)).toBe(false);
+    expect(undoRemoval(sentOn, name)).toBe(sentOn);
+  });
+
+  it('after another removal from the same room', () => {
+    const state = ffa37();
+    const [first, second] = seatedIn(state, 3);
+    const removed = removeRosterUnit(removeRosterUnit(state, first), second);
+    expect(canUndoRemoval(removed, first)).toBe(false);
+    expect(undoRemoval(removed, first)).toBe(removed);
+    expect(canUndoRemoval(removed, second)).toBe(true);
+  });
+
+  it('a swapped-out unit', () => {
+    const base = ffa37();
+    const withReserve = { ...base, reserves: ['Reserve'] };
+    const name = seatedIn(withReserve, 3)[2];
+    const swapped = swapIndividual(withReserve, name, 'Reserve');
+    expect(swapped.withdrawnUnits.at(-1)).toMatchObject({ name, reason: 'swapped' });
+    expect(canUndoRemoval(swapped, name)).toBe(false);
+  });
+
+  it('a removal stored without the undo record', () => {
+    const state = ffa37();
+    const name = seatedIn(state, 3)[2];
+    const removed = removeRosterUnit(state, name);
+    const bare = {
+      ...removed,
+      withdrawnUnits: removed.withdrawnUnits.map(({ undo: _undo, ...unit }) => unit),
+    };
+    expect(canUndoRemoval(bare, name)).toBe(false);
+    expect(undoRemoval(bare, name)).toBe(bare);
+  });
+
+  it('a name the roster holds again, and a unit that was never removed', () => {
+    const state = ffa37();
+    const name = seatedIn(state, 3)[2];
+    const removed = removeRosterUnit(state, name);
+    expect(canUndoRemoval({ ...removed, reserves: [name] }, name)).toBe(false);
+    expect(canUndoRemoval(state, name)).toBe(false);
+  });
+
+  it('after a live change of the rounds after the one in play', () => {
+    const state = ffa37();
+    const name = seatedIn(state, 3)[2];
+    const removed = removeRosterUnit(state, name);
+    const rounds = removed.rounds.map((round, index) =>
+      index === removed.curRound + 1 ? { ...round, advTotal: round.advTotal - 1 } : round,
+    );
+    expect(canUndoRemoval({ ...removed, rounds }, name)).toBe(false);
+  });
+});
+
+describe.each([31, 37, 43, 53])('a head-to-head group stage of %i teams', (count) => {
+  const start = () =>
+    buildState({
+      label: `groups ${count}`,
+      count,
+      teams: true,
+      setup: { gameFormat: 'team-2v2', poolingPhase: 'group-stage', groupSize: '4', qualAdv: '8' },
+    }) as TournamentState;
+
+  it('the later matches, the groups and the round in play are as before', () => {
+    const state = start();
+    const name = state.groups[1].members[2];
+    const removed = expectBack(state, name);
+    expect(removed.groups.flatMap((group) => group.members)).not.toContain(name);
+  });
+
+  it('a unit that plays in the first round, once the round is scored', () => {
+    const state = scoreCurrentRound(start(), 2);
+    const seated = state.assignments[0].find((entry) => entry.room !== null) as { name: string };
+    expectBack(state, seated.name);
+  });
+});
+
+describe.each([43, 37])('a fixed draw of %i', (count) => {
+  const start = () =>
+    buildState({
+      label: `fixed ${count}`,
+      count,
+      teams: false,
+      setup: { poolingPhase: 'qual-table', qualAdv: '24', drawPublication: 'fixed' },
+    }) as TournamentState;
+
+  it('the published rooms of the later rounds and the room history are as before', () => {
+    const state = start();
+    expect(state.rounds.some((round, index) => index > 0 && round.fixedRoomAssignments)).toBe(true);
+    const removed = expectBack(state, state.assignments[0].filter((entry) => entry.room === 2)[1].name);
+    expect(removed.roomHistory).not.toEqual(state.roomHistory);
+  });
+});
+
+describe('a unit waiting in a pool', () => {
+  it('goes back into the pool of the round it was sent to, at its place', () => {
+    const entry = withDependencyPlay(atEntry(31, THREE_CHAIN_GRAPH, { qualAdv: '24' }));
+    const sent = pressed(scoreRound(entry, roundsInPlay(entry)[0]));
+    const [destination, seeds] = Object.entries(sent.pendingBracketSeeds)[0];
+    const waiting = seeds[1].name;
+    const removed = expectBack(sent, waiting);
+    expect(removed.pendingBracketSeeds[destination].map((seed) => seed.name)).not.toContain(waiting);
+  });
+
+  it('is refused once the pool has been drawn', () => {
+    const entry = withDependencyPlay(atEntry(31, THREE_CHAIN_GRAPH, { qualAdv: '24' }));
+    const sent = pressed(scoreRound(entry, roundsInPlay(entry)[0]));
+    const waiting = Object.values(sent.pendingBracketSeeds)[0][1].name;
+    const removed = removeRosterUnit(sent, waiting);
+    const further = pressed(scoreRound(removed, roundsInPlay(removed)[0]));
+    expect(canUndoRemoval(further, waiting)).toBe(false);
+  });
+});
+
+describe('before Confirm & Start', () => {
+  const FFA_QUAL = { poolingPhase: 'qual-table', qualAdv: '16' } as const;
+  const rosterOf = (state: TournamentState) => rosterKeys(state.players);
+
+  it.each([31, 37, 43, 53])(
+    'after Generate, at %i: the unit is back in the roster and in the redrawn schedule',
+    (count) => {
+      const start = generated(count, FFA_QUAL);
+      const { state: removed } = removeUnitBeforeStart(start, 'P5', testRuntime());
+      expect(canUndoRemoval(removed, 'P5')).toBe(true);
+      const { state, redrawRefusal } = undoRemovalBeforeStart(removed, 'P5', testRuntime());
+      expect(redrawRefusal).toBeUndefined();
+      expect(rosterOf(state)).toEqual(rosterOf(start));
+      expect(state.confirmedCount).toBe(count);
+      expect(state.withdrawnUnits).toEqual([]);
+      expect(state.assignments[0].filter((entry) => entry.room !== null)).toHaveLength(count);
+      expect(state.rounds[0].rooms).toEqual(start.rounds[0].rooms);
+    },
+  );
+
+  it('before Generate: the roster alone, in its place', () => {
+    const start = createDefaultTournamentState({
+      players: rosterFor('ffa-individual', 12),
+      confirmedCount: 12,
+    });
+    const { state: removed } = removeUnitBeforeStart(start, 'P5', testRuntime());
+    expect(removed.players).toHaveLength(11);
+    const { state } = undoRemovalBeforeStart(removed, 'P5', testRuntime());
+    expect(state.players).toEqual(start.players);
+    expect(state.confirmedCount).toBe(12);
+    expect(state.withdrawnUnits).toEqual([]);
+    expect(state.rounds).toEqual([]);
+  });
+
+  it('a team keeps its members and its place', () => {
+    const start = generated(21, { gameFormat: 'team-2v2v2v2' });
+    const team = start.players[4] as TournamentTeam;
+    const { state: removed } = removeUnitBeforeStart(start, team.teamId, testRuntime());
+    const { state } = undoRemovalBeforeStart(removed, team.teamId, testRuntime());
+    expect(state.players[4]).toEqual(team);
+    expect(state.players).toHaveLength(21);
+  });
+
+  it('a group stage whose schedule the removal cleared stays cleared, and the unit is back', () => {
+    const start = generated(38, {
+      gameFormat: 'individual-1v1',
+      poolingPhase: 'group-stage',
+      oddCountStrategy: 'bye',
+    });
+    const { state: removed, scheduleCleared } = removeUnitBeforeStart(start, 'P5', testRuntime());
+    const { state } = undoRemovalBeforeStart(removed, 'P5', testRuntime());
+    expect(rosterOf(state)).toEqual(rosterOf(start));
+    if (scheduleCleared) expect(state.rounds).toEqual([]);
+    expect(state.withdrawnUnits).toEqual([]);
+  });
+
+  it('refused after the start, for a swap, and when the name is taken', () => {
+    const start = generated(20, FFA_QUAL);
+    const { state: removed } = removeUnitBeforeStart(start, 'P5', testRuntime());
+    expect(undoRemovalBeforeStart({ ...removed, started: true }, 'P5', testRuntime()).state).toEqual({
+      ...removed,
+      started: true,
+    });
+    const taken = { ...removed, reserves: ['P5'] };
+    expect(canUndoRemoval(taken, 'P5')).toBe(false);
+    expect(undoRemovalBeforeStart(taken, 'P5', testRuntime()).state).toBe(taken);
+  });
+});
+
+describe('a reserve', () => {
+  it('goes back to the reserves at its place, and not once the round moved on', () => {
+    const base = ffa37();
+    const state = { ...base, reserves: ['R1', 'R2', 'R3'] };
+    const removed = expectBack(state, 'R2');
+    expect(removed.reserves).toEqual(['R1', 'R3']);
+    const sentOn = pressNextRound(answerAbsence(removed, ['r0-rm3-p5'], 'played'));
+    expect(canUndoRemoval(sentOn, 'R2')).toBe(false);
+  });
+});

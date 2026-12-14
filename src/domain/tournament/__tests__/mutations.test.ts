@@ -59,7 +59,15 @@ describe('removeRosterUnit', () => {
     });
     const result = removeRosterUnit(state, 'P1');
     expect(result.withdrawnUnits).toEqual([
-      { name: 'P1', label: 'P1', members: null, playedAnyMatch: true, reason: 'removed', round: 0 },
+      {
+        name: 'P1',
+        label: 'P1',
+        members: null,
+        playedAnyMatch: true,
+        reason: 'removed',
+        round: 0,
+        undo: { unit: 'P1', list: 'players', index: 0 },
+      },
     ]);
   });
 
@@ -121,6 +129,7 @@ describe('removeRosterUnit', () => {
         playedAnyMatch: false,
         reason: 'removed',
         round: 0,
+        undo: { unit: expect.objectContaining({ teamId: 't1' }), list: 'players', index: 0 },
       },
     ]);
     // The live team object is really gone -- confirms the snapshot was necessary.

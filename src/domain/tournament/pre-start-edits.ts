@@ -1,4 +1,5 @@
 import { compareTypedRoster } from './roster-box';
+import { removalToUndo, withRemovalReversed } from './removal-undo';
 import { removeRosterUnit } from './unit-removal';
 import { withLoadedRoster, withoutDrawnSchedule } from './tournament-resets';
 import { regenerateForRoster } from './pre-start-roster';
@@ -55,6 +56,27 @@ export function removeUnitBeforeStart(
     return { state: withRosterCount(removed), redrawRefusal: regenerated.message };
   }
   return { state: withRosterCount(removed) };
+}
+
+/**
+ * Takes the removal of `name` back before Confirm & Start: the unit is back at its place in the roster, its withdrawal
+ * entry is dropped, and a drawn schedule is redone for the roster (the mirror of `removeUnitBeforeStart`). Before
+ * Generate that is the roster change alone, and a group stage whose schedule the removal cleared stays cleared. When
+ * the schedule cannot be redone for the larger roster nothing changes and `redrawRefusal` says why. Unchanged for a
+ * removal that cannot be undone (`canUndoRemoval`).
+ */
+export function undoRemovalBeforeStart(
+  state: TournamentState,
+  name: string,
+  runtime: TournamentRuntime,
+): PreStartEdit {
+  const entry = removalToUndo(state, name);
+  if (!entry || state.started) return { state };
+  const restored = withRosterCount(withRemovalReversed(state, entry));
+  if (!state.rounds.length) return { state: restored };
+  const regenerated = regenerateForRoster(restored, runtime);
+  if (regenerated.status === 'generated') return { state: regenerated.state };
+  return { state, redrawRefusal: regenerated.status === 'invalid' ? regenerated.message : NO_SETTINGS };
 }
 
 const FORMAT_CHANGED = 'The game format changed, so the drawn schedule no longer fits.';
