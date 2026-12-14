@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { answerAbsence } from '../../domain/tournament/absence-answers';
+import { getAllColumnTies } from '../../domain/tournament/advancement';
+import { resolveTournamentTie, shareTiedPoints } from '../../domain/tournament/score-edits';
+import { unitDisplay } from '../../domain/tournament/roster';
+import type { TournamentState } from '../../domain/tournament/types';
+import { buildState, scoreCurrentRound } from '../../domain/tournament/__tests__/play-through';
+import { decidedChips } from './decided-chips';
+
+/** The chip texts of the Decided strip, as the organiser reads them. */
+
+const SETUP = {
+  poolingPhase: 'qual-table',
+  qualRoundsOverride: '1',
+  nonCountingRounds: '0',
+  qualAdv: '24',
+} as const;
+
+function ffa37(setup: Record<string, string> = {}): TournamentState {
+  return buildState({
+    label: 'FFA 37',
+    count: 37,
+    teams: false,
+    setup: { ...SETUP, ...setup },
+  }) as TournamentState;
+}
+
+/** Room 1 of 8 with its seats 1 to 3 level: a tie of three. */
+function threeLevel(): { state: TournamentState; key: string; names: string[] } {
+  const scored = scoreCurrentRound(ffa37(), 0);
+  const level = scored.scores['r0-rm1-p1'];
+  const state = { ...scored, scores: { ...scored.scores, 'r0-rm1-p2': level, 'r0-rm1-p3': level } };
+  const [key, tie] = Object.entries(getAllColumnTies(state)).find(([name]) => name.startsWith('r0-rm1-')) as [
+    string,
+    { players: Array<{ name: string }> },
+  ];
+  return { state, key, names: tie.players.map((player) => player.name) };
+}
+
+const label = (state: TournamentState, name: string) => unitDisplay(state, name).label;
+
+describe('the chip texts', () => {
+  it('a partly decided room tie of three ends with " …"', () => {
+    const { state, key, names } = threeLevel();
+    const partly = resolveTournamentTie(state, key, names[0]);
+    expect(decidedChips(partly).map((chip) => chip.text)).toEqual([`Room A: ${label(state, names[0])} …`]);
+  });
+
+  it('a resolved room tie of three names the unit left last', () => {
+    const { state, key, names } = threeLevel();
+    const picked = resolveTournamentTie(resolveTournamentTie(state, key, names[1]), key, names[0]);
+    const [first, second] = [names[1], names[0]];
+    const left = names.find((name) => name !== first && name !== second) as string;
+    expect(decidedChips(picked).map((chip) => chip.text)).toEqual([
+      `Room A: ${[first, second, left].map((name) => label(state, name)).join(' > ')}`,
+    ]);
+  });
+
+  it('a shared tie reads "X = Y shared"', () => {
+    const scored = scoreCurrentRound(ffa37(), 0);
+    const state = { ...scored, scores: { ...scored.scores, 'r0-rm2-p2': scored.scores['r0-rm2-p1'] } };
+    const [key, tie] = Object.entries(getAllColumnTies(state)).find(([name]) =>
+      name.startsWith('r0-rm2-'),
+    ) as [string, { players: Array<{ name: string }> }];
+    const names = tie.players.map((player) => player.name);
+    const shared = shareTiedPoints(state, key, names);
+    expect(decidedChips(shared).map((chip) => chip.text)).toEqual([
+      `Room B: ${names.map((name) => label(state, name)).join(' = ')} shared`,
+    ]);
+  });
+
+  it('an absence in a round of two games carries its game', () => {
+    const built = ffa37({ poolingGames: '2' });
+    const scored = scoreCurrentRound(built, 0);
+    const keys = ['r0-rm3-p5-g1', 'r0-rm3-p5-g2'];
+    const zeroed = {
+      ...scored,
+      scores: { ...scored.scores, ...Object.fromEntries(keys.map((key) => [key, 0])) },
+    };
+    const state = answerAbsence(zeroed, keys, 'absent');
+    const unit = state.assignments[0].filter((entry) => entry.room === 3)[5].name;
+    expect(decidedChips(state).map((chip) => chip.text)).toEqual([
+      `Room C: ${label(state, unit)} · game 1 absent`,
+      `Room C: ${label(state, unit)} · game 2 absent`,
+    ]);
+  });
+});
