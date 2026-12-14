@@ -18,6 +18,8 @@ vi.mock('../tournament/TournamentProvider', () => ({
     runtime: testRuntime(),
     updateState: (update: TournamentState | ((state: TournamentState) => TournamentState)) =>
       saved.push(typeof update === 'function' ? update(current) : update),
+    // A pre-start roster edit also rewrites Setup's roster boxes (`useRosterApp`); these tests don't read them.
+    updateSetup: () => {},
   }),
 }));
 
