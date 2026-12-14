@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { answerAbsence, clearAbsenceAnswer, unmarkOneScoreTeamMemberAbsent } from '../absence-answers';
 import { markOneScoreTeamMemberAbsent, pendingAbsenceQuestions } from '../absences';
-import { getAllColumnTies, getAllTies, hasPendingColumnTies } from '../advancement';
+import { getAllColumnTies, getAllTies, hasPendingColumnTies, isTieResolved } from '../advancement';
 import { decisionsInPlay } from '../decisions-in-play';
 import { ONE_SCORE_PER_TEAM } from '../formats';
 import { fairCutTieKey } from '../fair-cut';
@@ -141,16 +141,13 @@ describe('a partly decided tie', () => {
   it('counts, and its take-back clears every pick', () => {
     const { state, roomTie } = ffa37();
     const key = roomTie(1);
-    // Three level units in room 1: the first two are picked, the third is left.
+    // Three level units in room 1: one is picked, two are still tied.
     const three = { ...state, scores: { ...state.scores, 'r0-rm1-p3': state.scores['r0-rm1-p1'] } };
     const tie = getAllColumnTies(three)[key];
     expect(tie.players).toHaveLength(3);
-    const partly = tie.players
-      .slice(0, 2)
-      .reduce<TournamentState>((next, player) => resolveTournamentTie(next, key, player.name), three);
-    expect(decisionsInPlay(partly)).toMatchObject([
-      { kind: 'tie', key, ranked: [expect.any(String), expect.any(String)] },
-    ]);
+    const partly = resolveTournamentTie(three, key, tie.players[0].name);
+    expect(isTieResolved(key, getAllColumnTies(partly)[key], partly)).toBe(false);
+    expect(decisionsInPlay(partly)).toMatchObject([{ kind: 'tie', key, ranked: [tie.players[0].name] }]);
     const back = takeBackTieDecision(partly, key);
     expect(back.tieResolutions[key]).toBeUndefined();
     expect(decisionsInPlay(back)).toEqual([]);
@@ -238,6 +235,14 @@ describe('a member marked absent by hand, 2v2 of 31 teams under One score per te
       },
     ]);
     expect(decisionsInPlay(unmarkOneScoreTeamMemberAbsent(marked, 0, 1, 0, 1))).toEqual([]);
+  });
+
+  it('is not listed once its round is sent on, though the mark stays stored', () => {
+    const marked = markOneScoreTeamMemberAbsent(scoreCurrentRound(state(), 0), 0, 1, 0, 1);
+    const sentOn = pressNextRound(marked);
+    expect(sentOn.curRound).toBe(1);
+    expect(sentOn.absences['r0-rm1-p0-m1']).toBe('absent');
+    expect(decisionsInPlay(sentOn)).toEqual([]);
   });
 });
 
