@@ -5,6 +5,7 @@ import { Badge, cn } from '../../components/ui';
 import { rowSurfaceClasses } from '../tournament/components/result-row';
 import { PointsByHandButton, PointsByHandPanel } from './PointsByHandPanel';
 import { PointsCell } from './PointsCell';
+import { ManualMarker } from './RowMarks';
 import { SeatSwapName } from './SeatSwap';
 
 /** A unit sitting a round out: a one-row card with an orange BYE tag and the name, and the points the bye earned once the round has begun. */
@@ -12,6 +13,7 @@ export function ByeCard({
   admin,
   followed = false,
   handReason,
+  manual = false,
   name,
   points,
   resultCode,
@@ -25,6 +27,8 @@ export function ByeCard({
   followed?: boolean;
   /** Why the organiser set the bye's points by hand, when they did. */
   handReason?: string;
+  /** The organiser put the unit on this bye by hand (a line-up correction): the ✋ mark follows the name. */
+  manual?: boolean;
   /** The label shown. */
   name: string;
   /** What the bye earned: undefined when the round shows no points column. */
@@ -56,6 +60,7 @@ export function ByeCard({
           ) : (
             name
           )}
+          {manual ? <ManualMarker /> : null}
         </span>
         {canHand ? (
           <PointsByHandButton name={name} onOpen={() => setOpen((current) => !current)} open={open} />

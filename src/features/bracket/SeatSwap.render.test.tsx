@@ -205,8 +205,10 @@ describe('picking two units', () => {
     expect(
       screen.getByRole('button', { name: `Pick ${first} for a swap` }).getAttribute('aria-pressed'),
     ).toBe('true');
-    expect(screen.getByRole('button', { name: mate }).disabled).toBe(true);
-    expect(screen.getByRole('button', { name: `Swap ${first} with ${other}` }).disabled).toBe(false);
+    expect(screen.getByRole('button', { name: mate }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: `Swap ${first} with ${other}` }).hasAttribute('disabled')).toBe(
+      false,
+    );
   });
 
   it('drops the pick when the picked unit is clicked again', () => {
@@ -282,6 +284,8 @@ describe('a bye', () => {
     fireEvent.click(screen.getByRole('button', { name: `Swap ${holder} with ${roomUnit}` }));
     expect(latest.byes[round]).toEqual([roomUnit]);
     expect(roomOf(latest, round, holder)).toBe(3);
+    // Both units show the ✋ mark: the one now in the room and the one now on the bye.
+    expect(screen.getAllByTitle('Set by organiser')).toHaveLength(2);
   });
 });
 

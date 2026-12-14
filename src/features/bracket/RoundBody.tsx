@@ -111,6 +111,7 @@ export function RoundBody({
           followed={followKey === name}
           handReason={handReasons?.get(name)}
           key={name}
+          manual={assignments.some((entry) => entry.name === name && entry.manual)}
           name={unitDisplay(state, name).label}
           points={
             points && (!round.isGroupStage || handReasons?.has(name)) ? (points.get(name) ?? null) : undefined
