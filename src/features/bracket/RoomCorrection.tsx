@@ -101,7 +101,7 @@ export function RoomCorrection({
       </div>
       <ScoreDraftProvider value={setDraft}>
         <RoomCard
-          {...roundRoomContext(draft, roundIndex)}
+          {...roundRoomContext(draft, roundIndex, { fromSent: false })}
           followKey={followKey}
           labels={labels}
           plain

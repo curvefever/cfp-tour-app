@@ -160,6 +160,7 @@ export function RoomCard({
   state,
   roundIndex,
   roomIndex,
+  exitState,
   exitRule,
   rowsEditable,
   followKey,
@@ -177,6 +178,8 @@ export function RoomCard({
   state: TournamentState;
   roundIndex: number;
   roomIndex: number;
+  /** The state the rows' Through and Out colours are read from (`RoundRoomContext.exitState`); the state itself when absent. */
+  exitState?: TournamentState;
   exitRule: RoundExitRule;
   rowsEditable: boolean;
   followKey: string | null;
@@ -227,6 +230,12 @@ export function RoomCard({
   const { complete } = ordered;
   const rows = rowOrder ? inOrderOf(ordered.rows, rowOrder) : ordered.rows;
   const showResults = reached && complete;
+  // The colours follow where the units went: for a corrected round the rows as it was sent on, not the typed scores.
+  const colourRows =
+    exitState && exitState !== state ? roomRows(exitState, roundIndex, room, { ordered: reached }) : ordered;
+  const colourOf = (entry: (typeof rows)[number]) =>
+    colourRows.rows.find((candidate) => candidate.name === entry.name) ?? entry;
+  const colourComplete = colourRows.complete && reached;
   const absentNames = rows.filter((row) => row.absent).map((row) => row.name);
   const likelyAbsent = likelyAbsentInRound(state, roundIndex, room);
   // A group room with an absent or removed unit is void for the unit that turned up (per-match standings).
@@ -276,14 +285,15 @@ export function RoomCard({
       {rows.map((entry, index) => {
         const lucky = luckyNames.includes(entry.name);
         const pendingTie = showResults && pendingTieNames.has(entry.name);
+        const coloured = colourOf(entry);
         const { result, star } = roomRowResult({
           rule: exitRule,
           bands,
-          rank: entry.rank,
-          absentee: entry.fate,
+          rank: coloured.rank,
+          absentee: coloured.fate,
           lucky,
           pendingTie,
-          roomComplete: showResults,
+          roomComplete: colourComplete,
           roundDecided: isRoundDone(state, roundIndex),
         });
         return (

@@ -1,5 +1,6 @@
 import { pendingTieNames } from '../../domain/tournament/advancement';
 import { matchResultSettings } from '../../domain/tournament/match-results';
+import { asSent } from '../../domain/tournament/round-as-sent';
 import { rankingRoomPlaces, type RankingRoomPlaces } from '../../domain/tournament/ranking-places';
 import { roundExitRule, type RoundExitRule } from '../../domain/tournament/room-exits';
 import { detectTieBreaks } from '../../domain/tournament/room-ties';
@@ -18,6 +19,8 @@ function hasOrganiserDecision(state: TournamentState, key: string, tie: TiedUnit
 
 /** What every room card of one round reads from the state besides its own rows. */
 export interface RoundRoomContext {
+  /** The state the rows' Through and Out colours are read from: the round as it was sent on when it has a snapshot (a corrected room's units keep the colour of where they really went), else the state itself. */
+  exitState: TournamentState;
   exitRule: RoundExitRule;
   /** What each unit earned in this round (a pooling round that counts), or null when the round shows no points. */
   points: Map<string, number> | null;
@@ -29,9 +32,18 @@ export interface RoundRoomContext {
   pendingTieNames: Set<string>;
 }
 
-/** The parts of a round's room cards that come from the whole round: its exits, points, result codes and ties. */
-export function roundRoomContext(state: TournamentState, roundIndex: number): RoundRoomContext {
+/**
+ * The parts of a round's room cards that come from the whole round: its exits, points, result codes and ties. The
+ * exit colours, the lucky stars and the pending-tie marks follow the round as it was sent on (`fromSent`, the
+ * default); the correction box reads them from the scores typed in it (`fromSent` false).
+ */
+export function roundRoomContext(
+  state: TournamentState,
+  roundIndex: number,
+  { fromSent = true }: { fromSent?: boolean } = {},
+): RoundRoomContext {
   const round = state.rounds[roundIndex];
+  const exitState = fromSent ? asSent(state) : state;
   // Pooling rooms of a round that counts toward the standings show the points each place earned.
   const standings = showsPoints(state, roundIndex) ? describeStandings(state) : null;
   const swapped = round.isGroupStage;
@@ -47,12 +59,13 @@ export function roundRoomContext(state: TournamentState, roundIndex: number): Ro
       .flatMap(([, tie]) => tie.players.map((entry) => entry.name)),
   );
   return {
-    exitRule: roundExitRule(state, roundIndex),
+    exitState,
+    exitRule: roundExitRule(exitState, roundIndex),
     points,
     resultCodes,
     rankingPlaces: rankingRoomPlaces(state, roundIndex),
-    luckyNames: luckyLoserNames(state, roundIndex),
+    luckyNames: luckyLoserNames(exitState, roundIndex),
     resolvedTieNames,
-    pendingTieNames: pendingTieNames(state, roundIndex),
+    pendingTieNames: pendingTieNames(exitState, roundIndex),
   };
 }

@@ -9,7 +9,8 @@ import {
   scoreCurrentRound,
 } from '../../domain/tournament/__tests__/play-through';
 import { UPPER_LOWER_GRAPH } from '../../domain/tournament/__tests__/upper-lower-graph';
-import { redrawAfterCorrection } from '../../domain/tournament/past-room-corrections';
+import { redrawAfterCorrection, wentOnBeforeCorrection } from '../../domain/tournament/past-room-corrections';
+import { withoutRoundsAsSent } from '../../domain/tournament/round-as-sent';
 import { SHARED_TIE_MARK } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
 import { unfoldEverything } from '../../test-support/bracket-rows';
@@ -215,6 +216,78 @@ describe('a corrected room', () => {
       );
     }
     expect(within(bracketOf(sent, 'admin').container).queryByText('✎ corrected')).toBeNull();
+  });
+
+  describe('the colours of its rows', () => {
+    // FFA 37 through a table into single elimination: its first elimination round is sent on, the next is in play.
+    const elimination = (() => {
+      let played = buildState({
+        label: 'FFA 37',
+        count: 37,
+        teams: false,
+        setup: { poolingPhase: 'qual-table', qualRoundsOverride: '4', nonCountingRounds: '0', qualAdv: '24' },
+      }) as TournamentState;
+      for (let round = 0; round < 5; round += 1) played = pressNextRound(scoreCurrentRound(played, 0));
+      return played;
+    })();
+    const eliminationRound = elimination.curRound - 1;
+    // A room whose 6th place was sent on and whose 7th (a lucky chance that did not come off) was not: they trade scores.
+    const cut = [1, 2, 3]
+      .map((room) => ({
+        room,
+        state: corrected(elimination, swapPlaces(elimination, eliminationRound, room, 6, 7)),
+      }))
+      .find(({ room, state }) => {
+        const wentOn = wentOnBeforeCorrection(state, eliminationRound, room);
+        return wentOn.some((one) => one.sentTo !== null) && wentOn.some((one) => one.sentTo === null);
+      }) as { room: number; state: TournamentState };
+    const atTheCut = cut.state;
+    const [through, out] = [true, false].map(
+      (isThrough) =>
+        wentOnBeforeCorrection(atTheCut, eliminationRound, cut.room).find(
+          (sentOn) => (sentOn.sentTo !== null) === isThrough,
+        )?.unit as string,
+    );
+    // The room card of the elimination round that holds both units (a table room shows PTS): the smallest such card.
+    const roomOf = (view: ReturnType<typeof bracketOf>) =>
+      [...view.container.querySelectorAll<HTMLElement>('.rounded-xs')]
+        .filter(
+          (card) =>
+            card.querySelector('[aria-label^="Where players go from Room"]') &&
+            card.textContent?.includes(through) &&
+            card.textContent.includes(out) &&
+            !card.textContent.includes('PTS'),
+        )
+        .sort((a, b) => (a.textContent?.length ?? 0) - (b.textContent?.length ?? 0))[0];
+    const toneOf = (card: HTMLElement, name: string) => {
+      const row = within(card).getAllByText(name)[0].closest('.min-h-8') as HTMLElement;
+      return row.querySelector('[aria-hidden="true"]')?.className ?? '';
+    };
+
+    it('follow where the units really went: the unit sent on is green, the one it passed is red', () => {
+      expect(through).toBeTruthy();
+      expect(out).toBeTruthy();
+      for (const role of ['viewer', 'admin'] as const) {
+        const card = roomOf(bracketOf(atTheCut, role));
+        expect(toneOf(card, through)).toContain('bg-cfp-green');
+        expect(toneOf(card, out)).toContain('bg-cfp-red');
+      }
+    });
+
+    it('follow the scores again once the snapshot ends', () => {
+      const view = bracketOf(withoutRoundsAsSent(atTheCut, [eliminationRound]), 'viewer');
+      const card = roomOf(view);
+      expect(toneOf(card, through)).toContain('bg-cfp-red');
+      expect(toneOf(card, out)).toContain('bg-cfp-green');
+    });
+
+    it('inside the box follow the typed scores', () => {
+      const view = bracketOf(atTheCut, 'admin');
+      fireEvent.click(within(roomOf(view)).getByRole('button', { name: /^Correct / }));
+      const box = view.getByText(/^Correct /, { selector: 'div' }).parentElement as HTMLElement;
+      expect(toneOf(box, through)).toContain('bg-cfp-red');
+      expect(toneOf(box, out)).toContain('bg-cfp-green');
+    });
   });
 
   it('shows the details in a pop-up from the mark', () => {
