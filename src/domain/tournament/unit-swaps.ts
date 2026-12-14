@@ -8,10 +8,10 @@ import {
   findUnstorableNames,
   isDisplayNameTaken,
   isWithdrawnName,
+  replacingUnit,
   rosterKey,
   teamNames,
   withoutUnit,
-  withUnit,
 } from './roster';
 import { refused, type RosterEditResult } from './roster-edits';
 import { roundInPlayOf } from './round-columns';
@@ -118,6 +118,14 @@ function replaceUnitInPlay(state: TournamentState, oldKey: string, newKey: strin
 }
 
 /**
+ * The seat change of a swap: the unit's seat wherever it is in play, or the state as it is while no schedule is
+ * generated (a swap before Generate is a roster change alone). Null if the unit is in play nowhere.
+ */
+function changeSeat(state: TournamentState, oldKey: string, newKey: string): TournamentState | null {
+  return state.rounds.length ? replaceUnitInPlay(state, oldKey, newKey) : state;
+}
+
+/**
  * Reserves can stand in for an absentee only until anyone has been eliminated, in every format: until a round that
  * eliminated someone has been advanced. A unit already out in the round still in play (it has no rank yet) does not
  * close the window, as an absentee in a room not played yet can still be swapped.
@@ -128,7 +136,8 @@ export function swapWindowOpen(state: TournamentState): boolean {
 
 /**
  * The swap itself, once the incoming unit passed its checks: the outgoing unit leaves the roster (recorded as swapped
- * out), the incoming one takes its seat everywhere, and the bench gives it up if it sat there.
+ * out), the incoming one takes its seat everywhere (none before Generate) and its place in the roster, and the bench
+ * gives it up if it sat there.
  */
 function swapUnit(
   state: TournamentState,
@@ -136,7 +145,7 @@ function swapUnit(
   incoming: string | TournamentTeam,
 ): RosterEditResult {
   const incomingKey = rosterKey(incoming);
-  const replaced = replaceUnitInPlay(state, outgoingKey, incomingKey);
+  const replaced = changeSeat(state, outgoingKey, incomingKey);
   if (!replaced) return refused('not-in-play');
   const withdrawn = recordWithdrawal(state, outgoingKey, 'swapped', incomingKey);
 
@@ -146,7 +155,7 @@ function swapUnit(
       {
         ...replaced,
         withdrawnUnits: withdrawn.withdrawnUnits,
-        players: withUnit(withoutUnit(state.players, outgoingKey), incoming),
+        players: replacingUnit(state.players, outgoingKey, incoming),
         reserves: withoutUnit(state.reserves, incomingKey),
         groups: state.groups.map((group) => ({
           ...group,

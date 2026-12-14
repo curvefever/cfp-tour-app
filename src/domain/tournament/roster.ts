@@ -45,6 +45,15 @@ export function withUnit(roster: TournamentRoster, unit: string | TournamentTeam
   return [...entriesOf(roster), unit] as TournamentRoster;
 }
 
+/** The roster with the unit with key `oldKey` replaced by `unit`, in the same place (unchanged if `oldKey` is not there). */
+export function replacingUnit(
+  roster: TournamentRoster,
+  oldKey: string,
+  unit: string | TournamentTeam,
+): TournamentRoster {
+  return entriesOf(roster).map((entry) => (rosterKey(entry) === oldKey ? unit : entry)) as TournamentRoster;
+}
+
 /**
  * True if `name` (trimmed) already matches an existing player/team display
  * name in `state.players` or `state.reserves` -- excluding the units

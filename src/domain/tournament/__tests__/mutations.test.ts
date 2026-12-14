@@ -203,7 +203,7 @@ describe('swapIndividual', () => {
         replacedBy: 'P3',
       },
     ]);
-    expect(result.players).toEqual(['P2', 'P3']);
+    expect(result.players).toEqual(['P3', 'P2']);
   });
 
   it("remaps the outgoing name to the incoming name in every group's members list", () => {
@@ -312,9 +312,9 @@ describe('swapTeam', () => {
       });
     }
 
-    it("moves the reserve into the roster and takes the outgoing team's seat", () => {
+    it("moves the reserve into the roster, in the outgoing team's place, and takes its seat", () => {
       const result = swapTeam(withReserves(), 't1', reserveTeam);
-      expect((result.players as { teamId: string }[]).map((team) => team.teamId)).toEqual(['t2', 'r1']);
+      expect((result.players as { teamId: string }[]).map((team) => team.teamId)).toEqual(['r1', 't2']);
       expect((result.reserves as { teamId: string }[]).map((team) => team.teamId)).toEqual(['r2']);
       expect(result.assignments[0].map((seat) => seat.name)).toEqual(['r1', 't2']);
     });
@@ -1923,7 +1923,7 @@ describe('confirmations follow the person', () => {
     });
     const state = setConfirmed(setConfirmed(played, 'P1', true), 'Sub', true);
     const result = swapIndividual(state, 'P1', 'Sub');
-    expect(result.players).toEqual(['P2', 'Sub']);
+    expect(result.players).toEqual(['Sub', 'P2']);
     expect(isConfirmed(result, 'Sub')).toBe(true);
     expect(isConfirmed(result, 'P1')).toBe(true);
   });

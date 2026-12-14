@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   findUnit,
   findUnstorableNames,
+  replacingUnit,
   rosterFitsFormat,
   rosterNames,
   teamNames,
@@ -213,5 +214,30 @@ describe('typedRosterProblem: the first problem of a typed roster, as text', () 
     expect(typedRosterProblem([team('Red', ['Ann']), team('Red', ['Bob'])], [])).toBe(
       `These team name(s) ${TWICE} — every team needs a unique name:\n\nRed`,
     );
+  });
+});
+
+describe('replacingUnit: a unit put in another unit’s place', () => {
+  const team = (id: string): TournamentTeam => ({ teamId: id, teamName: id, members: [{ name: `${id}a` }] });
+
+  it('keeps the order of a roster of names, into a new list', () => {
+    const names = ['Ann', 'Bob', 'Cy'];
+    expect(replacingUnit(names, 'Bob', 'Dee')).toEqual(['Ann', 'Dee', 'Cy']);
+    expect(names).toEqual(['Ann', 'Bob', 'Cy']);
+  });
+
+  it('keeps the order of a roster of teams', () => {
+    expect(replacingUnit([team('t1'), team('t2'), team('t3')], 't1', team('rt'))).toEqual([
+      team('rt'),
+      team('t2'),
+      team('t3'),
+    ]);
+  });
+
+  it('leaves the roster as it is when the key is not in it, still as a new list', () => {
+    const names = ['Ann', 'Bob'];
+    expect(replacingUnit(names, 'Zed', 'Dee')).toEqual(names);
+    expect(replacingUnit(names, 'Zed', 'Dee')).not.toBe(names);
+    expect(replacingUnit([], 'Zed', 'Dee')).toEqual([]);
   });
 });
