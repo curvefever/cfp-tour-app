@@ -1,5 +1,7 @@
 import { Button } from '../../components/ui';
 import { useConfirmationClick } from '../tournament/components/useConfirmationClick';
+import { type DecidedChip } from './decided-chips';
+import { DecidedChips } from './DecidedStrip';
 import type { LikelyAbsentChip } from './likely-absent-line';
 
 /** The element id the sticky bar's count scrolls to. */
@@ -9,7 +11,14 @@ export const LIKELY_ABSENT_LINE_ID = 'likely-absent-line';
  * The organiser's box of names still counted as missing: a "?" chip per unit, which does what the Players tab's "?"
  * does. A box, not a warning: nothing here blocks Next Round, and a forgotten mark loses nothing.
  */
-export function LikelyAbsentLine({ chips }: { chips: LikelyAbsentChip[] }) {
+export function LikelyAbsentLine({
+  chips,
+  decided = [],
+}: {
+  chips: LikelyAbsentChip[];
+  /** The Decided strip's chips: they share this strip, after the names, behind a thin divider. */
+  decided?: DecidedChip[];
+}) {
   const click = useConfirmationClick();
   if (!chips.length) return null;
   return (
@@ -22,7 +31,7 @@ export function LikelyAbsentLine({ chips }: { chips: LikelyAbsentChip[] }) {
         Absent last time and not marked back, so the draw counts them as missing. Click a name when the player
         is back.
       </div>
-      <div className='mt-2.5 flex flex-wrap gap-2'>
+      <div className='mt-2.5 flex flex-wrap items-center gap-2'>
         {chips.map((chip) => (
           <Button
             aria-label={`Mark ${chip.label} back`}
@@ -36,6 +45,12 @@ export function LikelyAbsentLine({ chips }: { chips: LikelyAbsentChip[] }) {
             <span aria-hidden>?</span> {chip.label}
           </Button>
         ))}
+        {decided.length ? (
+          <>
+            <span aria-hidden className='w-px self-stretch bg-cfp-game-frame' />
+            <DecidedChips chips={decided} />
+          </>
+        ) : null}
       </div>
     </div>
   );

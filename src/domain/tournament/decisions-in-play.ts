@@ -1,5 +1,7 @@
+import { clearAbsenceAnswer } from './absence-answers';
 import { answerOf, handMarkedMembersInPlay, zeroScoresInPlay } from './absences';
 import { getAllColumnTies, type TournamentTieCluster } from './advancement';
+import { takeBackTieDecision } from './score-edits';
 import { heldTieDecision } from './scoring';
 import type { AbsenceAnswer, TournamentState } from './types';
 
@@ -78,4 +80,11 @@ function absenceDecisions(state: TournamentState): AbsenceDecisionInPlay[] {
  */
 export function decisionsInPlay(state: TournamentState): DecisionInPlay[] {
   return [...tieDecisions(state), ...absenceDecisions(state)];
+}
+
+/** Takes one decision back, so its card or question is asked again. */
+export function takeBackDecision(state: TournamentState, decision: DecisionInPlay): TournamentState {
+  return decision.kind === 'tie'
+    ? takeBackTieDecision(state, decision.key)
+    : clearAbsenceAnswer(state, decision.key);
 }

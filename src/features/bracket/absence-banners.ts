@@ -27,7 +27,10 @@ export interface AbsenceBannerRow {
 }
 
 /** Who a score key belongs to as the bar names it: "Carol", "Alice (Red)", with " · game 2" in a multi-game round. */
-function questionLabel(state: TournamentState, question: AbsenceQuestion): string {
+export function questionLabel(
+  state: TournamentState,
+  question: Pick<AbsenceQuestion, 'unit' | 'memberIndex' | 'roundIndex' | 'game'>,
+): string {
   const unit = unitDisplay(state, question.unit).label;
   const member =
     question.memberIndex === undefined

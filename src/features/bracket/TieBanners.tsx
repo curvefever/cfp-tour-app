@@ -1,52 +1,24 @@
-import { getAllColumnTies, isTieResolved, qualTieBoundaryText } from '../../domain/tournament/advancement';
-import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
+import { getAllColumnTies, isTieResolved } from '../../domain/tournament/advancement';
+import { roomLetter } from '../../domain/tournament/bracket';
 import { resolveTournamentTie, shareTiedPoints } from '../../domain/tournament/score-edits';
 import { isGroupExitCutoffKey } from '../../domain/tournament/group-exit';
 import { isPoolingRound } from '../../domain/tournament/pooling';
-import { qualTableKindOf } from '../../domain/tournament/qual-table-kind';
 import { unitDisplay } from '../../domain/tournament/roster';
-import { roundsInPlay } from '../../domain/tournament/round-columns';
-import { formatStandingValue, heldTieDecision } from '../../domain/tournament/scoring';
+import { heldTieDecision } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
 import { Button, ButtonRow, cn } from '../../components/ui';
 import { useTournamentApp } from '../tournament/TournamentProvider';
-import { namesItsRooms } from '../tournament/components/room-title';
-import { bestPlaceHeading } from './best-place-heading';
-import { cutoffTieHeading } from './cutoff-tie-heading';
-import { fairCutTieHeading } from './fair-cut-tie-heading';
-
-/** The tied value of a cut-off tie: "7 pts", or "1.3 pts per match" in a group stage with per-match standings. */
-function cutoffPointsText(tie: { fp: number; players: ReadonlyArray<{ averagePoints?: number }> }): string {
-  const perMatch = tie.players[0]?.averagePoints;
-  return perMatch === undefined
-    ? `${formatStandingValue(tie.fp)} pts`
-    : `${formatStandingValue(perMatch)} pts per match`;
-}
+import { tieHeading } from './tie-heading';
 
 export function TieBanners({ state }: { state: TournamentState }) {
   const app = useTournamentApp();
   const ties = getAllColumnTies(state);
   const round = state.rounds[state.curRound];
-  const several = roundsInPlay(state).length > 1;
-  const labels = bracketRoundLabels(state);
-  // Several rounds in play name the round a room tie belongs to (the key starts "r<round index>-"); the one room of a
-  // Custom bracket round is named by its round alone.
-  const tiedRoomName = (key: string, room: number): string => {
-    const roundIndex = Number(/^r(\d+)-/.exec(key)?.[1]);
-    const roundName = labels[roundIndex]?.label ?? '';
-    const tiedRound = state.rounds[roundIndex];
-    if (tiedRound && !namesItsRooms(tiedRound)) return roundName;
-    const roomName = `Room ${roomLetter(room)}`;
-    return several && roundName ? `${roundName} · ${roomName}` : roomName;
-  };
   const poolingRound = round ? isPoolingRound(round) : false;
-  // A Swiss whose graph has a Qual line, or an entry round, routes its standings like a qualification table.
-  const qualTable = qualTableKindOf(state);
   const tiedLabel = (name: string): string => {
     const group = state.groups.find((entry) => entry.members.includes(name))?.label;
     return `${unitDisplay(state, name).label}${group ? ` (Group ${group})` : ''}`;
   };
-  const severalExitTies = Object.keys(ties).filter(isGroupExitCutoffKey).length > 1;
   return Object.entries(ties)
     .filter(([key, tie]) => !isTieResolved(key, tie, state))
     .map(([key, tie]) => {
@@ -56,21 +28,8 @@ export function TieBanners({ state }: { state: TournamentState }) {
       const acrossRooms = 'kind' in tie;
       const isCutoff = !acrossRooms && !('score' in tie);
       const canShare = !acrossRooms && !isCutoff && poolingRound;
-      const boundaryText = 'firstRank' in tie ? qualTieBoundaryText(state, tie) : null;
-      const cutoffValue = 'fp' in tie ? cutoffPointsText(tie) : '';
       const isExitTie = isGroupExitCutoffKey(key);
-      const tieHeading = (entry: typeof tie): string => {
-        if ('kind' in entry) {
-          return entry.kind === 'fair-cut'
-            ? fairCutTieHeading(entry, labels)
-            : bestPlaceHeading(entry, labels);
-        }
-        if ('score' in entry) {
-          return `⚠ Tie-break required — ${tiedRoomName(key, entry.rm)} (score ${entry.score})`;
-        }
-        return cutoffTieHeading(key, entry, boundaryText, cutoffValue, qualTable, severalExitTies);
-      };
-      const heading = tieHeading(tie);
+      const heading = tieHeading(state, key, tie, ties);
       const playerLabel = (player: { name: string }): string =>
         `${tiedLabel(player.name)}${acrossRooms && 'room' in player ? ` (Room ${roomLetter(Number(player.room))})` : ''}`;
       const goesThrough = isExitTie || acrossRooms;

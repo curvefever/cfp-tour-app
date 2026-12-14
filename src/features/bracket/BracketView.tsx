@@ -28,6 +28,8 @@ import { FollowBanner } from '../tournament/components/FollowBanner';
 import { rememberedFollow } from '../tournament/components/follow-text';
 import { RoundSettingsToggle } from './RoundSettingsToggle';
 import { AbsenceBanners } from './AbsenceBanners';
+import { DecidedStrip } from './DecidedStrip';
+import { decidedChips } from './decided-chips';
 import { LIKELY_ABSENT_LINE_ID, LikelyAbsentLine } from './LikelyAbsentLine';
 import { likelyAbsentChips } from './likely-absent-line';
 import { TieBanners } from './TieBanners';
@@ -92,6 +94,7 @@ export function BracketView() {
   }
   const editable = app.unlocked && !app.isViewer && app.state.started && !app.readOnly;
   const likelyAbsent = editable ? likelyAbsentChips(app.state) : [];
+  const decided = editable ? decidedChips(app.state) : [];
   // In dependency play the panel says what the press does (`nextRoundPlan`): the button is disabled only when nothing
   // is finished and a tie or a question blocks; the line under it says what a press does.
   const plan = usesDependencyPlay(app.state) ? nextRoundPlan(app.state) : null;
@@ -193,7 +196,8 @@ export function BracketView() {
       </div>
       {editable ? <TieBanners state={app.state} /> : null}
       {editable ? <AbsenceBanners state={app.state} /> : null}
-      <LikelyAbsentLine chips={likelyAbsent} />
+      {likelyAbsent.length ? null : <DecidedStrip chips={decided} />}
+      <LikelyAbsentLine chips={likelyAbsent} decided={decided} />
       {message ? <Alert tone='danger'>{message}</Alert> : null}
       {app.unlocked && !app.isViewer && finishReminderFor(app.state) ? (
         <div className='mb-4.5'>
