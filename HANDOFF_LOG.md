@@ -33,7 +33,7 @@ Implementer session, four stages, plan approved by the organiser on 2026-12-14 (
 
 **Known edges.** A swap of two units in a Swiss or other pooling round after later rounds were drawn ahead (dependency play) keeps those rounds as drawn: only the round swapped changes. The swap asks nothing about a rematch it creates (Swiss, head to head). A swap does not survive a re-draw of the round (Previous, Next Round).
 
-Full suite: passed on `bcbe42c` (reviewer, final review: 417 files, 10139 tests). Review: each stage reviewed with mutation checks (12, all caught); the reviewer corrected the order of the two group-stage refusal texts in `docs/rules.md` and this entry, and added the planner calls on fixed draws and the start. Lint, format and typecheck clean over the build's 16 source and test files.
+Full suite: passed on `4fbea9a` (reviewer, final review: 417 files, 10139 tests, exit 0 with no unhandled errors). A first run on `bcbe42c` was read as passed through the test filter, which hides vitest's "Unhandled Errors"; the production verify then failed on 6 of them from `RemovedLines.render.test.tsx` (F2 plan 2: its mocked app had no `updateSetup`, which a pre-start removal calls through `useRosterApp`), fixed in `4fbea9a`, test code only. Review: each stage reviewed with mutation checks (12, all caught); the reviewer corrected the order of the two group-stage refusal texts in `docs/rules.md` and this entry, and added the planner calls on fixed draws and the start. Lint, format and typecheck clean over the build's 16 source and test files.
 
 **Out of scope.**
 - Swaps before the start.
@@ -67,7 +67,7 @@ Implementer session, four stages, plan approved by the organiser on 2026-12-14 (
 
 **Known edges.** After a post-exit correction, if ← Previous brings the cut round back into play, the Standings' marks follow who entered the bracket (`exitIndex`) while Next Round would re-draw from the corrected table; shown only during that Previous view. The wide Standings pop-up covers the row's own total while open. The unwired `earlierGroupStandings` (`legacy/earlier-rules.ts`) ignores hand values; nothing imports it, so no tournament reads it, and a guard would key on a stamp nothing else reads. A hand value is not moved by a line-up swap (F2 plan 4): settled there, a swap leaves the value with the unit.
 
-Full suite: passed on `bcbe42c` (reviewer, run at F2 plan 4's final review, which includes this build's code: 417 files, 10139 tests).
+Full suite: passed on `4fbea9a` (reviewer, run at F2 plan 4's final review, which includes this build's code: 417 files, 10139 tests).
 
 **Out of scope.**
 - Line-up swaps in every round (F2 plan 4, built: a hand value stays with the unit).
@@ -96,7 +96,7 @@ Implementer session, four stages, plan approved by the organiser on 2026-12-14 (
 
 **Known edges.** After Next Round and ← Previous an undone state still holds the press's `roomHistory`, `qualTable` and `reserveOpen`; the next press works them out again. A removal made before this build, or stored without `undo`, cannot be undone. A removal after the start stores the following rounds once more in its withdrawal entry (a size cost of the same order as the rounds after the round in play).
 
-Full suite: passed on `640dc1a` (reviewer, final review: 409 files, 9991 tests). Review: each stage reviewed with mutation checks; findings fixed in `19d09f0` (two stage 1 tests), `63f1eb7` (chip texts pinned), `569f2eb` (unscored seat, re-asked tie, fingerprint instead of a second copy of the rounds), `a3f5f4a` (undo after ← Previous, organiser decision), `5e31b30`/`02fcd97` (fingerprint recorded as it is checked). Phone fold of the Decided strip `863ff87` (organiser, after the stage 2 screenshots). Lint, format and typecheck clean over the build's 26 source and test files.
+Full suite: passed on `640dc1a` (reviewer, final review: 409 files, 9991 tests). Correction (2026-12-14, F2 plan 4 review): that run hid 6 unhandled errors of `RemovedLines.render.test.tsx` behind the test filter (its mocked app had no `updateSetup`); fixed in `4fbea9a`, test code only. Review: each stage reviewed with mutation checks; findings fixed in `19d09f0` (two stage 1 tests), `63f1eb7` (chip texts pinned), `569f2eb` (unscored seat, re-asked tie, fingerprint instead of a second copy of the rounds), `a3f5f4a` (undo after ← Previous, organiser decision), `5e31b30`/`02fcd97` (fingerprint recorded as it is checked). Phone fold of the Decided strip `863ff87` (organiser, after the stage 2 screenshots). Lint, format and typecheck clean over the build's 26 source and test files.
 
 **Out of scope.**
 - Edit history; undo after a round is sent on.
