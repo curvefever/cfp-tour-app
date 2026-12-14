@@ -9,6 +9,7 @@ import { ResultStripe } from '../tournament/components/ResultStripe';
 import type { RoomRowUnit } from '../../domain/tournament/room-rows';
 import { type RowResult, roomRowClass, rowSurfaceClasses } from '../tournament/components/result-row';
 import { ManualMarker } from './RowMarks';
+import { SeatSwapName } from './SeatSwap';
 import {
   BracketScoreInput,
   MemberLabel,
@@ -353,7 +354,9 @@ export function RoomRow(props: RoomRowProps) {
         placeMark={showResults && props.finalPlace !== undefined ? ordinal(props.finalPlace) : undefined}
         trailing={props.handButton}
       >
-        {label}
+        <SeatSwapName roundIndex={roundIndex} unit={name}>
+          {label}
+        </SeatSwapName>
       </NameWithMarks>
       {memberLine ? (
         // The member line wraps within the name's width, so it never pushes the scores down.

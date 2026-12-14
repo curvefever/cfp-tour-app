@@ -38,6 +38,7 @@ import {
 } from '../tournament/components/folded-round';
 import { ROUND_COLUMN_WIDTH, roundColumnWidth } from './game-columns';
 import { RoundBody } from './RoundBody';
+import { SeatSwapProvider, SeatSwapToggle } from './SeatSwap';
 import { StickyScrollbar, hiddenScrollbarClass } from './StickyScrollbar';
 import type { RoomsScored } from './still-playing';
 import { isNotCountedRound, roundProgress, showsNowPill } from './title-bar-marks';
@@ -247,11 +248,18 @@ export function BracketRounds({
       popupClassName='top-12.5 right-0'
     />
   );
+  /** The title bar's extras: the round's "⇄ Swap" toggle, then its exit arrow. */
+  const barExtraOf = (roundIndex: number) => (
+    <>
+      <SeatSwapToggle roundIndex={roundIndex} />
+      {barExitOf(roundIndex)}
+    </>
+  );
   function renderSingle(roundIndex: number, shown: boolean) {
     const collapsed = collapse?.[roundIndex] ?? bracketRoundDefaultCollapsed(state, roundIndex);
     const column = (
       <RoundColumn
-        barExit={barExitOf(roundIndex)}
+        barExit={barExtraOf(roundIndex)}
         collapsed={collapsed}
         current={isNow(roundIndex)}
         expected={expectedDraw?.has(roundIndex) ?? false}
@@ -321,7 +329,7 @@ export function BracketRounds({
           attached={banded}
           done={isRoundDone(state, roundIndex)}
           expected={expectedDraw?.has(roundIndex) ?? false}
-          extra={barExitOf(roundIndex)}
+          extra={barExtraOf(roundIndex)}
           gameCount={roundGameCount(state, roundIndex)}
           notCounted={isNotCountedRound(state, roundIndex)}
           now={usesDependencyPlay(state) && isNow(roundIndex)}
@@ -342,7 +350,7 @@ export function BracketRounds({
     const collapsed = collapse?.[first] ?? bracketRoundDefaultCollapsed(state, first);
     return (
       <RoundColumn
-        barExit={barExitOf(first)}
+        barExit={barExtraOf(first)}
         collapsed={collapsed}
         current={isNow(first)}
         expected={expectedDraw?.has(first) ?? false}
@@ -371,6 +379,7 @@ export function BracketRounds({
     const collapsed = collapse?.[box.winnersRoundIndex] ?? bracketRoundDefaultCollapsed(state, lastIndex);
     return (
       <RoundColumn
+        barExit={<SeatSwapToggle roundIndex={box.winnersRoundIndex} />}
         collapsed={collapsed}
         current={constituents.some(isNow)}
         expected={constituents.some((roundIndex) => expectedDraw?.has(roundIndex))}
@@ -402,43 +411,45 @@ export function BracketRounds({
     );
   }
   return (
-    <div>
-      <RoundStrip
-        boxLabels={roundStripBoxLabels(state)}
-        items={stripItems}
-        onSelect={selectPick}
-        selectedKey={pickedItemKey(stripItems, pick)}
-      />
-      <div
-        className={cn('flex max-w-full items-start gap-7 overflow-x-auto pb-3', hiddenScrollbarClass)}
-        id='br-rounds'
-        ref={strip}
-      >
-        {boxes.map((box, boxIndex) => {
-          const shown = boxShown(boxIndex);
-          if (box.kind === 'column') return renderColumn(box, shown);
-          if (box.kind === 'wave') return renderWave(box, shown);
-          if (!standings || box.roundIndex !== standings.lastStandingsRoundIndex)
-            return renderSingle(box.roundIndex, shown);
-          return (
-            <Fragment key={box.roundIndex}>
-              {renderSingle(box.roundIndex, shown)}
-              <StandingsColumn
-                display={standings}
-                phoneShown={pick.kind === 'standings'}
-                banded={banded}
-                state={state}
-                labels={labels}
-                followKey={followKey}
-                collapsed={standingsCollapsed}
-                onToggle={onToggleStandings}
-                onOpenFullTable={onOpenFullTable}
-              />
-            </Fragment>
-          );
-        })}
+    <SeatSwapProvider editable={editable}>
+      <div>
+        <RoundStrip
+          boxLabels={roundStripBoxLabels(state)}
+          items={stripItems}
+          onSelect={selectPick}
+          selectedKey={pickedItemKey(stripItems, pick)}
+        />
+        <div
+          className={cn('flex max-w-full items-start gap-7 overflow-x-auto pb-3', hiddenScrollbarClass)}
+          id='br-rounds'
+          ref={strip}
+        >
+          {boxes.map((box, boxIndex) => {
+            const shown = boxShown(boxIndex);
+            if (box.kind === 'column') return renderColumn(box, shown);
+            if (box.kind === 'wave') return renderWave(box, shown);
+            if (!standings || box.roundIndex !== standings.lastStandingsRoundIndex)
+              return renderSingle(box.roundIndex, shown);
+            return (
+              <Fragment key={box.roundIndex}>
+                {renderSingle(box.roundIndex, shown)}
+                <StandingsColumn
+                  display={standings}
+                  phoneShown={pick.kind === 'standings'}
+                  banded={banded}
+                  state={state}
+                  labels={labels}
+                  followKey={followKey}
+                  collapsed={standingsCollapsed}
+                  onToggle={onToggleStandings}
+                  onOpenFullTable={onOpenFullTable}
+                />
+              </Fragment>
+            );
+          })}
+        </div>
+        <StickyScrollbar target={strip} />
       </div>
-      <StickyScrollbar target={strip} />
-    </div>
+    </SeatSwapProvider>
   );
 }

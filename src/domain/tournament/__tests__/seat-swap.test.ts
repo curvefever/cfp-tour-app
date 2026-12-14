@@ -370,7 +370,7 @@ describe('a layered bracket of 53 in dependency play', () => {
     );
   });
 
-  it('refuses a round that has one room, and the Final', () => {
+  it('refuses a round that has one room', () => {
     const state = twoInPlay();
     expect(seatSwapRefusal(state, 5)).toBe('Semi-Final A has one room: there is nothing to swap.');
   });
