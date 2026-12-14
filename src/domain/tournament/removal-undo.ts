@@ -3,7 +3,8 @@ import { sameStoredValueIgnoringEmpty, storedJson } from './app-written-bracket'
 import { rebuildFixedDrawHistory } from './fixed-draws';
 import { invalidateStaleTieResolutions } from './room-ties';
 import { findUnit, insertingUnit, rosterKeys } from './roster';
-import { isCurrentRound, roundInPlayOf } from './round-columns';
+import { drawnAheadStatus } from './redraw';
+import { isCurrentRound, roundColumn, roundInPlayOf } from './round-columns';
 import { scoredTeamSize, scoreKeysForPosition } from './scoring';
 import type { FutureRounds, RemovalInPlayUndo, RemovalUndo, TournamentState, WithdrawnUnit } from './types';
 
@@ -39,6 +40,25 @@ function futureOf(state: TournamentState): FutureRounds {
     assignments: state.assignments.slice(from),
     byes: state.byes.slice(from),
     luckyLosers: state.luckyLosers.slice(from),
+  };
+}
+
+/**
+ * The rounds after `curRound` for the comparison with what the removal left. A round drawn ahead (Next Round, then
+ * Previous) with no score yet is drawn again by the next press, so it counts as undrawn: its line-up, byes and lucky
+ * losers are left out, as they were when the removal left them.
+ */
+function futureAsRemovalLeftIt(state: TournamentState, curRound: number): FutureRounds {
+  const future = futureOf(state);
+  if (drawnAheadStatus(state, curRound) !== 'redraw') return future;
+  const undrawnFrom = roundColumn(state.rounds, curRound).end + 1 - (curRound + 1);
+  const undrawn = <T>(lists: T[][] | undefined) =>
+    lists?.map((list, index) => (index >= undrawnFrom ? [] : list));
+  return {
+    ...future,
+    assignments: undrawn(future.assignments),
+    byes: undrawn(future.byes),
+    luckyLosers: undrawn(future.luckyLosers),
   };
 }
 
@@ -163,7 +183,7 @@ function inPlayStillHolds(state: TournamentState, play: RemovalInPlayUndo): bool
     ]),
   );
   if (!sameStoredValueIgnoringEmpty(pools, play.poolsAfter)) return false;
-  return fingerprintOf(futureOf(state)) === play.future.afterFingerprint;
+  return fingerprintOf(futureAsRemovalLeftIt(state, play.curRound)) === play.future.afterFingerprint;
 }
 
 /**

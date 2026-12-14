@@ -3,6 +3,7 @@ import { answerAbsence } from '../absence-answers';
 import { sameStoredValue } from '../app-written-bracket';
 import { getAllColumnTies, hasPendingColumnTies } from '../advancement';
 import { goBack } from '../go-back';
+import { drawnAheadStatus } from '../redraw';
 import { roundsInPlay } from '../round-columns';
 import { canUndoRemoval, undoRemoval } from '../removal-undo';
 import { resolveTournamentTie, setRoundScore } from '../score-edits';
@@ -324,6 +325,25 @@ describe('a reserve', () => {
 });
 
 describe('what the undo has to put right', () => {
+  it('a fixed draw of 43: after Next Round and Previous', () => {
+    const built = buildState({
+      label: 'fixed 43',
+      count: 43,
+      teams: false,
+      setup: { poolingPhase: 'qual-table', qualAdv: '24', drawPublication: 'fixed' },
+    }) as TournamentState;
+    const state = scoreCurrentRound(built, 0);
+    const name = seatedIn(state, 2)[1];
+    const previous = goBack(pressNextRound(removeRosterUnit(state, name)));
+    expect(previous.curRound).toBe(0);
+    expect(drawnAheadStatus(previous, 0)).toBe('redraw');
+    expect(canUndoRemoval(previous, name)).toBe(true);
+    const back = undoRemoval(previous, name);
+    expect(back.rounds.map((round) => round.fixedRoomAssignments)).toEqual(
+      state.rounds.map((round) => round.fixedRoomAssignments),
+    );
+  });
+
   /** FFA of 37 with round 1 scored: the units of room 1 in seat order, nothing tied. */
   const scored37 = () => {
     const built = buildState({
@@ -375,14 +395,40 @@ describe('what the undo has to put right', () => {
     expect(Object.keys(back.tieResolutions).filter((key) => key.startsWith('r0-rm1-'))).toEqual([]);
   });
 
-  it('after Next Round and Previous: refused, because round 2 stays drawn in the assignments until the next press', () => {
+  it('after Next Round and Previous, while round 2 has no scores: undone, and the next press draws round 2 with the unit in it', () => {
+    const state = ffa37();
+    const name = seatedIn(state, 3)[2];
+    const settled = answerAbsence(state, ['r0-rm3-p5'], 'played');
+    const removed = removeRosterUnit(settled, name);
+    const previous = goBack(pressNextRound(removed));
+    expect(previous.curRound).toBe(0);
+    expect(previous.assignments.length).toBeGreaterThan(removed.assignments.length);
+    expect(canUndoRemoval(previous, name)).toBe(true);
+    const back = undoRemoval(previous, name);
+    expect(back.assignments.length).toBe(settled.assignments.length);
+    // What the press and Previous leave behind is not the removal's: the standings and the room history are
+    // worked out again by the next press, and the reserve window is read from the round.
+    const {
+      roomHistory: _history,
+      qualTable: _table,
+      reserveOpen: _open,
+      ...kept
+    } = withoutWithdrawals(back);
+    const { roomHistory: _h, qualTable: _t, reserveOpen: _o, ...expected } = withoutWithdrawals(settled);
+    expect(sameStoredValue(kept, expected)).toBe(true);
+    const sentOn = pressNextRound(back);
+    expect(sentOn.curRound).toBe(1);
+    expect(sentOn.assignments[1].map((entry) => entry.name)).toContain(name);
+  });
+
+  it('after Next Round and Previous, once a room of round 2 has a score: refused', () => {
     const state = ffa37();
     const name = seatedIn(state, 3)[2];
     const removed = answerAbsence(removeRosterUnit(state, name), ['r0-rm3-p4'], 'played');
     const sentOn = pressNextRound(removed);
-    const previous = goBack(sentOn);
-    expect(previous.curRound).toBe(0);
-    expect(previous.assignments.length).toBeGreaterThan(removed.assignments.length);
+    const scoredAhead = { ...sentOn, scores: { ...sentOn.scores, 'r1-rm1-p0': 500 } };
+    const previous = goBack(scoredAhead);
+    expect(drawnAheadStatus(previous, 0)).toBe('locked');
     expect(canUndoRemoval(previous, name)).toBe(false);
   });
 });
