@@ -8,7 +8,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ## F2 plan 2: undoing an organiser decision (done — 2026-12-14)
 
-Implementer session, four stages, plan `plans/2026-12-14-f2-2-undo-a-decision.md` approved by the organiser on 2026-12-14 (built on `test`: stage 1 `7d03872`, `19d09f0`; stage 2 `a861de7`, `63f1eb7`, `863ff87`; stage 3 `5196177`, `569f2eb`, `a3f5f4a`, `5e31b30`, `02fcd97`; stage 4 `d8eb7e1` and the docs commit). Bundle F of `docs/open-items.md`, F2's second of four plans (the roadmap entry "Undoing an organiser decision" moves here as built).
+Implementer session, four stages, plan approved by the organiser on 2026-12-14 (built on `test`: stage 1 `7d03872`, `19d09f0`; stage 2 `a861de7`, `63f1eb7`, `863ff87`; stage 3 `5196177`, `569f2eb`, `a3f5f4a`, `5e31b30`, `02fcd97`; stage 4 `d8eb7e1` and the docs commit). Bundle F of `docs/open-items.md`, F2's second of four plans (the roadmap entry "Undoing an organiser decision" moves here as built).
 
 **Context.** A tie pick, a shared place, an absentee answer or a removal could not be taken back after a wrong click. The way back was indirect (retyping a score cleared an answer; a score edit that changed a tie dropped its pick) and a removal had none.
 
@@ -24,7 +24,7 @@ Implementer session, four stages, plan `plans/2026-12-14-f2-2-undo-a-decision.md
 
 **Known edges.** After Next Round and ← Previous an undone state still holds the press's `roomHistory`, `qualTable` and `reserveOpen`; the next press works them out again. A removal made before this build, or stored without `undo`, cannot be undone. A removal after the start stores the following rounds once more in its withdrawal entry (a size cost of the same order as the rounds after the round in play).
 
-Full suite: _the reviewer fills this line_.
+Full suite: passed on `640dc1a` (reviewer, final review: 409 files, 9991 tests). Review: each stage reviewed with mutation checks; findings fixed in `19d09f0` (two stage 1 tests), `63f1eb7` (chip texts pinned), `569f2eb` (unscored seat, re-asked tie, fingerprint instead of a second copy of the rounds), `a3f5f4a` (undo after ← Previous, organiser decision), `5e31b30`/`02fcd97` (fingerprint recorded as it is checked). Phone fold of the Decided strip `863ff87` (organiser, after the stage 2 screenshots). Lint, format and typecheck clean over the build's 26 source and test files.
 
 **Out of scope.**
 - Edit history; undo after a round is sent on.
@@ -36,7 +36,7 @@ Full suite: _the reviewer fills this line_.
 
 ## F2 plan 1: a reserve swap before Generate (done — 2026-12-14)
 
-Implementer session, two stages, plan `plans/2026-12-14-f2-1-drop-before-generate.md` approved by the organiser on 2026-12-14 (built on `test`: `aa7ee7b`, `a8d8c3b`, this stage 2 commit). Bundle F of `docs/open-items.md`, the Gap "A drop before Generate is refused" (F2's first of four plans).
+Implementer session, two stages, plan approved by the organiser on 2026-12-14 (built on `test`: `aa7ee7b`, `a8d8c3b`, this stage 2 commit). Bundle F of `docs/open-items.md`, the Gap "A drop before Generate is refused" (F2's first of four plans).
 
 **Context.** Dragging a reserve onto a player or a team before the schedule is generated showed its hint, then was refused ("isn't in the current round"); ⇄ Swap was refused the same way. Root cause: `swapUnit` always started with `replaceUnitInPlay`, which looks for the outgoing unit's seat, and before Generate there are no rounds, so it found none. Before Generate a swap is only a roster change, as a removal is (`removeUnitBeforeStart` returns early on no rounds).
 
