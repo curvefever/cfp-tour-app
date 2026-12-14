@@ -765,7 +765,10 @@ Rankings after the start, Players before it. The organiser tools at the bottom (
 | `"{value}" is already registered — pick a different name.` | built | admin | [RankingsRoster.tsx:101](src/features/rankings/RankingsRoster.tsx:101) |  |
 | `Swap out "{name}". Enter the replacement's name:` | built | admin | [RankingsRoster.tsx:108](src/features/rankings/RankingsRoster.tsx:108) |  |
 | `"{value}" is already registered — pick a different name.` | built | admin | [RankingsRoster.tsx:114](src/features/rankings/RankingsRoster.tsx:114) |  |
-| `Remove "{name}" from the tournament? This cannot be undone.` | built | admin | [RankingsRoster.tsx:121](src/features/rankings/RankingsRoster.tsx:121) |  |
+| `Remove "{name}" from the tournament? You can undo it until the start.` / `… You can undo it while this round is in play.` | built | admin | [RankingsRoster.tsx:121](src/features/rankings/RankingsRoster.tsx:121) | before / after Confirm & Start |
+| `Removed:` | fixed | admin | [RemovedLines.tsx](src/features/rankings/RemovedLines.tsx) | line under Manage players / teams, with the unit's name |
+| `↺ Undo` | fixed | admin | [RemovedLines.tsx](src/features/rankings/RemovedLines.tsx) | aria-label `Undo the removal of {label}` |
+| `"{label}" could not be put back: {reason}` | built | admin | [RemovedLines.tsx](src/features/rankings/RemovedLines.tsx) | before the start, when the schedule cannot be redone |
 | `Reserves` | fixed | admin | [RankingsRoster.tsx:138](src/features/rankings/RankingsRoster.tsx:138) | CSS caps (panel title) |
 | `Name of a new/walk-up player` | fixed | admin | [RankingsRoster.tsx:149](src/features/rankings/RankingsRoster.tsx:149) |  |
 | `＋ Add new player` | fixed | admin | [RankingsRoster.tsx:175](src/features/rankings/RankingsRoster.tsx:175) |  |
@@ -797,7 +800,7 @@ Rankings after the start, Players before it. The organiser tools at the bottom (
 | `Remove team {teamName}` | built | admin | [RankingsRoster.tsx:377](src/features/rankings/RankingsRoster.tsx:377) |  |
 | `Remove team` | fixed | admin | [RankingsRoster.tsx:380](src/features/rankings/RankingsRoster.tsx:380) |  |
 | `Can't remove "{teamName}" — the strict odd-count strategy requires rooms of {ideal} teams.` | built | admin | [RankingsRoster.tsx:391](src/features/rankings/RankingsRoster.tsx:391) |  |
-| `Remove team "{teamName}" from the tournament? This cannot be undone.` | built | admin | [RankingsRoster.tsx:398](src/features/rankings/RankingsRoster.tsx:398) |  |
+| `Remove team "{teamName}" from the tournament? You can undo it until the start.` / `… You can undo it while this round is in play.` | built | admin | [RankingsRoster.tsx:398](src/features/rankings/RankingsRoster.tsx:398) |  |
 | `Vacant slot` | fixed | admin | [RankingsRoster.tsx:416](src/features/rankings/RankingsRoster.tsx:416) |  |
 | `Reserve for {teamName} slot {n}` | built | admin | [RankingsRoster.tsx:422](src/features/rankings/RankingsRoster.tsx:422) |  |
 | `— pick a reserve —` | fixed | admin | [RankingsRoster.tsx:433](src/features/rankings/RankingsRoster.tsx:433) |  |

@@ -6,6 +6,34 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## F2 plan 2: undoing an organiser decision (done — 2026-12-14)
+
+Implementer session, four stages, plan `plans/2026-12-14-f2-2-undo-a-decision.md` approved by the organiser on 2026-12-14 (built on `test`: stage 1 `7d03872`, `19d09f0`; stage 2 `a861de7`, `63f1eb7`, `863ff87`; stage 3 `5196177`, `569f2eb`, `a3f5f4a`, `5e31b30`, `02fcd97`; stage 4 `d8eb7e1` and the docs commit). Bundle F of `docs/open-items.md`, F2's second of four plans (the roadmap entry "Undoing an organiser decision" moves here as built).
+
+**Context.** A tie pick, a shared place, an absentee answer or a removal could not be taken back after a wrong click. The way back was indirect (retyping a score cleared an answer; a score edit that changed a tie dropped its pick) and a removal had none.
+
+**Organiser decisions and planner calls** (open to correction). (1) A decision can be taken back while its round is in play; after Next Round, the way back is ← Previous. (2) A removal can be undone while its round is in play, and also after ← Previous as long as the round drawn ahead has no score (organiser, 2026-12-14: asked after stage 3 found that Previous leaves round 2's draw in `assignments`). (3) A tie that includes the returning unit is asked again, and the unit's own tie picks, stripped by the removal, are not restored. (4) A swap, a member removal and a comeback under the same name after the round moved on are not part of this plan (F4). (5) Wide screens keep the Decided chips in view; under 700 px they fold behind "Decided · N ▾" (organiser, after the stage 2 live check).
+
+**The build.**
+- Stage 1 (domain): `decisionsInPlay(state)` in `decisions-in-play.ts` lists the picks and shared places on the ties of the rounds in play (a partly decided tie included) and the answered 0s and hand marks of One-score team members; `takeBackDecision` takes one back (`takeBackTieDecision` in `score-edits.ts`, `clearAbsenceAnswer`). `handMarkedMembersInPlay` in `absences.ts`. Review fix (`19d09f0`): the partly-decided tie test is partial, and a hand mark of a round sent on is not listed.
+- Stage 2 (Bracket): the Decided strip (`DecidedStrip.tsx`, `decided-chips.ts`), its chips "Room A: P22 > P07", "Room B: P36 = P32 shared", "P16 …" (partly decided), "Room C: P31 absent", each with a ↺ that takes the decision back; the heading logic of the tie cards extracted to `tie-heading.ts`. The chips share the Likely absent box when it shows. The phone fold (`863ff87`).
+- Stage 3 (removal undo): `removeRosterUnit` writes `WithdrawnUnit.undo` (`RemovalUndo`: the unit, its list and place; after the start `inPlay`: the seat with its scores and answers, table, pool, lucky-loser, bye and group places, the rounds after `curRound` before the removal and a fingerprint of them right after it). `removal-undo.ts`: `canUndoRemoval`, `undoRemoval`; `undoRemovalBeforeStart` in `pre-start-edits.ts`; `insertingUnit` in `roster.ts`; `seatAbsenceAnswers` and `withSeatsShiftedDown` in `absences.ts`; `storedJson` and `sameStoredValueIgnoringEmpty` next to `sameStoredValue`. Review fixes: a fingerprint of the future in place of a second copy (halves what a removal stores); the drawn-ahead round counts as undrawn on both sides, record and check (`futureAsRemovalLeftIt`).
+- Stage 4 (Players tab): "Removed: P7 ↺ Undo" lines at the foot of MANAGE PLAYERS and MANAGE TEAMS (`RemovedLines.tsx`), newest first; the removal confirmation says "You can undo it until the start." before Confirm & Start and "You can undo it while this round is in play." after it (a member removal in `TeamSlots.tsx` keeps "This cannot be undone."). Docs: `docs/views.md` (Decided strip and its phone fold, Removed lines), `docs/rules.md` ("Tie decisions", "Absentees", "Roster changes during a tournament"), `docs/open-items.md`, `docs/roadmap.md` (entry removed), `docs/texts-inventory.md` (removal texts).
+
+**Testing.** `decisions-in-play.test.ts` (13: FFA 37 four decision kinds and take-backs, a partly decided tie, FFA 43 qual cut, a fair-cut tie at 23, a 2v2 of 31 One-score hand mark, dependency play with two rounds); `tie-heading.test.ts`, `decided-chips.test.ts` (chip texts pinned), `DecidedStrip.render.test.tsx` (8); `removal-undo.test.ts` (39): FFA 37 third, last and first seat of a scored room, an unscored unit between scored seats with a later 0 answer, a record that went through a Firebase-style round trip, a score typed in another seat after the removal, a re-asked tie of three, a reserve; a head-to-head group stage at 31, 37, 43 and 53 teams, unscored and scored; a fixed draw at 43 and 37 (rooms and `roomHistory`); a unit waiting in a pending pool (refused once the pool is drawn); after Next Round and ← Previous (undone at once and after a removal made then, FFA 37 and a fixed draw at 43; refused once a room of round 2 has a score); refused after Next Round, after a second removal in the room, for a swap, without the record, with the name back on a list, after a live change of the later rounds; before the start at 31, 37, 43 and 53 (back in the roster and the redrawn schedule), before Generate, a team, a cleared group stage; `RemovedLines.render.test.tsx` (8: both confirmation texts, undo after the start with the score back, newest first, gone after the round moved on, before the start, a team by its name, a refused redraw). Mutation checks at each stage failed a test (the score shift-down, the fixed-draw history, the tie re-check, the unscored seat's clearing, the line-up guard, the drawn-ahead normalisation on the record side). Live check on the test site: added to this entry once the build is on `test`.
+
+**Known edges.** After Next Round and ← Previous an undone state still holds the press's `roomHistory`, `qualTable` and `reserveOpen`; the next press works them out again. A removal made before this build, or stored without `undo`, cannot be undone. A removal after the start stores the following rounds once more in its withdrawal entry (a size cost of the same order as the rounds after the round in play).
+
+Full suite: _the reviewer fills this line_.
+
+**Out of scope.**
+- Edit history; undo after a round is sent on.
+- Undoing a swap or a member removal; a unit coming back under its own name after its round moved on (F4).
+- Retyping a past round's scores and points by hand (F2 plan 3); line-up swaps in every round (F2 plan 4).
+- Kings Valley and upper and lower: no special handling (B4 retires them).
+
+---
+
 ## F2 plan 1: a reserve swap before Generate (done — 2026-12-14)
 
 Implementer session, two stages, plan `plans/2026-12-14-f2-1-drop-before-generate.md` approved by the organiser on 2026-12-14 (built on `test`: `aa7ee7b`, `a8d8c3b`, this stage 2 commit). Bundle F of `docs/open-items.md`, the Gap "A drop before Generate is refused" (F2's first of four plans).
