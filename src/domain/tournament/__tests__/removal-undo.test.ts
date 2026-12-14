@@ -421,6 +421,19 @@ describe('what the undo has to put right', () => {
     expect(sentOn.assignments[1].map((entry) => entry.name)).toContain(name);
   });
 
+  it('a removal made after Next Round and Previous, round 2 drawn ahead: undone at once, and the state is as before', () => {
+    const state = ffa37();
+    const name = seatedIn(state, 3)[2];
+    const settled = answerAbsence(state, ['r0-rm3-p5'], 'played');
+    const previous = goBack(pressNextRound(settled));
+    expect(drawnAheadStatus(previous, 0)).toBe('redraw');
+    const removed = removeRosterUnit(previous, name);
+    expect(canUndoRemoval(removed, name)).toBe(true);
+    const back = undoRemoval(removed, name);
+    expect(back.withdrawnUnits).toEqual([]);
+    expect(sameStoredValue(withoutWithdrawals(back), withoutWithdrawals(previous))).toBe(true);
+  });
+
   it('after Next Round and Previous, once a room of round 2 has a score: refused', () => {
     const state = ffa37();
     const name = seatedIn(state, 3)[2];

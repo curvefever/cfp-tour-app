@@ -126,7 +126,10 @@ function inPlayRecord(before: TournamentState, after: TournamentState, key: stri
     groups: before.groups.flatMap((group, groupIndex) =>
       occurrences(group.members, key).map((index) => ({ group: groupIndex, index })),
     ),
-    future: { before: futureOf(before), afterFingerprint: fingerprintOf(futureOf(after)) },
+    future: {
+      before: futureOf(before),
+      afterFingerprint: fingerprintOf(futureAsRemovalLeftIt(after, before.curRound)),
+    },
   };
 }
 
