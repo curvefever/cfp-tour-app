@@ -372,6 +372,9 @@ export function tradeSeats(
     const { absentBye: _flag, ...normal } = entry;
     return entry.name === absentByeFor ? { ...normal, room, absentBye: true as const } : { ...normal, room };
   });
+  // Each unit takes the other's seat in the round's order too, so nobody else in either room moves up.
+  const at = { first: current.indexOf(a), second: current.indexOf(b) };
+  [draft[at.first], draft[at.second]] = [draft[at.second], draft[at.first]];
   const committed = commitLineup(state, roundIndex, manualEntries(current, draft), rooms);
   const before = current.filter((entry) => entry.room === null).map((entry) => entry.name);
   const after = draft.filter((entry) => entry.room === null).map((entry) => entry.name);

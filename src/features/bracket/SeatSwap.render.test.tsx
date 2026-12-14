@@ -124,7 +124,7 @@ function twoRoundsInPlay(): TournamentState {
 }
 
 describe('the ⇄ Swap toggle', () => {
-  it('is on the title bar of the round in play, for an admin', () => {
+  it('is on the line at the top of the round in play, for an admin', () => {
     show(ffa37());
     expect(toggles()).toHaveLength(1);
     expect(toggles()[0].getAttribute('aria-pressed')).toBe('false');

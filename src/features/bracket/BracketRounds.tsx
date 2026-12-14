@@ -38,7 +38,7 @@ import {
 } from '../tournament/components/folded-round';
 import { ROUND_COLUMN_WIDTH, roundColumnWidth } from './game-columns';
 import { RoundBody } from './RoundBody';
-import { SeatSwapProvider, SeatSwapToggle } from './SeatSwap';
+import { SeatSwapProvider } from './SeatSwap';
 import { StickyScrollbar, hiddenScrollbarClass } from './StickyScrollbar';
 import type { RoomsScored } from './still-playing';
 import { isNotCountedRound, roundProgress, showsNowPill } from './title-bar-marks';
@@ -248,18 +248,11 @@ export function BracketRounds({
       popupClassName='top-12.5 right-0'
     />
   );
-  /** The title bar's extras: the round's "⇄ Swap" toggle, then its exit arrow. */
-  const barExtraOf = (roundIndex: number) => (
-    <>
-      <SeatSwapToggle roundIndex={roundIndex} />
-      {barExitOf(roundIndex)}
-    </>
-  );
   function renderSingle(roundIndex: number, shown: boolean) {
     const collapsed = collapse?.[roundIndex] ?? bracketRoundDefaultCollapsed(state, roundIndex);
     const column = (
       <RoundColumn
-        barExit={barExtraOf(roundIndex)}
+        barExit={barExitOf(roundIndex)}
         collapsed={collapsed}
         current={isNow(roundIndex)}
         expected={expectedDraw?.has(roundIndex) ?? false}
@@ -329,7 +322,7 @@ export function BracketRounds({
           attached={banded}
           done={isRoundDone(state, roundIndex)}
           expected={expectedDraw?.has(roundIndex) ?? false}
-          extra={barExtraOf(roundIndex)}
+          extra={barExitOf(roundIndex)}
           gameCount={roundGameCount(state, roundIndex)}
           notCounted={isNotCountedRound(state, roundIndex)}
           now={usesDependencyPlay(state) && isNow(roundIndex)}
@@ -350,7 +343,7 @@ export function BracketRounds({
     const collapsed = collapse?.[first] ?? bracketRoundDefaultCollapsed(state, first);
     return (
       <RoundColumn
-        barExit={barExtraOf(first)}
+        barExit={barExitOf(first)}
         collapsed={collapsed}
         current={isNow(first)}
         expected={expectedDraw?.has(first) ?? false}
@@ -379,7 +372,6 @@ export function BracketRounds({
     const collapsed = collapse?.[box.winnersRoundIndex] ?? bracketRoundDefaultCollapsed(state, lastIndex);
     return (
       <RoundColumn
-        barExit={<SeatSwapToggle roundIndex={box.winnersRoundIndex} />}
         collapsed={collapsed}
         current={constituents.some(isNow)}
         expected={constituents.some((roundIndex) => expectedDraw?.has(roundIndex))}

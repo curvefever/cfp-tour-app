@@ -6,7 +6,7 @@ import { ByeCard } from './ByeCard';
 import { FinalColumn } from './FinalColumn';
 import { PlaceholderRound } from './PlaceholderRound';
 import { RoomCardSlot } from './RoomCardSlot';
-import { SeatSwapHint } from './SeatSwap';
+import { SeatSwapLine } from './SeatSwap';
 import { roundRoomContext } from './room-card-context';
 import {
   BestPlaceRacePanel,
@@ -85,7 +85,7 @@ export function RoundBody({
   const rowsEditable = editable && isCurrentRound(state, roundIndex);
   return (
     <>
-      <SeatSwapHint roundIndex={roundIndex} />
+      <SeatSwapLine roundIndex={roundIndex} />
       {round.rooms.map((_, roomIndex) => (
         <RoomCardSlot
           context={context}

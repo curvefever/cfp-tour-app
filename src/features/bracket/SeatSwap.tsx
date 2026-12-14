@@ -7,8 +7,8 @@ import { SEAT_SWAP_HINT, seatSwapConfirmText } from './seat-swap-text';
 
 /**
  * Swapping two units of a round in play from the Bracket (docs/views.md, "Swapping two units"): one swap mode on the
- * whole Bracket, switched on from the "⇄ Swap" button of a round's title bar. While it is on, the unit names of that
- * round become buttons: pick one, then one in another room or on a bye.
+ * whole Bracket, switched on from the "⇄ Swap" button on the line at the top of a round. While it is on, the unit
+ * names of that round become buttons: pick one, then one in another room or on a bye.
  */
 
 /** What a unit's name does in a round in swap mode: the first pick, the picked unit, a unit it can trade with, or nothing. */
@@ -82,31 +82,30 @@ export function SeatSwapProvider({ children, editable }: { children: ReactNode; 
   return <SeatSwapContext.Provider value={control}>{children}</SeatSwapContext.Provider>;
 }
 
-/** The "⇄ Swap" button of a round's title bar; nothing for a round that allows no swap or a visitor who can't change it. */
-export function SeatSwapToggle({ roundIndex }: { roundIndex: number }) {
+/**
+ * The line at the top of a round's body, for an admin on a round that allows a swap: the "⇄ Swap" button, and while the
+ * mode is on what to pick, or why the last swap was refused. Nothing for a visitor or a round that allows no swap.
+ */
+export function SeatSwapLine({ roundIndex }: { roundIndex: number }) {
   const control = useContext(SeatSwapContext);
   if (!control?.canSwap(roundIndex)) return null;
   const on = control.activeRound === roundIndex;
   return (
-    <Button
-      aria-pressed={on}
-      className='mr-1 h-7 px-2.5 max-[700px]:h-9'
-      onClick={() => control.toggle(roundIndex)}
-      size='sm'
-      title='Swap two units'
-      variant={on ? 'primary' : 'secondary'}
-    >
-      ⇄ Swap
-    </Button>
+    <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
+      <Button
+        aria-pressed={on}
+        className='h-7 px-2.5 max-[700px]:h-9'
+        onClick={() => control.toggle(roundIndex)}
+        size='sm'
+        title='Swap two units'
+        variant={on ? 'primary' : 'secondary'}
+      >
+        ⇄ Swap
+      </Button>
+      {on && control.error ? <Alert tone='danger'>{control.error}</Alert> : null}
+      {on && !control.error ? <p className='text-sm text-muted'>{SEAT_SWAP_HINT}</p> : null}
+    </div>
   );
-}
-
-/** The line under a round's title bar while its swap mode is on: what to pick, or why the last swap was refused. */
-export function SeatSwapHint({ roundIndex }: { roundIndex: number }) {
-  const control = useContext(SeatSwapContext);
-  if (control?.activeRound !== roundIndex) return null;
-  if (control.error) return <Alert tone='danger'>{control.error}</Alert>;
-  return <p className='text-sm text-muted'>{SEAT_SWAP_HINT}</p>;
 }
 
 /** A unit's name in a row: plain text, or while its round is in swap mode a button that picks it or swaps it with the pick. */

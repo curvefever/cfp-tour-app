@@ -100,6 +100,11 @@ describe('swapping two units of different rooms', () => {
       expect(entryOf(after, 1, entry.name)).toEqual(entry);
     }
     expect(after.assignments[1]).toHaveLength(state.assignments[1].length);
+    // Each takes the other's seat: a room's order is the old one with the unit replaced.
+    const replaced = (room: number, out: string, into: string) =>
+      unitsIn(state, 1, room).map((name) => (name === out ? into : name));
+    expect(unitsIn(after, 1, 1)).toEqual(replaced(1, first, second));
+    expect(unitsIn(after, 1, 3)).toEqual(replaced(3, second, first));
     expect(after.roomHistory).toEqual(foldedHistory(after, 1));
     expect(after.roomHistory).not.toEqual(state.roomHistory);
     expect(after.rounds[1].advTotal).toBe(state.rounds[1].advTotal);

@@ -6,7 +6,7 @@ import type { TournamentState } from '../../domain/tournament/types';
 
 const labelOf = (state: TournamentState, name: string) => unitDisplay(state, name).label;
 
-/** The line under a round's title bar while its swap mode is on. */
+/** The line at the top of a round while its swap mode is on. */
 export const SEAT_SWAP_HINT = 'Pick a unit, then one in another room or on a bye.';
 
 /**
