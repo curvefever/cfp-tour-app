@@ -81,6 +81,15 @@ function isByeLikeRound(round: TournamentRound): boolean {
   return !round.isWaterfall && !round.bracket && !round.isFinal;
 }
 
+/** The rows in the order of `order` (a unit not in it goes last), their places and points as they are. */
+function inOrderOf<T extends { name: string }>(rows: T[], order: string[]): T[] {
+  const at = (row: T) => {
+    const index = order.indexOf(row.name);
+    return index === -1 ? order.length : index;
+  };
+  return [...rows].sort((a, b) => at(a) - at(b));
+}
+
 /** A room's card: a header with its title (brand blue; the lighter fold ground for a room not drawn yet), then its content. */
 export function RoomFrame({
   children,
@@ -163,6 +172,7 @@ export function RoomCard({
   rankingPlaces,
   correctButton,
   plain = false,
+  rowOrder,
 }: {
   state: TournamentState;
   roundIndex: number;
@@ -184,6 +194,8 @@ export function RoomCard({
   correctButton?: ReactNode;
   /** The room as the correction box draws it: no corrected mark, no line of where its units were sent. */
   plain?: boolean;
+  /** The units in the order the rows keep whatever their places become (the correction box: a row does not jump away from the box being typed in). */
+  rowOrder?: string[];
 }) {
   const round = state.rounds[roundIndex];
   const room = roomIndex + 1;
@@ -211,7 +223,9 @@ export function RoomCard({
     );
   }
   const reached = isRoundReached(state, roundIndex);
-  const { rows, complete } = roomRows(state, roundIndex, room, { ordered: reached });
+  const ordered = roomRows(state, roundIndex, room, { ordered: reached });
+  const { complete } = ordered;
+  const rows = rowOrder ? inOrderOf(ordered.rows, rowOrder) : ordered.rows;
   const showResults = reached && complete;
   const absentNames = rows.filter((row) => row.absent).map((row) => row.name);
   const likelyAbsent = likelyAbsentInRound(state, roundIndex, room);

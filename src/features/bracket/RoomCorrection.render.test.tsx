@@ -121,6 +121,22 @@ describe('the correction box', () => {
     expect(updates).toHaveLength(0);
   });
 
+  it('keeps the rows where they were while a score is corrected, and their places follow it', () => {
+    const view = open([]);
+    const rowsOf = () =>
+      [...view.container.querySelectorAll<HTMLInputElement>('input[data-key^="r0-rm1-"]')].map((input) => {
+        const row = input.closest('div.min-h-8') as HTMLElement;
+        return { key: input.dataset.key, place: row.querySelector('span.font-bold')?.textContent };
+      });
+    const before = rowsOf();
+    expect(before.map((row) => row.place)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
+    typeScore(view, before[0].key as string, '1');
+    const after = rowsOf();
+    expect(after.map((row) => row.key)).toEqual(before.map((row) => row.key));
+    expect(after[0].place).toBe('8');
+    expect(after[1].place).toBe('1');
+  });
+
   it('Save writes the corrected score and one record of it', () => {
     const updates: TournamentState[] = [];
     const view = open(updates);

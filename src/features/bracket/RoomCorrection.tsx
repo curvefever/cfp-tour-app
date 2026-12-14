@@ -10,6 +10,7 @@ import { heldTieDecision, roomKeyPrefix } from '../../domain/tournament/scoring'
 import type { TournamentState } from '../../domain/tournament/types';
 import { Alert, Button, ButtonRow } from '../../components/ui';
 import { useTournamentApp } from '../tournament/TournamentProvider';
+import { roomRows } from '../../domain/tournament/room-rows';
 import { RoomCard } from './RoomCard';
 import { ScoreDraftProvider } from './ScoreDraftContext';
 import { correctRoomLabel } from './correction-text';
@@ -57,6 +58,8 @@ export function RoomCorrection({
   const [draft, setDraft] = useState(state);
   const [decisions, setDecisions] = useState<Record<string, PastRoomTieDecision>>({});
   const [message, setMessage] = useState('');
+  // The rows keep the order they had when the box opened: places and points follow the typed scores, the rows do not move.
+  const [rowOrder] = useState(() => roomRows(state, roundIndex, room).rows.map((row) => row.name));
   const ties = openRoomTies(draft, roundIndex, room);
 
   function decide(key: string, change: (decision: PastRoomTieDecision) => PastRoomTieDecision) {
@@ -102,6 +105,7 @@ export function RoomCorrection({
           followKey={followKey}
           labels={labels}
           plain
+          rowOrder={rowOrder}
           roomIndex={roomIndex}
           roundIndex={roundIndex}
           rowsEditable
