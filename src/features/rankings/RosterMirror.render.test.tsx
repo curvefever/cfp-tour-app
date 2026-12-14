@@ -5,7 +5,9 @@ import { rosterBoxTexts } from '../../domain/tournament/roster-box';
 import { createDefaultSetup } from '../../domain/tournament/state-defaults';
 import { generated, testRuntime } from '../../domain/tournament/__tests__/test-fixtures';
 import type { PersistedSetup, TournamentState } from '../../domain/tournament/types';
-import { ManageRoster } from './RankingsRoster';
+import { withoutDrawnSchedule } from '../../domain/tournament/tournament-resets';
+import { ManageRoster, ReservePanel } from './RankingsRoster';
+import { RosterDragScope } from './RosterDrag';
 
 /** Setup's roster boxes mirror the roster: an edit made on the Players tab before the start rewrites them. */
 let current: TournamentState;
@@ -74,5 +76,28 @@ describe('the roster boxes follow an edit made on the Players tab', () => {
     renameP1To('Zed');
     expect(current.players).toContain('Zed');
     expect(setupWrites).toBe(0);
+  });
+});
+
+describe('a swap before Generate', () => {
+  it('shows the replacement on the outgoing player’s line in the roster box', () => {
+    const state = { ...withoutDrawnSchedule(pooled()), reserves: ['Res1'] };
+    current = state;
+    setupNow = createDefaultSetup({ ...rosterBoxTexts(state) });
+    render(
+      <RosterDragScope state={state}>
+        <ManageRoster state={state} />
+        <ReservePanel state={state} />
+      </RosterDragScope>,
+    );
+    const chip = screen.getByText('Res1').closest('[draggable="true"]');
+    if (!chip) throw new Error('no chip for Res1');
+    const transfer = { setData: vi.fn(), effectAllowed: '', dropEffect: '' };
+    fireEvent.dragStart(chip, { dataTransfer: transfer });
+    fireEvent.drop(screen.getByText('P3'), { dataTransfer: transfer });
+    const lines = setupNow.roster.split('\n');
+    expect(lines[2]).toBe('Res1');
+    expect(lines).toHaveLength(20);
+    expect(lines).not.toContain('P3');
   });
 });

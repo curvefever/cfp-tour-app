@@ -6,6 +6,32 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## F2 plan 1: a reserve swap before Generate (done — 2026-12-14)
+
+Implementer session, two stages, plan `plans/2026-12-14-f2-1-drop-before-generate.md` approved by the organiser on 2026-12-14 (built on `test`: `aa7ee7b`, `a8d8c3b`, this stage 2 commit). Bundle F of `docs/open-items.md`, the Gap "A drop before Generate is refused" (F2's first of four plans).
+
+**Context.** Dragging a reserve onto a player or a team before the schedule is generated showed its hint, then was refused ("isn't in the current round"); ⇄ Swap was refused the same way. Root cause: `swapUnit` always started with `replaceUnitInPlay`, which looks for the outgoing unit's seat, and before Generate there are no rounds, so it found none. Before Generate a swap is only a roster change, as a removal is (`removeUnitBeforeStart` returns early on no rounds).
+
+**The planner's calls** (open to correction). (1) Before Generate the swap is the same swap as after it, minus the seat: the outgoing unit leaves the roster and is recorded as swapped out (`recordWithdrawal(..., 'swapped', incoming)`), the incoming one leaves the reserves; a re-paste of the old list in Setup skips the outgoing unit and names it (as F1 built). The outgoing unit does not go back to the reserves. (2) The incoming unit takes the outgoing unit's place in the roster in every swap (`replacingUnit`, `roster.ts`), where `withUnit` put it at the end; this lifts F1's known edge (d), the mirrored Setup box showing the replacement last and a re-paste after swaps that changed the order redrawing the schedule, and the roster's order is the pots of a group stage's snake. Stored tournaments are not changed; only new swaps place in order. (3) No redraw; a swap between Generate and Confirm & Start keeps today's behaviour. (4) `swapWindowOpen` already reads open on a state with no rounds (tested), so it needed no change.
+
+**The build.** Stage 1 (`aa7ee7b`): `replacingUnit` in `roster.ts`; `changeSeat` in `unit-swaps.ts` (no rounds: the state as it is; else `replaceUnitInPlay`, which still refuses `'not-in-play'`); `swapUnit` builds `players` with `replacingUnit`. Review fix (`a8d8c3b`): with no rounds `changeSeat` answers null, so `'not-in-play'`, when the outgoing key is not on the roster; otherwise the reserve would have left the bench and a withdrawal been recorded for a unit that was never there (another admin removing P7 while the ⇄ box for P7 is open). Stage 2: no production change in `src/features/`; the drop's UI path is the one F1 live-checked after Generate.
+
+**Testing.** `roster.test.ts` (`replacingUnit`: names, teams, absent key, empty roster); new `swap-roster-place.test.ts` (FFA of 31 with 2 reserves and a 2v2 of 37 teams with 2 reserve teams, no schedule; the refusals of a duplicate, a withdrawn, an unstorable name and a unit not on the roster; a swap between Generate and Confirm & Start; a swap after the start in a field of 37; the closed window); `roster-drop.test.ts`, `RosterDrop.render.test.tsx` and `RosterMirror.render.test.tsx` (a drop of a reserve on a player and of a reserve team on a team with no schedule: the action exists and succeeds, no refusal line, the replacement in the outgoing unit's place, Setup's roster box showing it on that line). Three tests of `mutations.test.ts` that pinned the replacement at the end now pin its place (`swapIndividual` swapped record, `swapTeam` from the reserves, the confirmation that follows the person). No live check.
+
+Full suite: not run by the implementer (the reviewer runs it, `src/domain/` changed).
+
+**Known edges.** A swap before Generate of a unit while another admin's page still shows it is refused as "isn't in the current round", the message the refusal already had.
+
+**Out of scope.**
+- Undoing a swap or a removal (F2 plan 2).
+- Sending a swapped-out unit back to the reserves.
+- Moving the roster's loading from Setup into the Players tab (I3).
+- Touch drag on phones; dragging a member between teams (F1).
+- A removed or swapped-out unit coming back under its own name (F4).
+- Kings Valley and upper and lower: no special handling; they share the swap and get the same behaviour.
+
+---
+
 ## F5: past rooms show who played (done — 2026-12-13)
 
 Implementer session, four stages, approved by the organiser on 2026-12-13 (built on `test`: `1551aab`, `857512b`, `3f8f988`, this entry). Bundle F of `docs/open-items.md`, the Gap "Past rooms show a team's current members", asked for ahead of F2–F4. A member swap, a filled vacant slot or a member removal changed `team.members` for every round, so a past room named whoever holds the slot now, and Copy players listed a newcomer who took a played slot as having played (F1, "Out of scope").

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { withoutDrawnSchedule } from '../../domain/tournament/tournament-resets';
 import { swapWindowOpen } from '../../domain/tournament/unit-swaps';
 import { buildState, scoreThenPress } from '../../domain/tournament/__tests__/play-through';
 import { fixedIdSource, generated } from '../../domain/tournament/__tests__/test-fixtures';
@@ -240,5 +241,41 @@ describe('dropAction: a refusal is known only at the drop', () => {
     )?.attempt();
     expect(action).not.toBeNull();
     expect(refused && 'refusal' in refused ? refused.refusal : null).toContain('already registered');
+  });
+});
+
+describe('dropAction: before Generate there is no schedule, and a reserve still takes a place', () => {
+  it('a waiting reserve player on a player', () => {
+    const state = withoutDrawnSchedule(ffa());
+    expect(state.rounds).toEqual([]);
+    const action = dropAction(
+      state,
+      { kind: 'reserve-player', name: 'Res1' },
+      { kind: 'player', name: 'P3' },
+      ids,
+    );
+    expect(action).not.toBeNull();
+    const result = action?.attempt();
+    expect(result && 'update' in result).toBe(true);
+    const next = result && 'update' in result ? result.update(state) : state;
+    expect(next.players.indexOf('Res1' as never)).toBe(2);
+    expect(next.players).not.toContain('P3');
+  });
+
+  it('a reserve team on a team', () => {
+    const state = withoutDrawnSchedule(teams());
+    const target = teamAt(state, 4);
+    const action = dropAction(
+      state,
+      { kind: 'reserve-team', teamId: 'rt1' },
+      { kind: 'team', teamId: target?.teamId ?? '' },
+      ids,
+    );
+    expect(action).not.toBeNull();
+    const result = action?.attempt();
+    expect(result && 'update' in result).toBe(true);
+    const next = result && 'update' in result ? result.update(state) : state;
+    expect(teamAt(next, 4)?.teamId).toBe('rt1');
+    expect((next.players as TournamentTeam[]).map((team) => team.teamId)).not.toContain(target?.teamId);
   });
 });

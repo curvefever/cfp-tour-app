@@ -2,6 +2,7 @@
 import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDefaultSetup } from '../../domain/tournament/state-defaults';
+import { withoutDrawnSchedule } from '../../domain/tournament/tournament-resets';
 import { generated, testRuntime } from '../../domain/tournament/__tests__/test-fixtures';
 import type { PersistedSetup, TournamentState, TournamentTeam } from '../../domain/tournament/types';
 import { ManageRoster, ReservePanel } from './RankingsRoster';
@@ -176,5 +177,24 @@ describe('dragging reserves onto teams (2v2 of 23, a reserve team, three individ
     grab('Zoe');
     expect(dragOver(screen.getByText(teamOf(state, 5)?.teamName ?? ''))).toBe(false);
     expect(screen.queryByText(/^Zoe (takes|fills)/)).toBeNull();
+  });
+});
+
+describe('dragging a reserve onto a player before Generate (FFA of 37, no schedule)', () => {
+  it('takes the place in the list, with no refusal line', () => {
+    show(
+      withoutDrawnSchedule({
+        ...generated(37, { scheduleLogic: 'single-elimination', poolingPhase: 'none' }),
+        reserves: ['Res1', 'Res2'],
+      }),
+    );
+    grab('Res1');
+    expect(dragOver(screen.getByText('P3'))).toBe(true);
+    drop(screen.getByText('P3'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(current.players).not.toContain('P3');
+    expect((current.players as string[]).indexOf('Res1')).toBe(2);
+    expect(current.reserves).toEqual(['Res2']);
+    expect(current.rounds).toEqual([]);
   });
 });
