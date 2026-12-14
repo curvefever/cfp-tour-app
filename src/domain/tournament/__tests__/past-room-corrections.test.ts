@@ -9,6 +9,7 @@ import {
   canCorrectRoom,
   correctPastRoom,
   redrawAfterCorrection,
+  redrawTargets,
   standingRedrawOffer,
   wentOnBeforeCorrection,
   type PastRoomCorrection,
@@ -323,7 +324,7 @@ describe('a pooling room left tied', () => {
       roundIndex: 1,
       room: 1,
       scores: tieScores,
-      tieDecision: { key: tieKey as string, picks: [second] },
+      tieDecisions: [{ key: tieKey as string, picks: [second] }],
     });
     expect(placesOf(result, 1, 1).slice(0, 2)).toEqual([second, first]);
   });
@@ -336,7 +337,7 @@ describe('a pooling room left tied', () => {
       roundIndex: 1,
       room: 1,
       scores: tieScores,
-      tieDecision: { key: tieKey, picks: [], share: [first, second] },
+      tieDecisions: [{ key: tieKey, picks: [], share: [first, second] }],
     });
     expect(result.tieResolutions[tieKey]).toContain('#shared');
   });
@@ -548,6 +549,8 @@ describe('column play (a Custom bracket without dependency play): a sent round w
     expect(result.roundsAsSent?.[`r${r4u}`]).toBeDefined();
     expect(lineUp(result, semiA)).toContain(order[3]);
     expect(standingRedrawOffer(result)).toBe(r4u);
+    expect(redrawTargets(result).sort()).toEqual(roundsInPlay(result).sort());
+    expect(redrawTargets(result)).toEqual(expect.arrayContaining([semiA, r5l]));
 
     const redrawn = redrawAfterCorrection(result);
     expect(redrawn.status).toBe('redrawn');

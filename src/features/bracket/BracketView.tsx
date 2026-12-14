@@ -9,6 +9,9 @@ import {
 import { expectedRounds } from '../../domain/tournament/expected-draw';
 import { resolveUnitQuery, unitDisplay } from '../../domain/tournament/roster';
 import { drawnAheadStatus } from '../../domain/tournament/redraw';
+import { redrawAfterCorrection, standingRedrawOffer } from '../../domain/tournament/past-room-corrections';
+import { withoutRedrawOffer } from '../../domain/tournament/round-as-sent';
+import { RedrawOfferNote } from './RedrawOfferNote';
 import { advanceTournamentRound } from '../../domain/tournament/transitions';
 import {
   readBracketFollow,
@@ -108,6 +111,7 @@ export function BracketView() {
   const drawnAhead = isLastRound || plan ? 'none' : drawnAheadStatus(app.state, app.state.curRound);
   const planLine = plan ? nextRoundLine(app.state, plan) : null;
   const reopened = plan ? reopenedNote(app.state) : null;
+  const redrawOffer = editable ? standingRedrawOffer(app.state) : null;
   function advance() {
     // Last-resort backstop: every known failure mode returns a 'blocked'
     // result instead of throwing, but this guards against any
@@ -130,6 +134,12 @@ export function BracketView() {
       setMessage('');
       app.updateState(result.state);
     } else if (result.status === 'blocked') setMessage(result.message);
+  }
+  function redrawCorrected() {
+    if (planWarning && !window.confirm(`${planWarning} Go on anyway?`)) return;
+    const result = redrawAfterCorrection(app.state);
+    setMessage(result.status === 'stopped' ? (result.message ?? '') : '');
+    app.updateState(result.state);
   }
   function toggleSettings() {
     saveRoundSettingsShown(window.localStorage, !settingsShown);
@@ -225,6 +235,15 @@ export function BracketView() {
         <div className='mt-4.5 rounded-xs bg-cfp-game-deep px-3.5 py-2.5 text-sm text-muted outline-2 outline-cfp-game-frame'>
           {reopened}
         </div>
+      ) : null}
+      {redrawOffer !== null ? (
+        <RedrawOfferNote
+          labels={labels}
+          onKeep={() => app.updateState(withoutRedrawOffer)}
+          onRedraw={redrawCorrected}
+          roundIndex={redrawOffer}
+          state={app.state}
+        />
       ) : null}
       {editable && drawnAhead !== 'none' ? (
         <div className='mt-4.5 rounded-xs bg-cfp-game-deep px-3.5 py-2.5 text-sm text-muted outline-2 outline-cfp-game-frame'>

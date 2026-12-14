@@ -4,7 +4,7 @@ import { unneededGames } from '../../domain/tournament/match-format';
 import { scoreKey } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
 import { CommitScoreInput, cn } from '../../components/ui';
-import { useTournamentApp } from '../tournament/TournamentProvider';
+import { useScoreWriter } from './ScoreDraftContext';
 import { unitScoreSummary } from './room-row-inputs';
 import { DefenderShield } from '../tournament/components/DefenderShield';
 import { MEMBER_SEPARATOR, NO_BREAK_SPACE } from '../tournament/components/member-line';
@@ -92,7 +92,7 @@ export function BracketScoreInput({
   /** The game is not needed (a Best-of match already decided): the box is off. */
   disabled?: boolean;
 }) {
-  const app = useTournamentApp();
+  const writeState = useScoreWriter();
   return (
     <CommitScoreInput
       className={className}
@@ -101,9 +101,7 @@ export function BracketScoreInput({
       step={1}
       value={String(state.scores[scoreKey] ?? '')}
       data-key={scoreKey}
-      onCommit={(value) =>
-        app.updateState((current) => setRoundScore(current, scoreKey, value, roundIndex, room))
-      }
+      onCommit={(value) => writeState((current) => setRoundScore(current, scoreKey, value, roundIndex, room))}
     />
   );
 }

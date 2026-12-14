@@ -1,0 +1,58 @@
+import { pendingTieNames } from '../../domain/tournament/advancement';
+import { matchResultSettings } from '../../domain/tournament/match-results';
+import { rankingRoomPlaces, type RankingRoomPlaces } from '../../domain/tournament/ranking-places';
+import { roundExitRule, type RoundExitRule } from '../../domain/tournament/room-exits';
+import { detectTieBreaks } from '../../domain/tournament/room-ties';
+import { heldTieDecision, type TiedUnits } from '../../domain/tournament/scoring';
+import { describeStandings } from '../../domain/tournament/standings-display';
+import type { TournamentState } from '../../domain/tournament/types';
+import { showsPoints } from './game-columns';
+import { roomPoints, roomResultCodes, withSwappedNames } from './room-points';
+import { luckyLoserNames } from './room-row-inputs';
+
+/** The organiser decided this tie: picked who ranks next, or shared the points. */
+function hasOrganiserDecision(state: TournamentState, key: string, tie: TiedUnits): boolean {
+  const { ranked, shared } = heldTieDecision(state, key, tie);
+  return ranked.length > 0 || shared.length > 0;
+}
+
+/** What every room card of one round reads from the state besides its own rows. */
+export interface RoundRoomContext {
+  exitRule: RoundExitRule;
+  /** What each unit earned in this round (a pooling round that counts), or null when the round shows no points. */
+  points: Map<string, number> | null;
+  /** Match-result scoring: each unit's result codes in this round; null otherwise. */
+  resultCodes: Map<string, string> | null;
+  rankingPlaces: RankingRoomPlaces | null;
+  luckyNames: string[];
+  resolvedTieNames: Set<string>;
+  pendingTieNames: Set<string>;
+}
+
+/** The parts of a round's room cards that come from the whole round: its exits, points, result codes and ties. */
+export function roundRoomContext(state: TournamentState, roundIndex: number): RoundRoomContext {
+  const round = state.rounds[roundIndex];
+  // Pooling rooms of a round that counts toward the standings show the points each place earned.
+  const standings = showsPoints(state, roundIndex) ? describeStandings(state) : null;
+  const swapped = round.isGroupStage;
+  const points = standings ? roomPoints(standings, roundIndex) : null;
+  if (points && swapped) withSwappedNames(points, state);
+  // Under match results a pooling room also shows the result of each game beside the points.
+  const resultCodes = standings && matchResultSettings(state) ? roomResultCodes(standings, roundIndex) : null;
+  if (resultCodes && swapped) withSwappedNames(resultCodes, state);
+  const roomTies = detectTieBreaks(roundIndex, round, state);
+  const resolvedTieNames = new Set(
+    Object.entries(roomTies)
+      .filter(([key, tie]) => hasOrganiserDecision(state, key, tie))
+      .flatMap(([, tie]) => tie.players.map((entry) => entry.name)),
+  );
+  return {
+    exitRule: roundExitRule(state, roundIndex),
+    points,
+    resultCodes,
+    rankingPlaces: rankingRoomPlaces(state, roundIndex),
+    luckyNames: luckyLoserNames(state, roundIndex),
+    resolvedTieNames,
+    pendingTieNames: pendingTieNames(state, roundIndex),
+  };
+}

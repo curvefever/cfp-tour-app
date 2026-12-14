@@ -44,8 +44,8 @@ export interface PastRoomCorrection {
   room: number;
   /** The room's score keys the organiser changed, with the typed value (empty or invalid: no score). */
   scores: Record<string, string | number | null>;
-  /** A pooling room's tie decision; a bracket room asks nothing. */
-  tieDecision?: PastRoomTieDecision;
+  /** A pooling room's tie decisions, one per tie of the room; a bracket room asks nothing. */
+  tieDecisions?: PastRoomTieDecision[];
 }
 
 export type PastRoomResult =
@@ -103,10 +103,15 @@ function changedScores(
   });
 }
 
-/** The room tie's decision applied through the writers of a tie in play: each pick, then the shared place. */
-function withTieDecision(state: TournamentState, decision: PastRoomTieDecision): TournamentState {
-  const picked = decision.picks.reduce((next, name) => resolveTournamentTie(next, decision.key, name), state);
-  return decision.share ? shareTiedPoints(picked, decision.key, decision.share) : picked;
+/** The room ties' decisions applied through the writers of a tie in play: each pick, then the shared place. */
+function withTieDecisions(state: TournamentState, decisions: PastRoomTieDecision[]): TournamentState {
+  return decisions.reduce((current, decision) => {
+    const picked = decision.picks.reduce(
+      (next, name) => resolveTournamentTie(next, decision.key, name),
+      current,
+    );
+    return decision.share ? shareTiedPoints(picked, decision.key, decision.share) : picked;
+  }, state);
 }
 
 /** Whether a tie of the room is still open: a pooling room needs its tie decided before the correction is kept. */
@@ -164,7 +169,7 @@ export function correctPastRoom(
   for (const change of changes) {
     next = setRoundScore(next, change.key, change.after ?? null, roundIndex, room);
   }
-  if (pooling && correction.tieDecision) next = withTieDecision(next, correction.tieDecision);
+  if (pooling && correction.tieDecisions) next = withTieDecisions(next, correction.tieDecisions);
   if (pooling && roomHasOpenTie(next, roundIndex, room)) return refused(state, 'open-tie', OPEN_TIE_MESSAGE);
 
   const afterExit = pooling && bracketReached(next);
@@ -186,6 +191,12 @@ export function correctPastRoom(
 export function standingRedrawOffer(state: TournamentState): number | null {
   const offer = state.redrawOffer;
   return offer !== undefined && canRedrawAfterCorrection(state, offer) ? offer : null;
+}
+
+/** The rounds a re-draw draws again: those in play now that Previous would take out of play. */
+export function redrawTargets(state: TournamentState): number[] {
+  const before = new Set(roundsInPlay(goBack(state)));
+  return roundsInPlay(state).filter((roundIndex) => !before.has(roundIndex));
 }
 
 export type RedrawAfterCorrection =

@@ -29,6 +29,9 @@ import { roomRowResult } from '../../domain/tournament/room-row-result';
 import { namesItsRooms, roomTitle } from '../tournament/components/room-title';
 import { destinationLabel } from '../tournament/components/exit-text';
 import { isRoundDone, isRoundReached } from '../../domain/tournament/round-columns';
+import { wentOnBeforeCorrection } from '../../domain/tournament/past-room-corrections';
+import { CorrectedMark } from './CorrectionMarks';
+import { correctionsOfRoom, wentOnLine } from './correction-text';
 
 /** The units of a group room that make its match void for the others: the absent ones, and the ones removed from the group. */
 function voidingUnits(
@@ -81,6 +84,7 @@ function isByeLikeRound(round: TournamentRound): boolean {
 /** A room's card: a header with its title (brand blue; the lighter fold ground for a room not drawn yet), then its content. */
 export function RoomFrame({
   children,
+  corner,
   future = false,
   lines = [],
   matchTag,
@@ -89,6 +93,8 @@ export function RoomFrame({
   title,
 }: {
   children: ReactNode;
+  /** Small controls at the right of the header (before the arrow icon), or in a thin strip above the rows when the room has no header. */
+  corner?: ReactNode;
   future?: boolean;
   /** The round's match format ("BEST OF 3"), repeated small in the header; none for a round of one game. */
   matchTag?: string;
@@ -122,9 +128,13 @@ export function RoomFrame({
             </span>
           ) : null}
           <span className='flex-1' />
+          {corner ? <span className='flex items-center gap-1.5 pr-1.5'>{corner}</span> : null}
           <ExitIcon label={`Where players go from ${title}`} lines={lines} />
         </div>
       )}
+      {title === null && corner ? (
+        <div className='flex items-center justify-end gap-1.5 px-3 pt-1.5 text-foreground'>{corner}</div>
+      ) : null}
       {note ? <div className='px-3 pt-1.5 pb-0.5 text-xs font-bold text-muted'>{note}</div> : null}
       {scrolls ? (
         <div className={scrollableCardClass}>
@@ -151,6 +161,8 @@ export function RoomCard({
   points,
   resultCodes,
   rankingPlaces,
+  correctButton,
+  plain = false,
 }: {
   state: TournamentState;
   roundIndex: number;
@@ -168,6 +180,10 @@ export function RoomCard({
   resultCodes: Map<string, string> | null;
   /** The places a ranking round's rooms decide, as Rankings numbers them; null elsewhere and until Rankings has them. */
   rankingPlaces: RankingRoomPlaces | null;
+  /** The ✎ button that opens the room's correction box, for an admin on a room that can be corrected. */
+  correctButton?: ReactNode;
+  /** The room as the correction box draws it: no corrected mark, no line of where its units were sent. */
+  plain?: boolean;
 }) {
   const round = state.rounds[roundIndex];
   const room = roomIndex + 1;
@@ -215,8 +231,18 @@ export function RoomCard({
   // Where the boxes don't show each game's score, a multi-game room shows it in columns (the Final has its own view).
   const gameColumns = roomShowsGameColumns(round, rowsEditable);
   const columns = gameColumns ? roomGameColumns(state, roundIndex, room) : [];
+  const sentLine = plain ? null : wentOnLine(wentOnBeforeCorrection(state, roundIndex, room), state);
+  const hasCorner =
+    !plain && (Boolean(correctButton) || correctionsOfRoom(state, roundIndex, room).length > 0);
+  const corner = !hasCorner ? undefined : (
+    <>
+      <CorrectedMark room={room} roundIndex={roundIndex} state={state} />
+      {correctButton}
+    </>
+  );
   return (
     <RoomFrame
+      corner={corner}
       lines={lines}
       matchTag={roundMatchTag(state, roundIndex)}
       note={placesNote}
@@ -277,6 +303,7 @@ export function RoomCard({
           />
         );
       })}
+      {sentLine ? <div className='px-3 py-1.5 text-xs font-bold text-muted'>{sentLine}</div> : null}
     </RoomFrame>
   );
 }
