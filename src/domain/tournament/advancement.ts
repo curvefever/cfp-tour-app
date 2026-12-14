@@ -78,7 +78,7 @@ export function isTieResolved(
   return ranked.length >= needed || shared.length > 0;
 }
 
-type TournamentTieCluster = RoomTieCluster | CutoffTieCluster | BestPlaceTie | FairCutTie;
+export type TournamentTieCluster = RoomTieCluster | CutoffTieCluster | BestPlaceTie | FairCutTie;
 
 /**
  * Recomputes the live cumulative tables before a last-pooling-round cutoff is

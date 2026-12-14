@@ -142,6 +142,21 @@ export function resolveTournamentTie(state: TournamentState, key: string, name: 
   };
 }
 
+/**
+ * Takes a tie's decision back, whole: every pick and the shared place go, so the tie is asked again. Only a tie of the
+ * rounds in play that holds a decision; any other key leaves the state as it is.
+ */
+export function takeBackTieDecision(state: TournamentState, key: string): TournamentState {
+  const tie = getAllColumnTies(state)[key];
+  if (!tie) return state;
+  const { ranked, shared } = heldTieDecision(state, key, tie);
+  if (ranked.length === 0 && shared.length === 0) return state;
+  return {
+    ...state,
+    tieResolutions: Object.fromEntries(Object.entries(state.tieResolutions).filter(([name]) => name !== key)),
+  };
+}
+
 /** The room tie behind a tie key (`r{round}-rm{room}-s{score}`) when it is a current tie of a pooling round. */
 function poolingRoomTie(state: TournamentState, key: string) {
   const roundIndex = Number(/^r(\d+)-rm\d+-s/u.exec(key)?.[1]);

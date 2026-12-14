@@ -20,6 +20,7 @@ import {
   getFinalUnitScore,
   getUnitScore,
   occupiedRooms,
+  parseScoreKey,
   roomKeyPrefix,
   roundKeyPrefix,
   scoredMemberSlots,
@@ -457,6 +458,34 @@ export function markOneScoreTeamMemberAbsent(
       [oneScoreTeamMemberKey(roundIndex, room, position, memberIndex)]: 'absent',
     },
   };
+}
+
+/** A member of a team with one score marked absent by hand, with the seat it sits in. */
+export interface HandMarkedMember {
+  key: string;
+  roundIndex: number;
+  room: number;
+  position: number;
+  /** The team's key. */
+  unit: string;
+  memberIndex: number;
+}
+
+/** The hand marks of the rounds in play whose member still sits in its room, in key order. */
+export function handMarkedMembersInPlay(state: TournamentState): HandMarkedMember[] {
+  if (!usesAbsences(state) || !isOneScorePerTeam(state)) return [];
+  const marks: HandMarkedMember[] = [];
+  for (const key of Object.keys(state.absences ?? {})) {
+    const parsed = parseScoreKey(key);
+    if (!parsed || parsed.game !== null || parsed.memberIndex === null) continue;
+    const { roundIndex, room, position, memberIndex } = parsed;
+    if (!isCurrentRound(state, roundIndex) || !isMemberMarkedAbsent(state, key)) continue;
+    const unit = unitsOfRoom(state, roundIndex, room)[position];
+    if (unit !== undefined && teamsOf(state)[unit]?.members?.[memberIndex]) {
+      marks.push({ key, roundIndex, room, position, unit, memberIndex });
+    }
+  }
+  return marks;
 }
 
 /** Tolerates a state cached before the field existed. */
