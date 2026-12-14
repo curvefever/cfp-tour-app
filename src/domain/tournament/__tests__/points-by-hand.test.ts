@@ -310,4 +310,18 @@ describe('a group stage (31)', () => {
     expect(after.matches).toBe(before.matches);
     expect(after.rounds?.find((round) => round.roundIndex === roundIndex)?.points).toBe(0);
   });
+
+  it("a value set for a unit in a played round stays on the seat when a reserve takes the seat later: the reserve's row carries it and its match count", () => {
+    const seated = state.assignments[roundIndex].find((entry) => entry.room !== null)!.name;
+    const withValue = swapIndividual(
+      { ...setPointsByHand(state, roundIndex, seated, hand(0, 'Penalty')), reserves: ['Zed'] },
+      seated,
+      'Zed',
+    );
+    const without = swapIndividual({ ...state, reserves: ['Zed'] }, seated, 'Zed');
+    const row = groupOf(withValue, 'Zed');
+    expect(row.rounds?.find((round) => round.roundIndex === roundIndex)?.points).toBe(0);
+    expect(row.matches).toBe(groupOf(without, 'Zed').matches);
+    expect(row.totalFP).not.toBeCloseTo(groupOf(without, 'Zed').totalFP ?? 0);
+  });
 });
