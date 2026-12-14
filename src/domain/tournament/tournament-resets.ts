@@ -49,7 +49,7 @@ export function resetRoster(state: TournamentState): TournamentState {
  * nothing generated yet.
  */
 export function withoutDrawnSchedule(state: TournamentState): TournamentState {
-  const { settings: _settings, ...rest } = { ...state, ...emptySchedule() };
+  const { settings: _settings, redrawOffer: _offer, ...rest } = { ...state, ...emptySchedule() };
   return rest;
 }
 

@@ -66,18 +66,22 @@ export function rowSurfaceClasses(index: number, followed: boolean) {
  * the second yellow, the third and later purple, by the band's destination group) or out (red: past the cut, or in an "out" band). Live or final,
  * the same: the TEMPORARY badge says the table may still change. Nothing before the standings start, and nothing
  * for a row that has no rank yet (`ranked` false): a result nobody has earned. `ranked` defaults to true because
- * the exit pop-ups ask for the colour of a place, not of a unit.
+ * the exit pop-ups ask for the colour of a place, not of a unit. `exitIndex` is the row a unit entered the bracket
+ * from when a later correction moved it (`StandingsDisplayTable.entries`): the mark follows it, not `index`.
  */
 export function standingsRowResult(
   index: number,
   table: Pick<StandingsDisplayTable, 'bands' | 'cut'>,
   phase: StandingsDisplay['phase'],
   ranked = true,
+  exitIndex?: number,
 ): RowResult {
   if (phase === 'upcoming' || !ranked) return '';
-  if (isStandingsRowOut(table, index)) return 'eliminate';
+  // A unit a later correction moved keeps the mark of the row it entered the bracket from.
+  const place = exitIndex ?? index;
+  if (isStandingsRowOut(table, place)) return 'eliminate';
   if (table.bands && table.bands.length > 0) {
-    return destinationGroupResult(standingsBandAt(table.bands, index).group);
+    return destinationGroupResult(standingsBandAt(table.bands, place).group);
   }
   return 'advance';
 }

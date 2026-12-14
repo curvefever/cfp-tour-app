@@ -21,6 +21,8 @@ import { sameTableStanding } from './standing-compare';
 import { groupExitShapeOf, type GroupExitShape, isGroupExitCutoffKey } from './group-exit';
 import { plainRoundName } from './round-name';
 import { heldTieDecision, isRoomScored } from './scoring';
+import { currentUnit } from './bracket-replay';
+import { rosterKeys } from './roster';
 import { hasEntryRound } from './rule-versions';
 import type { TournamentRound, TournamentStanding, TournamentState } from './types';
 
@@ -47,6 +49,11 @@ export interface StandingsDisplayTable {
       absentRounds?: number[];
       voidRounds?: number[];
       byeRounds?: number[];
+      /**
+       * Where the unit stood in the table the bracket was entered from, when a correction made after that has moved it
+       * (0-based, the row of the stored exit order): the Through and Out marks of the row follow it, not the row.
+       */
+      exitIndex?: number;
     }
   >;
   /** Units that go through; null when everyone does. */
@@ -76,6 +83,8 @@ export interface StandingsDisplay {
   perGroup: boolean;
   /** A group stage only: how its groups send units on (so many per group, or a total shared between the groups). */
   groupExit?: GroupExitShape;
+  /** A pooling round was corrected after the bracket was entered: the bracket keeps the table as it stood (past-room-corrections.ts). */
+  correctedAfterExit?: boolean;
   tables: StandingsDisplayTable[];
 }
 
@@ -184,6 +193,30 @@ function withRoundMarks(
   });
 }
 
+/**
+ * After the bracket was entered through a Qual source, each unit's row of the table as it stood (the stored exit order),
+ * on the entries a correction made since has moved: nothing when no row moved, so an ordinary table carries none.
+ */
+function withExitIndexes(
+  state: TournamentState,
+  entries: StandingsDisplayTable['entries'],
+): StandingsDisplayTable['entries'] {
+  const exit = state.rounds.find((round) => round.standingsRoutes)?.standingsExitOrder;
+  if (!exit) return entries;
+  const roster = new Set(rosterKeys(state.players));
+  const rowOf = new Map(
+    exit.flatMap((standing, row) => {
+      const unit = currentUnit(state, roster, standing.name);
+      return unit === null ? [] : [[unit, row] as const];
+    }),
+  );
+  if (entries.every((entry, row) => rowOf.get(entry.name) === row || !rowOf.has(entry.name))) return entries;
+  return entries.map((entry) => {
+    const row = rowOf.get(entry.name);
+    return row === undefined ? entry : { ...entry, exitIndex: row };
+  });
+}
+
 function qualificationTable(state: TournamentState): StandingsDisplayTable {
   const computed = computeQualificationStandings(state, { liveRound: state.curRound });
   const ordered = applyQualCutoffOrder(computed, { ...state, qualTable: computed });
@@ -194,7 +227,7 @@ function qualificationTable(state: TournamentState): StandingsDisplayTable {
   return {
     key: 'qual-cutoff',
     label: state.rounds.some((round) => round.isSwiss) ? 'Swiss Standings' : 'Qualification Table',
-    entries: withRoundMarks(state, rankStandings(ordered, new Set(placedNames))),
+    entries: withExitIndexes(state, withRoundMarks(state, rankStandings(ordered, new Set(placedNames)))),
     cut: cut && cut < ordered.length ? cut : null,
     ...(routes ? { bands: standingsBands(state, routes, ordered.length) } : {}),
   };
@@ -240,6 +273,9 @@ export function describeStandings(state: TournamentState): StandingsDisplay | nu
     kind,
     perGroup,
     ...(perGroup ? { groupExit: groupExitShapeOf(state) } : {}),
+    ...(state.scoreCorrections?.some((correction) => correction.afterExit)
+      ? { correctedAfterExit: true }
+      : {}),
     tables,
   };
 }

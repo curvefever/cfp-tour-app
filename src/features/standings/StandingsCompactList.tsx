@@ -81,7 +81,7 @@ export function StandingsCompactList({
           <ResultStripe
             className={info.members?.length ? 'my-2.5' : 'my-px'}
             compact
-            result={standingsRowResult(index, table, display.phase, entry.rank !== null)}
+            result={standingsRowResult(index, table, display.phase, entry.rank !== null, entry.exitIndex)}
             stretch
           />
           <span className='flex min-w-0 flex-1 flex-col'>

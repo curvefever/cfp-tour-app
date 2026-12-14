@@ -1,6 +1,7 @@
 import { withFinalistAliasesForLineup } from './anonymous-finalists';
 import { recordedUnits, replayBracketPools, sameNames } from './bracket-replay';
 import { discardRoundDraws } from './redraw';
+import { withoutRedrawOffer } from './round-as-sent';
 import {
   isRoundDone,
   lastAssignedRound,
@@ -107,7 +108,7 @@ function reopenStep(state: TournamentState, index: number): TournamentState {
  * Elsewhere it goes to the column before.
  */
 export function goBack(state: TournamentState): TournamentState {
-  return withFinalistAliasesForLineup(stepBack(state));
+  return withoutRedrawOffer(withFinalistAliasesForLineup(stepBack(state)));
 }
 
 function stepBack(state: TournamentState): TournamentState {

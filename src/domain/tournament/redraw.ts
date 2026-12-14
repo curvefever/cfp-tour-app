@@ -2,6 +2,7 @@ import { withoutRoundAbsences } from './absences';
 import { recordedUnits, replayBracketPools, sameNames } from './bracket-replay';
 import { roundHasAnyScore, roundKeyPrefix } from './scoring';
 import { rewindRoomHistory } from './room-history';
+import { withoutRoundCorrections } from './round-as-sent';
 import { lastAssignedRound, roundColumn } from './round-columns';
 import type { TournamentRound, TournamentState } from './types';
 
@@ -139,11 +140,17 @@ export function discardRoundDraws(state: TournamentState, roundIndices: readonly
   for (const index of [...roundIndices].sort((first, second) => second - first)) {
     if (state.assignments[index]?.length) discardRoundDraw(book, state, index);
   }
-  return {
+  const discarded: TournamentState = {
     ...state,
     ...book,
     assignments: state.assignments.map((round, index) => (roundIndices.includes(index) ? [] : round)),
   };
+  // A round whose draw is gone has no corrections left to show or to route from.
+  return roundIndices.reduce(
+    (current, index) =>
+      state.assignments[index]?.length ? withoutRoundCorrections(current, index) : current,
+    discarded,
+  );
 }
 
 /**

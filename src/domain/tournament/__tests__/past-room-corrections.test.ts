@@ -1,0 +1,542 @@
+import { describe, expect, it } from 'vitest';
+import { answerAbsence } from '../absence-answers';
+import { describeStandings } from '../standings-display';
+import { replayBracketPools } from '../bracket-replay';
+import { goBack } from '../go-back';
+import {
+  canCorrectRoom,
+  correctPastRoom,
+  redrawAfterCorrection,
+  standingRedrawOffer,
+  wentOnBeforeCorrection,
+  type PastRoomCorrection,
+} from '../past-room-corrections';
+import { discardRoundDraws, drawnAheadStatus } from '../redraw';
+import { renameIndividual } from '../roster-edits';
+import { asSent } from '../round-as-sent';
+import { isRoundDone, roundsInPlay } from '../round-columns';
+import { detectTieBreaks } from '../room-ties';
+import { scoreRoom } from '../room-results';
+import { resolveTournamentTie, setRoundScore } from '../score-edits';
+import { orderRoomByScore, scoreKeysForPosition } from '../scoring';
+import { resetTournamentState } from '../tournament-resets';
+import { advanceTournamentRound } from '../transitions';
+import { removeRosterUnit } from '../unit-removal';
+import { applyWaterfallGraphEdit } from '../waterfall-live-edit';
+import type { TournamentState } from '../types';
+import { atEntry, indexOf, pressed, scoreRound } from './dependency-play-fixtures';
+import { buildState, pressNextRound, scoreCurrentRound } from './play-through';
+import { built } from './layered-test-support';
+import { playToBracketEntry } from './dependency-play-fixtures';
+import { buildQualWaterfall, playToQualificationExit, withDependencyPlay } from './qual-waterfall';
+import { UPPER_LOWER_GRAPH } from './upper-lower-graph';
+
+/**
+ * Correcting a past room: the corrected values count everywhere, a round routed by its scores keeps the values it was
+ * sent on with, and every replay routes it from those.
+ */
+
+const NOW = 1_800_000_000_000;
+
+const SWISS_31 = {
+  gameFormat: 'individual-1v1',
+  oddCountStrategy: 'bye',
+  poolingPhase: 'swiss',
+  qualAdv: '16',
+} as const;
+
+const QUAL_FOUR = {
+  poolingPhase: 'qual-table',
+  qualRoundsOverride: '4',
+  nonCountingRounds: '0',
+  qualAdv: '24',
+} as const;
+
+/** The score key of seat `position` (from 0) of a room. */
+const keyOf = (roundIndex: number, room: number, position: number): string =>
+  scoreKeysForPosition({ roundIndex, room, position, numGames: 1 })[0];
+
+/** A room's units, best first. */
+const placesOf = (state: TournamentState, roundIndex: number, room: number): string[] =>
+  orderRoomByScore(scoreRoom(state, roundIndex, room, 0), roundIndex, room, state).map(({ name }) => name);
+
+/** The seat key of a unit of a room. */
+function seatOf(state: TournamentState, roundIndex: number, name: string): string {
+  const seen: Record<number, number> = {};
+  for (const entry of state.assignments[roundIndex] ?? []) {
+    if (entry.room === null) continue;
+    const position = (seen[entry.room] = (seen[entry.room] ?? -1) + 1);
+    if (entry.name === name) return keyOf(roundIndex, entry.room, position);
+  }
+  throw new Error(`${name} has no seat in round ${roundIndex}`);
+}
+
+function corrected(state: TournamentState, correction: PastRoomCorrection): TournamentState {
+  const result = correctPastRoom(state, correction, NOW);
+  if (result.status !== 'done') throw new Error(`refused: ${result.message}`);
+  return result.state;
+}
+
+/** Room `room` of a round with the units at places `first` and `second` (from 1) trading their scores. */
+function swapPlaces(
+  state: TournamentState,
+  roundIndex: number,
+  room: number,
+  first: number,
+  second: number,
+): PastRoomCorrection {
+  const order = placesOf(state, roundIndex, room);
+  const [a, b] = [seatOf(state, roundIndex, order[first - 1]), seatOf(state, roundIndex, order[second - 1])];
+  return { roundIndex, room, scores: { [a]: state.scores[b], [b]: state.scores[a] } };
+}
+
+const totalOf = (state: TournamentState, name: string) =>
+  describeStandings(state)?.tables[0].entries.find((entry) => entry.name === name)?.totalFP;
+
+/** The pools a replay of the rounds done gives. */
+function replayedPools(state: TournamentState) {
+  const done = new Set(state.rounds.flatMap((_, index) => (isRoundDone(state, index) ? [index] : [])));
+  return replayBracketPools(state, done).pools;
+}
+
+/** FFA 37, four table rounds: rounds 1 and 2 played and sent on, round 3 scored (in play). */
+function table37(): TournamentState {
+  const built = buildState({ label: 'FFA 37', count: 37, teams: false, setup: QUAL_FOUR }) as TournamentState;
+  return scoreCurrentRound(
+    pressNextRound(scoreCurrentRound(pressNextRound(scoreCurrentRound(built, 0)), 0)),
+    0,
+  );
+}
+
+describe('a table round corrected while the next one is scored (FFA 37)', () => {
+  const state = table37();
+  const order = placesOf(state, 1, 2);
+  const climber = order[4];
+  const correction: PastRoomCorrection = {
+    roundIndex: 1,
+    room: 2,
+    scores: { [seatOf(state, 1, climber)]: 5000 },
+  };
+
+  it('is allowed in a past room and not in the round in play', () => {
+    expect(canCorrectRoom(state, 1, 2)).toBe(true);
+    expect(canCorrectRoom(state, 2, 1)).toBe(false);
+  });
+
+  it('changes the Standings of the units of that room only, and keeps no snapshot of a pooling round', () => {
+    const result = corrected(state, correction);
+    expect(totalOf(result, climber)).not.toBe(totalOf(state, climber));
+    const roomOne = placesOf(state, 1, 1);
+    for (const name of roomOne) expect(totalOf(result, name)).toBe(totalOf(state, name));
+    expect(result.roundsAsSent ?? {}).toEqual({});
+    expect(result.rounds).toEqual(state.rounds);
+    expect(result.assignments).toEqual(state.assignments);
+    expect(result.scores[seatOf(state, 1, climber)]).toBe(5000);
+  });
+
+  it('writes one record with each changed score before and after', () => {
+    const result = corrected(state, correction);
+    const key = seatOf(state, 1, climber);
+    expect(result.scoreCorrections).toEqual([
+      { round: 1, room: 2, at: NOW, changes: [{ key, before: state.scores[key] as number, after: 5000 }] },
+    ]);
+  });
+
+  it('returns the same state for an unchanged draft', () => {
+    const key = seatOf(state, 1, climber);
+    const result = correctPastRoom(
+      state,
+      { roundIndex: 1, room: 2, scores: { [key]: state.scores[key] } },
+      NOW,
+    );
+    expect(result.status === 'done' && result.state === state).toBe(true);
+  });
+});
+
+describe('a table round corrected after the bracket was entered (43)', () => {
+  const entry = withDependencyPlay(atEntry(43, UPPER_LOWER_GRAPH));
+  const lastRow = describeStandings(entry)?.tables[0].entries.at(-1);
+  const last = lastRow?.name as string;
+  const roundIndex = entry.rounds.findIndex((round) => round.isQual);
+  const room = entry.assignments[roundIndex].find((seat) => seat.name === last)?.room as number;
+  const result = corrected(entry, {
+    roundIndex,
+    room,
+    scores: { [seatOf(entry, roundIndex, last)]: 99_999 },
+  });
+  const table = describeStandings(result)?.tables[0];
+
+  it('leaves every line-up, pool and press as they were', () => {
+    expect(result.assignments).toEqual(entry.assignments);
+    expect(result.pendingBracketSeeds).toEqual(entry.pendingBracketSeeds);
+    expect(result.waterfallSteps).toEqual(entry.waterfallSteps);
+    expect(result.rounds.map((round) => round.standingsExitOrder)).toEqual(
+      entry.rounds.map((round) => round.standingsExitOrder),
+    );
+  });
+
+  it('moves the unit up the Standings, and its Through or Out mark stays with the row it entered from', () => {
+    const entryOf = table?.entries.find((candidate) => candidate.name === last);
+    expect(entryOf?.rank).toBeLessThan(lastRow?.rank as number);
+    expect(entryOf?.exitIndex).toBe(
+      entry.rounds
+        .find((round) => round.standingsRoutes)
+        ?.standingsExitOrder?.findIndex((standing) => standing.name === last),
+    );
+    // A unit whose row did not move carries no mark of its own only when no row moved: here the others shifted down.
+    expect(table?.entries.some((candidate) => candidate.exitIndex !== undefined)).toBe(true);
+  });
+
+  it('says the bracket kept the table as it stood, and the record says it was after the exit', () => {
+    expect(describeStandings(result)?.correctedAfterExit).toBe(true);
+    expect(result.scoreCorrections?.[0].afterExit).toBe(true);
+    expect(describeStandings(entry)?.correctedAfterExit).toBeUndefined();
+    expect(
+      describeStandings(entry)?.tables[0].entries.every((candidate) => candidate.exitIndex === undefined),
+    ).toBe(true);
+  });
+});
+
+describe('refused rooms', () => {
+  const state = table37();
+
+  it('before the start', () => {
+    expect(canCorrectRoom({ ...state, started: false }, 1, 1)).toBe(false);
+  });
+
+  it('Kings Valley, the upper and lower bracket and a Final', () => {
+    expect(canCorrectRoom({ ...state, scheduleLogic: 'kings-valley' }, 1, 1)).toBe(false);
+    expect(
+      canCorrectRoom({ ...state, gamemodeConfig: { ...state.gamemodeConfig, upperLowerVersion: 1 } }, 1, 1),
+    ).toBe(false);
+    const asFinal = {
+      ...state,
+      rounds: state.rounds.map((round, index) => (index === 1 ? { ...round, isFinal: true } : round)),
+    };
+    expect(canCorrectRoom(asFinal, 1, 1)).toBe(false);
+  });
+
+  it('a room that does not exist, and a key outside the room', () => {
+    expect(canCorrectRoom(state, 1, 99)).toBe(false);
+    const result = correctPastRoom(state, { roundIndex: 1, room: 1, scores: { [keyOf(1, 2, 0)]: 5 } }, NOW);
+    expect(result.status).toBe('refused');
+  });
+});
+
+describe('a pooling room left tied', () => {
+  const state = table37();
+  const [first, second, third] = placesOf(state, 1, 1);
+  const tieScores = {
+    [seatOf(state, 1, first)]: 99_999,
+    [seatOf(state, 1, second)]: 99_999,
+    [seatOf(state, 1, third)]: 5,
+  };
+
+  it('is refused until the tie is decided', () => {
+    const result = correctPastRoom(state, { roundIndex: 1, room: 1, scores: tieScores }, NOW);
+    expect(result).toMatchObject({ status: 'refused', reason: 'open-tie', message: 'Decide the tie first.' });
+    expect(result.state).toBe(state);
+  });
+
+  it('is applied with a pick', () => {
+    const tieKey = Object.keys(
+      detectTieBreaks(1, state.rounds[1], { ...state, scores: { ...state.scores, ...tieScores } }),
+    ).find((key) => key.startsWith('r1-rm1-'));
+    expect(tieKey).toBeDefined();
+    const result = corrected(state, {
+      roundIndex: 1,
+      room: 1,
+      scores: tieScores,
+      tieDecision: { key: tieKey as string, picks: [second] },
+    });
+    expect(placesOf(result, 1, 1).slice(0, 2)).toEqual([second, first]);
+  });
+
+  it('is applied with a share', () => {
+    const tieKey = Object.keys(
+      detectTieBreaks(1, state.rounds[1], { ...state, scores: { ...state.scores, ...tieScores } }),
+    ).find((key) => key.startsWith('r1-rm1-')) as string;
+    const result = corrected(state, {
+      roundIndex: 1,
+      room: 1,
+      scores: tieScores,
+      tieDecision: { key: tieKey, picks: [], share: [first, second] },
+    });
+    expect(result.tieResolutions[tieKey]).toContain('#shared');
+  });
+});
+
+/** A Custom bracket of 43 (the upper and lower graph played as a plain graph), R4U and R4L sent on and SemiA scored. */
+function bracket43(): { state: TournamentState; at: (label: string) => number } {
+  const entry = withDependencyPlay(atEntry(43, UPPER_LOWER_GRAPH));
+  const at = (label: string) => indexOf(entry, label);
+  const sent = pressed(scoreRound(scoreRound(entry, at('R4U')), at('R4L')));
+  return { state: scoreRound(sent, at('SemiA')), at };
+}
+
+describe('a sent bracket round corrected with the next round scored (43)', () => {
+  const { state, at } = bracket43();
+  const r4u = at('R4U');
+  const swap = swapPlaces(state, r4u, 1, 4, 5);
+  const result = corrected(state, swap);
+
+  it('is allowed: R4U is sent on, SemiA is in play', () => {
+    expect(roundsInPlay(state)).toContain(at('SemiA'));
+    expect(canCorrectRoom(state, r4u, 1)).toBe(true);
+    expect(canCorrectRoom(state, at('SemiA'), 1)).toBe(false);
+  });
+
+  it('keeps every line-up and pool, and the corrected scores', () => {
+    expect(result.assignments).toEqual(state.assignments);
+    expect(result.pendingBracketSeeds).toEqual(state.pendingBracketSeeds);
+    expect(result.scores).toMatchObject(swap.scores);
+    expect(result.roundsAsSent?.[`r${r4u}`]).toBeDefined();
+  });
+
+  it('names the units whose destination changed', () => {
+    const order = placesOf(state, r4u, 1);
+    expect(wentOnBeforeCorrection(result, r4u, 1).sort()).toEqual([order[3], order[4]].sort());
+    expect(wentOnBeforeCorrection(result, r4u, 2)).toEqual([]);
+  });
+
+  it('the replays still explain the pools, which the corrected scores alone would not', () => {
+    expect(replayedPools(result)).toEqual(replayedPools(state));
+    // The same correction without the snapshot changes the replayed pools.
+    const bare = swap.scores;
+    const unsnapshotted = Object.entries(bare).reduce(
+      (next, [key, value]) => setRoundScore(next, key, value, r4u, 1),
+      state,
+    );
+    expect(replayedPools(unsnapshotted)).not.toEqual(replayedPools(state));
+  });
+
+  it('accepts a graph edit of a round not reached yet, and keeps the corrected scores', () => {
+    const text = (result.settings?.waterfallGraph ?? '').replaceAll('SemiB', 'Semi2');
+    const edited = applyWaterfallGraphEdit(result, text);
+    expect(edited.ok).toBe(true);
+    if (edited.ok) expect(edited.state.scores).toMatchObject(swap.scores);
+  });
+
+  it('refuses the same edit when the correction was typed with no snapshot', () => {
+    const unsnapshotted = Object.entries(swap.scores).reduce(
+      (next, [key, value]) => setRoundScore(next, key, value, r4u, 1),
+      state,
+    );
+    const text = (unsnapshotted.settings?.waterfallGraph ?? '').replaceAll('SemiB', 'Semi2');
+    expect(applyWaterfallGraphEdit(unsnapshotted, text).ok).toBe(false);
+  });
+
+  it('keeps the snapshot as it was across a second Save', () => {
+    const again = corrected(result, swapPlaces(result, r4u, 2, 1, 2));
+    expect(again.roundsAsSent?.[`r${r4u}`]).toEqual(result.roundsAsSent?.[`r${r4u}`]);
+    expect(again.scoreCorrections).toHaveLength(2);
+  });
+
+  it('asSent gives the scores the round was sent with and leaves every other round', () => {
+    const sent = asSent(result);
+    for (const key of Object.keys(swap.scores)) expect(sent.scores[key]).toBe(state.scores[key]);
+    expect(sent.scores).toEqual(state.scores);
+    expect(asSent(state)).toBe(state);
+  });
+});
+
+describe('a decided tie and an answered 0 in a sent round', () => {
+  const entry = withDependencyPlay(atEntry(43, UPPER_LOWER_GRAPH));
+  const r4u = indexOf(entry, 'R4U');
+  const r4l = indexOf(entry, 'R4L');
+
+  it('are kept for the replay when the correction changes the units they name', () => {
+    // Places 4 and 5 of room 1 tie, decided; a 0 in room 2 answered "absent".
+    const scored = scoreRound(scoreRound(entry, r4u), r4l);
+    const order = placesOf(scored, r4u, 1);
+    const [fourth, fifth] = [seatOf(scored, r4u, order[3]), seatOf(scored, r4u, order[4])];
+    const level = { ...scored, scores: { ...scored.scores, [fifth]: scored.scores[fourth] } };
+    const tieKey = Object.keys(detectTieBreaks(r4u, level.rounds[r4u], level)).find((key) =>
+      key.startsWith(`r${r4u}-rm1-`),
+    );
+    expect(tieKey).toBeDefined();
+    const decided = resolveTournamentTie(level, tieKey as string, order[4]);
+    const zeroKey = seatOf(decided, r4u, placesOf(decided, r4u, 2)[7]);
+    const answered = answerAbsence(
+      { ...decided, scores: { ...decided.scores, [zeroKey]: 0 } },
+      [zeroKey],
+      'absent',
+    );
+    const sent = scoreRound(pressed(answered), indexOf(entry, 'SemiA'));
+
+    const result = corrected(sent, {
+      roundIndex: r4u,
+      room: 1,
+      scores: { [fourth]: 12, [fifth]: 4000 },
+    });
+    const again = corrected(result, { roundIndex: r4u, room: 2, scores: { [zeroKey]: 5 } });
+    // The current values lost the decision and the answer; the snapshot has both.
+    expect(again.tieResolutions[tieKey as string]).toBeUndefined();
+    expect(again.absences[zeroKey]).toBeUndefined();
+    expect(again.roundsAsSent?.[`r${r4u}`].tieResolutions[tieKey as string]).toBeDefined();
+    expect(again.roundsAsSent?.[`r${r4u}`].absences[zeroKey]).toBe('absent');
+    expect(replayedPools(again)).toEqual(replayedPools(sent));
+  });
+});
+
+describe('the re-draw offer', () => {
+  it('column play (Swiss 31): a correction in the round before the one in play offers it, and Re-draw is Previous then Next Round', () => {
+    const built = buildState({
+      label: 'Swiss 31',
+      count: 31,
+      teams: false,
+      setup: SWISS_31,
+    }) as TournamentState;
+    const afterTwo = pressNextRound(scoreCurrentRound(pressNextRound(scoreCurrentRound(built, 0)), 0));
+    expect(afterTwo.curRound).toBe(2);
+    const result = corrected(afterTwo, swapPlaces(afterTwo, 1, 1, 1, 2));
+    expect(result.redrawOffer).toBe(1);
+    expect(standingRedrawOffer(result)).toBe(1);
+
+    const redrawn = redrawAfterCorrection(result);
+    const manual = advanceTournamentRound(goBack(result));
+    expect(redrawn.status).toBe('redrawn');
+    expect(manual.status).toBe('advanced');
+    if (redrawn.status === 'redrawn' && manual.status === 'advanced') {
+      expect(redrawn.state).toEqual({ ...manual.state, redrawOffer: undefined });
+      expect(redrawn.state.redrawOffer).toBeUndefined();
+      expect(redrawn.state.curRound).toBe(2);
+    }
+  });
+
+  it('column play: a score typed in the round in play hides the offer', () => {
+    const built = buildState({
+      label: 'Swiss 31',
+      count: 31,
+      teams: false,
+      setup: SWISS_31,
+    }) as TournamentState;
+    const afterTwo = pressNextRound(scoreCurrentRound(pressNextRound(scoreCurrentRound(built, 0)), 0));
+    const result = corrected(afterTwo, swapPlaces(afterTwo, 1, 1, 1, 2));
+    const typedAhead = setRoundScore(result, keyOf(2, 1, 0), 1234, 2, 1);
+    expect(standingRedrawOffer(typedAhead)).toBeNull();
+    expect(drawnAheadStatus(goBack(typedAhead), 1)).toBe('locked');
+  });
+
+  it('dependency play (a Custom bracket): a correction of the round just sent, with nothing scored ahead', () => {
+    const entry = withDependencyPlay(atEntry(43, UPPER_LOWER_GRAPH));
+    const [r4u, r4l] = [indexOf(entry, 'R4U'), indexOf(entry, 'R4L')];
+    const sent = pressed(scoreRound(scoreRound(entry, r4u), r4l));
+    const result = corrected(sent, swapPlaces(sent, r4u, 1, 4, 5));
+    expect(result.redrawOffer).toBe(r4u);
+
+    const redrawn = redrawAfterCorrection(result);
+    const manual = advanceTournamentRound(goBack(result));
+    expect(redrawn.status).toBe('redrawn');
+    if (redrawn.status === 'redrawn' && manual.status === 'advanced') {
+      expect(redrawn.state.assignments).toEqual(manual.state.assignments);
+      expect(redrawn.state.roundsAsSent?.[`r${r4u}`]).toBeUndefined();
+      expect(redrawn.state.redrawOffer).toBeUndefined();
+      expect(redrawn.state.scoreCorrections).toHaveLength(1);
+      // SemiA now holds the corrected top four of room 1.
+      const semiA = redrawn.state.assignments[indexOf(entry, 'SemiA')].map((seat) => seat.name);
+      const fifth = placesOf(sent, r4u, 1)[4];
+      expect(semiA).toContain(fifth);
+    }
+  });
+
+  it('dependency play: with the next round scored there is no offer', () => {
+    const { state, at } = bracket43();
+    const result = corrected(state, swapPlaces(state, at('R4U'), 1, 4, 5));
+    expect(result.redrawOffer).toBeUndefined();
+  });
+});
+
+describe('Previous and Next Round after a correction', () => {
+  it('stepping forward unchanged keeps the snapshot', () => {
+    const state = buildQualWaterfall(32, undefined, { qualRoundsOverride: '1' }, { columns: false });
+    const exited = pressNextRound(playToQualificationExit(state));
+    const r1Sent = pressNextRound(scoreCurrentRound(exited, 0));
+    const r1cSent = pressNextRound(scoreCurrentRound(r1Sent, 0));
+    const scoredR2 = scoreCurrentRound(r1cSent, 0);
+    const r1c = r1cSent.rounds.findIndex((round) => round.customLabel === 'R1C');
+    const result = corrected(scoredR2, swapPlaces(scoredR2, r1c, 1, 1, 2));
+    expect(result.roundsAsSent?.[`r${r1c}`]).toBeDefined();
+    const back = goBack(result);
+    expect(back.curRound).toBe(r1c);
+    const forward = advanceTournamentRound(back);
+    expect(forward.status).toBe('advanced');
+    if (forward.status === 'advanced') {
+      expect(forward.state.curRound).toBe(result.curRound);
+      expect(forward.state.roundsAsSent?.[`r${r1c}`]).toBeDefined();
+    }
+  });
+});
+
+describe('the discard of a round, a reset, a rename and a removal', () => {
+  const { state, at } = bracket43();
+  const r4u = at('R4U');
+  const order = placesOf(state, r4u, 1);
+  const level = {
+    ...state,
+    scores: { ...state.scores, [seatOf(state, r4u, order[4])]: state.scores[seatOf(state, r4u, order[3])] },
+  };
+  const tieKey = Object.keys(detectTieBreaks(r4u, level.rounds[r4u], level)).find((key) =>
+    key.startsWith(`r${r4u}-rm1-`),
+  ) as string;
+  const withDecision = {
+    ...state,
+    tieResolutions: { ...state.tieResolutions, [tieKey]: [order[3], '#tied', order[3], order[4]] },
+  };
+  const result = corrected(withDecision, swapPlaces(withDecision, r4u, 1, 4, 5));
+
+  it('discarding the round clears its snapshot and records', () => {
+    const discarded = discardRoundDraws(result, [r4u]);
+    expect(discarded.roundsAsSent?.[`r${r4u}`]).toBeUndefined();
+    expect(discarded.scoreCorrections).toEqual([]);
+  });
+
+  it('back to draft clears the new fields', () => {
+    const reset = resetTournamentState({ ...result, redrawOffer: r4u });
+    expect(reset.roundsAsSent).toEqual({});
+    expect(reset.scoreCorrections).toEqual([]);
+    expect(reset.redrawOffer).toBeUndefined();
+  });
+
+  it('a rename rewrites the names in the snapshot', () => {
+    const renamed = renameIndividual(result, order[3], 'Renamed');
+    const kept = renamed.roundsAsSent?.[`r${r4u}`].tieResolutions[tieKey] as string[];
+    expect(kept).toContain('Renamed');
+    expect(kept).not.toContain(order[3]);
+  });
+
+  it('a removal strips the name from the snapshot', () => {
+    const removed = removeRosterUnit(result, order[3]);
+    const kept = removed.roundsAsSent?.[`r${r4u}`].tieResolutions[tieKey] as string[];
+    expect(kept).not.toContain(order[3]);
+  });
+});
+
+describe('what the database keeps', () => {
+  it('a snapshot with no scores, no answers and no decisions still survives', () => {
+    const { state, at } = bracket43();
+    const result = corrected(state, swapPlaces(state, at('R4U'), 1, 4, 5));
+    const stored = JSON.parse(JSON.stringify(result)) as TournamentState;
+    expect(asSent(stored).scores).toEqual(state.scores);
+  });
+});
+
+describe('a layered bracket (53): a table round corrected after the entry, then a removal', () => {
+  const entry = playToBracketEntry(withDependencyPlay(built(53)));
+  const roundIndex = entry.rounds.findIndex((round) => round.isQual);
+  const result = corrected(entry, swapPlaces(entry, roundIndex, 1, 3, 4));
+
+  it('keeps the bracket as drawn and the corrected scores', () => {
+    expect(result.assignments).toEqual(entry.assignments);
+    expect(result.scoreCorrections).toHaveLength(1);
+  });
+
+  it('accepts a removal of a unit of the round in play, which keeps the corrected scores', () => {
+    const victim = result.assignments[result.curRound][0].name;
+    const removed = removeRosterUnit(result, victim);
+    expect(removed.withdrawnUnits.map((unit) => unit.name)).toContain(victim);
+    for (const change of result.scoreCorrections?.[0].changes ?? []) {
+      expect(removed.scores[change.key] ?? null).toBe(change.after ?? null);
+    }
+  });
+});

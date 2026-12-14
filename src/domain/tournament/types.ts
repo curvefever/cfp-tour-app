@@ -220,6 +220,30 @@ export interface PendingBracketSeed {
   pick?: number;
 }
 
+/** A past round's values as they were when it was sent on, kept when a past room of it is corrected (past-room-corrections.ts): the replays route the round from these. */
+export interface RoundAsSent {
+  /** When it was kept (epoch ms). Also keeps the entry from being empty: the database drops an empty record. */
+  at: number;
+  /** The round's scores by score key; a score of null is not kept. */
+  scores: Record<string, number>;
+  /** The round's absence answers by score key. */
+  absences: Record<string, AbsenceAnswer>;
+  /** Every tie decision that belongs to the round (the keys that start with `r{round}-`), as stored. */
+  tieResolutions: Record<string, string | string[]>;
+}
+
+/** One Save of a corrected past room: what changed, for the "corrected" mark and its details. */
+export interface ScoreCorrection {
+  round: number;
+  room: number;
+  /** When it was saved (epoch ms). */
+  at: number;
+  /** Set when a pooling round was corrected after the bracket was entered (its exit order is stored): the bracket keeps the table as it stood. */
+  afterExit?: boolean;
+  /** Each score that changed; a missing `before` or `after` is no score (the database drops null). */
+  changes: Array<{ key: string; before?: number; after?: number }>;
+}
+
 /** One press of Next Round in a Custom bracket of `dependencyPlayVersion`. */
 export interface WaterfallStep {
   /** The rounds this press sent on. */
@@ -562,6 +586,12 @@ export interface TournamentState {
   declaredAbsent: Record<string, number>;
   /** The presses of Next Round in a Custom bracket of `dependencyPlayVersion`, oldest first (round-columns.ts reads which rounds are reached and done from them). Read as `?? []`: a stored tournament without the field, and the database dropping an empty list, both mean none. */
   waterfallSteps: WaterfallStep[];
+  /** The values of the past rounds that were corrected, as they were when the round was sent on, by round key `r{round}` (past-room-corrections.ts). Read as `?? {}`: a stored tournament without the field, and the database dropping an empty record, both mean none. */
+  roundsAsSent?: Record<string, RoundAsSent>;
+  /** One entry per Save of a corrected past room, oldest first. Read as `?? []`. */
+  scoreCorrections?: ScoreCorrection[];
+  /** The round just corrected that Previous and Next Round could draw again from its corrected results (past-room-corrections.ts); shown only while that still holds. Absent: no offer. */
+  redrawOffer?: number;
   defenderChanges: Record<string, DefenderChange[]>;
   withdrawnUnits: WithdrawnUnit[];
   /** Team formats: the names of members who played and then left a team that stayed (swapped out or removed from a slot), recorded as they left. Copy players lists them. Absent in a tournament stored before it existed: read it as empty. */

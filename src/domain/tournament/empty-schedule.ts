@@ -23,6 +23,8 @@ export type ScheduleParts = Pick<
   | 'backFromAbsence'
   | 'declaredAbsent'
   | 'waterfallSteps'
+  | 'roundsAsSent'
+  | 'scoreCorrections'
   | 'defenderChanges'
   | 'memberChanges'
   | 'anonymousFinalists'
@@ -63,6 +65,8 @@ export function emptySchedule(): ScheduleParts {
     backFromAbsence: {},
     declaredAbsent: {},
     waterfallSteps: [],
+    roundsAsSent: {},
+    scoreCorrections: [],
     defenderChanges: {},
     memberChanges: {},
     anonymousFinalists: [],

@@ -1,4 +1,5 @@
 import { roomPairKey } from './room-history';
+import { mappingRoundsAsSentNames } from './round-as-sent';
 import type { RoundAssignment, TournamentRound, TournamentState } from './types';
 
 type Rename = (name: string) => string;
@@ -41,7 +42,8 @@ function renameRound(round: TournamentRound, rename: Rename): TournamentRound {
 /**
  * Every place the schedule stores a unit's name, renamed: rounds, assignments, byes, bracket seats waiting for a
  * later round, groups, room history, anonymous finalists and the unit a withdrawal record says took the seat
- * (`withdrawnUnits[].replacedBy`; the withdrawn unit's own name stays, it is not on the roster). A name left behind in any of them comes back as a
+ * (`withdrawnUnits[].replacedBy`; the withdrawn unit's own name stays, it is not on the roster) and the tie decisions
+ * a corrected round keeps (`roundsAsSent`). A name left behind in any of them comes back as a
  * player who is no longer on the roster, so a rename must reach all of them.
  */
 export function renameInSchedule(
@@ -61,6 +63,7 @@ export function renameInSchedule(
   | 'luckyLosers'
   | 'anonymousFinalists'
   | 'withdrawnUnits'
+  | 'roundsAsSent'
 > {
   return {
     rounds: state.rounds.map((round) => renameRound(round, rename)),
@@ -90,5 +93,7 @@ export function renameInSchedule(
     withdrawnUnits: state.withdrawnUnits.map((unit) =>
       unit.replacedBy === undefined ? unit : { ...unit, replacedBy: rename(unit.replacedBy) },
     ),
+    // The tie decisions kept with a corrected round name units too.
+    ...(state.roundsAsSent && { roundsAsSent: mappingRoundsAsSentNames(state, { rename }).roundsAsSent }),
   };
 }

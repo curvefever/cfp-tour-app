@@ -445,7 +445,11 @@ function outAtCompleteCut(state: TournamentState, roundIndex: number): Set<strin
   const out = new Set<string>();
   for (const table of describeStandings(state)?.tables ?? []) {
     table.entries.forEach((entry, index) => {
-      if (entry.rank !== null && isStandingsRowOut(table, index) && !pending.has(entry.name))
+      if (
+        entry.rank !== null &&
+        isStandingsRowOut(table, entry.exitIndex ?? index) &&
+        !pending.has(entry.name)
+      )
         out.add(entry.name);
     });
   }

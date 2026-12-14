@@ -2,6 +2,7 @@ import { hasBlockingAbsenceQuestionsInRound, PENDING_ABSENCES_MESSAGE } from './
 import { hasPendingTies } from './advancement';
 import { isUncontestedRoom } from './room-results';
 import { routeWaterfallRound } from './bracket-replay';
+import { withoutRoundsAsSent } from './round-as-sent';
 import { columnHoldsRound, hasDependencyPlayVersion } from './rule-versions';
 import {
   isRoundDone,
@@ -234,6 +235,9 @@ export function advanceDependencyPlay(input: TournamentState): RoundAdvanceResul
   const { sends: sent, draws: ready } = plan;
 
   const state = cloneForTransition(input);
+  // The rounds sent on now are sent from their current values: a snapshot of a corrected room of one ends here.
+  const { roundsAsSent } = withoutRoundsAsSent(state, sent);
+  if (state.roundsAsSent) state.roundsAsSent = roundsAsSent;
   for (const [destination, additions] of mergeAdditions(
     sent.map((index) => routeWaterfallRound(state, index, state.rounds[index])),
   )) {

@@ -26,6 +26,9 @@ describe('emptySchedule', () => {
       backFromAbsence: fresh.backFromAbsence,
       declaredAbsent: fresh.declaredAbsent,
       waterfallSteps: fresh.waterfallSteps,
+      // Optional in a tournament: absent in a fresh one, empty once a schedule is cleared.
+      roundsAsSent: {},
+      scoreCorrections: [],
       defenderChanges: fresh.defenderChanges,
       memberChanges: fresh.memberChanges,
       anonymousFinalists: fresh.anonymousFinalists,

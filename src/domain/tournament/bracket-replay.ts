@@ -9,6 +9,7 @@ import {
   orderedGroupExit,
   orderedQualificationTable,
 } from './advancement';
+import { asSent } from './round-as-sent';
 import { roomUnitCount } from './room-results';
 import { rosterKeys } from './roster';
 import { swapChain } from './swap-chain';
@@ -288,12 +289,16 @@ export interface BracketReplay {
  * (dependency play, where the rounds done are not a prefix). Each pool keeps the order a real advance builds it in
  * in column play. Every name goes through `currentUnit`, so a withdrawn unit is dropped (nobody moves up into its
  * seat) and a swapped-out one is its replacement. A table with no stored exit order is recomputed from the standings.
+ * A round whose past room was corrected (`state.roundsAsSent`) is routed from the values it was sent on with
+ * (`asSent`): the destinations are read from those, the pools are built from `state`, so the corrected scores are
+ * never written back into a pool.
  */
 export function replayBracketPools(
   state: TournamentState,
   rounds: number | ReadonlySet<number>,
 ): BracketReplay {
   const replays = (index: number) => (typeof rounds === 'number' ? index < rounds : rounds.has(index));
+  const routed = asSent(state);
   const roster = new Set(rosterKeys(state.players));
   const pools = new Map<number, PendingBracketSeed[]>();
   const lucky = new Map<number, string[]>();
@@ -327,11 +332,11 @@ export function replayBracketPools(
     if (!replays(index)) continue;
     const round = state.rounds[index];
     if (round.bracket) {
-      const { additions, lucky: luckyNames } = doubleEliminationContributions(state, index);
+      const { additions, lucky: luckyNames } = doubleEliminationContributions(routed, index);
       addToPools(additions);
       addToLucky(luckyNames);
     } else if (round.isWaterfall) {
-      addToPools(routeWaterfallRound(state, index, round));
+      addToPools(routeWaterfallRound(routed, index, round));
     }
   }
   return { pools, lucky };

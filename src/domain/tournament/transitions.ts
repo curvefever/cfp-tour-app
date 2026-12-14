@@ -10,6 +10,7 @@ import { lateJoinersOf } from './late-joiners';
 import { likelyAbsentees } from './likely-absentees';
 import { seedFromGroupStageRound } from './pooling';
 import { discardDrawsAfter, drawnAheadStatus } from './redraw';
+import { withoutRedrawOffer, withoutRoundsAsSent } from './round-as-sent';
 import { swissPair } from './swiss-pairing';
 import { avoidSameGroupInFirstBracketRound, sequentialSeed, type SeedCandidate } from './seeding';
 import { selectPoolingBye, seedFromPoolingExit } from './pooling-exit-draw';
@@ -381,7 +382,7 @@ function advanceOrdinaryRound(
 export function advanceTournamentRound(input: TournamentState): RoundAdvanceResult {
   const result = advanceRound(input);
   return result.status === 'advanced'
-    ? { ...result, state: withFinalistAliasesForLineup(result.state) }
+    ? { ...result, state: withoutRedrawOffer(withFinalistAliasesForLineup(result.state)) }
     : result;
 }
 
@@ -420,7 +421,12 @@ function advanceRound(input: TournamentState): RoundAdvanceResult {
     const state = withPressesResumed({ ...prepared, curRound: nextColumnStart(prepared) });
     return { status: 'advanced', state: { ...state, reserveOpen: reserveWindowAtCurrentRound(state) } };
   }
-  const base = drawnAhead === 'redraw' ? discardDrawsAfter(prepared, roundIndex) : prepared;
+  // The column is sent on again from its current values: a snapshot of a corrected room of it ends here.
+  const sentOn = Array.from({ length: column.end - column.start + 1 }, (_, offset) => column.start + offset);
+  const base = withoutRoundsAsSent(
+    drawnAhead === 'redraw' ? discardDrawsAfter(prepared, roundIndex) : prepared,
+    sentOn,
+  );
   if (round.bracket) {
     return advanceDoubleElimination(base, roundIndex, round);
   }

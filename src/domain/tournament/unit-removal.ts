@@ -5,6 +5,7 @@ import { replanFutureRounds } from './replan-future-rounds';
 import { invalidateStaleTieResolutions } from './room-ties';
 import { findUnit, unitDisplay, withoutUnit } from './roster';
 import { namesWhoPlayed } from './players-who-played';
+import { mappingRoundsAsSentNames } from './round-as-sent';
 import { roundInPlayOf } from './round-columns';
 import { scoredTeamSize, scoreKeysForPosition } from './scoring';
 import type { RemovalUndo, TournamentRound, TournamentState, WithdrawnUnit } from './types';
@@ -193,6 +194,8 @@ export function removeRosterUnit(state: TournamentState, key: string): Tournamen
     groups: next.groups.map((group) => ({ ...group, members: strip(group.members) })),
     tieResolutions,
   };
+  // The tie decisions a corrected round keeps are rewritten the same way.
+  next = mappingRoundsAsSentNames(next, { strip: key });
   const removed = replanFutureRounds(patchPublishedFutureRounds(next, key, null));
   const undo = removalUndoRecord(state, removed, key);
   return undo ? withUndoRecord(removed, key, undo) : removed;
