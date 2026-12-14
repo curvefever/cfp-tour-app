@@ -396,8 +396,8 @@ The Bracket tab. Most sentences here are generated from the tournament's own set
 | --- | --- | --- | --- | --- |
 | `The tournament has not started.` | fixed | admin | [seat-swap.ts:37](src/domain/tournament/seat-swap.ts:37) |  |
 | `This round doesn't exist.` | fixed | admin | [seat-swap.ts:38](src/domain/tournament/seat-swap.ts:38) |  |
-| `In a group stage, use ⇄ Swap groups on the Standings tab.` | fixed | admin | [seat-swap.ts:41](src/domain/tournament/seat-swap.ts:41) | group swap window closed |
-| `Groups are fixed from here: a swap would break the round robin.` | fixed | admin | [seat-swap.ts:42](src/domain/tournament/seat-swap.ts:42) | group swap window open |
+| `In a group stage, use ⇄ Swap groups on the Standings tab.` | fixed | admin | [seat-swap.ts:41](src/domain/tournament/seat-swap.ts:41) | group swap window open |
+| `Groups are fixed from here: a swap would break the round robin.` | fixed | admin | [seat-swap.ts:42](src/domain/tournament/seat-swap.ts:42) | group swap window closed |
 | `A swap isn't available in this kind of round.` | fixed | admin | [seat-swap.ts:44](src/domain/tournament/seat-swap.ts:44) | Kings Valley, upper and lower, the Final, the grand final |
 | `{Round 2} is not in play.` | built | admin | [seat-swap.ts:46](src/domain/tournament/seat-swap.ts:46) |  |
 | `{Round 2} has no line-up yet.` | built | admin | [seat-swap.ts:48](src/domain/tournament/seat-swap.ts:48) |  |
