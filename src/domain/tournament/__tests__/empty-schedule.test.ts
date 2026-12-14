@@ -29,6 +29,7 @@ describe('emptySchedule', () => {
       // Optional in a tournament: absent in a fresh one, empty once a schedule is cleared.
       roundsAsSent: {},
       scoreCorrections: [],
+      pointsByHand: {},
       defenderChanges: fresh.defenderChanges,
       memberChanges: fresh.memberChanges,
       anonymousFinalists: fresh.anonymousFinalists,

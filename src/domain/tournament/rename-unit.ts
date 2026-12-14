@@ -1,3 +1,4 @@
+import { renamePointsByHand } from './hand-points';
 import { roomPairKey } from './room-history';
 import { mappingRoundsAsSentNames } from './round-as-sent';
 import type { RoundAssignment, TournamentRound, TournamentState } from './types';
@@ -64,6 +65,7 @@ export function renameInSchedule(
   | 'anonymousFinalists'
   | 'withdrawnUnits'
   | 'roundsAsSent'
+  | 'pointsByHand'
 > {
   return {
     rounds: state.rounds.map((round) => renameRound(round, rename)),
@@ -95,5 +97,7 @@ export function renameInSchedule(
     ),
     // The tie decisions kept with a corrected round name units too.
     ...(state.roundsAsSent && { roundsAsSent: mappingRoundsAsSentNames(state, { rename }).roundsAsSent }),
+    // The points set by hand are kept under the unit's name.
+    ...renamePointsByHand(state, rename),
   };
 }

@@ -3,6 +3,8 @@ import { unitDisplay } from '../../domain/tournament/roster';
 import type { TournamentState } from '../../domain/tournament/types';
 import { TournamentUnit } from '../../components/tournament/TournamentUnit';
 import { TableCell, TableHeadCell, TableRow, cn } from '../../components/ui';
+import { HandPointsMark } from '../bracket/HandPointsMark';
+import { handPointsLines } from '../tournament/components/hand-points-text';
 import { ResultStripe } from '../tournament/components/ResultStripe';
 import type { GroupSwapPicking } from './GroupSwap';
 import { rowSurfaceClasses, standingsRowResult } from '../tournament/components/result-row';
@@ -204,6 +206,7 @@ function StandingsRow({
   swap: GroupSwapPicking | null;
 }) {
   const points = pointsCell(entry);
+  const handLines = handPointsLines(state, entry.rounds);
   const isTeam = Boolean(unitDisplay(state, entry.name).members?.length);
   const unit = <TournamentUnit state={state} name={entry.name} wrapMembers />;
   const picked = swap?.picked === entry.name;
@@ -244,6 +247,9 @@ function StandingsRow({
       ))}
       <TableCell className='w-21 border-0 py-0 pr-2 text-right text-lg font-extrabold tabular-nums'>
         {points.main}
+        {handLines.length > 0 ? (
+          <HandPointsMark className='ml-1 align-middle' lines={handLines} subject={entry.name} />
+        ) : null}
         {points.detail ? (
           <span className='block text-xs leading-3.5 font-normal whitespace-nowrap text-muted'>
             {points.detail}

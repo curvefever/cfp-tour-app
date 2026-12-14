@@ -80,7 +80,7 @@ export function RoundBody({
       />
     );
   const context = roundRoomContext(state, roundIndex);
-  const { points, resultCodes } = context;
+  const { points, resultCodes, handReasons } = context;
   const rowsEditable = editable && isCurrentRound(state, roundIndex);
   return (
     <>
@@ -105,11 +105,18 @@ export function RoundBody({
       ) : null}
       {(state.byes[roundIndex] ?? []).map((name) => (
         <ByeCard
+          admin={editable}
           followed={followKey === name}
+          handReason={handReasons?.get(name)}
           key={name}
           name={unitDisplay(state, name).label}
-          points={points && !round.isGroupStage ? (points.get(name) ?? null) : undefined}
+          points={
+            points && (!round.isGroupStage || handReasons?.has(name)) ? (points.get(name) ?? null) : undefined
+          }
           resultCode={resultCodes?.get(name)}
+          roundIndex={roundIndex}
+          state={state}
+          unit={name}
           widePoints={resultCodes !== null}
         />
       ))}

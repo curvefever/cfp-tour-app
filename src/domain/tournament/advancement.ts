@@ -28,6 +28,7 @@ import {
   orderRoomByScore,
   orderRoomWithPlaces,
 } from './scoring';
+import { applyPointsByHand } from './hand-points';
 import { forfeitWinIsTieWin, ranksHeadToHeadFirst, sweepsHeadToHead } from './rule-versions';
 import { rosterKeys } from './roster';
 import { plainRoundName } from './round-name';
@@ -645,6 +646,7 @@ export function computeQualificationStandings(
     }
     const loneWin = forfeitWinIsTieWin(state) ? POOLING_BYE : SOLO_WIN;
     for (const name of lone) accumulators.get(name)?.rounds.push(walkoverOutcome(state, roundIndex, loneWin));
+    applyPointsByHand(state, roundIndex, (name) => accumulators.get(name));
   }
   const table = materializeStandings([...accumulators.values()]);
   return ranksHeadToHeadFirst(state)
@@ -682,6 +684,7 @@ export function computeGroupStandings(
       const match = playedMatchOf(groupLabel, outcomes);
       if (match) playedMatches.push(match);
     }
+    applyPointsByHand(state, roundIndex, (name) => groupEntryOf(byGroup, seats.holderOf(name)));
   }
 
   countAbsentOpponentWins([...byGroup.values()], winsBefore(absentOpponentWins(state, seats), options));
@@ -693,6 +696,18 @@ export function computeGroupStandings(
       return [label, withHeadToHead(table, groupMatches)];
     }),
   );
+}
+
+/** The accumulator of the unit in whichever group holds it. */
+function groupEntryOf(
+  byGroup: ReadonlyMap<string, Map<string, StandingAccumulator>>,
+  name: string,
+): StandingAccumulator | undefined {
+  for (const entries of byGroup.values()) {
+    const entry = entries.get(name);
+    if (entry) return entry;
+  }
+  return undefined;
 }
 
 /** The absent-opponent wins of the rounds the standings read (`countsBefore`). */

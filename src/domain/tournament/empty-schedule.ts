@@ -25,6 +25,7 @@ export type ScheduleParts = Pick<
   | 'waterfallSteps'
   | 'roundsAsSent'
   | 'scoreCorrections'
+  | 'pointsByHand'
   | 'defenderChanges'
   | 'memberChanges'
   | 'anonymousFinalists'
@@ -67,6 +68,7 @@ export function emptySchedule(): ScheduleParts {
     waterfallSteps: [],
     roundsAsSent: {},
     scoreCorrections: [],
+    pointsByHand: {},
     defenderChanges: {},
     memberChanges: {},
     anonymousFinalists: [],

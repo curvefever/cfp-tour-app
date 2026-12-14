@@ -31,6 +31,18 @@ export function roomPoints(display: StandingsDisplay | null, roundIndex: number)
   return points;
 }
 
+/** The reason of the points set by hand in one counted round, by name: the units whose points are the organiser's. */
+export function roomHandReasons(display: StandingsDisplay | null, roundIndex: number): Map<string, string> {
+  const reasons = new Map<string, string>();
+  for (const table of display?.tables ?? []) {
+    for (const entry of table.entries) {
+      const result = entry.rounds?.find((candidate) => candidate.roundIndex === roundIndex);
+      if (result?.byHand) reasons.set(entry.name, result.byHand.reason);
+    }
+  }
+  return reasons;
+}
+
 /**
  * The result of each unit's game(s) in one counted round, by name, as "W · TL" (match-result scoring only: a round
  * scored by places has none), read from the same standings display.

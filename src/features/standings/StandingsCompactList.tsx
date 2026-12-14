@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type { StandingsDisplayTable } from '../../domain/tournament/standings-display';
 import { unitDisplay } from '../../domain/tournament/roster';
 import { cn } from '../../components/ui';
+import { handPointsLines } from '../tournament/components/hand-points-text';
 import { ResultStripe } from '../tournament/components/ResultStripe';
 import { rowSurfaceClasses, standingsRowResult } from '../tournament/components/result-row';
 import { compactRoundPoints, standingsDetailLines } from './standings-compact';
@@ -58,6 +59,7 @@ export function StandingsCompactList({
 
   function renderRow(entry: Entry, index: number) {
     const info = unitDisplay(state, entry.name);
+    const handLines = handPointsLines(state, entry.rounds);
     const detailId = `${listId}-${index}`;
     const isOpen = !swap && open.has(entry.name);
     const picked = swap?.picked === entry.name;
@@ -100,20 +102,30 @@ export function StandingsCompactList({
           </span>
           <span className='w-9 shrink-0 text-right text-[15px] font-extrabold tabular-nums'>
             {pointsCell(entry).main}
+            {handLines.length > 0 ? (
+              <span aria-label='Points by hand' className='ml-0.5 text-[10px] text-cfp-gold'>
+                ✎
+              </span>
+            ) : null}
           </span>
         </button>
         {isOpen ? (
           <RowDetail
             id={detailId}
-            lines={standingsDetailLines(
-              entry,
-              roundIndexes,
-              labels,
-              sharesPercent[index],
-              state.rounds,
-              heads,
-              entry.tieBreak ? tieBreakCell(entry, table, state, tieMarksOf(marks, entry.name).placed) : null,
-            )}
+            lines={[
+              ...standingsDetailLines(
+                entry,
+                roundIndexes,
+                labels,
+                sharesPercent[index],
+                state.rounds,
+                heads,
+                entry.tieBreak
+                  ? tieBreakCell(entry, table, state, tieMarksOf(marks, entry.name).placed)
+                  : null,
+              ),
+              ...handLines,
+            ]}
           />
         ) : null}
       </div>

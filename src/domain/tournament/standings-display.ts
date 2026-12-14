@@ -17,6 +17,7 @@ import {
 import { isUncontestedRoom } from './room-results';
 import { type GroupRoundMisses, type GroupSeats, groupRoundMisses, groupSeats } from './group-standings';
 import { exitGroups } from './exit-groups';
+import { correctedAfterExit } from './hand-points';
 import { sameTableStanding } from './standing-compare';
 import { groupExitShapeOf, type GroupExitShape, isGroupExitCutoffKey } from './group-exit';
 import { plainRoundName } from './round-name';
@@ -204,7 +205,7 @@ function withExitIndexes(
   entries: StandingsDisplayTable['entries'],
   cut: number | null,
 ): StandingsDisplayTable['entries'] {
-  if (!state.scoreCorrections?.some((correction) => correction.afterExit)) return entries;
+  if (!correctedAfterExit(state)) return entries;
   const exit = state.rounds.find((round) => round.standingsRoutes)?.standingsExitOrder;
   if (!exit) return withEnteredMarks(state, entries, cut);
   const roster = new Set(rosterKeys(state.players));
@@ -320,9 +321,7 @@ export function describeStandings(state: TournamentState): StandingsDisplay | nu
     kind,
     perGroup,
     ...(perGroup ? { groupExit: groupExitShapeOf(state) } : {}),
-    ...(state.scoreCorrections?.some((correction) => correction.afterExit)
-      ? { correctedAfterExit: true }
-      : {}),
+    ...(correctedAfterExit(state) ? { correctedAfterExit: true } : {}),
     tables,
   };
 }

@@ -1,4 +1,5 @@
 import { withoutSeatAbsences } from './absences';
+import { movePointsByHand } from './hand-points';
 import { getGameFormat } from './formats';
 import { lateJoinersOf } from './late-joiners';
 import { computeRankings } from './rankings';
@@ -59,7 +60,8 @@ function replaceAssignedUnit(state: TournamentState, oldKey: string, newKey: str
     poolingByeCounts: movePoolingByeCount(state.poolingByeCounts, oldKey, newKey),
   };
   if (room !== null) next = invalidateStaleTieResolutions(next, roundIndex, room);
-  return next;
+  // Points set by hand for the seat go to the unit that takes it over.
+  return movePointsByHand(next, roundIndex, oldKey, newKey);
 }
 
 function movePoolingByeCount(counts: Record<string, number>, oldKey: string, newKey: string) {

@@ -8,7 +8,7 @@ import { heldTieDecision, type TiedUnits } from '../../domain/tournament/scoring
 import { describeStandings } from '../../domain/tournament/standings-display';
 import type { TournamentState } from '../../domain/tournament/types';
 import { showsPoints } from './game-columns';
-import { roomPoints, roomResultCodes, withSwappedNames } from './room-points';
+import { roomHandReasons, roomPoints, roomResultCodes, withSwappedNames } from './room-points';
 import { luckyLoserNames } from './room-row-inputs';
 
 /** The organiser decided this tie: picked who ranks next, or shared the points. */
@@ -26,6 +26,8 @@ export interface RoundRoomContext {
   points: Map<string, number> | null;
   /** Match-result scoring: each unit's result codes in this round; null otherwise. */
   resultCodes: Map<string, string> | null;
+  /** The reason of each unit's points set by hand in this round; null when the round shows no points. */
+  handReasons: Map<string, string> | null;
   rankingPlaces: RankingRoomPlaces | null;
   luckyNames: string[];
   resolvedTieNames: Set<string>;
@@ -50,6 +52,8 @@ export function roundRoomContext(
   const points = standings ? roomPoints(standings, roundIndex) : null;
   if (points && swapped) withSwappedNames(points, state);
   // Under match results a pooling room also shows the result of each game beside the points.
+  const handReasons = standings ? roomHandReasons(standings, roundIndex) : null;
+  if (handReasons && swapped) withSwappedNames(handReasons, state);
   const resultCodes = standings && matchResultSettings(state) ? roomResultCodes(standings, roundIndex) : null;
   if (resultCodes && swapped) withSwappedNames(resultCodes, state);
   const roomTies = detectTieBreaks(roundIndex, round, state);
@@ -63,6 +67,7 @@ export function roundRoomContext(
     exitRule: roundExitRule(exitState, roundIndex),
     points,
     resultCodes,
+    handReasons,
     rankingPlaces: rankingRoomPlaces(state, roundIndex),
     luckyNames: luckyLoserNames(exitState, roundIndex),
     resolvedTieNames,

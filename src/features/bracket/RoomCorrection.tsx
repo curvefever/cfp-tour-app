@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { isTieResolved } from '../../domain/tournament/advancement';
 import type { bracketRoundLabels } from '../../domain/tournament/bracket';
 import { correctPastRoom, type PastRoomTieDecision } from '../../domain/tournament/past-room-corrections';
+import { pointsByHandOf } from '../../domain/tournament/hand-points';
 import { isPoolingRound } from '../../domain/tournament/pooling';
 import { detectTieBreaks } from '../../domain/tournament/room-ties';
 import { unitDisplay } from '../../domain/tournament/roster';
@@ -31,6 +32,15 @@ function draftScores(state: TournamentState, draft: TournamentState, prefix: str
   const keys = new Set([...Object.keys(state.scores), ...Object.keys(draft.scores)]);
   return Object.fromEntries(
     [...keys].filter((key) => key.startsWith(prefix)).map((key) => [key, draft.scores[key] ?? null]),
+  );
+}
+
+/** The points by hand the draft holds for each unit of the room: the value as stored, or null for none. */
+function draftHands(draft: TournamentState, roundIndex: number, room: number) {
+  return Object.fromEntries(
+    (draft.assignments[roundIndex] ?? [])
+      .filter((entry) => entry.room === room)
+      .map(({ name }) => [name, pointsByHandOf(draft, roundIndex, name)]),
   );
 }
 
@@ -82,6 +92,7 @@ export function RoomCorrection({
         roundIndex,
         room,
         scores: draftScores(state, draft, prefix),
+        pointsByHand: draftHands(draft, roundIndex, room),
         tieDecisions: Object.values(decisions).filter((decision) => standing.has(decision.key)),
       },
       Date.now(),

@@ -89,8 +89,11 @@ function NameWithMarks({
   star,
   placeMark,
   absentSince,
+  trailing,
 }: {
   children: ReactNode;
+  /** After the marks: the button of the unit's points by hand. */
+  trailing?: ReactNode;
   manual: boolean;
   pendingTie: boolean;
   resolvedTie: boolean;
@@ -122,6 +125,7 @@ function NameWithMarks({
           ⚠ TB?
         </Badge>
       ) : null}
+      {trailing}
     </span>
   );
 }
@@ -131,12 +135,15 @@ export function LoneUnitRow({
   followed,
   name,
   note = 'No opponent — treated as a bye, no score needed',
+  handReason,
   points,
   resultCode,
   state,
   widePoints = false,
 }: {
   followed: boolean;
+  /** Why the organiser set the unit's points by hand, when they did. */
+  handReason?: string;
   name: string;
   /** What the row says about the missing opponent. */
   note?: string;
@@ -157,7 +164,13 @@ export function LoneUnitRow({
             <span className='text-sm text-muted'>{note}</span>
           </span>
           {points === undefined ? null : (
-            <PointsCell points={points} resultCode={resultCode} wide={widePoints} />
+            <PointsCell
+              handReason={handReason}
+              points={points}
+              resultCode={resultCode}
+              subject={label}
+              wide={widePoints}
+            />
           )}
         </span>
       </RowLine>
@@ -188,6 +201,10 @@ export interface RoomRowProps {
   points?: number | null;
   /** Match-result scoring: the result of each game ("W · TL"), shown beside the points. */
   resultCode?: string;
+  /** Why the organiser set this unit's points by hand: the points then carry a ✎ with it. */
+  handReason?: string;
+  /** The button that opens the unit's points by hand (an admin, on a row that can take them). */
+  handButton?: ReactNode;
   /** The match is void for this unit (its opponent was absent): the points column says so instead of showing points. */
   voided?: boolean;
   /** The points column is wide enough for result codes. */
@@ -334,6 +351,7 @@ export function RoomRow(props: RoomRowProps) {
         resolvedTie={showResults && resolvedTie}
         star={star}
         placeMark={showResults && props.finalPlace !== undefined ? ordinal(props.finalPlace) : undefined}
+        trailing={props.handButton}
       >
         {label}
       </NameWithMarks>
@@ -360,8 +378,10 @@ export function RoomRow(props: RoomRowProps) {
       )}
       {pointsColumn ? (
         <PointsCell
+          handReason={props.handReason}
           points={props.points}
           resultCode={props.resultCode}
+          subject={label}
           voided={props.voided}
           wide={props.widePoints === true}
         />

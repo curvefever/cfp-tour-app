@@ -1,7 +1,15 @@
 import { isTieResolved, roomBasedComputeAdvancement } from './advancement';
+import { bracketReached } from './after-exit';
 import { currentUnit, doubleEliminationContributions, routeWaterfallRound } from './bracket-replay';
 import { canGoBack, goBack } from './go-back';
+import { pointsByHandOf } from './hand-points';
 import { isPoolingRound } from './pooling';
+import {
+  canSetPointsByHand,
+  parsePointsByHand,
+  type PointsByHandInput,
+  setPointsByHand,
+} from './points-by-hand';
 import { drawnAheadStatus } from './redraw';
 import { detectTieBreaks } from './room-ties';
 import { asSent, hasRoundAsSent, roundAsSentKey, snapshotRound, withoutRedrawOffer } from './round-as-sent';
@@ -46,20 +54,22 @@ export interface PastRoomCorrection {
   scores: Record<string, string | number | null>;
   /** A pooling room's tie decisions, one per tie of the room; a bracket room asks nothing. */
   tieDecisions?: PastRoomTieDecision[];
+  /** A pooling room's points by hand, by unit name: the value the box shows for each unit of the room, null for none. Units whose value is as stored are left alone. */
+  pointsByHand?: Record<string, PointsByHandInput | null>;
 }
 
 export type PastRoomResult =
   | { status: 'done'; state: TournamentState }
   | {
       status: 'refused';
-      reason: 'not-correctable' | 'not-in-room' | 'open-tie';
+      reason: 'not-correctable' | 'not-in-room' | 'open-tie' | 'invalid-points';
       message: string;
       state: TournamentState;
     };
 
 const refused = (
   state: TournamentState,
-  reason: 'not-correctable' | 'not-in-room' | 'open-tie',
+  reason: 'not-correctable' | 'not-in-room' | 'open-tie' | 'invalid-points',
   message: string,
 ): PastRoomResult => ({ status: 'refused', reason, message, state });
 
@@ -75,12 +85,6 @@ export function canCorrectRoom(state: TournamentState, roundIndex: number, room:
     return false;
   if (!isRoundReached(state, roundIndex) || isCurrentRound(state, roundIndex)) return false;
   return (state.assignments[roundIndex] ?? []).filter((entry) => entry.room === room).length >= 2;
-}
-
-/** Whether the bracket (the rounds after the last pooling round) has been reached: the table's exit has been made, in any format. */
-function bracketReached(state: TournamentState): boolean {
-  const last = state.rounds.map(isPoolingRound).lastIndexOf(true);
-  return last !== -1 && last + 1 < state.rounds.length && isRoundReached(state, last + 1);
 }
 
 /** The typed value as `setRoundScore` stores it: a non-negative integer, else no score. */
@@ -100,6 +104,19 @@ function changedScores(
     const after = typedScore(value);
     if (before === after) return [];
     return [{ key, ...(before === null ? {} : { before }), ...(after === null ? {} : { after }) }];
+  });
+}
+
+/** The units whose points by hand the box changed, with the value to write (null clears it): a value equal to the stored one is no change. */
+function changedPointsByHand(
+  state: TournamentState,
+  roundIndex: number,
+  typed: PastRoomCorrection['pointsByHand'],
+): Array<[string, PointsByHandInput | null]> {
+  return Object.entries(typed ?? {}).filter(([name, input]) => {
+    const stored = pointsByHandOf(state, roundIndex, name);
+    if (input === null || stored === null) return input !== stored;
+    return Number(input.points) !== stored.points || input.reason.trim() !== stored.reason;
   });
 }
 
@@ -136,8 +153,9 @@ export function canRedrawAfterCorrection(state: TournamentState, roundIndex: num
 
 /**
  * Applies a Save of a corrected past room, or refuses it: the round's snapshot when it is routed by its scores and has
- * none, each changed score, the room tie's decision (a pooling room), one `scoreCorrections` entry and the re-draw
- * offer when it holds. An unchanged draft returns the same state object.
+ * none, each changed score, the room tie's decision (a pooling room), each changed value of points by hand, one
+ * `scoreCorrections` entry (for the scores) and the re-draw offer when it holds. An unchanged draft returns the same
+ * state object.
  */
 export function correctPastRoom(
   state: TournamentState,
@@ -152,7 +170,17 @@ export function correctPastRoom(
     return refused(state, 'not-in-room', NOT_CORRECTABLE_MESSAGE);
   }
   const changes = changedScores(state, correction.scores);
-  if (changes.length === 0) return { status: 'done', state };
+  const handChanged = changedPointsByHand(state, roundIndex, correction.pointsByHand);
+  const seated = new Set(
+    (state.assignments[roundIndex] ?? []).filter((entry) => entry.room === room).map((entry) => entry.name),
+  );
+  for (const [name, input] of handChanged) {
+    if (!seated.has(name) || !canSetPointsByHand(state, roundIndex, name))
+      return refused(state, 'not-in-room', NOT_CORRECTABLE_MESSAGE);
+    const parsed = input === null ? null : parsePointsByHand(input);
+    if (parsed?.status === 'invalid') return refused(state, 'invalid-points', parsed.message);
+  }
+  if (changes.length === 0 && handChanged.length === 0) return { status: 'done', state };
 
   const round = state.rounds[roundIndex];
   const pooling = isPoolingRound(round);
@@ -172,15 +200,18 @@ export function correctPastRoom(
   if (pooling && correction.tieDecisions) next = withTieDecisions(next, correction.tieDecisions);
   if (pooling && roomHasOpenTie(next, roundIndex, room)) return refused(state, 'open-tie', OPEN_TIE_MESSAGE);
 
+  for (const [name, input] of handChanged) next = setPointsByHand(next, roundIndex, name, input);
   const afterExit = pooling && bracketReached(next);
-  const record: ScoreCorrection = {
-    round: roundIndex,
-    room,
-    at: now,
-    ...(afterExit ? { afterExit } : {}),
-    changes,
-  };
-  next = { ...next, scoreCorrections: [...(next.scoreCorrections ?? []), record] };
+  if (changes.length > 0) {
+    const record: ScoreCorrection = {
+      round: roundIndex,
+      room,
+      at: now,
+      ...(afterExit ? { afterExit } : {}),
+      changes,
+    };
+    next = { ...next, scoreCorrections: [...(next.scoreCorrections ?? []), record] };
+  }
   return {
     status: 'done',
     state: canRedrawAfterCorrection(next, roundIndex) ? { ...next, redrawOffer: roundIndex } : next,

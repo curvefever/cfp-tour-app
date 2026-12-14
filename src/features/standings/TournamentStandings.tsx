@@ -9,6 +9,7 @@ import type { TournamentState } from '../../domain/tournament/types';
 import { columnTitleClassName } from '../../components/ui';
 import { ExitIcon } from '../tournament/components/ExitIcon';
 import { standingsExitLines } from '../tournament/components/exit-lines';
+import { CORRECTED_AFTER_EXIT_LINE } from '../tournament/components/hand-points-text';
 import { PhaseBadge } from '../tournament/components/PhaseBadge';
 import type { GroupSwapPicking } from './GroupSwap';
 import { StandingsCompactList } from './StandingsCompactList';
@@ -82,6 +83,9 @@ export function TournamentStandings({
           />
         </section>
       ))}
+      {display.correctedAfterExit ? (
+        <p className='m-0 text-sm text-muted'>{CORRECTED_AFTER_EXIT_LINE}</p>
+      ) : null}
     </div>
   );
 }

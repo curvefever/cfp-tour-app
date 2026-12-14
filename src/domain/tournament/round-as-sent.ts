@@ -1,3 +1,4 @@
+import { withoutRoundPointsByHand } from './hand-points';
 import { roundKeyPrefix } from './scoring';
 import type { RoundAsSent, TournamentState } from './types';
 
@@ -87,9 +88,9 @@ export function withoutRedrawOffer(state: TournamentState): TournamentState {
   return rest;
 }
 
-/** The state without what the round's draw left of its corrections: its snapshot, its records and a re-draw offer for it. */
+/** The state without what the round's draw left of its corrections: its snapshot, its records, its points by hand and a re-draw offer for it. */
 export function withoutRoundCorrections(state: TournamentState, roundIndex: number): TournamentState {
-  const next = withoutRoundsAsSent(state, [roundIndex]);
+  const next = withoutRoundPointsByHand(withoutRoundsAsSent(state, [roundIndex]), roundIndex);
   const records = next.scoreCorrections?.filter((record) => record.round !== roundIndex);
   const cleaned =
     records && records.length !== next.scoreCorrections?.length

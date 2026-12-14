@@ -232,6 +232,14 @@ export interface RoundAsSent {
   tieResolutions: Record<string, string | string[]>;
 }
 
+/** A unit's points for one pooling round set by the organiser, with the reason shown beside them. */
+export interface PointsByHand {
+  points: number;
+  reason: string;
+  /** Set when it was made after the bracket was entered (its exit order is stored): the bracket keeps the table as it stood. */
+  afterExit?: boolean;
+}
+
 /** One Save of a corrected past room: what changed, for the "corrected" mark and its details. */
 export interface ScoreCorrection {
   round: number;
@@ -269,6 +277,8 @@ export interface StandingRoundResult {
   walkover?: boolean;
   /** A bye taken while likely absent (`RoundAssignment.absentBye`): it earns no points. */
   absentBye?: boolean;
+  /** The points are the organiser's (`state.pointsByHand`), not what the room or the bye gave; the reason shows beside them. */
+  byHand?: { reason: string };
 }
 
 /** One unit's meetings with another unit it was level with on points, added up (`TieBreakNote`). `points` are its own and the opponent's. `roundIndexes` are empty when the match carries none. */
@@ -590,6 +600,8 @@ export interface TournamentState {
   roundsAsSent?: Record<string, RoundAsSent>;
   /** One entry per Save of a corrected past room, oldest first. Read as `?? []`. */
   scoreCorrections?: ScoreCorrection[];
+  /** The organiser's points for a unit in a pooling round, by round key `r{round}` then unit name (points-by-hand.ts): what the round gave the unit is replaced by it in the standings. Read as `?? {}`: a stored tournament without the field, and the database dropping an empty record, both mean none. */
+  pointsByHand?: Record<string, Record<string, PointsByHand>>;
   /** The round just corrected that Previous and Next Round could draw again from its corrected results (past-room-corrections.ts); shown only while that still holds. Absent: no offer. */
   redrawOffer?: number;
   defenderChanges: Record<string, DefenderChange[]>;

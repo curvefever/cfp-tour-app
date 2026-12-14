@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 import { isUncontestedRoom, isWalkoverRoom } from '../../domain/tournament/room-results';
 import { groupSeats } from '../../domain/tournament/group-standings';
 import { type bracketRoundLabels } from '../../domain/tournament/bracket';
@@ -30,7 +30,9 @@ import { namesItsRooms, roomTitle } from '../tournament/components/room-title';
 import { destinationLabel } from '../tournament/components/exit-text';
 import { isRoundDone, isRoundReached } from '../../domain/tournament/round-columns';
 import { wentOnBeforeCorrection } from '../../domain/tournament/past-room-corrections';
+import { canSetPointsByHand } from '../../domain/tournament/points-by-hand';
 import { CorrectedMark } from './CorrectionMarks';
+import { PointsByHandButton, PointsByHandPanel } from './PointsByHandPanel';
 import { correctionsOfRoom, wentOnLine } from './correction-text';
 
 /** The units of a group room that make its match void for the others: the absent ones, and the ones removed from the group. */
@@ -170,6 +172,7 @@ export function RoomCard({
   pendingTieNames,
   points,
   resultCodes,
+  handReasons,
   rankingPlaces,
   correctButton,
   plain = false,
@@ -191,6 +194,8 @@ export function RoomCard({
   points: Map<string, number> | null;
   /** Match-result scoring: each unit's result codes in this round, shown beside its points; null otherwise. */
   resultCodes: Map<string, string> | null;
+  /** The reason of each unit's points set by hand in this round (they carry a ✎ with it); null when the round shows no points. */
+  handReasons: Map<string, string> | null;
   /** The places a ranking round's rooms decide, as Rankings numbers them; null elsewhere and until Rankings has them. */
   rankingPlaces: RankingRoomPlaces | null;
   /** The ✎ button that opens the room's correction box, for an admin on a room that can be corrected. */
@@ -200,6 +205,8 @@ export function RoomCard({
   /** The units in the order the rows keep whatever their places become (the correction box: a row does not jump away from the box being typed in). */
   rowOrder?: string[];
 }) {
+  // The unit whose points by hand are open under its row.
+  const [openHand, setOpenHand] = useState<string | null>(null);
   const round = state.rounds[roundIndex];
   const room = roomIndex + 1;
   const units = (state.assignments[roundIndex] ?? []).filter((entry) => entry.room === room);
@@ -217,6 +224,7 @@ export function RoomCard({
           followed={followKey === units[0].name}
           name={units[0].name}
           note={round.isGroupStage ? 'No opponent — the match is void, no score needed' : undefined}
+          handReason={handReasons?.get(units[0].name)}
           points={round.isGroupStage || !points ? undefined : (points.get(units[0].name) ?? null)}
           resultCode={resultCodes?.get(units[0].name)}
           state={state}
@@ -296,35 +304,55 @@ export function RoomCard({
           roomComplete: colourComplete,
           roundDecided: isRoundDone(state, roundIndex),
         });
+        const canHand = rowsEditable && points !== null && canSetPointsByHand(state, roundIndex, entry.name);
         return (
-          <RoomRow
-            absentSince={absentSinceOf(state, roundIndex, entry.name, likelyAbsent, labels)}
-            followed={followKey === entry.name}
-            gameColumns={gameColumns}
-            columns={columns}
-            finalPlace={rankingPlaces?.byName.get(entry.name)}
-            games={round.numGames ?? 1}
-            index={index}
-            inputsPerTeam={rowsEditable ? memberInputs : undefined}
-            key={entry.name}
-            manual={Boolean(units.find((unit) => unit.name === entry.name)?.manual)}
-            pendingTie={pendingTie}
-            points={pointsOf(entry)}
-            resultCode={resultCodes?.get(entry.name)}
-            voided={voidMatch && !gone.includes(entry.name)}
-            widePoints={resultCodes !== null}
-            resolvedTie={resolvedTieNames.has(entry.name)}
-            result={result}
-            room={room}
-            row={entry}
-            roundIndex={roundIndex}
-            rowsEditable={rowsEditable}
-            showResults={showResults}
-            star={star}
-            state={state}
-            team={teamInRound(state, entry.name, roundIndex)}
-            teamSize={getGameFormat(state.gameFormat)?.teamSize ?? 0}
-          />
+          <Fragment key={entry.name}>
+            <RoomRow
+              handButton={
+                canHand ? (
+                  <PointsByHandButton
+                    name={entry.name}
+                    onOpen={() => setOpenHand((current) => (current === entry.name ? null : entry.name))}
+                    open={openHand === entry.name}
+                  />
+                ) : undefined
+              }
+              handReason={handReasons?.get(entry.name)}
+              absentSince={absentSinceOf(state, roundIndex, entry.name, likelyAbsent, labels)}
+              followed={followKey === entry.name}
+              gameColumns={gameColumns}
+              columns={columns}
+              finalPlace={rankingPlaces?.byName.get(entry.name)}
+              games={round.numGames ?? 1}
+              index={index}
+              inputsPerTeam={rowsEditable ? memberInputs : undefined}
+              manual={Boolean(units.find((unit) => unit.name === entry.name)?.manual)}
+              pendingTie={pendingTie}
+              points={pointsOf(entry)}
+              resultCode={resultCodes?.get(entry.name)}
+              voided={voidMatch && !gone.includes(entry.name)}
+              widePoints={resultCodes !== null}
+              resolvedTie={resolvedTieNames.has(entry.name)}
+              result={result}
+              room={room}
+              row={entry}
+              roundIndex={roundIndex}
+              rowsEditable={rowsEditable}
+              showResults={showResults}
+              star={star}
+              state={state}
+              team={teamInRound(state, entry.name, roundIndex)}
+              teamSize={getGameFormat(state.gameFormat)?.teamSize ?? 0}
+            />
+            {canHand && openHand === entry.name ? (
+              <PointsByHandPanel
+                name={entry.name}
+                onClose={() => setOpenHand(null)}
+                roundIndex={roundIndex}
+                state={state}
+              />
+            ) : null}
+          </Fragment>
         );
       })}
       {sentLine ? <div className='px-3 py-1.5 text-xs font-bold text-muted'>{sentLine}</div> : null}
