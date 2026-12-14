@@ -3,6 +3,7 @@ import { cleanup, fireEvent, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { atEntry, indexOf, scoreRound } from '../../domain/tournament/__tests__/dependency-play-fixtures';
 import { corrected, placesOf, swapPlaces } from '../../domain/tournament/__tests__/past-room-fixtures';
+import { withSeededRandom } from '../../domain/tournament/__tests__/seeded-random';
 import {
   buildState,
   pressNextRound,
@@ -220,7 +221,8 @@ describe('a corrected room', () => {
 
   describe('the colours of its rows', () => {
     // FFA 37 through a table into single elimination: its first elimination round is sent on, the next is in play.
-    const elimination = (() => {
+    // Built with a seeded draw: the room the tests look at is the same on every run.
+    const elimination = withSeededRandom(1, () => {
       let played = buildState({
         label: 'FFA 37',
         count: 37,
@@ -229,10 +231,10 @@ describe('a corrected room', () => {
       }) as TournamentState;
       for (let round = 0; round < 5; round += 1) played = pressNextRound(scoreCurrentRound(played, 0));
       return played;
-    })();
+    });
     const eliminationRound = elimination.curRound - 1;
     // A room whose 6th place was sent on and whose 7th (a lucky chance that did not come off) was not: they trade scores.
-    const cut = [1, 2, 3]
+    const found = [1, 2, 3]
       .map((room) => ({
         room,
         state: corrected(elimination, swapPlaces(elimination, eliminationRound, room, 6, 7)),
@@ -240,7 +242,12 @@ describe('a corrected room', () => {
       .find(({ room, state }) => {
         const wentOn = wentOnBeforeCorrection(state, eliminationRound, room);
         return wentOn.some((one) => one.sentTo !== null) && wentOn.some((one) => one.sentTo === null);
-      }) as { room: number; state: TournamentState };
+      });
+    if (!found)
+      throw new Error(
+        'No room of the fixture has a unit sent on and one that was not at its 6th and 7th place',
+      );
+    const cut = found;
     const atTheCut = cut.state;
     const [through, out] = [true, false].map(
       (isThrough) =>

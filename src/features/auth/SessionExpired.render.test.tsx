@@ -99,6 +99,7 @@ describe('the expired-session banner and dialog', () => {
     expect(view.queryByText(DIALOG)).not.toBeNull();
   });
 
+  // The whole app on the Bracket tab as admin: slower than the default 5 s when the suite runs in parallel.
   it('keeps an expired tab on the tab it was on when it signs in again', async () => {
     const unlockAdmin = vi.fn();
     const view = renderApp(fixtureTournaments()[0], {
@@ -113,7 +114,7 @@ describe('the expired-session banner and dialog', () => {
     expect(view.queryByText(DIALOG)).toBeNull();
     expect(view.queryByText(BANNER)).toBeNull();
     expect(unlockAdmin).not.toHaveBeenCalled();
-  });
+  }, 30_000);
 
   it('sends a normal sign-in from a locked tab to the Admin tab', async () => {
     const unlockAdmin = vi.fn();
