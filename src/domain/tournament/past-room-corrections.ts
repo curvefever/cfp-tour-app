@@ -3,6 +3,7 @@ import { bracketReached } from './after-exit';
 import { currentUnit, doubleEliminationContributions, routeWaterfallRound } from './bracket-replay';
 import { canGoBack, goBack } from './go-back';
 import { pointsByHandOf } from './hand-points';
+import { keepsOwnCorrections } from './own-corrections';
 import { isPoolingRound } from './pooling';
 import {
   canSetPointsByHand,
@@ -22,7 +23,6 @@ import {
   usesDependencyPlay,
 } from './round-columns';
 import { rosterKeys } from './roster';
-import { isUpperLowerBracket } from './rule-versions';
 import { resolveTournamentTie, setRoundScore, shareTiedPoints } from './score-edits';
 import { roomKeyPrefix } from './scoring';
 import { advanceTournamentRound } from './transitions';
@@ -80,9 +80,7 @@ const refused = (
  */
 export function canCorrectRoom(state: TournamentState, roundIndex: number, room: number): boolean {
   const round = state.rounds[roundIndex];
-  if (!state.started || !round || round.isFinal || round.bracket === 'grand-final') return false;
-  if (round.isKingsValley || state.scheduleLogic === 'kings-valley' || isUpperLowerBracket(state))
-    return false;
+  if (!state.started || !round || keepsOwnCorrections(state, round)) return false;
   if (!isRoundReached(state, roundIndex) || isCurrentRound(state, roundIndex)) return false;
   return (state.assignments[roundIndex] ?? []).filter((entry) => entry.room === room).length >= 2;
 }

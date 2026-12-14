@@ -328,30 +328,25 @@ export function moveUnitToRoom(
 }
 
 /**
- * Two units of a drawn round trade seats (a room, or the bye): nobody else moves, and the rooms touched lose their
- * answers and tie decisions. Neither room may have a score. The bye's holder after the swap is the unit
- * `absentByeFor` when it is given (a likely absentee: its bye earns no points), else a normal bye; `byes` and
- * `poolingByeCounts` follow the bye.
+ * Two units of round `roundIndex` trade seats (a room, or the bye): nobody else moves, and the rooms touched lose their
+ * answers and tie decisions (their scores are the caller's to keep or clear). The bye's holder after the swap is the
+ * unit `absentByeFor` when it is given (a likely absentee: its bye earns no points), else a normal bye; `byes` and
+ * `poolingByeCounts` follow the bye. Refused only for a unit that is not in the round.
  */
-export function swapUnitSeats(
+export function tradeSeats(
   state: TournamentState,
   roundIndex: number,
   first: string,
   second: string,
   absentByeFor?: string,
 ): LineupEditResult {
-  const round = state.rounds[roundIndex];
   const current = state.assignments[roundIndex] ?? [];
   const a = current.find((entry) => entry.name === first);
   const b = current.find((entry) => entry.name === second);
-  if (!round || !a || !b) return { ok: false, error: 'A unit of the swap is not in this round.' };
-  const refusal = moveRoundRefusal(state, round);
-  if (refusal) return { ok: false, error: refusal };
-  const rooms = [a.room, b.room].filter((room): room is number => room !== null);
-  for (const room of rooms) {
-    if (roomHasScore(state, roundIndex, room))
-      return { ok: false, error: `Room ${room} already has scores.` };
+  if (!state.rounds[roundIndex] || !a || !b) {
+    return { ok: false, error: 'A unit of the swap is not in this round.' };
   }
+  const rooms = [a.room, b.room].filter((room): room is number => room !== null);
   const draft = current.map((entry) => {
     const room = entry.name === first ? b.room : entry.name === second ? a.room : entry.room;
     if (room !== null) return { ...entry, room };
@@ -374,6 +369,30 @@ export function swapUnitSeats(
       poolingByeCounts: counts,
     },
   };
+}
+
+/**
+ * Two units of a drawn round trade seats (`tradeSeats`) where the round allows a move and neither room has a score.
+ */
+export function swapUnitSeats(
+  state: TournamentState,
+  roundIndex: number,
+  first: string,
+  second: string,
+  absentByeFor?: string,
+): LineupEditResult {
+  const round = state.rounds[roundIndex];
+  const current = state.assignments[roundIndex] ?? [];
+  const a = current.find((entry) => entry.name === first);
+  const b = current.find((entry) => entry.name === second);
+  if (!round || !a || !b) return { ok: false, error: 'A unit of the swap is not in this round.' };
+  const refusal = moveRoundRefusal(state, round);
+  if (refusal) return { ok: false, error: refusal };
+  for (const room of [a.room, b.room]) {
+    if (room !== null && roomHasScore(state, roundIndex, room))
+      return { ok: false, error: `Room ${room} already has scores.` };
+  }
+  return tradeSeats(state, roundIndex, first, second, absentByeFor);
 }
 
 /** The rooms a drawn unit may be in after a move: its own, and every room it can move to (`unitMoveProblem`). */

@@ -1,5 +1,5 @@
 import { refreshRoundStandings } from './advancement';
-import { roomKeyPrefix } from './scoring';
+import { type ClearedRoom, roomsWithResults, withoutRoomResults } from './cleared-rooms';
 import { recordRoomHistory, rewindRoomHistory } from './room-history';
 import type { RoundAssignment, TournamentRound, TournamentState } from './types';
 
@@ -13,12 +13,6 @@ import type { RoundAssignment, TournamentRound, TournamentState } from './types'
  */
 
 export type GroupSwapResult = { ok: true; state: TournamentState } | { ok: false; error: string };
-
-/** A room of the round in play that a swap would clear, with the units seated in it. */
-export interface ClearedRoom {
-  room: number;
-  units: string[];
-}
 
 const GROUPS_FIXED = 'Round 2 is drawn — groups are fixed from here.';
 
@@ -76,17 +70,6 @@ function roomsOfUnits(state: TournamentState, first: string, second: string): Cl
     }));
 }
 
-function hasResultsIn(state: TournamentState, room: ClearedRoom): boolean {
-  const prefix = roomKeyPrefix(state.curRound, room.room);
-  const keyed = (record: Record<string, unknown>, isSet: (value: unknown) => boolean) =>
-    Object.entries(record).some(([key, value]) => key.startsWith(prefix) && isSet(value));
-  return (
-    keyed(state.scores, (value) => value !== null) ||
-    keyed(state.absences, () => true) ||
-    keyed(state.tieResolutions, () => true)
-  );
-}
-
 /**
  * The rooms of the round in play where swapping `first` and `second` would clear something: their scores, the
  * absences or the room tie resolutions. Save your Buddy defender changes are not cleared: they are keyed by
@@ -94,20 +77,7 @@ function hasResultsIn(state: TournamentState, room: ClearedRoom): boolean {
  * on a bye, and for a room nothing has been entered in.
  */
 export function groupSwapClears(state: TournamentState, first: string, second: string): ClearedRoom[] {
-  return roomsOfUnits(state, first, second).filter((room) => hasResultsIn(state, room));
-}
-
-function withoutRoomsResults(state: TournamentState, rooms: ClearedRoom[]): Partial<TournamentState> {
-  if (!rooms.length) return {};
-  const prefixes = rooms.map((room) => roomKeyPrefix(state.curRound, room.room));
-  const inRoom = (key: string) => prefixes.some((prefix) => key.startsWith(prefix));
-  const without = <T>(record: Record<string, T>) =>
-    Object.fromEntries(Object.entries(record).filter(([key]) => !inRoom(key)));
-  return {
-    scores: without(state.scores),
-    absences: without(state.absences),
-    tieResolutions: without(state.tieResolutions),
-  };
+  return roomsWithResults(state, state.curRound, roomsOfUnits(state, first, second));
 }
 
 /** Group stage ties keyed by group and rank no longer describe the groups once a member changes. */
@@ -142,7 +112,7 @@ export function swapBetweenGroups(state: TournamentState, first: string, second:
 
   const exchange = swapNames(first, second);
   const assignments = state.assignments.map((entries) => exchangeEntries(entries, exchange));
-  const results = withoutRoomsResults(state, groupSwapClears(state, first, second));
+  const results = withoutRoomResults(state, state.curRound, groupSwapClears(state, first, second));
   const swapped: TournamentState = {
     ...state,
     ...results,
