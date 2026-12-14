@@ -248,7 +248,7 @@ function StandingsRow({
       <TableCell className='w-21 border-0 py-0 pr-2 text-right text-lg font-extrabold tabular-nums'>
         {points.main}
         {handLines.length > 0 ? (
-          <HandPointsMark className='ml-1 align-middle' lines={handLines} subject={entry.name} />
+          <HandPointsMark beside className='ml-1' lines={handLines} subject={entry.name} />
         ) : null}
         {points.detail ? (
           <span className='block text-xs leading-3.5 font-normal whitespace-nowrap text-muted'>
