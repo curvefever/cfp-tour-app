@@ -73,6 +73,23 @@ describe('a swap before Generate: a roster change alone, the replacement in the 
   });
 });
 
+describe('a swap before Generate of a unit that is not on the roster', () => {
+  it('is refused as not in play, and the reserve stays', () => {
+    const state = loaded(31, ['R1', 'R2']);
+    const result = swapIndividualResult(state, 'Ghost', 'R1');
+    expect(result).toMatchObject({ status: 'refused', reason: 'not-in-play' });
+    expect(state.reserves).toEqual(['R1', 'R2']);
+  });
+
+  it('is refused for a team too', () => {
+    const state = loaded(37, [team('rt1', 'Reserve 1')], 'team-2v2');
+    expect(swapTeamResult(state, 'ghost', team('rt1', 'Reserve 1'))).toMatchObject({
+      status: 'refused',
+      reason: 'not-in-play',
+    });
+  });
+});
+
 describe('a swap between Generate and Confirm & Start', () => {
   it('seats the replacement and places it at the outgoing player’s index', () => {
     const state = { ...generated(31), reserves: ['R1', 'R2'] };

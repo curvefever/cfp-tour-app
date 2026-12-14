@@ -118,11 +118,12 @@ function replaceUnitInPlay(state: TournamentState, oldKey: string, newKey: strin
 }
 
 /**
- * The seat change of a swap: the unit's seat wherever it is in play, or the state as it is while no schedule is
- * generated (a swap before Generate is a roster change alone). Null if the unit is in play nowhere.
+ * The seat change of a swap: the unit's seat wherever it is in play. While no schedule is generated there are no
+ * seats, and the unit only has to be on the roster; the state is then as it is. Null if the unit is in play nowhere.
  */
 function changeSeat(state: TournamentState, oldKey: string, newKey: string): TournamentState | null {
-  return state.rounds.length ? replaceUnitInPlay(state, oldKey, newKey) : state;
+  if (state.rounds.length) return replaceUnitInPlay(state, oldKey, newKey);
+  return findUnit(state.players, oldKey) === undefined ? null : state;
 }
 
 /**
