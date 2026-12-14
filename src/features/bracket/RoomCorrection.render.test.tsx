@@ -223,6 +223,20 @@ describe('a corrected room', () => {
     expect(view.getByRole('tooltip').textContent).toMatch(/^Corrected \d+ \w+, \d\d:\d\d: .+ → /);
   });
 
+  it('on a phone the pop-up opens on tap and keeps its text clear of the close button', () => {
+    const real = window.matchMedia;
+    window.matchMedia = (query) => ({ ...real(query), matches: query === '(hover: none)' });
+    try {
+      const view = bracketOf(result, 'viewer');
+      fireEvent.click(view.getByRole('button', { name: 'Details of the corrections made to this room' }));
+      const text = view.getByRole('tooltip').querySelector('p');
+      expect(text?.className).toContain('pr-8');
+      expect(view.getByRole('button', { name: 'Close' })).toBeTruthy();
+    } finally {
+      window.matchMedia = real;
+    }
+  });
+
   it('gives the admin the re-draw note, and not the viewer', () => {
     expect(bracketOf(result, 'viewer').queryByText(/was drawn before/)).toBeNull();
     const view = bracketOf(result, 'admin');

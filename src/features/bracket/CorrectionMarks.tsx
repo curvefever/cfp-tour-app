@@ -1,4 +1,5 @@
 import type { TournamentState } from '../../domain/tournament/types';
+import { cn } from '../../components/ui';
 import { PopupIcon } from './PopupIcon';
 import { correctionDetails, correctionsOfRoom } from './correction-text';
 
@@ -35,11 +36,13 @@ export function CorrectedMark({
       icon='✎ corrected'
       label='Details of the corrections made to this room'
     >
-      {records.map((record) => (
-        <p className='m-0' key={record.at}>
-          {correctionDetails(state, record)}
-        </p>
-      ))}
+      {(touch) =>
+        records.map((record) => (
+          <p className={cn('m-0', touch && 'pr-8')} key={record.at}>
+            {correctionDetails(state, record)}
+          </p>
+        ))
+      }
     </PopupIcon>
   );
 }
