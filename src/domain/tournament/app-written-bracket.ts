@@ -118,3 +118,27 @@ export const layeredReplannable = (state: TournamentState): { first: number } | 
 /** Where a ladder can still be planned again: its mark is set and no bracket round is drawn. */
 export const ladderReplannable = (state: TournamentState): { first: number } | null =>
   planAgainFrom(state, isLadderBracket(state));
+
+/** A value as the database gives it back: no nulls, undefined values, empty lists or empty objects, and a list as an object of its places. */
+function storedForm(value: unknown): unknown {
+  if (value === null || value === undefined || typeof value !== 'object') return value ?? undefined;
+  const entries = Array.isArray(value)
+    ? value.map((item, index) => [String(index), item])
+    : Object.entries(value);
+  const kept = entries.flatMap(([key, item]) => {
+    const form = storedForm(item);
+    return form === undefined ? [] : [[key, form] as const];
+  });
+  return kept.length ? Object.fromEntries(kept) : undefined;
+}
+
+/** The JSON of a value as stored, with its keys in one order: what `sameStoredValueIgnoringEmpty` compares. */
+export const storedJson = (value: unknown): string =>
+  JSON.stringify(storedForm(value), withKeysInOrder) ?? '';
+
+/**
+ * `sameStoredValue` for values that may have been through the database or not: it drops what the database drops
+ * (nulls, empty lists and objects), so a value built just now matches the same value read back.
+ */
+export const sameStoredValueIgnoringEmpty = (first: unknown, second: unknown): boolean =>
+  storedJson(first) === storedJson(second);

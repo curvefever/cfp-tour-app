@@ -1,4 +1,5 @@
 import { seatAbsenceAnswers, withSeatsShiftedDown } from './absences';
+import { sameStoredValueIgnoringEmpty, storedJson } from './app-written-bracket';
 import { rebuildFixedDrawHistory } from './fixed-draws';
 import { invalidateStaleTieResolutions } from './room-ties';
 import { findUnit, insertingUnit, rosterKeys } from './roster';
@@ -12,26 +13,13 @@ import type { FutureRounds, RemovalInPlayUndo, RemovalUndo, TournamentState, Wit
  * touched has changed since (the room's line-up, the rounds after the round in play).
  */
 
-/** A stored value as the database gives it back: no nulls, empty lists or empty objects, a list as an object of its places. */
-function storedForm(value: unknown): unknown {
-  if (value === null || value === undefined || typeof value !== 'object') return value ?? undefined;
-  const entries = Array.isArray(value)
-    ? value.map((item, index) => [String(index), item])
-    : Object.entries(value);
-  const kept = entries.flatMap(([key, item]) => {
-    const form = storedForm(item);
-    return form === undefined ? [] : [[key, form] as const];
-  });
-  return kept.length ? Object.fromEntries(kept) : undefined;
-}
-
-/** Whether two values hold the same once stored: the database drops empty lists, nulls and undefined values, so a plain comparison would see a difference there. */
-function sameWhenStored(first: unknown, second: unknown): boolean {
-  const sorted = (_key: string, value: unknown): unknown =>
-    value && typeof value === 'object' && !Array.isArray(value)
-      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
-      : value;
-  return JSON.stringify(storedForm(first), sorted) === JSON.stringify(storedForm(second), sorted);
+/** A short fingerprint of a value as stored (FNV-1a over its stored JSON), to tell later whether it has changed. */
+function fingerprintOf(value: unknown): string {
+  let hash = 0x811c9dc5;
+  for (const char of storedJson(value)) {
+    hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0;
+  }
+  return hash.toString(16);
 }
 
 /** A list as stored: missing, a list, or an object of its places (what the database gives back for a list with holes). */
@@ -118,7 +106,7 @@ function inPlayRecord(before: TournamentState, after: TournamentState, key: stri
     groups: before.groups.flatMap((group, groupIndex) =>
       occurrences(group.members, key).map((index) => ({ group: groupIndex, index })),
     ),
-    future: { before: futureOf(before), after: futureOf(after) },
+    future: { before: futureOf(before), afterFingerprint: fingerprintOf(futureOf(after)) },
   };
 }
 
@@ -166,7 +154,7 @@ function inPlayStillHolds(state: TournamentState, play: RemovalInPlayUndo): bool
     const lineup = (state.assignments[seat.roundIndex] ?? [])
       .filter((entry) => entry.room === seat.room)
       .map((entry) => entry.name);
-    if (!sameWhenStored(lineup, seat.lineup)) return false;
+    if (!sameStoredValueIgnoringEmpty(lineup, seat.lineup)) return false;
   }
   const pools = Object.fromEntries(
     Object.keys(play.poolsAfter ?? {}).map((destination) => [
@@ -174,8 +162,8 @@ function inPlayStillHolds(state: TournamentState, play: RemovalInPlayUndo): bool
       state.pendingBracketSeeds[destination] ?? [],
     ]),
   );
-  if (!sameWhenStored(pools, play.poolsAfter)) return false;
-  return sameWhenStored(futureOf(state), play.future.after);
+  if (!sameStoredValueIgnoringEmpty(pools, play.poolsAfter)) return false;
+  return fingerprintOf(futureOf(state)) === play.future.afterFingerprint;
 }
 
 /**

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../absence-answers';
 import { sameStoredValue } from '../app-written-bracket';
+import { getAllColumnTies, hasPendingColumnTies } from '../advancement';
+import { goBack } from '../go-back';
 import { roundsInPlay } from '../round-columns';
 import { canUndoRemoval, undoRemoval } from '../removal-undo';
-import { setRoundScore } from '../score-edits';
+import { resolveTournamentTie, setRoundScore } from '../score-edits';
 import { removeUnitBeforeStart, undoRemovalBeforeStart } from '../pre-start-edits';
 import { rosterKeys } from '../roster';
 import { createDefaultTournamentState } from '../state-defaults';
@@ -318,5 +320,69 @@ describe('a reserve', () => {
     expect(removed.reserves).toEqual(['R1', 'R3']);
     const sentOn = pressNextRound(answerAbsence(removed, ['r0-rm3-p5'], 'played'));
     expect(canUndoRemoval(sentOn, 'R2')).toBe(false);
+  });
+});
+
+describe('what the undo has to put right', () => {
+  /** FFA of 37 with round 1 scored: the units of room 1 in seat order, nothing tied. */
+  const scored37 = () => {
+    const built = buildState({
+      label: 'FFA 37',
+      count: 37,
+      teams: false,
+      setup: { ...QUAL_ONE_ROUND, qualAdv: '24' },
+    }) as TournamentState;
+    return scoreCurrentRound(built, 0);
+  };
+
+  it('an unscored unit in the middle of a scored room: its seat stays empty and the later seats keep their scores', () => {
+    const scored = scored37();
+    const { 'r0-rm1-p2': _unscored, ...scores } = scored.scores;
+    // Seat 5 of room 1 holds a 0 that was answered "absent".
+    const state = answerAbsence(
+      { ...scored, scores: { ...scores, 'r0-rm1-p5': 0 } },
+      ['r0-rm1-p5'],
+      'absent',
+    );
+    const name = seatedIn(state, 1)[2];
+    const removed = expectBack(state, name);
+    expect(removed.scores['r0-rm1-p2']).toBe(state.scores['r0-rm1-p3']);
+    const back = undoRemoval(removed, name);
+    expect(back.scores['r0-rm1-p2']).toBeUndefined();
+    expect(back.scores['r0-rm1-p3']).toBe(state.scores['r0-rm1-p3']);
+    expect(back.absences['r0-rm1-p5']).toBe('absent');
+    expect(back.absences['r0-rm1-p4']).toBeUndefined();
+  });
+
+  it('a decided room tie that the returning unit joins is asked again', () => {
+    const scored = scored37();
+    // Seats 1, 2 and 3 of room 1 are level; the unit at seat 3 leaves, the other two stay tied.
+    const level = scored.scores['r0-rm1-p1'];
+    const state = { ...scored, scores: { ...scored.scores, 'r0-rm1-p2': level, 'r0-rm1-p3': level } };
+    const name = seatedIn(state, 1)[3];
+    const keyIn = (of: TournamentState) =>
+      Object.keys(getAllColumnTies(of)).find((key) => key.startsWith('r0-rm1-')) as string;
+    const removed = removeRosterUnit(state, name);
+    const pair = getAllColumnTies(removed)[keyIn(removed)];
+    expect(pair.players).toHaveLength(2);
+    const decided = resolveTournamentTie(removed, keyIn(removed), pair.players[0].name);
+    expect(hasPendingColumnTies(decided)).toBe(false);
+    expect(canUndoRemoval(decided, name)).toBe(true);
+    const back = undoRemoval(decided, name);
+    expect(getAllColumnTies(back)[keyIn(back)].players).toHaveLength(3);
+    expect(hasPendingColumnTies(back)).toBe(true);
+    // The decision made for the pair is gone, not left behind to be read as a decision on the three.
+    expect(Object.keys(back.tieResolutions).filter((key) => key.startsWith('r0-rm1-'))).toEqual([]);
+  });
+
+  it('after Next Round and Previous: refused, because round 2 stays drawn in the assignments until the next press', () => {
+    const state = ffa37();
+    const name = seatedIn(state, 3)[2];
+    const removed = answerAbsence(removeRosterUnit(state, name), ['r0-rm3-p4'], 'played');
+    const sentOn = pressNextRound(removed);
+    const previous = goBack(sentOn);
+    expect(previous.curRound).toBe(0);
+    expect(previous.assignments.length).toBeGreaterThan(removed.assignments.length);
+    expect(canUndoRemoval(previous, name)).toBe(false);
   });
 });
