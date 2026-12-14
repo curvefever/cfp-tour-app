@@ -361,6 +361,24 @@ The Bracket tab. Most sentences here are generated from the tournament's own set
 | `→ {destination}` | built | viewer | [exit-lines.ts:147](src/features/tournament/components/exit-lines.ts:147) |  |
 | `out` | fixed | viewer | [exit-lines.ts:148](src/features/tournament/components/exit-lines.ts:148) |  |
 
+### CorrectionMarks.tsx — The ✎ button and the "corrected" mark of a past room
+
+| Text | Kind | Who | Where | Note |
+| --- | --- | --- | --- | --- |
+| `{Correct Room B of Round 2}` | built | admin | [CorrectionMarks.tsx:10](src/features/bracket/CorrectionMarks.tsx:10) | aria-label and title of the ✎ button; text from `correction-text.ts` |
+| `✎` | fixed | admin | [CorrectionMarks.tsx:16](src/features/bracket/CorrectionMarks.tsx:16) | the button |
+| `✎ corrected` | fixed | viewer | [CorrectionMarks.tsx:36](src/features/bracket/CorrectionMarks.tsx:36) | mark in the room header of a corrected room |
+| `Details of the corrections made to this room` | fixed | viewer | [CorrectionMarks.tsx:37](src/features/bracket/CorrectionMarks.tsx:37) | the mark's accessible name |
+
+### correction-text.ts — Generated: texts of a corrected past room
+
+| Text | Kind | Who | Where | Note |
+| --- | --- | --- | --- | --- |
+| `Correct {Room B} of {Round 2}` | built | admin | [correction-text.ts:23](src/features/bracket/correction-text.ts:23) | also the caption of the open box |
+| `Correct {Round 2}` | built | admin | [correction-text.ts:24](src/features/bracket/correction-text.ts:24) | a round of one room |
+| `Corrected {14 Dec, 18:05}: {P22 120 → 160, P07 80 → 90}` | built | viewer | [correction-text.ts:72](src/features/bracket/correction-text.ts:72) | pop-up of the mark; a game reads "P22 G2 120 → 160", no score "–" |
+| `As sent before this correction: {P07 to Round 3, P22 out}.` | built | viewer | [correction-text.ts:82](src/features/bracket/correction-text.ts:82) | line under the rows, only when a unit's destination changed |
+
 ### exit-text.ts — Generated: round name as a destination
 
 | Text | Kind | Who | Where | Note |
@@ -457,6 +475,21 @@ The Bracket tab. Most sentences here are generated from the tournament's own set
 | --- | --- | --- | --- | --- |
 | `Following` | fixed | viewer | [FollowBanner.tsx:14](src/features/tournament/components/FollowBanner.tsx:14) | CSS caps (banner) |
 
+### HandPointsMark.tsx — The ✎ of points set by hand
+
+| Text | Kind | Who | Where | Note |
+| --- | --- | --- | --- | --- |
+| `✎` | fixed | viewer | [HandPointsMark.tsx:26](src/features/bracket/HandPointsMark.tsx:26) | gold, after the points of a Bracket row and after the total in the Standings |
+| `Points by hand: {name}` | built | viewer | [HandPointsMark.tsx:27](src/features/bracket/HandPointsMark.tsx:27) | accessible name |
+
+### hand-points-text.ts — Generated: the details of points set by hand
+
+| Text | Kind | Who | Where | Note |
+| --- | --- | --- | --- | --- |
+| `{2} {point / points} by hand · {reason}` | built | viewer | [hand-points-text.ts:7](src/features/tournament/components/hand-points-text.ts:7) | Bracket row pop-up; "1 point", else "points" |
+| `{Round 3}: {2 points by hand · bye point}` | built | viewer | [hand-points-text.ts:18](src/features/tournament/components/hand-points-text.ts:18) | Standings pop-up and the phone's unfolded row, one line per round |
+| `Corrected after the bracket was drawn: the bracket keeps the table as it stood.` | fixed | viewer | [hand-points-text.ts:26](src/features/tournament/components/hand-points-text.ts:26) | line under the Standings table |
+
 ### PhaseBadge.tsx — TEMPORARY / FINAL tag on a round
 
 | Text | Kind | Who | Where | Note |
@@ -470,6 +503,28 @@ The Bracket tab. Most sentences here are generated from the tournament's own set
 | --- | --- | --- | --- | --- |
 | `Not yet seeded` | fixed | viewer | [PlaceholderRound.tsx:63](src/features/bracket/PlaceholderRound.tsx:63) |  |
 | `Pairings determined live` | fixed | viewer | [PlaceholderRound.tsx:129](src/features/bracket/PlaceholderRound.tsx:129) |  |
+
+### RedrawOfferNote.tsx — The re-draw note after a correction
+
+| Text | Kind | Who | Where | Note |
+| --- | --- | --- | --- | --- |
+| `{Round 3} {was / were} drawn before {Round 2} was corrected.` | built | admin | [RedrawOfferNote.tsx:33](src/features/bracket/RedrawOfferNote.tsx:33) | note above the action bar |
+| `Re-draw {Round 3}` | built | admin | [RedrawOfferNote.tsx:38](src/features/bracket/RedrawOfferNote.tsx:38) |  |
+| `Keep the draw` | fixed | admin | [RedrawOfferNote.tsx:41](src/features/bracket/RedrawOfferNote.tsx:41) |  |
+
+### PointsByHandPanel.tsx — Points by hand on a row or a bye card
+
+| Text | Kind | Who | Where | Note |
+| --- | --- | --- | --- | --- |
+| `± pts` | fixed | admin | [PointsByHandPanel.tsx:31](src/features/bracket/PointsByHandPanel.tsx:31) | button after the name (the plan's "Points by hand" shortened to save width on every row) |
+| `Points by hand for {name}` | built | admin | [PointsByHandPanel.tsx:25](src/features/bracket/PointsByHandPanel.tsx:25) | aria-label of the button |
+| `Points by hand` | fixed | admin | [PointsByHandPanel.tsx:28](src/features/bracket/PointsByHandPanel.tsx:28) | title (hover) of the button |
+| `Points` | fixed | admin | [PointsByHandPanel.tsx:78](src/features/bracket/PointsByHandPanel.tsx:78) | field |
+| `Reason` | fixed | admin | [PointsByHandPanel.tsx:88](src/features/bracket/PointsByHandPanel.tsx:88) | field, 60 characters at most |
+| `Set` | fixed | admin | [PointsByHandPanel.tsx:101](src/features/bracket/PointsByHandPanel.tsx:101) |  |
+| `Clear` | fixed | admin | [PointsByHandPanel.tsx:104](src/features/bracket/PointsByHandPanel.tsx:104) | waits for a stored value |
+| `Points: a number from 0, with at most one decimal.` | fixed | admin | [points-by-hand.ts:15](src/domain/tournament/points-by-hand.ts:15) | refusal |
+| `Reason: 1 to 60 characters.` | built | admin | [points-by-hand.ts:16](src/domain/tournament/points-by-hand.ts:16) | refusal |
 
 ### room-title.ts — Generated: room card titles (Room A, Semi B, Group A · Room B, Final)
 
@@ -487,6 +542,18 @@ The Bracket tab. Most sentences here are generated from the tournament's own set
 | `SCORE` | fixed | viewer | [RoomCard.tsx:22](src/features/bracket/RoomCard.tsx:22) |  |
 | `PTS` | fixed | viewer | [RoomCard.tsx:23](src/features/bracket/RoomCard.tsx:23) |  |
 | `Where players go from {title}` | built | viewer | [RoomCard.tsx:64](src/features/bracket/RoomCard.tsx:64) |  |
+
+### RoomCorrection.tsx — The box of a past room
+
+| Text | Kind | Who | Where | Note |
+| --- | --- | --- | --- | --- |
+| `Tied on {score}: {names} — pick who ranks next, or share points` | built | admin | [RoomCorrection.tsx:132](src/features/bracket/RoomCorrection.tsx:132) | only when the typed scores leave a pooling tie |
+| `{name} ranks next` | built | admin | [RoomCorrection.tsx:139](src/features/bracket/RoomCorrection.tsx:139) |  |
+| `Share points` | fixed | admin | [RoomCorrection.tsx:151](src/features/bracket/RoomCorrection.tsx:151) |  |
+| `Save` | fixed | admin | [RoomCorrection.tsx:160](src/features/bracket/RoomCorrection.tsx:160) |  |
+| `Cancel` | fixed | admin | [RoomCorrection.tsx:162](src/features/bracket/RoomCorrection.tsx:162) |  |
+| `Decide the tie first.` | fixed | admin | [past-room-corrections.ts:38](src/domain/tournament/past-room-corrections.ts:38) | refusal of Save |
+| `This room can not be corrected.` | fixed | admin | [past-room-corrections.ts:39](src/domain/tournament/past-room-corrections.ts:39) | refusal of Save |
 
 ### RoomRow.tsx — A player/team row of a room
 
@@ -644,6 +711,13 @@ The Standings tab. Its tab name, heading label and explanation title are chosen 
 | `Score` | fixed | viewer | [StandingsTable.tsx:76](src/features/standings/StandingsTable.tsx:76) | CSS caps (table header) |
 | `Rank` | fixed | viewer | [StandingsTable.tsx:76](src/features/standings/StandingsTable.tsx:76) | CSS caps (table header) |
 | `Pts` | fixed | viewer | [StandingsTable.tsx:76](src/features/standings/StandingsTable.tsx:76) | CSS caps (table header) |
+
+### StandingsCompactList.tsx — The phone list
+
+| Text | Kind | Who | Where | Note |
+| --- | --- | --- | --- | --- |
+| `✎` | fixed | viewer | [StandingsCompactList.tsx:107](src/features/standings/StandingsCompactList.tsx:107) | after the total of a unit with points by hand |
+| `Points by hand` | fixed | viewer | [StandingsCompactList.tsx:106](src/features/standings/StandingsCompactList.tsx:106) | aria-label of that ✎ |
 
 ### StandingsView.tsx — Standings page
 
