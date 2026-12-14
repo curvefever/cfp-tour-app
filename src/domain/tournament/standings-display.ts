@@ -194,15 +194,19 @@ function withRoundMarks(
 }
 
 /**
- * After the bracket was entered through a Qual source, each unit's row of the table as it stood (the stored exit order),
- * on the entries a correction made since has moved: nothing when no row moved, so an ordinary table carries none.
+ * After a pooling round was corrected once the bracket was entered, the row each moved unit's Through or Out mark
+ * follows (`exitIndex`): through a Qual source, its row of the table as it stood (the stored exit order); otherwise
+ * whether the unit entered the bracket (`withEnteredMarks`). Nothing when no row moved, and in a tournament with no such
+ * correction, so an ordinary table carries none.
  */
 function withExitIndexes(
   state: TournamentState,
   entries: StandingsDisplayTable['entries'],
+  cut: number | null,
 ): StandingsDisplayTable['entries'] {
+  if (!state.scoreCorrections?.some((correction) => correction.afterExit)) return entries;
   const exit = state.rounds.find((round) => round.standingsRoutes)?.standingsExitOrder;
-  if (!exit) return entries;
+  if (!exit) return withEnteredMarks(state, entries, cut);
   const roster = new Set(rosterKeys(state.players));
   const rowOf = new Map(
     exit.flatMap((standing, row) => {
@@ -217,6 +221,41 @@ function withExitIndexes(
   });
 }
 
+/**
+ * With no stored exit order (a group table, or a table into single or double elimination), the units the bracket holds:
+ * in a line-up of a round after the last standings round, or in a pool waiting for one. Null before it is entered.
+ */
+function enteredBracketUnits(state: TournamentState): Set<string> | null {
+  const last = state.rounds.map(isStandingsRound).lastIndexOf(true);
+  if (last === -1) return null;
+  const names = [
+    ...state.assignments.slice(last + 1).flatMap((round) => round.map((entry) => entry.name)),
+    ...Object.values(state.pendingBracketSeeds).flatMap((seeds) => seeds.map((seed) => seed.name)),
+  ];
+  if (names.length === 0) return null;
+  const roster = new Set(rosterKeys(state.players));
+  return new Set(names.flatMap((name) => currentUnit(state, roster, name) ?? []));
+}
+
+/**
+ * After a correction moved a unit across the cut, its mark follows whether it entered the bracket: a unit that did takes
+ * the mark of the first row (through), one that did not the mark of the cut row (out). Nothing when every row agrees.
+ */
+function withEnteredMarks(
+  state: TournamentState,
+  entries: StandingsDisplayTable['entries'],
+  cut: number | null,
+): StandingsDisplayTable['entries'] {
+  const entered = enteredBracketUnits(state);
+  if (!entered || cut === null) return entries;
+  const agrees = (entry: StandingsDisplayTable['entries'][number], row: number) =>
+    entry.rank === null || row >= cut === !entered.has(entry.name);
+  if (entries.every(agrees)) return entries;
+  return entries.map((entry, row) =>
+    agrees(entry, row) ? entry : { ...entry, exitIndex: entered.has(entry.name) ? 0 : cut },
+  );
+}
+
 function qualificationTable(state: TournamentState): StandingsDisplayTable {
   const computed = computeQualificationStandings(state, { liveRound: state.curRound });
   const ordered = applyQualCutoffOrder(computed, { ...state, qualTable: computed });
@@ -227,7 +266,11 @@ function qualificationTable(state: TournamentState): StandingsDisplayTable {
   return {
     key: 'qual-cutoff',
     label: state.rounds.some((round) => round.isSwiss) ? 'Swiss Standings' : 'Qualification Table',
-    entries: withExitIndexes(state, withRoundMarks(state, rankStandings(ordered, new Set(placedNames)))),
+    entries: withExitIndexes(
+      state,
+      withRoundMarks(state, rankStandings(ordered, new Set(placedNames))),
+      cut && cut < ordered.length ? cut : null,
+    ),
     cut: cut && cut < ordered.length ? cut : null,
     ...(routes ? { bands: standingsBands(state, routes, ordered.length) } : {}),
   };
@@ -248,7 +291,11 @@ function groupTables(state: TournamentState): StandingsDisplayTable[] {
       key,
       label: `Group ${group.label}`,
       groupLabel: group.label,
-      entries: withRoundMarks(state, rankStandings(ordered, new Set(picked)), groupSeats(state)),
+      entries: withExitIndexes(
+        state,
+        withRoundMarks(state, rankStandings(ordered, new Set(picked)), groupSeats(state)),
+        cut && cut < ordered.length ? cut : null,
+      ),
       cut: cut && cut < ordered.length ? cut : null,
     };
   });

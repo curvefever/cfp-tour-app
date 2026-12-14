@@ -4,6 +4,7 @@ import {
   buildQualWaterfall,
   playToQualificationExit,
 } from '../../../domain/tournament/__tests__/qual-waterfall';
+import { tableCorrectedAfterExit } from '../../../domain/tournament/__tests__/past-room-fixtures';
 import { describeStandings, type StandingsDisplayTable } from '../../../domain/tournament/standings-display';
 import {
   destinationGroupResult,
@@ -297,5 +298,34 @@ describe('standingsRowResult: a live FFA table with every row ranked', () => {
     );
     expect(results.slice(0, 24).every((result) => result === 'advance')).toBe(true);
     expect(results.slice(24).every((result) => result === 'eliminate')).toBe(true);
+  });
+});
+
+describe('standingsRowResult after a correction moved units across the cut', () => {
+  const { result } = tableCorrectedAfterExit();
+  const display = describeStandings(result);
+  const table = display?.tables[0] as StandingsDisplayTable;
+  const cut = table.cut as number;
+  const moved = table.entries.flatMap((entry, index) =>
+    entry.exitIndex === undefined ? [] : [{ entry, index, exitIndex: entry.exitIndex }],
+  );
+
+  it('a unit that passed up the table but did not enter the bracket keeps its Out mark', () => {
+    const passedUp = moved.filter(({ index, exitIndex }) => exitIndex >= cut && index < cut);
+    expect(passedUp.length).toBeGreaterThan(0);
+    for (const { entry, index, exitIndex } of passedUp) {
+      expect(standingsRowResult(index, table, 'live', true, exitIndex)).toBe('eliminate');
+      expect(standingsRowResult(index, table, 'live', true)).not.toBe('eliminate');
+      expect(entry.exitIndex).toBe(exitIndex);
+    }
+  });
+
+  it('a unit that was passed but entered the bracket keeps its Through mark', () => {
+    const passed = moved.filter(({ index, exitIndex }) => exitIndex < cut && index >= cut);
+    expect(passed.length).toBeGreaterThan(0);
+    for (const { index, exitIndex } of passed) {
+      expect(standingsRowResult(index, table, 'live', true, exitIndex)).not.toBe('eliminate');
+      expect(standingsRowResult(index, table, 'live', true)).toBe('eliminate');
+    }
   });
 });

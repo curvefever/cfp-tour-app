@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../absence-answers';
 import { describeStandings } from '../standings-display';
+import { computeRankings } from '../rankings';
+import { bracketRoundLabels } from '../bracket';
 import { replayBracketPools } from '../bracket-replay';
 import { goBack } from '../go-back';
 import {
@@ -16,9 +18,7 @@ import { renameIndividual } from '../roster-edits';
 import { asSent } from '../round-as-sent';
 import { isRoundDone, roundsInPlay } from '../round-columns';
 import { detectTieBreaks } from '../room-ties';
-import { scoreRoom } from '../room-results';
 import { resolveTournamentTie, setRoundScore } from '../score-edits';
-import { orderRoomByScore, scoreKeysForPosition } from '../scoring';
 import { resetTournamentState } from '../tournament-resets';
 import { advanceTournamentRound } from '../transitions';
 import { removeRosterUnit } from '../unit-removal';
@@ -30,13 +30,22 @@ import { built } from './layered-test-support';
 import { playToBracketEntry } from './dependency-play-fixtures';
 import { buildQualWaterfall, playToQualificationExit, withDependencyPlay } from './qual-waterfall';
 import { UPPER_LOWER_GRAPH } from './upper-lower-graph';
+import {
+  corrected,
+  keyOf,
+  NOW,
+  placesOf,
+  seatOf,
+  swapPlaces,
+  tableCorrectedAfterExit,
+} from './past-room-fixtures';
 
 /**
  * Correcting a past room: the corrected values count everywhere, a round routed by its scores keeps the values it was
  * sent on with, and every replay routes it from those.
  */
 
-const NOW = 1_800_000_000_000;
+const H2H = { gameFormat: 'individual-1v1' as const, oddCountStrategy: 'bye' as const };
 
 const SWISS_31 = {
   gameFormat: 'individual-1v1',
@@ -51,44 +60,6 @@ const QUAL_FOUR = {
   nonCountingRounds: '0',
   qualAdv: '24',
 } as const;
-
-/** The score key of seat `position` (from 0) of a room. */
-const keyOf = (roundIndex: number, room: number, position: number): string =>
-  scoreKeysForPosition({ roundIndex, room, position, numGames: 1 })[0];
-
-/** A room's units, best first. */
-const placesOf = (state: TournamentState, roundIndex: number, room: number): string[] =>
-  orderRoomByScore(scoreRoom(state, roundIndex, room, 0), roundIndex, room, state).map(({ name }) => name);
-
-/** The seat key of a unit of a room. */
-function seatOf(state: TournamentState, roundIndex: number, name: string): string {
-  const seen: Record<number, number> = {};
-  for (const entry of state.assignments[roundIndex] ?? []) {
-    if (entry.room === null) continue;
-    const position = (seen[entry.room] = (seen[entry.room] ?? -1) + 1);
-    if (entry.name === name) return keyOf(roundIndex, entry.room, position);
-  }
-  throw new Error(`${name} has no seat in round ${roundIndex}`);
-}
-
-function corrected(state: TournamentState, correction: PastRoomCorrection): TournamentState {
-  const result = correctPastRoom(state, correction, NOW);
-  if (result.status !== 'done') throw new Error(`refused: ${result.message}`);
-  return result.state;
-}
-
-/** Room `room` of a round with the units at places `first` and `second` (from 1) trading their scores. */
-function swapPlaces(
-  state: TournamentState,
-  roundIndex: number,
-  room: number,
-  first: number,
-  second: number,
-): PastRoomCorrection {
-  const order = placesOf(state, roundIndex, room);
-  const [a, b] = [seatOf(state, roundIndex, order[first - 1]), seatOf(state, roundIndex, order[second - 1])];
-  return { roundIndex, room, scores: { [a]: state.scores[b], [b]: state.scores[a] } };
-}
 
 const totalOf = (state: TournamentState, name: string) =>
   describeStandings(state)?.tables[0].entries.find((entry) => entry.name === name)?.totalFP;
@@ -154,16 +125,10 @@ describe('a table round corrected while the next one is scored (FFA 37)', () => 
 });
 
 describe('a table round corrected after the bracket was entered (43)', () => {
-  const entry = withDependencyPlay(atEntry(43, UPPER_LOWER_GRAPH));
-  const lastRow = describeStandings(entry)?.tables[0].entries.at(-1);
-  const last = lastRow?.name as string;
-  const roundIndex = entry.rounds.findIndex((round) => round.isQual);
-  const room = entry.assignments[roundIndex].find((seat) => seat.name === last)?.room as number;
-  const result = corrected(entry, {
-    roundIndex,
-    room,
-    scores: { [seatOf(entry, roundIndex, last)]: 99_999 },
-  });
+  const { entry, result, last } = tableCorrectedAfterExit();
+  const lastRank = describeStandings(entry)?.tables[0].entries.find(
+    (candidate) => candidate.name === last,
+  )?.rank;
   const table = describeStandings(result)?.tables[0];
 
   it('leaves every line-up, pool and press as they were', () => {
@@ -177,14 +142,37 @@ describe('a table round corrected after the bracket was entered (43)', () => {
 
   it('moves the unit up the Standings, and its Through or Out mark stays with the row it entered from', () => {
     const entryOf = table?.entries.find((candidate) => candidate.name === last);
-    expect(entryOf?.rank).toBeLessThan(lastRow?.rank as number);
+    expect(entryOf?.rank).toBeLessThan(lastRank as number);
     expect(entryOf?.exitIndex).toBe(
       entry.rounds
         .find((round) => round.standingsRoutes)
         ?.standingsExitOrder?.findIndex((standing) => standing.name === last),
     );
-    // A unit whose row did not move carries no mark of its own only when no row moved: here the others shifted down.
     expect(table?.entries.some((candidate) => candidate.exitIndex !== undefined)).toBe(true);
+  });
+
+  it('a unit a correction moves across the cut keeps the mark of the bracket it entered, both ways', () => {
+    const cut = table?.cut as number;
+    const moved = (table?.entries ?? []).flatMap((candidate, row) =>
+      candidate.exitIndex === undefined ? [] : [{ name: candidate.name, row, exitRow: candidate.exitIndex }],
+    );
+    const passedUp = moved.filter(({ row, exitRow }) => exitRow >= cut && row < cut);
+    const passedDown = moved.filter(({ row, exitRow }) => exitRow < cut && row >= cut);
+    expect(passedUp.length).toBeGreaterThan(0);
+    expect(passedDown.length).toBeGreaterThan(0);
+    // The units the bracket drew are the first 32 of the table as it stood.
+    const entered = new Set(
+      entry.assignments
+        .filter((_, index) => entry.rounds[index].isWaterfall)
+        .flat()
+        .map((seat) => seat.name)
+        .concat(
+          Object.values(entry.pendingBracketSeeds)
+            .flat()
+            .map((seed) => seed.name),
+        ),
+    );
+    for (const { name, exitRow } of moved) expect(entered.has(name)).toBe(exitRow < cut);
   });
 
   it('says the bracket kept the table as it stood, and the record says it was after the exit', () => {
@@ -194,6 +182,94 @@ describe('a table round corrected after the bracket was entered (43)', () => {
     expect(
       describeStandings(entry)?.tables[0].entries.every((candidate) => candidate.exitIndex === undefined),
     ).toBe(true);
+  });
+
+  it('Rankings, with the cut round back in play, counts out the units that did not enter, not those the correction passed', () => {
+    const back = goBack(result);
+    expect(back.curRound).toBe(back.rounds.findIndex((round) => round.standingsRoutes));
+    const cut = table?.cut as number;
+    const eliminated = new Set((computeRankings(back)?.eliminatedList ?? []).map((unit) => unit.name));
+    for (const [row, candidate] of (describeStandings(back)?.tables[0].entries ?? []).entries()) {
+      expect(eliminated.has(candidate.name)).toBe((candidate.exitIndex ?? row) >= cut);
+    }
+  });
+});
+
+describe('a group stage (31) corrected after the exit', () => {
+  const built31 = buildState({
+    label: 'groups 31',
+    count: 31,
+    teams: false,
+    setup: { ...H2H, poolingPhase: 'group-stage', groupSize: '4', qualifiersPerGroup: '2', qualAdv: '8' },
+  }) as TournamentState;
+  let state = built31;
+  for (let guard = 0; guard < 20 && state.rounds[state.curRound].isGroupStage; guard += 1) {
+    state = pressNextRound(scoreCurrentRound(state, 0));
+  }
+  const groupRounds = state.rounds.flatMap((round, index) => (round.isGroupStage ? [index] : []));
+  const groupA = describeStandings(state)?.tables[0];
+  const weakest = groupA?.entries.at(-1)?.name as string;
+  // The weakest unit of group A wins every match it plays, by far.
+  let result = state;
+  for (const roundIndex of groupRounds) {
+    const seat = result.assignments[roundIndex].find(
+      (entry) => entry.name === weakest && entry.room !== null,
+    );
+    if (seat) {
+      result = corrected(result, {
+        roundIndex,
+        room: seat.room as number,
+        scores: { [seatOf(result, roundIndex, weakest)]: 99_999 },
+      });
+    }
+  }
+  const table = describeStandings(result)?.tables[0];
+  const entered = new Set(
+    result.assignments.slice(groupRounds.at(-1)! + 1).flatMap((round) => round.map((entry) => entry.name)),
+  );
+
+  it('left the bracket as drawn', () => {
+    expect(result.assignments).toEqual(state.assignments);
+    expect(result.scoreCorrections?.every((record) => record.afterExit)).toBe(true);
+  });
+
+  it('the units follow whether they entered: the weakest is out however it now stands, a unit it passed stays through', () => {
+    expect(entered.has(weakest)).toBe(false);
+    const cut = table?.cut as number;
+    expect(table?.entries.some((entry) => entry.exitIndex !== undefined)).toBe(true);
+    for (const [row, entry] of (table?.entries ?? []).entries()) {
+      if (entry.rank === null) continue;
+      expect((entry.exitIndex ?? row) >= cut).toBe(!entered.has(entry.name));
+    }
+    expect(describeStandings(result)?.correctedAfterExit).toBe(true);
+  });
+});
+
+describe('a qualification table into single elimination (37) corrected after the exit', () => {
+  const state = table37();
+  const entered = pressNextRound(scoreCurrentRound(pressNextRound(state), 0));
+  const last = describeStandings(entered)?.tables[0].entries.at(-1)?.name as string;
+  let result = entered;
+  for (const roundIndex of [0, 1, 2, 3]) {
+    const seat = result.assignments[roundIndex].find((entry) => entry.name === last && entry.room !== null);
+    result = corrected(result, {
+      roundIndex,
+      room: seat?.room as number,
+      scores: { [seatOf(result, roundIndex, last)]: 99_999 },
+    });
+  }
+  const table = describeStandings(result)?.tables[0];
+
+  it('entered the bracket as drawn, and the last unit, now first in the table, is still out', () => {
+    expect(entered.curRound).toBe(4);
+    expect(result.assignments).toEqual(entered.assignments);
+    const row = table?.entries.findIndex((entry) => entry.name === last) as number;
+    const cut = table?.cut as number;
+    expect(row).toBeLessThan(cut);
+    expect(table?.entries[row].exitIndex).toBe(cut);
+    const [passed] = (table?.entries ?? []).filter((entry, index) => entry.exitIndex === 0 && index >= cut);
+    expect(passed).toBeDefined();
+    expect(result.scoreCorrections?.every((record) => record.afterExit)).toBe(true);
   });
 });
 
@@ -295,7 +371,15 @@ describe('a sent bracket round corrected with the next round scored (43)', () =>
 
   it('names the units whose destination changed', () => {
     const order = placesOf(state, r4u, 1);
-    expect(wentOnBeforeCorrection(result, r4u, 1).sort()).toEqual([order[3], order[4]].sort());
+    const label = (name: string) => bracketRoundLabels(result)[at(name)].label;
+    // As sent, the 4th went to SemiA and the 5th to R5L.
+    expect(wentOnBeforeCorrection(result, r4u, 1)).toEqual(
+      expect.arrayContaining([
+        { unit: order[3], sentTo: label('SemiA') },
+        { unit: order[4], sentTo: label('R5L') },
+      ]),
+    );
+    expect(wentOnBeforeCorrection(result, r4u, 1)).toHaveLength(2);
     expect(wentOnBeforeCorrection(result, r4u, 2)).toEqual([]);
   });
 
@@ -392,6 +476,7 @@ describe('the re-draw offer', () => {
     const result = corrected(afterTwo, swapPlaces(afterTwo, 1, 1, 1, 2));
     expect(result.redrawOffer).toBe(1);
     expect(standingRedrawOffer(result)).toBe(1);
+    expect(goBack(result).redrawOffer).toBeUndefined();
 
     const redrawn = redrawAfterCorrection(result);
     const manual = advanceTournamentRound(goBack(result));
@@ -444,6 +529,34 @@ describe('the re-draw offer', () => {
     const { state, at } = bracket43();
     const result = corrected(state, swapPlaces(state, at('R4U'), 1, 4, 5));
     expect(result.redrawOffer).toBeUndefined();
+  });
+});
+
+describe('column play (a Custom bracket without dependency play): a sent round with a snapshot', () => {
+  it('is sent on again from the corrected scores by Re-draw, and its snapshot ends', () => {
+    const entry = atEntry(43, UPPER_LOWER_GRAPH);
+    expect(entry.gamemodeConfig.dependencyPlayVersion).toBeUndefined();
+    const [r4u, r4l] = [indexOf(entry, 'R4U'), indexOf(entry, 'R4L')];
+    const sent = pressNextRound(scoreRound(scoreRound(entry, r4u), r4l));
+    const [semiA, r5l] = [indexOf(entry, 'SemiA'), indexOf(entry, 'R5L')];
+    const lineUp = (state: TournamentState, round: number) =>
+      state.assignments[round].map((seat) => seat.name);
+    const order = placesOf(sent, r4u, 1);
+    expect(lineUp(sent, semiA)).toContain(order[3]);
+
+    const result = corrected(sent, swapPlaces(sent, r4u, 1, 4, 5));
+    expect(result.roundsAsSent?.[`r${r4u}`]).toBeDefined();
+    expect(lineUp(result, semiA)).toContain(order[3]);
+    expect(standingRedrawOffer(result)).toBe(r4u);
+
+    const redrawn = redrawAfterCorrection(result);
+    expect(redrawn.status).toBe('redrawn');
+    if (redrawn.status !== 'redrawn') return;
+    expect(redrawn.state.roundsAsSent?.[`r${r4u}`]).toBeUndefined();
+    // The round ahead is drawn from the corrected results: the 5th now goes to SemiA, the 4th to R5L.
+    expect(lineUp(redrawn.state, semiA)).toContain(order[4]);
+    expect(lineUp(redrawn.state, semiA)).not.toContain(order[3]);
+    expect(lineUp(redrawn.state, r5l)).toContain(order[3]);
   });
 });
 
@@ -521,7 +634,7 @@ describe('what the database keeps', () => {
   });
 });
 
-describe('a layered bracket (53): a table round corrected after the entry, then a removal', () => {
+describe('a layered bracket (53): a table round corrected after the entry, then a removal of a unit in play', () => {
   const entry = playToBracketEntry(withDependencyPlay(built(53)));
   const roundIndex = entry.rounds.findIndex((round) => round.isQual);
   const result = corrected(entry, swapPlaces(entry, roundIndex, 1, 3, 4));

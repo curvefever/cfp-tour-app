@@ -5,7 +5,14 @@ import { isPoolingRound } from './pooling';
 import { drawnAheadStatus } from './redraw';
 import { detectTieBreaks } from './room-ties';
 import { asSent, hasRoundAsSent, roundAsSentKey, snapshotRound, withoutRedrawOffer } from './round-as-sent';
-import { isCurrentRound, isRoundReached, roundsInPlay, usesDependencyPlay } from './round-columns';
+import { bracketRoundLabels } from './bracket';
+import {
+  isCurrentRound,
+  isRoundReached,
+  roundColumn,
+  roundsInPlay,
+  usesDependencyPlay,
+} from './round-columns';
 import { rosterKeys } from './roster';
 import { isUpperLowerBracket } from './rule-versions';
 import { resolveTournamentTie, setRoundScore, shareTiedPoints } from './score-edits';
@@ -68,6 +75,12 @@ export function canCorrectRoom(state: TournamentState, roundIndex: number, room:
     return false;
   if (!isRoundReached(state, roundIndex) || isCurrentRound(state, roundIndex)) return false;
   return (state.assignments[roundIndex] ?? []).filter((entry) => entry.room === room).length >= 2;
+}
+
+/** Whether the bracket (the rounds after the last pooling round) has been reached: the table's exit has been made, in any format. */
+function bracketReached(state: TournamentState): boolean {
+  const last = state.rounds.map(isPoolingRound).lastIndexOf(true);
+  return last !== -1 && last + 1 < state.rounds.length && isRoundReached(state, last + 1);
 }
 
 /** The typed value as `setRoundScore` stores it: a non-negative integer, else no score. */
@@ -154,8 +167,7 @@ export function correctPastRoom(
   if (pooling && correction.tieDecision) next = withTieDecision(next, correction.tieDecision);
   if (pooling && roomHasOpenTie(next, roundIndex, room)) return refused(state, 'open-tie', OPEN_TIE_MESSAGE);
 
-  const afterExit =
-    pooling && next.rounds.some((candidate) => candidate.standingsRoutes && candidate.standingsExitOrder);
+  const afterExit = pooling && bracketReached(next);
   const record: ScoreCorrection = {
     round: roundIndex,
     room,
@@ -191,15 +203,13 @@ export function redrawAfterCorrection(state: TournamentState): RedrawAfterCorrec
   return { status: 'stopped', message: 'message' in pressed ? pressed.message : null, state: back };
 }
 
-const OUT = 'out';
-
-/** Where each unit of the round goes (by the name it holds now): a round destination, `on` (a round with no graph), or out. Empty for a pooling round. */
-function destinationsOf(state: TournamentState, roundIndex: number): Map<string, string> {
+/** Where each unit of the round goes (by the name it holds now): the index of its destination round. A unit that goes nowhere has no entry. Empty for a pooling round. */
+function destinationsOf(state: TournamentState, roundIndex: number): Map<string, number> {
   const round = state.rounds[roundIndex];
-  const destinations = new Map<string, string>();
+  const destinations = new Map<string, number>();
   if (isPoolingRound(round)) return destinations;
   const roster = new Set(rosterKeys(state.players));
-  const add = (names: string[], destination: string) => {
+  const add = (names: string[], destination: number) => {
     for (const name of names) {
       const unit = currentUnit(state, roster, name);
       if (unit !== null) destinations.set(unit, destination);
@@ -209,38 +219,52 @@ function destinationsOf(state: TournamentState, roundIndex: number): Map<string,
     for (const [destination, seeds] of doubleEliminationContributions(state, roundIndex).additions) {
       add(
         seeds.map((seed) => seed.name),
-        `to ${destination}`,
+        destination,
       );
     }
   } else if (round.isWaterfall) {
     for (const [destination, seeds] of routeWaterfallRound(state, roundIndex, round)) {
       add(
         seeds.map((seed) => seed.name),
-        `to ${destination}`,
+        destination,
       );
     }
   } else {
+    // A round with no graph sends its advancers to the round after its column.
     add(
       roomBasedComputeAdvancement(state, roundIndex).advancing.map(({ name }) => name),
-      'on',
+      roundColumn(state.rounds, roundIndex).end + 1,
     );
   }
   return destinations;
 }
 
+/** A unit of a corrected room whose destination changed, with where it was sent before the correction: the round's label, or null for out. */
+export interface SentBeforeCorrection {
+  unit: string;
+  sentTo: string | null;
+}
+
 /**
  * The units of the room whose destination differs between the values the round was sent on with and the corrected
- * ones: who went on before the correction. Empty when the round has no snapshot (a pooling round, or none corrected).
+ * ones, each with where it was sent. Empty when the round has no snapshot (a pooling round, or none corrected).
  */
-export function wentOnBeforeCorrection(state: TournamentState, roundIndex: number, room: number): string[] {
+export function wentOnBeforeCorrection(
+  state: TournamentState,
+  roundIndex: number,
+  room: number,
+): SentBeforeCorrection[] {
   if (!hasRoundAsSent(state, roundIndex)) return [];
   const before = destinationsOf(asSent(state), roundIndex);
   const after = destinationsOf(state, roundIndex);
   const roster = new Set(rosterKeys(state.players));
+  const labels = bracketRoundLabels(state);
   return (state.assignments[roundIndex] ?? [])
     .filter((entry) => entry.room === room)
     .flatMap((entry) => {
       const unit = currentUnit(state, roster, entry.name);
-      return unit !== null && (before.get(unit) ?? OUT) !== (after.get(unit) ?? OUT) ? [unit] : [];
+      if (unit === null || before.get(unit) === after.get(unit)) return [];
+      const sent = before.get(unit);
+      return [{ unit, sentTo: sent === undefined ? null : (labels[sent]?.label ?? `Round ${sent + 1}`) }];
     });
 }
