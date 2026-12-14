@@ -218,12 +218,27 @@ function commitLineup(
     absences: changedRooms
       ? withoutRoomAbsences(state.absences, roundIndex, changedRooms)
       : withoutRoundAbsences(state.absences, roundIndex),
-    roomHistory: recordRoomHistory(
-      rewindRoomHistory(state.roomHistory, assignments, roundIndex),
-      entries,
-      roundIndex,
-    ),
+    roomHistory: roomHistoryAfter(state.roomHistory, assignments, entries, roundIndex),
   };
+}
+
+/**
+ * The room history with round `roundIndex` rewound and recorded again from `entries`. A pair that meets in a later round
+ * too (a fixed draw's published rounds, a round drawn at the same time in dependency play) keeps that later round: a
+ * pair's entry is the latest round it shared a room in.
+ */
+function roomHistoryAfter(
+  history: Record<string, number>,
+  assignments: RoundAssignment[][],
+  entries: RoundAssignment[],
+  roundIndex: number,
+): Record<string, number> {
+  const rewound = rewindRoomHistory(history, assignments, roundIndex);
+  const recorded = recordRoomHistory(rewound, entries, roundIndex);
+  for (const [pair, meeting] of Object.entries(rewound)) {
+    if (meeting > roundIndex) recorded[pair] = meeting;
+  }
+  return recorded;
 }
 
 export function applyLineupEdit(state: TournamentState, draft: RoundAssignment[]): LineupEditResult {
@@ -327,11 +342,15 @@ export function moveUnitToRoom(
   return { ok: true, state: commitLineup(state, roundIndex, manualEntries(current, draft), [from, room]) };
 }
 
+/** Whether the round's bye is counted in `poolingByeCounts`: a pooling round (Swiss or not) and a fixed draw count it, an elimination round does not. */
+const countsItsBye = (round: TournamentRound): boolean =>
+  Boolean(round.fixedRoomAssignments || round.isNoElim || round.isSwiss);
+
 /**
  * Two units of round `roundIndex` trade seats (a room, or the bye): nobody else moves, and the rooms touched lose their
  * answers and tie decisions (their scores are the caller's to keep or clear). The bye's holder after the swap is the
  * unit `absentByeFor` when it is given (a likely absentee: its bye earns no points), else a normal bye; `byes` and
- * `poolingByeCounts` follow the bye. Refused only for a unit that is not in the round.
+ * `poolingByeCounts` (of a round that counts its bye) follow the bye. Refused only for a unit that is not in the round.
  */
 export function tradeSeats(
   state: TournamentState,
@@ -357,10 +376,13 @@ export function tradeSeats(
   const before = current.filter((entry) => entry.room === null).map((entry) => entry.name);
   const after = draft.filter((entry) => entry.room === null).map((entry) => entry.name);
   const counts = { ...committed.poolingByeCounts };
-  for (const name of before.filter((entry) => !after.includes(entry))) {
-    counts[name] = Math.max(0, (counts[name] ?? 0) - 1);
+  if (countsItsBye(state.rounds[roundIndex])) {
+    for (const name of before.filter((entry) => !after.includes(entry))) {
+      counts[name] = Math.max(0, (counts[name] ?? 0) - 1);
+    }
+    for (const name of after.filter((entry) => !before.includes(entry)))
+      counts[name] = (counts[name] ?? 0) + 1;
   }
-  for (const name of after.filter((entry) => !before.includes(entry))) counts[name] = (counts[name] ?? 0) + 1;
   return {
     ok: true,
     state: {

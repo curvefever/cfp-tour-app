@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { applyLineupEdit, lineupEditScope } from '../lineup-edit';
+import { applyLineupEdit, lineupEditScope, swapUnitSeats } from '../lineup-edit';
 import { generateTournament } from '../generation';
 import { removeRosterUnit } from '../unit-removal';
 import { computeRankings } from '../rankings';
 import { createTournamentRuntime } from '../runtime';
 import { roomPairKey } from '../room-history';
+import { roomKeyPrefix } from '../scoring';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import type { RoundAssignment, TournamentState } from '../types';
 import { scoreCurrentRound, scoreThenPress } from './play-through';
@@ -437,5 +438,40 @@ describe('line-up edit: reinstating after a pooling bye, lucky losers, repeated 
       .filter((entry) => entry.manual)
       .map((entry) => entry.name);
     expect(marked.sort()).toEqual([mover.name, other.name].sort());
+  });
+});
+
+describe('swapUnitSeats: a room with a score', () => {
+  const round = (state: TournamentState) => state.curRound;
+  const unitIn = (state: TournamentState, room: number) =>
+    state.assignments[round(state)].find((entry) => entry.room === room)!.name;
+  /** Round 2 of a qualification table (FFA 37) with every room scored but the ones listed. */
+  function scoredExcept(unscoredRooms: number[]): TournamentState {
+    const state = scoreThenPress(build(37, { poolingPhase: 'qual-table', qualAdv: '24' }));
+    const scored = scoreCurrentRound(state, 0);
+    const prefixes = unscoredRooms.map((room) => roomKeyPrefix(round(state), room));
+    const scores = Object.fromEntries(
+      Object.entries(scored.scores).filter(([key]) => !prefixes.some((prefix) => key.startsWith(prefix))),
+    );
+    return { ...scored, scores };
+  }
+
+  it('refuses when the first unit room has a score, and leaves the state as it was', () => {
+    const state = scoredExcept([2]);
+    const result = swapUnitSeats(state, round(state), unitIn(state, 1), unitIn(state, 2));
+    expect(result).toEqual({ ok: false, error: 'Room 1 already has scores.' });
+  });
+
+  it('refuses when only the second unit room has a score', () => {
+    const state = scoredExcept([1]);
+    const result = swapUnitSeats(state, round(state), unitIn(state, 1), unitIn(state, 2));
+    expect(result).toEqual({ ok: false, error: 'Room 2 already has scores.' });
+  });
+
+  it('swaps when neither room has a score, the other rooms keeping theirs', () => {
+    const state = scoredExcept([1, 2]);
+    const result = swapUnitSeats(state, round(state), unitIn(state, 1), unitIn(state, 2));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.state.scores).toEqual(state.scores);
   });
 });
