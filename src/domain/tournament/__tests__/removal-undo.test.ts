@@ -434,6 +434,22 @@ describe('what the undo has to put right', () => {
     expect(sameStoredValue(withoutWithdrawals(back), withoutWithdrawals(previous))).toBe(true);
   });
 
+  it('a fixed draw of 43: a removal made with round 2 drawn ahead is undone at once', () => {
+    const built = buildState({
+      label: 'fixed 43',
+      count: 43,
+      teams: false,
+      setup: { poolingPhase: 'qual-table', qualAdv: '24', drawPublication: 'fixed' },
+    }) as TournamentState;
+    const state = scoreCurrentRound(built, 0);
+    const previous = goBack(pressNextRound(state));
+    const name = seatedIn(previous, 2)[1];
+    const removed = removeRosterUnit(previous, name);
+    expect(canUndoRemoval(removed, name)).toBe(true);
+    const back = undoRemoval(removed, name);
+    expect(sameStoredValue(withoutWithdrawals(back), withoutWithdrawals(previous))).toBe(true);
+  });
+
   it('after Next Round and Previous, once a room of round 2 has a score: refused', () => {
     const state = ffa37();
     const name = seatedIn(state, 3)[2];
