@@ -37,6 +37,7 @@ import { useRosterApp } from './useRosterApp';
 import type { useTournamentApp } from '../tournament/TournamentProvider';
 import { refuseUnstorableNames } from '../tournament/unstorable-names';
 import { ConfirmToggle, TeamConfirmationLabel } from './ConfirmToggle';
+import { RemovedLines, undoHint } from './RemovedLines';
 import {
   confirmationCountText,
   confirmationView,
@@ -203,7 +204,7 @@ function removeUnit(state: TournamentState, key: string, label: string, app: Ros
 }
 
 export function removePlayer(state: TournamentState, name: string, app: RosterApp) {
-  if (window.confirm(`Remove "${name}" from the tournament? This cannot be undone.`))
+  if (window.confirm(`Remove "${name}" from the tournament? ${undoHint(state)}`))
     removeUnit(state, name, name, app);
 }
 
@@ -212,7 +213,7 @@ export function removePlayer(state: TournamentState, name: string, app: RosterAp
  * a room of the round in play that loses a team plays short, as it does for a player.
  */
 export function removeTeamUnit(state: TournamentState, team: TournamentTeam, app: RosterApp) {
-  if (window.confirm(`Remove team "${team.teamName}" from the tournament? This cannot be undone.`))
+  if (window.confirm(`Remove team "${team.teamName}" from the tournament? ${undoHint(state)}`))
     removeUnit(state, team.teamId, team.teamName, app);
 }
 
@@ -640,6 +641,7 @@ export function ManageRoster({ state }: { state: TournamentState }) {
             />
           ))}
         </div>
+        <RemovedLines state={state} />
       </ToolPanel>
     );
   }
@@ -667,6 +669,7 @@ export function ManageRoster({ state }: { state: TournamentState }) {
           />
         ))}
       </div>
+      <RemovedLines state={state} />
     </ToolPanel>
   );
 }
