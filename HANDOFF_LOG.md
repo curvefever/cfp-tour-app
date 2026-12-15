@@ -36,7 +36,7 @@ Implementer session, four stages, plan `plans/2026-12-15-f4-1-absentee-return.md
 
 **Known edges.** A unit swapped out comes back as itself; the result its replacement earned in the round it was swapped into stays with the replacement. A team stored by a swap made before `WithdrawnUnit.unit` existed can't come back. Only the newest removal of a round can be undone (F2 plan 2); older ones show ＋ Bring back. A unit brought back during the last qualifying round reads "back from Round 5" even when the standings then leave it out (it is not seated), as "Joining Round 5" does for any late joiner. A unit removed before the start and read after it says "removed in Round 1". `docs/open-items.md` carries both limits.
 
-Full suite: to be filled in (planner, final review).
+Full suite: passed on `e81e47f` (419 files, 10208 tests, exit code 0, no unhandled errors). The run before it, on `4bdde91`, passed every test but exited 1 on Vitest's own `Timeout calling "onTaskUpdate"`: `double-elimination-sweep.test.ts`, 105 synchronous tests, kept its worker busy for 67 seconds under the load of the whole suite (about 25 seconds alone, the same before this build). `e81e47f` gives every worker a pause after each test (`src/test-support/yield-between-tests.ts`, `docs/platform.md`, "Tests"); a dummy file of 75 one-second synchronous tests reproduced the error without it and passed with it.
 
 **Out of scope.**
 - Returns in a group stage, a fixed draw or a Custom bracket stored without pooling (F3); returns once eliminations have started.
