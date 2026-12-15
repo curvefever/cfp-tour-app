@@ -25,6 +25,7 @@ export default defineConfig({
     // Node 25+ has its own global localStorage, which hides jsdom's in the render
     // checks (its getItem is undefined without a storage file). Switch it off.
     poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } },
+    setupFiles: ['./src/test-support/yield-between-tests.ts'],
   },
   resolve: {
     tsconfigPaths: true,
