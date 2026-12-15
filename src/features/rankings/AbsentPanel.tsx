@@ -4,7 +4,7 @@ import { answerAbsence, unmarkOneScoreTeamMemberAbsent } from '../../domain/tour
 import { swapWindowOpen } from '../../domain/tournament/unit-swaps';
 import { findUnit } from '../../domain/tournament/roster';
 import type { TournamentState } from '../../domain/tournament/types';
-import { Badge, Button, Select } from '../../components/ui';
+import { Button, Select } from '../../components/ui';
 import { useTournamentApp } from '../tournament/TournamentProvider';
 import {
   type AbsentMatchRow,
@@ -13,7 +13,9 @@ import {
   oneScoreTeamMarkChoices,
   oneScoreTeamMarkRows,
 } from './absent-panel';
+import { backRows, leftRows } from './left-units';
 import { removePlayer, removeTeamUnit } from './RankingsRoster';
+import { UnitReturnRows } from './UnitReturnRows';
 import { UnitSwapBox } from './UnitSwapBox';
 import { ToolIconButton, ToolPanel, ToolRow } from './ToolPanel';
 
@@ -168,16 +170,17 @@ function MarkMemberPicker({ app, state }: { app: App; state: TournamentState }) 
 
 /**
  * Admins only, in the organiser tools: the units absent in a match (with ↺ Mark as played while the round is in
- * play, and the unit's swap and remove), the units absent from the start (removed before ever playing), and in
- * One score per team the members marked absent by hand.
+ * play, and the unit's swap and remove), in One score per team the members marked absent by hand, the units that
+ * left (↺ Undo, ＋ Bring back) and the ones that came back.
  */
 export function AbsentPanel({ state }: { state: TournamentState }) {
   const app = useTournamentApp();
   const matches = absentMatchRows(state);
   const marks = oneScoreTeamMarkRows(state);
-  const fromStart = state.withdrawnUnits.filter((unit) => !unit.playedAnyMatch);
+  const left = leftRows(state);
+  const back = backRows(state);
   const picker = state.started ? oneScoreTeamMarkChoices(state).length > 0 : false;
-  if (!matches.length && !marks.length && !fromStart.length && !picker) return null;
+  if (!matches.length && !marks.length && !left.length && !back.length && !picker) return null;
   return (
     <ToolPanel title='Absent'>
       {matches.map((row) => (
@@ -209,11 +212,7 @@ export function AbsentPanel({ state }: { state: TournamentState }) {
           <span className='font-normal text-muted'> · {row.where} · marked absent by hand</span>
         </ToolRow>
       ))}
-      {fromStart.map((unit) => (
-        <ToolRow controls={<Badge>Absent</Badge>} key={`absent-${unit.name}`}>
-          {unit.label}
-        </ToolRow>
-      ))}
+      <UnitReturnRows back={back} left={left} state={state} />
       {picker ? <MarkMemberPicker app={app} state={state} /> : null}
     </ToolPanel>
   );

@@ -113,7 +113,7 @@ describe('Manage players: what a refused rename says', () => {
     prompts = ['P3'];
     click('Rename P1');
     expect(alerts).toEqual([
-      '"P3" left this tournament earlier — a new player needs a different name (for example "P3 2").',
+      '"P3" left this tournament earlier — a new player needs a different name (for example "P3 2"). To bring them back instead, use the Absent panel.',
     ]);
     expect(saved).toHaveLength(0);
   });
@@ -168,7 +168,7 @@ describe('Manage players: what a refused swap says', () => {
   it('refuses the name of a player who left', () => {
     show(removeRosterUnit(players(), 'P3'));
     expect(swapWith('P1', 'P3')).toBe(
-      '"P3" left this tournament earlier — a new player needs a different name (for example "P3 2").',
+      '"P3" left this tournament earlier — a new player needs a different name (for example "P3 2"). To bring them back instead, use the Absent panel.',
     );
   });
 

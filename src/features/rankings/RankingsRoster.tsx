@@ -8,6 +8,12 @@ import {
 } from '../../domain/tournament/member-swaps';
 import { swapWindowOpen } from '../../domain/tournament/unit-swaps';
 import {
+  returnRefusal,
+  returnUnit,
+  type ReturnRefusal,
+  type ReturnResult,
+} from '../../domain/tournament/unit-return';
+import {
   addReserveUnit,
   addWalkUpIndividual,
   addWalkUpTeam,
@@ -29,7 +35,7 @@ import {
   withdrawnNameMessage,
 } from '../../domain/tournament/roster';
 import { getDefenderIndex } from '../../domain/tournament/scoring';
-import type { TournamentState, TournamentTeam } from '../../domain/tournament/types';
+import type { TournamentState, TournamentTeam, WithdrawnUnit } from '../../domain/tournament/types';
 import { TournamentUnit } from '../../components/tournament/TournamentUnit';
 import { destinationLabel } from '../tournament/components/exit-text';
 import { Button, Input, cn } from '../../components/ui';
@@ -37,7 +43,7 @@ import { useRosterApp } from './useRosterApp';
 import type { useTournamentApp } from '../tournament/TournamentProvider';
 import { refuseUnstorableNames } from '../tournament/unstorable-names';
 import { ConfirmToggle, TeamConfirmationLabel } from './ConfirmToggle';
-import { RemovedLines, undoHint } from './RemovedLines';
+import { returnConfirmText, returnQuestionText, returnRefusalText, undoHint } from './left-units';
 import {
   confirmationCountText,
   confirmationView,
@@ -54,11 +60,15 @@ import { DropRefusal, DropZone, useDragSource } from './RosterDrag';
 import { UnitSwapBox } from './UnitSwapBox';
 import { nextColumnStart, roundInPlayOf } from '../../domain/tournament/round-columns';
 
-/** The confirm a reserve add can ask for, with the option that answers it; null when the add needs none. */
+/**
+ * The confirm a reserve add can ask for, with the option that answers it; null when the add needs none. A unit that
+ * comes back (`returning`) is told its earlier results are kept.
+ */
 function reserveConfirmation(
   state: TournamentState,
   label: string,
-  result: ReserveAddResult,
+  result: ReserveAddResult | ReturnResult,
+  returning: boolean,
 ): { text: string; options: ReserveAddOptions } | null {
   if (result.status === 'confirm-over-cap') {
     return {
@@ -67,6 +77,9 @@ function reserveConfirmation(
     };
   }
   if (result.status !== 'confirm-late-join') return null;
+  if (returning) {
+    return { text: returnConfirmText(state, label, result.missedRounds), options: { allowLateJoin: true } };
+  }
   const joinsFrom = destinationLabel(nextColumnStart(state), bracketRoundLabels(state));
   return {
     text: `"${label}" joins from ${joinsFrom} and misses ${result.missedRounds} qualifying rounds, which count as 0 points. Add anyway?`,
@@ -82,21 +95,31 @@ const PLAYER_SWAP_NOTE = (state: TournamentState) =>
     ? ' To replace one player of a team, use ⇄ on that player in Manage Teams at any time.'
     : '';
 
+/** What the organiser reads when a unit can't come back: one for every unit, or one for this unit alone. */
+function refusalMessage(label: string, refusal: ReturnRefusal): string {
+  const text = returnRefusalText(refusal);
+  return text.startsWith('No one') ? text : `"${label}" ${text}`;
+}
+
 function handleReserveResult(
   state: TournamentState,
   label: string,
-  result: ReserveAddResult,
-  retry: (options: ReserveAddOptions) => ReserveAddResult,
+  result: ReserveAddResult | ReturnResult,
+  retry: (options: ReserveAddOptions) => ReserveAddResult | ReturnResult,
   apply: (state: TournamentState) => void,
-  names: string[] = [label],
+  { names = [label], returning = false }: { names?: string[]; returning?: boolean } = {},
 ) {
+  if (result.status === 'refused') {
+    window.alert(refusalMessage(label, result.refusal));
+    return;
+  }
   if (result.status === 'added') return apply(result.state);
   if (result.status === 'benched') {
     apply(result.state);
     window.alert(benchedMessage(state, result.reason));
     return;
   }
-  const confirmation = reserveConfirmation(state, label, result);
+  const confirmation = reserveConfirmation(state, label, result, returning);
   if (confirmation) {
     if (window.confirm(confirmation.text)) {
       const retried = retry(confirmation.options);
@@ -121,11 +144,35 @@ function handleReserveResult(
     'duplicate-name': isTeamFormat(state)
       ? `A team called "${label}" is already registered — pick a different name.`
       : 'A player with that name is already registered — pick a different name.',
-    'withdrawn-name': withdrawnNameMessage(label),
+    'withdrawn-name': withdrawnNameMessage(label, returnRefusal(state, label.trim()) === null),
     'no-members': noMembersMessage(label),
     'unstorable-name': unstorableNamesMessage(names),
   };
   window.alert(messages[result.reason]);
+}
+
+type RosterApp = Pick<ReturnType<typeof useTournamentApp>, 'runtime' | 'updateState'>;
+
+/**
+ * Brings a unit that left back under its own name (the ＋ Bring back button, or the yes of a typed name). Rounds it
+ * missed count 0, so a unit that misses two or more asks first; a refusal is said in an alert and changes nothing.
+ */
+export function bringBackUnit(state: TournamentState, unit: { name: string; label: string }, app: RosterApp) {
+  handleReserveResult(
+    state,
+    unit.label,
+    returnUnit(state, unit.name, {}, app.runtime),
+    (options) => returnUnit(state, unit.name, options, app.runtime),
+    app.updateState,
+    { returning: true },
+  );
+}
+
+/** The unit that left which a typed name is (a player by name, a team by team name) and that can come back now. */
+function returnableNamed(state: TournamentState, typed: string, isTeam: boolean): WithdrawnUnit | undefined {
+  const text = typed.trim();
+  const unit = [...state.withdrawnUnits].reverse().find((left) => (isTeam ? left.label : left.name) === text);
+  return unit && returnRefusal(state, unit.name) === null ? unit : undefined;
 }
 
 const SWAPS_CLOSED_TITLE = 'Swaps closed — eliminations have started';
@@ -172,13 +219,11 @@ function renamePlayer(state: TournamentState, name: string, apply: UpdateState) 
     return;
   }
   if (isWithdrawnName(state, value)) {
-    window.alert(withdrawnNameMessage(value));
+    window.alert(withdrawnNameMessage(value, returnRefusal(state, value.trim()) === null));
     return;
   }
   apply((current) => renameIndividual(current, name, value));
 }
-
-type RosterApp = Pick<ReturnType<typeof useTournamentApp>, 'runtime' | 'updateState'>;
 
 /**
  * Removes a unit from the roster. Before Confirm & Start the roster count follows and, with a schedule
@@ -364,7 +409,18 @@ export function ReservePanel({ state }: { state: TournamentState }) {
       (options) => addReserveUnit(state, key, options, app.runtime),
       app.updateState,
     );
+  /** True when the typed name is one of a unit that left and the organiser chose to bring it back instead. */
+  const answeredReturn = (unit: WithdrawnUnit | undefined, isTeam: boolean) => {
+    if (!unit || !window.confirm(returnQuestionText(state, unit, isTeam))) return false;
+    bringBackUnit(state, unit, app);
+    return true;
+  };
   const addWalkUp = () => {
+    const left = returnableNamed(state, walkup, false);
+    if (left) {
+      if (answeredReturn(left, false)) setWalkup('');
+      return;
+    }
     handleReserveResult(
       state,
       walkup.trim(),
@@ -382,13 +438,17 @@ export function ReservePanel({ state }: { state: TournamentState }) {
       return;
     }
     const { team } = parsed;
+    if (answeredReturn(returnableNamed(state, team.teamName, true), true)) {
+      setWalkup('');
+      return;
+    }
     handleReserveResult(
       state,
       team.teamName,
       addWalkUpTeam(state, team, {}, app.runtime),
       (options) => addWalkUpTeam(state, team, options, app.runtime),
       app.updateState,
-      teamNames(team),
+      { names: teamNames(team) },
     );
     setWalkup('');
   };
@@ -641,7 +701,6 @@ export function ManageRoster({ state }: { state: TournamentState }) {
             />
           ))}
         </div>
-        <RemovedLines state={state} />
       </ToolPanel>
     );
   }
@@ -669,7 +728,6 @@ export function ManageRoster({ state }: { state: TournamentState }) {
           />
         ))}
       </div>
-      <RemovedLines state={state} />
     </ToolPanel>
   );
 }

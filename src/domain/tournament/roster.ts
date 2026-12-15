@@ -92,10 +92,14 @@ export function isWithdrawnName(state: Pick<TournamentState, 'withdrawnUnits'>, 
   return state.withdrawnUnits.some((unit) => unit.name === trimmed);
 }
 
-/** What the organiser reads when a new player is given the name of one who left. */
-export function withdrawnNameMessage(name: string): string {
+/**
+ * What the organiser reads when a new player is given the name of one who left. When the unit can come back
+ * (`canReturn`), the message says where.
+ */
+export function withdrawnNameMessage(name: string, canReturn = false): string {
   const trimmed = name.trim();
-  return `"${trimmed}" left this tournament earlier — a new player needs a different name (for example "${trimmed} 2").`;
+  const message = `"${trimmed}" left this tournament earlier — a new player needs a different name (for example "${trimmed} 2").`;
+  return canReturn ? `${message} To bring them back instead, use the Absent panel.` : message;
 }
 
 /**
