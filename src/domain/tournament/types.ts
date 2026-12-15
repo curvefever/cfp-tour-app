@@ -372,7 +372,7 @@ export interface RemovalInPlayUndo {
     /** The names of its room (or of the byes) right after the removal. */
     lineup?: string[];
   };
-  /** The points the unit's seat had already earned in that round (its room complete, or a bye; a counted table or Swiss round; never 0), from the standings before the removal. A return sets them by hand (unit-return.ts): the seat and its result went with the removal. */
+  /** The points the unit's seat had already earned in that round (its room complete; a counted table or Swiss round; never 0; a bye comes back as a bye), from the standings before the removal. A return sets them by hand (unit-return.ts): the seat and its result went with the removal. */
   points?: number;
   qualTable?: Array<{ index: number; entry: TournamentStanding }>;
   /** Its places in the pending pools of the rounds it was waiting for, and the pools right after the removal. */

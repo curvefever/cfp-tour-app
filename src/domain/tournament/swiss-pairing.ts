@@ -20,17 +20,22 @@ interface RankedField {
 }
 
 /**
- * The units in standings order (those missing from the standings after them); the late joiners that have not played
- * apart, they have no level yet. A unit that came back (`unit-return.ts`) and has played is a late joiner of the round
- * but has a level: its own standings points.
+ * The units in standings order (those missing from the standings after them); the late joiners without a level apart.
+ * A unit that came back (`unit-return.ts`) is a late joiner of the round, but has a level when it has played and its
+ * standings points are not null (a warm-up that counts for nothing leaves them null; a counted round it was absent
+ * from gives 0): its own standings points.
  */
 function rankedField(state: TournamentState, activeNames: string[], throughRoundIndex: number): RankedField {
+  const all = computeQualificationStandings(state);
+  const pointsOf = (name: string) => {
+    const entry = all.find((standing) => standing.name === name);
+    return entry ? rankingPoints(entry) : null;
+  };
+  const hasLevel = (name: string) => hasPlayedAnyMatch(state, name) && pointsOf(name) !== null;
   const joiners = lateJoinersOf(state, throughRoundIndex).filter(
-    (name) => activeNames.includes(name) && !hasPlayedAnyMatch(state, name),
+    (name) => activeNames.includes(name) && !hasLevel(name),
   );
-  const standings = computeQualificationStandings(state).filter(
-    (entry) => activeNames.includes(entry.name) && !joiners.includes(entry.name),
-  );
+  const standings = all.filter((entry) => activeNames.includes(entry.name) && !joiners.includes(entry.name));
   const ranked = standings.map((entry) => entry.name);
   for (const name of activeNames) {
     if (!ranked.includes(name) && !joiners.includes(name)) ranked.push(name);

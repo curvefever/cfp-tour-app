@@ -102,27 +102,31 @@ function withKeptPoints(state: TournamentState, entry: WithdrawnUnit): Tournamen
 }
 
 /**
- * The byes the unit held in the rounds before the one it left in (a removal strips a unit from every round's byes):
- * put back at their place, so the bye's points count again and the bye counts as one it was given. The bye of the round
- * it left in stays with the points kept by hand.
+ * The byes the unit held up to the round it left in (a removal strips a unit from every round's byes, and from the
+ * line-up of the round in play): put back at their place, so the bye's points count again and the bye counts as one it
+ * was given. The seat is the stored entry, so a bye taken while absent (`absentBye`) stays worth 0.
  */
-function withPastByes(state: TournamentState, entry: WithdrawnUnit): TournamentState {
+function withByesBack(state: TournamentState, entry: WithdrawnUnit): TournamentState {
   const play = entry.undo?.inPlay;
   if (!play) return state;
-  const leftIn = play.seat?.roundIndex ?? play.curRound;
-  const places = listOf(play.byes).filter((place) => place.round < leftIn);
-  if (!places.length) return state;
-  return {
-    ...state,
-    byes: state.byes.map((names, round) =>
-      places
-        .filter((place) => place.round === round && !names.includes(entry.name))
-        .reduce(
-          (kept, place) => [...kept.slice(0, place.index), entry.name, ...kept.slice(place.index)],
-          names,
-        ),
-    ),
-  };
+  const seat = play.seat;
+  const leftIn = seat?.roundIndex ?? play.curRound;
+  const places = listOf(play.byes).filter((place) => place.round <= leftIn);
+  const byes = state.byes.map((names, round) =>
+    places
+      .filter((place) => place.round === round && !names.includes(entry.name))
+      .reduce(
+        (kept, place) => [...kept.slice(0, place.index), entry.name, ...kept.slice(place.index)],
+        names,
+      ),
+  );
+  if (seat?.room !== null || seat === undefined) return { ...state, byes };
+  const assignments = state.assignments.map((list, round) =>
+    round === seat.roundIndex && !list.some((other) => other.name === entry.name)
+      ? [...list.slice(0, seat.assignmentIndex), seat.entry, ...list.slice(seat.assignmentIndex)]
+      : list,
+  );
+  return { ...state, byes, assignments };
 }
 
 /** The round the returned unit is drawn into: the one in play when it was seated there (no pooling phase), else the next. */
@@ -166,7 +170,7 @@ export function returnUnit(
     return { status: 'refused', refusal: refusal ?? { reason: 'not-left' } };
   }
   const prepared = withKeptPoints(
-    withPastByes(
+    withByesBack(
       {
         ...state,
         withdrawnUnits: state.withdrawnUnits.filter((withdrawn) => withdrawn !== entry),

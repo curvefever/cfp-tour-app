@@ -169,21 +169,46 @@ describe('the points of the round it left in', () => {
     for (const entry of others) expect(totalOf(back, entry.name)).toBe(entry.totalFP);
   });
 
-  it('are the bye points when it held the bye', () => {
-    const swiss = build(31, {
+  const swissWithBye = () =>
+    build(31, {
       gameFormat: 'individual-1v1',
       poolingPhase: 'swiss',
       qualAdv: '16',
       oddCountStrategy: 'bye',
     });
-    const scored = scoreCurrentRound(swiss, 0);
+
+  it('are none for a bye: it comes back as a bye, with its points and counted as one it was given', () => {
+    const scored = scoreCurrentRound(swissWithBye(), 0);
     const [ann] = scored.byes[0];
     const earned = totalOf(scored, ann) as number;
     expect(earned).toBeGreaterThan(0);
 
+    const removed = pressNextRound(removeRosterUnit(scored, ann));
+    const back = returned(returnUnit(removed, ann, {}, testRuntime()));
+    expect(back.pointsByHand ?? {}).toEqual({});
+    expect(back.byes[0]).toEqual([ann]);
+    expect(placed(back, 0)).toContain(ann);
+    expect(totalOf(back, ann)).toBe(earned);
+    expect(freeWinCounts(back, 1)[ann]).toBe(1);
+  });
+
+  it('keep a bye taken while absent worth 0', () => {
+    const start = swissWithBye();
+    const [ann] = start.byes[0];
+    const absentBye = {
+      ...start,
+      assignments: start.assignments.map((list, round) =>
+        round === 0
+          ? list.map((entry) => (entry.name === ann ? { ...entry, absentBye: true as const } : entry))
+          : list,
+      ),
+    };
+    const scored = scoreCurrentRound(absentBye, 0);
+    expect(totalOf(scored, ann)).toBe(0);
     const back = returned(returnUnit(pressNextRound(removeRosterUnit(scored, ann)), ann, {}, testRuntime()));
-    expect(pointsByHandOf(back, 0, ann)?.points).toBe(earned);
-    expect(totalOf(back, ann)).toBeCloseTo(earned);
+    expect(totalOf(back, ann)).toBe(0);
+    expect(placed(back, 0).filter((name) => name === ann)).toHaveLength(1);
+    expect(back.assignments[0].find((entry) => entry.name === ann)?.absentBye).toBe(true);
   });
 
   it('are none when its room was not complete', () => {
@@ -628,6 +653,36 @@ describe('its level in the draw', () => {
     const next = scoreThenPress(comeBack(atRound4, ann));
     expect(next.byes[4]).toEqual([ann]);
   });
+
+  describe.each([32, 37])('a warm-up round that counts for nothing, at %i', (count) => {
+    const WARM_UP = { ...SWISS, swissRoundsOverride: '6', nonCountingRounds: '1' } as const;
+
+    it('a returning unit that only played the warm-up has no level: a joiner, never given the bye', () => {
+      const atRound2 = scoreThenPress(build(count, WARM_UP));
+      const ann = seatedAt(atRound2, 2, 0);
+      const atRound4 = scoreThenPress(scoreThenPress(removeRosterUnit(atRound2, ann)));
+      const joined = added(addWalkUpIndividual(atRound4, 'New', { allowLateJoin: true }));
+      const back = comeBack(joined, ann);
+      const next = scoreThenPress(back);
+      expect(next.byes[4] ?? []).toHaveLength(count % 2 === 0 ? 1 : 0);
+      expect(next.byes[4] ?? []).not.toContain(ann);
+      expect(next.byes[4] ?? []).not.toContain('New');
+    });
+  });
+
+  it.each([31, 37])(
+    'at %i, a unit that played the warm-up and has 0 points in a counted round keeps its level: it ranks last and takes the bye',
+    (count) => {
+      const warmUp = { ...SWISS, swissRoundsOverride: '6', nonCountingRounds: '1' } as const;
+      const atRound2 = scoreCurrentRound(scoreThenPress(build(count, warmUp)), 0);
+      const ann = seatedAt(atRound2, 2, 0);
+      const penalised = setPointsByHand(atRound2, 1, ann, { points: 0, reason: 'Penalty' });
+      const atRound4 = scoreThenPress(scoreThenPress(removeRosterUnit(penalised, ann)));
+      const back = comeBack(atRound4, ann);
+      expect(totalOf(back, ann)).toBe(0);
+      expect(scoreThenPress(back).byes[4]).toEqual([ann]);
+    },
+  );
 
   it('FFA table at 43: it is an average unit in the draw, and the seed order shown agrees', () => {
     const atRound2 = playRounds(build(43, FFA_FIVE), 1);

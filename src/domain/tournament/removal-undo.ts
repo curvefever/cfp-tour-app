@@ -107,7 +107,8 @@ function seatRecord(before: TournamentState, after: TournamentState, key: string
 
 /**
  * The points the unit's seat had earned in the round in play, from the standings before the removal: a counted table or
- * Swiss round whose room is complete (or a bye). Undefined when the round gave none, or 0: nothing is lost then.
+ * Swiss round whose room is complete. Undefined when the round gave none, or 0: nothing is lost then. A bye is no room
+ * result: it comes back as a bye (unit-return.ts).
  */
 function seatPoints(
   before: TournamentState,
@@ -115,7 +116,7 @@ function seatPoints(
   key: string,
 ): number | undefined {
   const round = seat ? before.rounds[seat.roundIndex] : undefined;
-  if (!seat || !round || !isCountedPoolingRound(round)) return undefined;
+  if (!seat || seat.room === null || !round || !isCountedPoolingRound(round)) return undefined;
   const standing = computeQualificationStandings(before, { liveRound: seat.roundIndex }).find(
     (entry) => entry.name === key,
   );
