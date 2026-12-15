@@ -593,7 +593,7 @@ describe('its level in the draw', () => {
     it('a unit with 2 wins that left and came back is paired in the score group of its points, and meets nobody it met', () => {
       const atRound3 = playRounds(build(count, SWISS), 2);
       const [{ name: ann }] = computeQualificationStandings(atRound3);
-      expect(pointsMap(atRound3).get(ann)).toBe(Math.max(...[...pointsMap(atRound3).values()]));
+      expect(pointsMap(atRound3).get(ann)).toBe(Math.max(...[...pointsMap(atRound3).values()].map(Number)));
 
       const atRound4 = scoreThenPress(removeRosterUnit(atRound3, ann));
       const back = comeBack(atRound4, ann);
