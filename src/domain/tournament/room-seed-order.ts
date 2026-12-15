@@ -152,15 +152,17 @@ function lastResultKey(state: TournamentState, sources: ReadonlyMap<string, numb
 }
 
 /**
- * The latest round before this one in which the unit had a room or a bye; for a unit with none, the round before when
- * it joined late there (it sat that round out). Undefined for a unit with no earlier round.
+ * The round before when the unit joined late there (it sat that round out, and the draw read it as an average unit,
+ * even if it had earlier rooms: a unit that came back); else the latest round before this one in which the unit had a
+ * room or a bye. Undefined for a unit with no earlier round.
  */
 function sourceRoundOf(state: TournamentState, roundIndex: number, name: string): number | undefined {
-  for (let source = roundIndex - 1; source >= 0; source -= 1) {
+  const previous = roundIndex - 1;
+  if (previous >= 0 && lateJoinersOf(state, previous).includes(name)) return previous;
+  for (let source = previous; source >= 0; source -= 1) {
     if (hadRoundIn(state, source, name)) return source;
   }
-  const previous = roundIndex - 1;
-  return previous >= 0 && lateJoinersOf(state, previous).includes(name) ? previous : undefined;
+  return undefined;
 }
 
 function hadRoundIn(state: TournamentState, roundIndex: number, name: string): boolean {

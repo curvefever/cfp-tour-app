@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../absence-answers';
-import { computeQualificationStandings } from '../advancement';
+import { buildAdvancementTiers, computeQualificationStandings } from '../advancement';
+import { rankingPoints } from '../standing-compare';
+import { seedOrder } from '../room-seed-order';
 import { generateTournament } from '../generation';
 import { freeWinCounts } from '../swiss-pairing';
 import { lateJoinersOf } from '../late-joiners';
@@ -10,7 +12,7 @@ import { pointsByHandOf } from '../hand-points';
 import { setPointsByHand } from '../points-by-hand';
 import { computeRankings } from '../rankings';
 import { canUndoRemoval, undoRemoval } from '../removal-undo';
-import { missedCountedRounds } from '../reserves';
+import { addWalkUpIndividual, missedCountedRounds, type ReserveAddResult } from '../reserves';
 import { renameIndividual } from '../roster-edits';
 import { rosterKeys } from '../roster';
 import { createTournamentRuntime } from '../runtime';
@@ -64,6 +66,11 @@ const playRounds = (state: TournamentState, count: number, teamSize = 0) =>
     (current) => scoreThenPress(current, teamSize),
     state,
   );
+
+function added(result: ReserveAddResult): TournamentState {
+  if (result.status !== 'added') throw new Error(`expected an add, got ${JSON.stringify(result)}`);
+  return result.state;
+}
 
 function returned(result: ReturnResult): TournamentState {
   if (result.status !== 'added') throw new Error(`expected a return, got ${JSON.stringify(result)}`);
@@ -557,5 +564,87 @@ describe('before the start, in a group stage', () => {
     expect(returnRefusal(swapped, 'P7')).toBeNull();
     expect(returnRefusal({ ...swapped, started: true }, 'P7')).toEqual({ reason: 'group-stage' });
     expect(rosterKeys(returned(returnUnit(swapped, 'P7', {}, testRuntime())).players)).toContain('P7');
+  });
+});
+
+describe('its level in the draw', () => {
+  const SWISS = {
+    gameFormat: 'individual-1v1',
+    poolingPhase: 'swiss',
+    qualAdv: '16',
+    oddCountStrategy: 'bye',
+    swissRoundsOverride: '5',
+    nonCountingRounds: '0',
+  } as const;
+
+  const pointsMap = (state: TournamentState) =>
+    new Map(computeQualificationStandings(state).map((entry) => [entry.name, rankingPoints(entry)]));
+  const opponentOf = (state: TournamentState, roundIndex: number, name: string) => {
+    const room = state.assignments[roundIndex].find((entry) => entry.name === name)?.room;
+    return state.assignments[roundIndex].find((entry) => entry.room === room && entry.name !== name)?.name;
+  };
+  const meetingsBefore = (state: TournamentState, roundIndex: number, name: string) =>
+    state.assignments
+      .slice(0, roundIndex)
+      .map((_, round) => opponentOf(state, round, name))
+      .filter((other) => other !== undefined);
+
+  describe.each([31, 37])('Swiss 1v1 at %i', (count) => {
+    it('a unit with 2 wins that left and came back is paired in the score group of its points, and meets nobody it met', () => {
+      const atRound3 = playRounds(build(count, SWISS), 2);
+      const [{ name: ann }] = computeQualificationStandings(atRound3);
+      expect(pointsMap(atRound3).get(ann)).toBe(Math.max(...[...pointsMap(atRound3).values()]));
+
+      const atRound4 = scoreThenPress(removeRosterUnit(atRound3, ann));
+      const back = comeBack(atRound4, ann);
+      const standings = pointsMap(scoreCurrentRound(back, 0));
+      const next = scoreThenPress(back);
+
+      const opponent = opponentOf(next, 4, ann) as string;
+      expect(standings.get(opponent)).toBe(standings.get(ann));
+      expect(meetingsBefore(next, 4, ann)).not.toContain(opponent);
+    });
+
+    it('one that never played is a joiner: it meets the middle score group', () => {
+      const atRound2 = scoreThenPress(removeRosterUnit(build(count, SWISS), 'P1'));
+      const back = comeBack(atRound2, 'P1');
+      const standings = pointsMap(scoreCurrentRound(back, 0));
+      const others = [...standings].filter(([name]) => name !== 'P1').map(([, points]) => points as number);
+      const levels = [...new Set(others)].sort((first, second) => second - first);
+      const middle = [...others].sort((first, second) => second - first)[Math.floor(others.length / 2)];
+      const next = scoreThenPress(back);
+
+      const opponent = opponentOf(next, 2, 'P1') as string;
+      const at = levels.indexOf(middle);
+      expect([levels[at], levels[at + 1]]).toContain(standings.get(opponent));
+    });
+  });
+
+  it('a returning unit that played and ranks last takes the bye under the ordinary rule', () => {
+    const atRound3 = playRounds(build(31, SWISS), 2);
+    const standings = computeQualificationStandings(atRound3);
+    const ann = standings.at(-1)?.name as string;
+    const atRound4 = scoreThenPress(removeRosterUnit(atRound3, ann));
+    const next = scoreThenPress(comeBack(atRound4, ann));
+    expect(next.byes[4]).toEqual([ann]);
+  });
+
+  it('FFA table at 43: it is an average unit in the draw, and the seed order shown agrees', () => {
+    const atRound2 = playRounds(build(43, FFA_FIVE), 1);
+    const ann = seatedAt(atRound2, 1, 0);
+    const atRound3 = scoreThenPress(atRound2);
+    const atRound4 = scoreThenPress(removeRosterUnit(atRound3, ann));
+    const joined = added(addWalkUpIndividual(atRound4, 'Late', { allowLateJoin: true }));
+    const back = comeBack(joined, ann);
+
+    const names = rosterKeys(back.players).filter((name) => name !== 'Late' && name !== ann);
+    const average = Math.floor(Math.max(...back.rounds[3].rooms) / 2);
+    const tiers = buildAdvancementTiers(back, 3, [...names, ann, 'Late']);
+    const tierOf = (name: string) => tiers.find((tier) => tier.members.some((m) => m.name === name))?.rank;
+    expect([tierOf(ann), tierOf('Late')]).toEqual([average, average]);
+
+    const next = scoreThenPress(scoreCurrentRound(back, 0));
+    expect(seedOrder(next, 4, ['Late', ann])).toEqual(['Late', ann]);
+    expect(seedOrder(next, 4, [ann, 'Late'])).toEqual([ann, 'Late']);
   });
 });
