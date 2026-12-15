@@ -7,6 +7,7 @@ import { getGameFormat } from '../../domain/tournament/formats';
 import { type RoundExitRule } from '../../domain/tournament/room-exits';
 import { teamInRound } from '../../domain/tournament/member-history';
 import { roomRows } from '../../domain/tournament/room-rows';
+import { unitDisplay } from '../../domain/tournament/roster';
 import { isMatchRound } from '../../domain/tournament/match-format';
 import { roundMatchTag } from '../tournament/components/match-format-tag';
 import { scoredTeamSize } from '../../domain/tournament/scoring';
@@ -311,7 +312,7 @@ export function RoomCard({
               handButton={
                 canHand ? (
                   <PointsByHandButton
-                    name={entry.name}
+                    name={unitDisplay(state, entry.name).label}
                     onOpen={() => setOpenHand((current) => (current === entry.name ? null : entry.name))}
                     open={openHand === entry.name}
                   />

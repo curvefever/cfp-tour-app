@@ -206,6 +206,24 @@ describe('points by hand in a past round', () => {
   });
 });
 
+describe('the button of a team row', () => {
+  it('names the team, not its id', () => {
+    const built = buildState({
+      label: 'Swiss of teams',
+      count: 31,
+      setup: { gameFormat: 'team-2v2', oddCountStrategy: 'bye', poolingPhase: 'swiss', qualAdv: '16' },
+      teams: true,
+    }) as TournamentState;
+    const teams = pressNextRound(scoreCurrentRound(built, 2));
+    const names = pageOf(teams, 'admin')
+      .getAllByRole('button', { name: /^Points by hand for / })
+      .map((button) => button.getAttribute('aria-label'));
+
+    expect(names.length).toBeGreaterThan(8);
+    for (const label of names) expect(label).toMatch(/^Points by hand for Team \d+$/);
+  });
+});
+
 describe('the bye card', () => {
   const byeName = state.byes[1][0];
 

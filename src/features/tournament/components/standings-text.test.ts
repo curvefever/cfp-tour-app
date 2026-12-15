@@ -294,6 +294,21 @@ describe('roundCells', () => {
     expect(roundCells(result).score).toBe('2');
   });
 
+  it('reads a result with no score of its own (points by hand) as a dash, a Best of N one too, and keeps a score of 0', () => {
+    const byHand = {
+      roundIndex: 1,
+      score: null,
+      rank: null,
+      points: 2,
+      bye: false,
+      byHand: { reason: 'Played before leaving' },
+    };
+    expect(roundCells(byHand)).toEqual({ score: '—', rank: '—', points: '2' });
+    expect(roundCells(byHand, false, 3)).toEqual({ score: '—', rank: '—', points: '2' });
+    expect(roundCells({ ...byHand, score: 0 }).score).toBe('0');
+    expect(roundCells({ ...byHand, score: 0 }, false, 3).score).toBe('0 wins');
+  });
+
   it('keeps a bye, an absence and a missed round as they read, whatever the format', () => {
     expect(roundCells({ roundIndex: 1, score: null, rank: null, points: 8, bye: true }, false, 3).score).toBe(
       'Bye',

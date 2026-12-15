@@ -262,7 +262,7 @@ export function roundCells(
     };
   }
   return {
-    score: bestOf === undefined ? String(result.score) : winsText(result.score ?? 0),
+    score: scoreText(result.score, bestOf),
     rank: result.results?.length
       ? result.results.join(' · ')
       : result.rank === null
@@ -270,6 +270,12 @@ export function roundCells(
         : placeOrdinal({ place: result.rank, shared: result.shared === true }),
     points: formatStandingValue(result.points),
   };
+}
+
+/** A round's score cell: "—" for a result with no score of its own (points set by hand), else the score or the games won. */
+function scoreText(score: number | null, bestOf: number | undefined): string {
+  if (score === null) return '—';
+  return bestOf === undefined ? String(score) : winsText(score);
 }
 
 /** Which kind of missed round a table entry has in a round, if any. */

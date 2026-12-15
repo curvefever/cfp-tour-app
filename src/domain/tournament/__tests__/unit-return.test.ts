@@ -25,6 +25,7 @@ import type { TournamentState, TournamentTeam } from '../types';
 import { currentUnit } from '../bracket-replay';
 import { applyWaterfallGraphEdit } from '../waterfall-live-edit';
 import { normalizeLiveTournamentState } from '../../../lib/persistence/live-state';
+import { roundCells } from '../../../features/tournament/components/standings-text';
 import { scoreCurrentRound, scoreThenPress, pressNextRound } from './play-through';
 import { ALL_ROUTED_GRAPHS, buildQualWaterfall, playToQualificationExit } from './qual-waterfall';
 import { fixedIdSource, startedState, testRuntime } from './test-fixtures';
@@ -167,6 +168,22 @@ describe('the points of the round it left in', () => {
     expect(pointsByHandOf(back, 0, ann)).toEqual({ points: earned, reason: KEPT_POINTS_REASON });
     expect(totalOf(back, ann)).toBeCloseTo(earned);
     for (const entry of others) expect(totalOf(back, entry.name)).toBe(entry.totalFP);
+  });
+
+  it('read in the standings as a dash for the score, with the kept points and the by-hand mark', () => {
+    const scored = atEndOfRound1();
+    const ann = seatedAt(scored, 1, 0);
+    const earned = totalOf(scored, ann) as number;
+    const back = returned(returnUnit(pressNextRound(removeRosterUnit(scored, ann)), ann, {}, testRuntime()));
+
+    const kept = computeQualificationStandings(back)
+      .find((entry) => entry.name === ann)
+      ?.rounds?.find((result) => result.roundIndex === 0);
+
+    expect(kept?.byHand?.reason).toBe(KEPT_POINTS_REASON);
+    expect(roundCells(kept).score).toBe('—');
+    expect(roundCells(kept, false, 3).score).toBe('—');
+    expect(roundCells(kept).points).toBe(String(earned));
   });
 
   const swissWithBye = () =>
