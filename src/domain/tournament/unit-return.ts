@@ -11,6 +11,7 @@ import {
   type ReserveAddOptions,
   type ReserveAddResult,
 } from './reserves';
+import { listOf } from './removal-undo';
 import { findUnit, isTournamentTeam, withUnit } from './roster';
 import { nextColumnStart, roundsInPlay } from './round-columns';
 import { createTournamentRuntime, type TournamentRuntime } from './runtime';
@@ -82,7 +83,7 @@ export function returnRefusal(state: TournamentState, name: string): ReturnRefus
   if (unavailable) return { reason: unavailable };
   const unit = unitAsItLeft(state, entry);
   if (unit === undefined) return { reason: 'unit-unknown' };
-  const taken = unitNameInUse(state, unit);
+  const taken = unitNameInUse(state, unit, entry.sharedNames);
   return taken === undefined ? null : { reason: 'name-in-use', name: taken };
 }
 
@@ -98,6 +99,30 @@ function withKeptPoints(state: TournamentState, entry: WithdrawnUnit): Tournamen
     reason: KEPT_POINTS_REASON,
     ...(afterExit ? { afterExit } : {}),
   });
+}
+
+/**
+ * The byes the unit held in the rounds before the one it left in (a removal strips a unit from every round's byes):
+ * put back at their place, so the bye's points count again and the bye counts as one it was given. The bye of the round
+ * it left in stays with the points kept by hand.
+ */
+function withPastByes(state: TournamentState, entry: WithdrawnUnit): TournamentState {
+  const play = entry.undo?.inPlay;
+  if (!play) return state;
+  const leftIn = play.seat?.roundIndex ?? play.curRound;
+  const places = listOf(play.byes).filter((place) => place.round < leftIn);
+  if (!places.length) return state;
+  return {
+    ...state,
+    byes: state.byes.map((names, round) =>
+      places
+        .filter((place) => place.round === round && !names.includes(entry.name))
+        .reduce(
+          (kept, place) => [...kept.slice(0, place.index), entry.name, ...kept.slice(place.index)],
+          names,
+        ),
+    ),
+  };
 }
 
 /** The round the returned unit is drawn into: the one in play when it was seated there (no pooling phase), else the next. */
@@ -141,11 +166,14 @@ export function returnUnit(
     return { status: 'refused', refusal: refusal ?? { reason: 'not-left' } };
   }
   const prepared = withKeptPoints(
-    {
-      ...state,
-      withdrawnUnits: state.withdrawnUnits.filter((withdrawn) => withdrawn !== entry),
-      reserves: withUnit(state.reserves, unit),
-    },
+    withPastByes(
+      {
+        ...state,
+        withdrawnUnits: state.withdrawnUnits.filter((withdrawn) => withdrawn !== entry),
+        reserves: withUnit(state.reserves, unit),
+      },
+      entry,
+    ),
     entry,
   );
   const result = addReserveUnit(prepared, name, options, runtime);

@@ -1,5 +1,6 @@
 import { hasPlayedAnyMatch, isUnitAbsentFromRoom, withSeatsShiftedUp } from './absences';
 import { patchFutureFixedDrawRounds, rebuildFixedDrawHistory } from './fixed-draws';
+import { namesSharedWithOthers } from './member-swaps';
 import { removalUndoRecord } from './removal-undo';
 import { replanFutureRounds } from './replan-future-rounds';
 import { invalidateStaleTieResolutions } from './room-ties';
@@ -236,6 +237,7 @@ export function recordWithdrawal(
   // A removal keeps the unit in its undo record; a swap keeps it here, so that it can come back.
   const unit =
     reason === 'swapped' ? (findUnit(state.players, key) ?? findUnit(state.reserves, key)) : undefined;
+  const sharedNames = namesSharedWithOthers(state, key);
   const entry: WithdrawnUnit = {
     name: key,
     label: info.label,
@@ -247,6 +249,7 @@ export function recordWithdrawal(
     ...(replacedBy === undefined ? {} : { replacedBy }),
     ...(absentRound === undefined ? {} : { absentRound }),
     ...(unit === undefined ? {} : { unit }),
+    ...(sharedNames.length ? { sharedNames } : {}),
   };
   return { ...state, withdrawnUnits: [...state.withdrawnUnits, entry] };
 }

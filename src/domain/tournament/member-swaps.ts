@@ -3,7 +3,7 @@ import { hasPlayedAnyMatch } from './absences';
 import { getGameFormat } from './formats';
 import { memberChangeRound, withMemberChangeRecorded } from './member-history';
 import { setTeamDefender, updateTeam } from './roster-edits';
-import { findUnit, findUnstorableNames, rosterNames, unstorableNamesMessage } from './roster';
+import { findUnit, findUnstorableNames, rosterNames, unstorableNamesMessage, withoutUnit } from './roster';
 import { roundInPlayOf, roundsInPlay } from './round-columns';
 import { getDefenderIndex } from './scoring';
 import { teamMemberPlayed } from './players-who-played';
@@ -30,9 +30,35 @@ function namesInUse(state: TournamentState, outgoing?: string, ignoredReserve?: 
  * unit, a team's member or an individual reserve, ignoring case; undefined when all are free. For a unit that left and
  * wants its place back: the names it had may have been taken since.
  */
-export function unitNameInUse(state: TournamentState, unit: string | TournamentTeam): string | undefined {
+export function unitNameInUse(
+  state: TournamentState,
+  unit: string | TournamentTeam,
+  shared: readonly string[] = [],
+): string | undefined {
   const taken = new Set(namesInUse(state));
-  return rosterNames([unit]).find((name) => taken.has(name.trim().toLowerCase()));
+  const ignored = new Set(shared.map((name) => name.trim().toLowerCase()));
+  return rosterNames([unit]).find((name) => {
+    const lower = name.trim().toLowerCase();
+    return taken.has(lower) && !ignored.has(lower);
+  });
+}
+
+/**
+ * The names of the unit on the roster (its own, a team's members') that another unit, member or individual reserve
+ * uses too, ignoring case: the roster accepts "Ann" and "ann". Recorded when the unit leaves, so that taking its names
+ * back later is not refused for a clash that was already there.
+ */
+export function namesSharedWithOthers(state: TournamentState, key: string): string[] {
+  const unit = findUnit(state.players, key) ?? findUnit(state.reserves, key);
+  if (unit === undefined) return [];
+  const others = new Set(
+    [
+      ...rosterNames(withoutUnit(state.players, key) as Array<string | TournamentTeam>),
+      ...rosterNames(withoutUnit(state.reserves, key) as Array<string | TournamentTeam>),
+      ...state.reserveIndividuals.map((member) => member.name),
+    ].map((name) => name.trim().toLowerCase()),
+  );
+  return rosterNames([unit]).filter((name) => others.has(name.trim().toLowerCase()));
 }
 
 /** Why a name can't be added or swapped in, or null when it is free to use. */

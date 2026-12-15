@@ -426,6 +426,8 @@ export interface WithdrawnUnit {
   absentRound?: number;
   /** Set on a removal; a removal stored without it cannot be undone. */
   undo?: RemovalUndo;
+  /** The names of the unit (its own, a team's members') that another unit, member or individual reserve already used when it left, so that its undo and its return do not read them as taken since. Absent when none. */
+  sharedNames?: string[];
   /** Set on a swap: the unit itself (a name, or the whole team), so that it can come back. A removal keeps it in `undo.unit`. Absent on a swap stored before it existed. */
   unit?: string | TournamentTeam;
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../absence-answers';
 import { computeQualificationStandings } from '../advancement';
 import { generateTournament } from '../generation';
+import { freeWinCounts } from '../swiss-pairing';
 import { lateJoinersOf } from '../late-joiners';
 import { isLikelyAbsent } from '../likely-absentees';
 import { addReserveIndividual } from '../member-swaps';
@@ -475,5 +476,86 @@ describe('the record follows the schedule and the names', () => {
     const { state } = backAt4();
     expect(withoutDrawnSchedule(state).returnedUnits).toEqual([]);
     expect(resetRoster(state).returnedUnits).toEqual([]);
+  });
+});
+
+describe('a bye held before the round it left in', () => {
+  it('counts again: the points are back and it is not first in line for another bye', () => {
+    const swiss = build(31, {
+      gameFormat: 'individual-1v1',
+      poolingPhase: 'swiss',
+      qualAdv: '16',
+      oddCountStrategy: 'bye',
+    });
+    const [ann] = swiss.byes[0];
+    const atRound2 = scoreThenPress(swiss);
+    const earned = totalOf(atRound2, ann);
+    expect(earned).toBeGreaterThan(0);
+    expect(freeWinCounts(atRound2, 1)[ann]).toBe(1);
+
+    const atRound3 = scoreThenPress(removeRosterUnit(atRound2, ann));
+    expect(atRound3.byes[0]).not.toContain(ann);
+    const back = comeBack(atRound3, ann);
+
+    expect(back.byes[0]).toContain(ann);
+    expect(totalOf(back, ann)).toBe(earned);
+    expect(freeWinCounts(back, 2)[ann]).toBe(1);
+  });
+});
+
+describe('a room only partly scored when the unit left', () => {
+  it('gives no points to keep', () => {
+    const scored = scoreCurrentRound(build(37, FFA_FIVE), 0);
+    const { 'r0-rm1-p3': _dropped, ...scores } = scored.scores;
+    const ann = seatedAt(scored, 1, 0);
+    const removed = removeRosterUnit({ ...scored, scores }, ann);
+    expect(removed.withdrawnUnits[0].undo?.inPlay?.points).toBeUndefined();
+    const back = comeBack(pressNextRound(removed), ann);
+    expect(back.pointsByHand ?? {}).toEqual({});
+  });
+});
+
+describe('a name that was shared when the unit left', () => {
+  it('does not stop its undo or its return: "Ann" and "ann" were both registered', () => {
+    const start = build(37, FFA_FIVE);
+    const both = renameIndividual(renameIndividual(start, 'P1', 'Ann'), 'P2', 'ann');
+    const removed = removeRosterUnit(both, 'Ann');
+    expect(removed.withdrawnUnits[0].sharedNames).toEqual(['Ann']);
+    expect(canUndoRemoval(removed, 'Ann')).toBe(true);
+    expect(returnRefusal(removed, 'Ann')).toBeNull();
+  });
+
+  it('does the same for a team whose member plays in another team too', () => {
+    const start = build(31, { gameFormat: 'team-2v2v2v2', poolingPhase: 'qual-table', qualAdv: '8' }, true);
+    const shared = {
+      ...start,
+      players: (start.players as TournamentTeam[]).map((team) =>
+        team.teamId === 't5' ? { ...team, members: [{ name: 'a3' }, team.members[1]] } : team,
+      ),
+    };
+    const removed = removeRosterUnit(shared, 't4');
+    expect(removed.withdrawnUnits[0].sharedNames).toEqual(['a3']);
+    expect(canUndoRemoval(removed, 't4')).toBe(true);
+    expect(returnRefusal(removed, 't4')).toBeNull();
+  });
+
+  it('still refuses a name taken later, a replacement called "ann" for "Ann" included', () => {
+    const start = build(37, FFA_FIVE);
+    const swapped = swapIndividual(renameIndividual(start, 'P1', 'Ann'), 'Ann', 'ann');
+    expect(swapped.withdrawnUnits[0].sharedNames).toBeUndefined();
+    expect(returnRefusal(swapped, 'Ann')).toEqual({ reason: 'name-in-use', name: 'Ann' });
+  });
+});
+
+describe('before the start, in a group stage', () => {
+  it('a swapped-out unit comes back (only a started draw refuses a newcomer)', () => {
+    const start = {
+      ...build(37, { gameFormat: 'individual-1v1', poolingPhase: 'group-stage', oddCountStrategy: 'bye' }),
+      started: false,
+    };
+    const swapped = swapIndividual(start, 'P7', 'Sub');
+    expect(returnRefusal(swapped, 'P7')).toBeNull();
+    expect(returnRefusal({ ...swapped, started: true }, 'P7')).toEqual({ reason: 'group-stage' });
+    expect(rosterKeys(returned(returnUnit(swapped, 'P7', {}, testRuntime())).players)).toContain('P7');
   });
 });

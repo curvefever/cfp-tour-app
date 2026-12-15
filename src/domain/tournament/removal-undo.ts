@@ -27,7 +27,7 @@ function fingerprintOf(value: unknown): string {
 }
 
 /** A list as stored: missing, a list, or an object of its places (what the database gives back for a list with holes). */
-function listOf<T>(value: T[] | Record<string, T> | undefined): T[] {
+export function listOf<T>(value: T[] | Record<string, T> | undefined): T[] {
   if (!value) return [];
   if (Array.isArray(value)) return value;
   const places = Object.entries(value).map(([place, item]) => [Number(place), item] as const);
@@ -116,7 +116,9 @@ function seatPoints(
 ): number | undefined {
   const round = seat ? before.rounds[seat.roundIndex] : undefined;
   if (!seat || !round || !isCountedPoolingRound(round)) return undefined;
-  const standing = computeQualificationStandings(before).find((entry) => entry.name === key);
+  const standing = computeQualificationStandings(before, { liveRound: seat.roundIndex }).find(
+    (entry) => entry.name === key,
+  );
   const points = standing?.rounds?.find((result) => result.roundIndex === seat.roundIndex)?.points;
   return points || undefined;
 }
@@ -182,7 +184,7 @@ export function removalToUndo(state: TournamentState, name: string): WithdrawnUn
   const entry = [...state.withdrawnUnits].reverse().find((unit) => unit.name === name);
   if (!entry || entry.reason !== 'removed' || !entry.undo) return null;
   const inUse = findUnit(state.players, name) !== undefined || findUnit(state.reserves, name) !== undefined;
-  return inUse || unitNameInUse(state, entry.undo.unit) !== undefined ? null : entry;
+  return inUse || unitNameInUse(state, entry.undo.unit, entry.sharedNames) !== undefined ? null : entry;
 }
 
 /** The roster with the removed unit back at its place, and its withdrawal entry dropped. */
