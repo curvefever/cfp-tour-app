@@ -278,6 +278,56 @@ describe('a typed name of a unit that left', () => {
     expect(saved[0].returnedUnits).toMatchObject([{ name: 'P5' }]);
   });
 
+  const typePlayer = (name: string) => {
+    fireEvent.change(screen.getByPlaceholderText(PLAYER_BOX), { target: { value: name } });
+    click('＋ Add new player');
+  };
+
+  it('undoes the removal while it can be undone: the unit keeps its seat and scores, with no return recorded', () => {
+    const start = scoreCurrentRound(started(), 0);
+    show(removeRosterUnit(start, 'P5'));
+    confirms = [true];
+    typePlayer('P5');
+    expect(saved).toHaveLength(1);
+    expect(sameStoredValue(saved[0], start)).toBe(true);
+    expect(saved[0].returnedUnits).toEqual([]);
+    expect(saved[0].withdrawnUnits).toEqual([]);
+  });
+
+  it('undoes a removal before the start: the unit is back at its old roster place', () => {
+    const start = generated(37, FFA);
+    show(start);
+    confirms = [true];
+    click('Remove P5');
+    show(saved[0]);
+    confirms = [true];
+    typePlayer('P5');
+    expect(saved[1].players).toEqual(start.players);
+    expect(saved[1].assignments[0].some((entry) => entry.name === 'P5')).toBe(true);
+  });
+
+  it("asks nothing in a fixed draw or a group stage, where the unit can't come back: today's message", () => {
+    const fixed = { ...generated(37, { ...FFA, drawPublication: 'fixed' }), started: true };
+    show(leftAndMissed(2, fixed));
+    typePlayer('P5');
+    const group = {
+      ...generated(37, {
+        gameFormat: 'individual-1v1',
+        poolingPhase: 'group-stage',
+        oddCountStrategy: 'bye',
+      }),
+      started: true,
+    };
+    show(swapIndividual(group, 'P7', 'Sub'));
+    typePlayer('P7');
+    expect(confirmTexts).toEqual([]);
+    expect(saved).toHaveLength(0);
+    expect(alerts).toEqual([
+      '"P5" left this tournament earlier — a new player needs a different name (for example "P5 2").',
+      '"P7" left this tournament earlier — a new player needs a different name (for example "P7 2").',
+    ]);
+  });
+
   it('adds nobody on a no, and says nothing more', () => {
     show(leftAndMissed(1));
     confirms = [false];

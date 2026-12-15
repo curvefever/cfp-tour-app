@@ -1,4 +1,4 @@
-import { returnRefusal } from '../../domain/tournament/unit-return';
+import { canRestore } from './left-units';
 import { swapIndividualResult, swapTeamResult } from '../../domain/tournament/unit-swaps';
 import {
   fillTeamSlot,
@@ -65,7 +65,7 @@ export function playerSwapAttempt(state: TournamentState, name: string, text: st
     return { refusal: `"${value}" is already registered — pick a different name.` };
   }
   if (isWithdrawnName(state, value)) {
-    return { refusal: withdrawnNameMessage(value, returnRefusal(state, value) === null) };
+    return { refusal: withdrawnNameMessage(value, canRestore(state, value)) };
   }
   return throughEngine(state, (current) => swapIndividualResult(current, name, value), name);
 }

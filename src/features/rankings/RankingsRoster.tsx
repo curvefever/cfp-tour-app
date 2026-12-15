@@ -7,12 +7,7 @@ import {
   reserveIndividualRefusal,
 } from '../../domain/tournament/member-swaps';
 import { swapWindowOpen } from '../../domain/tournament/unit-swaps';
-import {
-  returnRefusal,
-  returnUnit,
-  type ReturnRefusal,
-  type ReturnResult,
-} from '../../domain/tournament/unit-return';
+import { returnUnit, type ReturnRefusal, type ReturnResult } from '../../domain/tournament/unit-return';
 import {
   addReserveUnit,
   addWalkUpIndividual,
@@ -23,7 +18,8 @@ import {
 } from '../../domain/tournament/reserves';
 import { removeRosterUnit } from '../../domain/tournament/unit-removal';
 import { renameIndividual, updateTeam } from '../../domain/tournament/roster-edits';
-import { removeUnitBeforeStart } from '../../domain/tournament/pre-start-edits';
+import { removeUnitBeforeStart, undoRemovalBeforeStart } from '../../domain/tournament/pre-start-edits';
+import { canUndoRemoval, undoRemoval } from '../../domain/tournament/removal-undo';
 import {
   findUnit,
   isDisplayNameTaken,
@@ -43,7 +39,7 @@ import { useRosterApp } from './useRosterApp';
 import type { useTournamentApp } from '../tournament/TournamentProvider';
 import { refuseUnstorableNames } from '../tournament/unstorable-names';
 import { ConfirmToggle, TeamConfirmationLabel } from './ConfirmToggle';
-import { returnConfirmText, returnQuestionText, returnRefusalText, undoHint } from './left-units';
+import { canRestore, returnConfirmText, returnQuestionText, returnRefusalText, undoHint } from './left-units';
 import {
   confirmationCountText,
   confirmationView,
@@ -144,7 +140,7 @@ function handleReserveResult(
     'duplicate-name': isTeamFormat(state)
       ? `A team called "${label}" is already registered — pick a different name.`
       : 'A player with that name is already registered — pick a different name.',
-    'withdrawn-name': withdrawnNameMessage(label, returnRefusal(state, label.trim()) === null),
+    'withdrawn-name': withdrawnNameMessage(label, canRestore(state, label.trim())),
     'no-members': noMembersMessage(label),
     'unstorable-name': unstorableNamesMessage(names),
   };
@@ -168,11 +164,40 @@ export function bringBackUnit(state: TournamentState, unit: { name: string; labe
   );
 }
 
-/** The unit that left which a typed name is (a player by name, a team by team name) and that can come back now. */
+/**
+ * Takes a removal back exactly as it was (the unit keeps its seat and scores). Before Confirm & Start the draw is
+ * redone for the larger roster; when it can't be, nothing changes and the organiser is told why.
+ */
+export function undoRemovedUnit(
+  state: TournamentState,
+  unit: { name: string; label: string },
+  app: RosterApp,
+) {
+  if (state.started) {
+    app.updateState((current) => undoRemoval(current, unit.name));
+    return;
+  }
+  const { state: next, redrawRefusal } = undoRemovalBeforeStart(state, unit.name, app.runtime);
+  if (next === state) {
+    window.alert(
+      `"${unit.label}" could not be put back: ${redrawRefusal ?? 'the removal can no longer be undone.'}`,
+    );
+    return;
+  }
+  app.updateState(next);
+}
+
+/** What a yes to a typed name does, as the unit's row would: the undo while it can be undone, else the return. */
+function restoreUnit(state: TournamentState, unit: { name: string; label: string }, app: RosterApp) {
+  if (canUndoRemoval(state, unit.name)) undoRemovedUnit(state, unit, app);
+  else bringBackUnit(state, unit, app);
+}
+
+/** The unit that left which a typed name is (a player by name, a team by team name) and that can be put back now. */
 function returnableNamed(state: TournamentState, typed: string, isTeam: boolean): WithdrawnUnit | undefined {
   const text = typed.trim();
   const unit = [...state.withdrawnUnits].reverse().find((left) => (isTeam ? left.label : left.name) === text);
-  return unit && returnRefusal(state, unit.name) === null ? unit : undefined;
+  return unit && canRestore(state, unit.name) ? unit : undefined;
 }
 
 const SWAPS_CLOSED_TITLE = 'Swaps closed — eliminations have started';
@@ -219,7 +244,7 @@ function renamePlayer(state: TournamentState, name: string, apply: UpdateState) 
     return;
   }
   if (isWithdrawnName(state, value)) {
-    window.alert(withdrawnNameMessage(value, returnRefusal(state, value.trim()) === null));
+    window.alert(withdrawnNameMessage(value, canRestore(state, value.trim())));
     return;
   }
   apply((current) => renameIndividual(current, name, value));
@@ -412,7 +437,7 @@ export function ReservePanel({ state }: { state: TournamentState }) {
   /** True when the typed name is one of a unit that left and the organiser chose to bring it back instead. */
   const answeredReturn = (unit: WithdrawnUnit | undefined, isTeam: boolean) => {
     if (!unit || !window.confirm(returnQuestionText(state, unit, isTeam))) return false;
-    bringBackUnit(state, unit, app);
+    restoreUnit(state, unit, app);
     return true;
   };
   const addWalkUp = () => {

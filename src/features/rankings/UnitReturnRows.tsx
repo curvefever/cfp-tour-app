@@ -1,5 +1,3 @@
-import { undoRemovalBeforeStart } from '../../domain/tournament/pre-start-edits';
-import { undoRemoval } from '../../domain/tournament/removal-undo';
 import type { TournamentState } from '../../domain/tournament/types';
 import { Button } from '../../components/ui';
 import {
@@ -9,30 +7,11 @@ import {
   type BackRow,
   type LeftRow,
 } from './left-units';
-import { bringBackUnit } from './RankingsRoster';
+import { bringBackUnit, undoRemovedUnit } from './RankingsRoster';
 import { ToolRow } from './ToolPanel';
 import { useRosterApp } from './useRosterApp';
 
 type App = ReturnType<typeof useRosterApp>;
-
-/**
- * Takes a removal back exactly as it was. Before Confirm & Start the draw is redone for the larger roster; when it
- * can't be, nothing changes and the organiser is told why.
- */
-function undo(state: TournamentState, row: LeftRow, app: App) {
-  if (state.started) {
-    app.updateState((current) => undoRemoval(current, row.name));
-    return;
-  }
-  const { state: next, redrawRefusal } = undoRemovalBeforeStart(state, row.name, app.runtime);
-  if (next === state) {
-    window.alert(
-      `"${row.label}" could not be put back: ${redrawRefusal ?? 'the removal can no longer be undone.'}`,
-    );
-    return;
-  }
-  app.updateState(next);
-}
 
 /** ↺ Undo while the removal can be taken back as it was; ＋ Bring back once only a return is left; nothing when neither. */
 function LeftControls({ app, row, state }: { app: App; row: LeftRow; state: TournamentState }) {
@@ -40,7 +19,7 @@ function LeftControls({ app, row, state }: { app: App; row: LeftRow; state: Tour
     return (
       <Button
         aria-label={`Undo the removal of ${row.label}`}
-        onClick={() => undo(state, row, app)}
+        onClick={() => undoRemovedUnit(state, row, app)}
         size='sm'
         variant='ghost'
       >
@@ -50,12 +29,7 @@ function LeftControls({ app, row, state }: { app: App; row: LeftRow; state: Tour
   }
   if (row.refusal) return null;
   return (
-    <Button
-      aria-label={`Bring back ${row.label}`}
-      onClick={() => bringBackUnit(state, row, app)}
-      size='sm'
-      variant='warning'
-    >
+    <Button aria-label={`Bring back ${row.label}`} onClick={() => bringBackUnit(state, row, app)} size='sm'>
       ＋ Bring back
     </Button>
   );

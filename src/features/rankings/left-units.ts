@@ -131,6 +131,11 @@ export function generalRefusalOf(rows: LeftRow[]): ReturnRefusal | null {
   return refusal ?? null;
 }
 
+/** True when the unit that left can be put back one way or the other: its removal can be undone, or it can come back. */
+export function canRestore(state: TournamentState, name: string): boolean {
+  return canUndoRemoval(state, name) || returnRefusal(state, name) === null;
+}
+
 /** What the confirm of a return says when the unit misses qualifying rounds that count as 0 points. */
 export function returnConfirmText(state: TournamentState, label: string, missedRounds: number): string {
   const from = destinationLabel(nextColumnStart(state), bracketRoundLabels(state));
