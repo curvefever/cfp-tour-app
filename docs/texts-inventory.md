@@ -868,9 +868,15 @@ Rankings after the start, Players before it. The organiser tools at the bottom (
 | `Swap out "{name}". Enter the replacement's name:` | built | admin | [RankingsRoster.tsx:108](src/features/rankings/RankingsRoster.tsx:108) |  |
 | `"{value}" is already registered — pick a different name.` | built | admin | [RankingsRoster.tsx:114](src/features/rankings/RankingsRoster.tsx:114) |  |
 | `Remove "{name}" from the tournament? You can undo it until the start.` / `… You can undo it while this round is in play.` | built | admin | [RankingsRoster.tsx:121](src/features/rankings/RankingsRoster.tsx:121) | before / after Confirm & Start |
-| `Removed:` | fixed | admin | [RemovedLines.tsx](src/features/rankings/RemovedLines.tsx) | line under Manage players / teams, with the unit's name |
-| `↺ Undo` | fixed | admin | [RemovedLines.tsx](src/features/rankings/RemovedLines.tsx) | aria-label `Undo the removal of {label}` |
-| `"{label}" could not be put back: {reason}` | built | admin | [RemovedLines.tsx](src/features/rankings/RemovedLines.tsx) | before the start, when the schedule cannot be redone |
+| `Removed:` lines | — | — | — | gone: the units that left are rows of the Absent panel (`UnitReturnRows.tsx`, `left-units.ts`) |
+| `{label} · removed in Round 3` / `swapped out in Round 1 for {name}` / `never played` / `left in Round 1, back from Round 3` | built | admin | [left-units.ts](src/features/rankings/left-units.ts) | rows of the Absent panel |
+| `↺ Undo` / `＋ Bring back` | fixed | admin | [UnitReturnRows.tsx](src/features/rankings/UnitReturnRows.tsx) | aria-labels `Undo the removal of {label}`, `Bring back {label}` |
+| `"{label}" could not be put back: {reason}` | built | admin | [RankingsRoster.tsx](src/features/rankings/RankingsRoster.tsx) | `undoRemovedUnit`, before the start, when the schedule cannot be redone |
+| `"{label}" comes back from {round} and misses {n} qualifying rounds, which count as 0 points. Earlier results are kept. Bring back?` | built | admin | [left-units.ts](src/features/rankings/left-units.ts) | `returnConfirmText` |
+| `"{label}" left this tournament in {round}. Bring them back with their earlier results?` | built | admin | [left-units.ts](src/features/rankings/left-units.ts) | `returnQuestionText`, typed name in Reserves ("it"/"its" for a team) |
+| `No one can come back once eliminations have started.` / `… during the group stage …` / `… to a fixed-draw tournament …` / `… to a custom bracket without a pooling phase …` | built | admin | [left-units.ts](src/features/rankings/left-units.ts) | `returnRefusalText`, one muted line |
+| `can't come back: "{name}" is registered again` / `… its players were not recorded when it left` | built | admin | [left-units.ts](src/features/rankings/left-units.ts) | in the unit's own row |
+| `… To bring them back instead, use the Absent panel.` | built | admin | [roster.ts](src/domain/tournament/roster.ts) | end of `withdrawnNameMessage`, only when the unit can be put back |
 | `Reserves` | fixed | admin | [RankingsRoster.tsx:138](src/features/rankings/RankingsRoster.tsx:138) | CSS caps (panel title) |
 | `Name of a new/walk-up player` | fixed | admin | [RankingsRoster.tsx:149](src/features/rankings/RankingsRoster.tsx:149) |  |
 | `＋ Add new player` | fixed | admin | [RankingsRoster.tsx:175](src/features/rankings/RankingsRoster.tsx:175) |  |

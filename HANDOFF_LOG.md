@@ -6,6 +6,47 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## F4 plan 1: a unit that left comes back under its own name (done — 2026-12-15)
+
+Implementer session, four stages, plan `plans/2026-12-15-f4-1-absentee-return.md` approved by the organiser on 2026-12-15 (built on `test`: stage 1 `76bb499`, fixes `2292759`; stage 2 `a04a570`, `8c7f6e5`, fixes `dfb4ab7`; stage 3 `cfd6f9e`, review fixes `2789d9e`; stage 4 the docs commit). Bundle F of `docs/open-items.md`, F4's first plan; it closes the To do "A removed absentee can come back under the same name" (organiser, 2026-12-01).
+
+**Context.** A removed unit's name was refused when added again (`'withdrawn-name'`), so organisers kept absentees in the draw through the whole pooling phase to leave a late arrival a way in. Wanted: remove the absent, and let a late arrival play under their own name, with the earlier results kept.
+
+**Organiser decisions** (2026-12-01 and 2026-12-15). A returning unit keeps its earlier results; the rounds it missed count 0; a unit removed for another reason, and a swapped-out unit, can come back the same way; the admin keeps a list of who left and who came back (the ABSENT panel).
+
+**Planner calls** (open to correction). (1) A return is a late join: `addReserveUnit` does the work, so the confirm for two or more missed rounds, the `strict-room` refusal and the window all come from it. (2) The entry moves from `withdrawnUnits` to the new `returnedUnits`, so about 25 readers of `withdrawnUnits` stay right; only `inheritedAbsences` reads both. (3) `ReturnResult` carries a separate `refused` status with a typed refusal, not a `blocked` reason. (4) Before the start a return is a roster add and a redraw, with no record; the unit goes to the end of the roster (not its old place: that is the undo). (5) Typing the name of a unit whose removal can still be undone undoes it (review of stage 3).
+
+**The build.**
+- Stage 1 (domain, `76bb499`, `2292759`): `unit-return.ts` (`returnRefusal`, `returnUnit`), `ReturnedUnit` and `TournamentState.returnedUnits` (default `[]`, cleared by `emptySchedule`, follows a rename), `WithdrawnUnit.unit` (a swap keeps the unit) and `sharedNames`, `markUnitPresent` (extracted from `clickTeamConfirmation`: marks back and confirms), `missedCountedRounds(state, key)`, `unitNameInUse` and `namesSharedWithOthers` (`member-swaps.ts`) shared with the removal undo (`removalToUndo` now refuses when a name of the unit is registered again).
+- Stage 2 (its level in the draw, `a04a570`, `8c7f6e5`, `dfb4ab7`): `rankedField` (`swiss-pairing.ts`): a returning unit that has played and has standings points keeps its level and is paired on them; one without (nothing played, only warm-ups, only a bye) is a joiner. `sourceRoundOf` (`room-seed-order.ts`): a late joiner of the previous round makes that round the source, so the unit is seeded as the average unit it was drawn as.
+- Stage 3 (ABSENT panel and Reserves, `cfd6f9e`, `2789d9e`): `left-units.ts` (rows and texts), `UnitReturnRows.tsx` (replaces `RemovedLines.tsx`), `bringBackUnit`, `undoRemovedUnit` and the typed-name question in `RankingsRoster.tsx`; `withdrawnNameMessage(name, canReturn)`; `undoHint`.
+
+**Decisions during the build.**
+- **Points of the round it left in** are kept by hand (reason "Played before leaving", `liveRound` option of `seatPoints`), unless a value is set for that seat; a half-scored room keeps none. The value is stored exact and shown and edited to one decimal (the standard hand-points display).
+- **Byes come back as byes** (planner's review of stage 1 and 2): the byes up to the round it left in return to `byes`, and the bye of the round it left in too (the stored seat entry returns to that round's assignments; a bye taken while absent stays 0). No points by hand are written for a bye.
+- **Shared names** (`sharedNames`): a name another unit, member or individual reserve already used when the unit left does not block its undo or its return later; a name taken after does.
+- **The level rule** (stage 2): "played and has points". A bye-only unit stays a joiner (planner's call). The shown order of two units level on points inside a Swiss score group is left alone: it is display only and follows the pairing.
+- **End of the roster before the start** (planner's call 4 above): a unit that returns before Confirm & Start joins at the end of the roster, with no record.
+- **Where a return is refused after the start**: group stage, fixed draw and a Custom bracket with no pooling phase, as for any reserve (`drawCannotTakeNewcomer`); those units are not put on the bench either, since they would be seated twice in past rounds.
+- **A typed name is the row's own click** (planner's review of stage 3): `restoreUnit` runs the undo while `canUndoRemoval`, else the return; `canRestore` also decides when `withdrawnNameMessage` points to the Absent panel.
+- **Texts**: "Bring back" is the default button (the orange one was too loud in a list); rows wrap instead of being cut; the removal confirmation names the Absent panel only where a return is possible.
+- **A stray change in the working tree**: after the stage 3 review a duplicated `added` helper in `unit-return.test.ts` (left by a mutation check, uncommitted) broke the typecheck; it was restored from the commit.
+
+**Testing.** `unit-return.test.ts` (45): FFA table at 31, 37, 43 and 53 (removed in Round 3, back in Round 4: the unit seated, the missed rounds at 0, standings, the earlier results kept), never played, kept points (a half-scored room, a preset value), a bye back as a bye and an absent bye staying 0, swapped while absent, a Custom bracket live edit, a 2v2 team with a vacant slot through the database round trip, every refusal (group stage, fixed draw, closed window, not left, strict room), leave and return twice, a swap before the start, an old stored state, rename and reset, `sharedNames`, a Swiss 1v1 at 31 and 37 (level, no rematch, middle group, ordinary bye), warm-ups at 32 and 37, an FFA table at 43 (the average tier and `seedOrder`). `UnitReturnRows.render.test.tsx` (26) and `UnitReturnRows.viewer.render.test.tsx` (2): the rows, ↺ Undo, ＋ Bring back with and without the confirm, one row for a unit that left twice, every refusal text, a team, the typed-name question (player and team, yes and no, the undo when it can be undone, nothing asked where the unit can't come back), nothing for a viewer or a spectating admin, nothing at the foot of Manage players. Related runs per stage passed; the planner's mutation checks per stage caught 12 of 14, 8 of 10, 10 of 12 (survivors judged harmless or covered by a new test). Screenshots (the panel in every state, 1280 and 375 px) are in `plans/screenshots/f4-1-absent-*`. Live check on the test site: see below.
+
+**Known edges.** A unit swapped out comes back as itself; the result its replacement earned in the round it was swapped into stays with the replacement. A team stored by a swap made before `WithdrawnUnit.unit` existed can't come back. Only the newest removal of a round can be undone (F2 plan 2); older ones show ＋ Bring back. A unit removed before the start and read after it says "removed in Round 1". `docs/open-items.md` carries both limits.
+
+Full suite: to be filled in (planner, final review).
+
+**Out of scope.**
+- Returns in a group stage, a fixed draw or a Custom bracket stored without pooling (F3); returns once eliminations have started.
+- Suggesting a removal after two absences in a row; freezing a shown draw; "Redraw this round without them" (F4, later).
+- Anything driven by confirmations (F7).
+- Kings Valley and upper and lower: they get what the shared code gives them.
+- An undo, or a history, of returns beyond the list.
+
+---
+
 ## F2 plan 4: swapping two units in any round in play (done — 2026-12-14)
 
 Implementer session, four stages, plan approved by the organiser on 2026-12-14 (built on `test`: stage 1 `31a8850`; stage 2 `81b5cf6`; stage 3 `e604504`, `641ccf2`, `a6ab7c1`; stage 4 the docs commit). Bundle F of `docs/open-items.md`, F2's fourth and last plan; it closes the roadmap item "Line-up corrections in every round, a swap between rooms included".
