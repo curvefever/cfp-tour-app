@@ -83,7 +83,8 @@ export function setPointsByHand(
   return withHand(state, key, name, { points, reason, ...(afterExit ? { afterExit } : {}) });
 }
 
-function withHand(
+/** The state with the unit's value for the round stored as it is (or dropped with null), whatever its seat: the writer under `setPointsByHand`. */
+export function withHand(
   state: TournamentState,
   key: string,
   name: string,

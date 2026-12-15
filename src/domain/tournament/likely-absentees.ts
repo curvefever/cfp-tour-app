@@ -18,13 +18,17 @@ import type { TournamentState } from './types';
 
 export { unitsOfPlayer };
 
-/** The units that took over an absent seat of the round at a swap: the absence is the swapped-out unit's, not theirs. */
+/**
+ * The units that took over an absent seat of the round at a swap: the absence is the swapped-out unit's, not theirs.
+ * The swapped-out unit may have come back since (`returnedUnits`): the replacement keeps the seat and the absence is
+ * still not its own.
+ */
 export function inheritedAbsences(
-  state: Pick<TournamentState, 'withdrawnUnits'>,
+  state: Pick<TournamentState, 'withdrawnUnits' | 'returnedUnits'>,
   roundIndex: number,
 ): Set<string> {
   return new Set(
-    state.withdrawnUnits.flatMap((unit) =>
+    [...state.withdrawnUnits, ...state.returnedUnits].flatMap((unit) =>
       unit.absentRound === roundIndex && unit.replacedBy !== undefined ? [unit.replacedBy] : [],
     ),
   );

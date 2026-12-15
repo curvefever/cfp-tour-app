@@ -25,6 +25,16 @@ function namesInUse(state: TournamentState, outgoing?: string, ignoredReserve?: 
   return names.filter((_, index) => index !== at).map((name) => name.trim().toLowerCase());
 }
 
+/**
+ * The first name of a unit (a player's name, or a team's name and its members') that is registered already as another
+ * unit, a team's member or an individual reserve, ignoring case; undefined when all are free. For a unit that left and
+ * wants its place back: the names it had may have been taken since.
+ */
+export function unitNameInUse(state: TournamentState, unit: string | TournamentTeam): string | undefined {
+  const taken = new Set(namesInUse(state));
+  return rosterNames([unit]).find((name) => taken.has(name.trim().toLowerCase()));
+}
+
 /** Why a name can't be added or swapped in, or null when it is free to use. */
 function nameRefusal(state: TournamentState, name: string, outgoing?: string, ignoredReserve?: number) {
   const trimmed = name.trim();

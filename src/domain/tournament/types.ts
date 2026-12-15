@@ -372,6 +372,8 @@ export interface RemovalInPlayUndo {
     /** The names of its room (or of the byes) right after the removal. */
     lineup?: string[];
   };
+  /** The points the unit's seat had already earned in that round (its room complete, or a bye; a counted table or Swiss round; never 0), from the standings before the removal. A return sets them by hand (unit-return.ts): the seat and its result went with the removal. */
+  points?: number;
   qualTable?: Array<{ index: number; entry: TournamentStanding }>;
   /** Its places in the pending pools of the rounds it was waiting for, and the pools right after the removal. */
   pools?: Array<{ destination: string; index: number; seed: PendingBracketSeed }>;
@@ -424,6 +426,26 @@ export interface WithdrawnUnit {
   absentRound?: number;
   /** Set on a removal; a removal stored without it cannot be undone. */
   undo?: RemovalUndo;
+  /** Set on a swap: the unit itself (a name, or the whole team), so that it can come back. A removal keeps it in `undo.unit`. Absent on a swap stored before it existed. */
+  unit?: string | TournamentTeam;
+}
+
+/**
+ * A unit that left and came back during the pooling phase (unit-return.ts), oldest first. Its withdrawal moved here
+ * from `withdrawnUnits`, so everything that reads `withdrawnUnits` as "left and not here" stays right; only the record
+ * of who left and came back, and `inheritedAbsences`, read this list.
+ */
+export interface ReturnedUnit {
+  name: string;
+  label: string;
+  reason: 'removed' | 'swapped';
+  /** `curRound` when the unit left. Absent on a unit recorded before it was stored. */
+  round?: number;
+  /** The round the unit is drawn into: the first round after the column in play when it came back. */
+  returnedRound: number;
+  /** As on the withdrawal: the unit that took its seat, and the round of the absent seat it took over. */
+  replacedBy?: string;
+  absentRound?: number;
 }
 
 export interface GeneratedTournamentConfig {
@@ -606,6 +628,8 @@ export interface TournamentState {
   redrawOffer?: number;
   defenderChanges: Record<string, DefenderChange[]>;
   withdrawnUnits: WithdrawnUnit[];
+  /** The units that left and came back, oldest first (unit-return.ts). A stored tournament without it gets the empty list from the loader's defaults. */
+  returnedUnits: ReturnedUnit[];
   /** Team formats: the names of members who played and then left a team that stayed (swapped out or removed from a slot), recorded as they left. Copy players lists them. Absent in a tournament stored before it existed: read it as empty. */
   membersWhoLeftAfterPlaying: string[];
   /** Team formats: who held a slot until each swap, fill or removal, by teamId, oldest first (member-history.ts). A room reads the line-up of its round from it. Absent in a tournament stored before it existed, and dropped by the database when empty: read it as empty (every round then reads the current members). */

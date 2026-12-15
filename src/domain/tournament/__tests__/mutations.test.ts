@@ -210,6 +210,8 @@ describe('swapIndividual', () => {
         reason: 'swapped',
         round: 0,
         replacedBy: 'P3',
+        // The unit itself, so that it can come back.
+        unit: 'P1',
       },
     ]);
     expect(result.players).toEqual(['P3', 'P2']);
@@ -284,6 +286,7 @@ describe('swapTeam', () => {
         reason: 'swapped',
         round: 0,
         replacedBy: 't3',
+        unit: { teamId: 't1', teamName: 'Team One', members: [{ name: 'Alice' }, { name: 'Bob' }] },
       },
     ]);
     // Existing groups-remap behavior, unchanged by this plan -- regression coverage only.

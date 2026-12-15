@@ -105,9 +105,19 @@ describe('inheritedAbsences: the units that took over an absent seat at a swap',
   it('is the replacements of the units that left from an absent seat of that round', () => {
     const state = {
       withdrawnUnits: [left('A', 'B', 1), left('C', 'D', 2), left('E', undefined, 1), left('F', 'G')],
+      returnedUnits: [],
     };
     expect([...inheritedAbsences(state, 1)]).toEqual(['B']);
     expect([...inheritedAbsences(state, 2)]).toEqual(['D']);
     expect(inheritedAbsences(state, 0).size).toBe(0);
+  });
+
+  it('still names the replacement of a unit that came back: the seat stays with it', () => {
+    const state = {
+      withdrawnUnits: [left('C', 'D', 2)],
+      returnedUnits: [{ ...left('A', 'B', 1), returnedRound: 3 }],
+    };
+    expect([...inheritedAbsences(state, 1)]).toEqual(['B']);
+    expect([...inheritedAbsences(state, 2)]).toEqual(['D']);
   });
 });

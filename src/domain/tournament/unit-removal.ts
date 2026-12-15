@@ -233,6 +233,9 @@ export function recordWithdrawal(
   const absentRound = reason === 'swapped' ? inheritedAbsentRound(state, key) : undefined;
   const playedAnyMatch = hasPlayedAnyMatch(state, key);
   const playedMembers = playedAnyMatch ? membersWhoPlayedOf(state, key) : undefined;
+  // A removal keeps the unit in its undo record; a swap keeps it here, so that it can come back.
+  const unit =
+    reason === 'swapped' ? (findUnit(state.players, key) ?? findUnit(state.reserves, key)) : undefined;
   const entry: WithdrawnUnit = {
     name: key,
     label: info.label,
@@ -243,6 +246,7 @@ export function recordWithdrawal(
     round: state.curRound,
     ...(replacedBy === undefined ? {} : { replacedBy }),
     ...(absentRound === undefined ? {} : { absentRound }),
+    ...(unit === undefined ? {} : { unit }),
   };
   return { ...state, withdrawnUnits: [...state.withdrawnUnits, entry] };
 }

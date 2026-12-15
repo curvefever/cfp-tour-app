@@ -1,0 +1,479 @@
+import { describe, expect, it } from 'vitest';
+import { answerAbsence } from '../absence-answers';
+import { computeQualificationStandings } from '../advancement';
+import { generateTournament } from '../generation';
+import { lateJoinersOf } from '../late-joiners';
+import { isLikelyAbsent } from '../likely-absentees';
+import { addReserveIndividual } from '../member-swaps';
+import { pointsByHandOf } from '../hand-points';
+import { setPointsByHand } from '../points-by-hand';
+import { computeRankings } from '../rankings';
+import { canUndoRemoval, undoRemoval } from '../removal-undo';
+import { missedCountedRounds } from '../reserves';
+import { renameIndividual } from '../roster-edits';
+import { rosterKeys } from '../roster';
+import { createTournamentRuntime } from '../runtime';
+import { resetRoster, withoutDrawnSchedule } from '../tournament-resets';
+import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
+import { removeRosterUnit } from '../unit-removal';
+import { KEPT_POINTS_REASON, returnRefusal, returnUnit, type ReturnResult } from '../unit-return';
+import { swapIndividual } from '../unit-swaps';
+import type { TournamentState, TournamentTeam } from '../types';
+import { currentUnit } from '../bracket-replay';
+import { applyWaterfallGraphEdit } from '../waterfall-live-edit';
+import { normalizeLiveTournamentState } from '../../../lib/persistence/live-state';
+import { scoreCurrentRound, scoreThenPress, pressNextRound } from './play-through';
+import { ALL_ROUTED_GRAPHS, buildQualWaterfall, playToQualificationExit } from './qual-waterfall';
+import { fixedIdSource, startedState, testRuntime } from './test-fixtures';
+
+/**
+ * A unit that left comes back under its own name while the pooling phase is open, as a late joiner: its earlier results
+ * count again, the rounds it missed count 0, and its withdrawal moves to `returnedUnits`.
+ */
+
+type Setup = Parameters<typeof createDefaultSetup>[0];
+
+function build(count: number, setup: Setup, teams = false): TournamentState {
+  const players = teams
+    ? Array.from({ length: count }, (_, index): TournamentTeam => ({
+        teamId: `t${index + 1}`,
+        teamName: `Team ${index + 1}`,
+        members: [{ name: `a${index}` }, { name: `b${index}` }],
+      }))
+    : Array.from({ length: count }, (_, index) => `P${index + 1}`);
+  return startedState(
+    generateTournament(
+      createDefaultTournamentState({ confirmedCount: count, players }),
+      createDefaultSetup(setup),
+      createTournamentRuntime({ ids: fixedIdSource() }),
+    ),
+  );
+}
+
+/** Five counted rounds, so there is room to leave in round 3 and come back in round 4. */
+const FFA_FIVE = {
+  poolingPhase: 'qual-table',
+  qualAdv: '16',
+  qualRoundsOverride: '5',
+  nonCountingRounds: '0',
+} as const;
+
+const playRounds = (state: TournamentState, count: number, teamSize = 0) =>
+  Array.from({ length: count }).reduce<TournamentState>(
+    (current) => scoreThenPress(current, teamSize),
+    state,
+  );
+
+function returned(result: ReturnResult): TournamentState {
+  if (result.status !== 'added') throw new Error(`expected a return, got ${JSON.stringify(result)}`);
+  return result.state;
+}
+
+/** Back, past the confirm for rounds it missed, as the organiser would accept it. */
+const comeBack = (state: TournamentState, name: string) =>
+  returned(returnUnit(state, name, { allowLateJoin: true }, testRuntime()));
+
+const totalOf = (state: TournamentState, name: string) =>
+  computeQualificationStandings(state).find((entry) => entry.name === name)?.totalFP ?? null;
+
+/** The unit seated in the room of the round in play at the place (both counted from 0, the room from 1). */
+const seatedAt = (state: TournamentState, room: number, position: number) =>
+  state.assignments[state.curRound].filter((entry) => entry.room === room)[position].name;
+
+const placed = (state: TournamentState, round: number) =>
+  (state.assignments[round] ?? []).map((entry) => entry.name);
+
+describe('FFA qualification table: removed in round 3, back in round 4', () => {
+  it.each([31, 37, 43, 53])('%i registered: results kept, round 3 is 0, drawn into round 5 once', (count) => {
+    const atRound3 = playRounds(build(count, FFA_FIVE), 2);
+    const ann = seatedAt(atRound3, 2, 1);
+    const earned = totalOf(atRound3, ann);
+    expect(earned).toBeGreaterThan(0);
+
+    const removed = removeRosterUnit(atRound3, ann);
+    const atRound4 = scoreThenPress(removed);
+    expect(returnUnit(atRound4, ann, {}, testRuntime())).toEqual({
+      status: 'confirm-late-join',
+      missedRounds: 2,
+    });
+
+    const back = comeBack(atRound4, ann);
+    expect(rosterKeys(back.players)).toContain(ann);
+    expect(back.withdrawnUnits.map((unit) => unit.name)).not.toContain(ann);
+    expect(back.returnedUnits).toEqual([
+      { name: ann, label: ann, reason: 'removed', round: 2, returnedRound: 4 },
+    ]);
+    expect(lateJoinersOf(back, 3)).toContain(ann);
+    expect(totalOf(back, ann)).toBeCloseTo(earned as number);
+
+    const atRound5 = scoreThenPress(back);
+    expect(placed(atRound5, 4).filter((name) => name === ann)).toHaveLength(1);
+    expect(placed(atRound5, 4).sort()).toEqual(rosterKeys(atRound5.players).sort());
+  });
+
+  it('is not a likely absentee and the rounds it missed are the ones it has nothing in', () => {
+    const atRound3 = playRounds(build(37, FFA_FIVE), 2);
+    const ann = seatedAt(atRound3, 1, 0);
+    const atRound4 = scoreThenPress(removeRosterUnit(atRound3, ann));
+    const back = comeBack(atRound4, ann);
+    expect(isLikelyAbsent(back, ann)).toBe(false);
+    expect(missedCountedRounds(back, ann)).toBe(2);
+    expect(missedCountedRounds(back)).toBe(4);
+  });
+});
+
+describe('a unit that never played: absent in round 1, removed in round 2, back in round 3', () => {
+  it('is no likely absentee and is in neither list of who left', () => {
+    const start = build(37, FFA_FIVE);
+    const scored = scoreCurrentRound(start, 0);
+    const key = 'r0-rm3-p5';
+    const ann = start.assignments[0].filter((entry) => entry.room === 3)[5].name;
+    const absent = answerAbsence({ ...scored, scores: { ...scored.scores, [key]: 0 } }, [key], 'absent');
+    const atRound2 = pressNextRound(absent);
+    expect(isLikelyAbsent(atRound2, ann)).toBe(true);
+
+    const atRound3 = scoreThenPress(removeRosterUnit(atRound2, ann));
+    const back = comeBack(atRound3, ann);
+
+    expect(isLikelyAbsent(back, ann)).toBe(false);
+    expect(back.confirmations[ann]).toBe(true);
+    const rankings = computeRankings(back);
+    expect(rankings?.dnfList.map((unit) => unit.name)).not.toContain(ann);
+    expect(rankings?.absentFromStart.map((unit) => unit.name)).not.toContain(ann);
+  });
+});
+
+describe('the points of the round it left in', () => {
+  const atEndOfRound1 = () => scoreCurrentRound(build(37, FFA_FIVE), 0);
+
+  it('come back by hand when its room was complete, and nobody else is moved', () => {
+    const scored = atEndOfRound1();
+    const ann = seatedAt(scored, 1, 0);
+    const earned = totalOf(scored, ann) as number;
+    expect(earned).toBeGreaterThan(0);
+
+    const atRound2 = pressNextRound(removeRosterUnit(scored, ann));
+    const others = computeQualificationStandings(atRound2).filter((entry) => entry.name !== ann);
+    const back = returned(returnUnit(atRound2, ann, {}, testRuntime()));
+
+    expect(pointsByHandOf(back, 0, ann)).toEqual({ points: earned, reason: KEPT_POINTS_REASON });
+    expect(totalOf(back, ann)).toBeCloseTo(earned);
+    for (const entry of others) expect(totalOf(back, entry.name)).toBe(entry.totalFP);
+  });
+
+  it('are the bye points when it held the bye', () => {
+    const swiss = build(31, {
+      gameFormat: 'individual-1v1',
+      poolingPhase: 'swiss',
+      qualAdv: '16',
+      oddCountStrategy: 'bye',
+    });
+    const scored = scoreCurrentRound(swiss, 0);
+    const [ann] = scored.byes[0];
+    const earned = totalOf(scored, ann) as number;
+    expect(earned).toBeGreaterThan(0);
+
+    const back = returned(returnUnit(pressNextRound(removeRosterUnit(scored, ann)), ann, {}, testRuntime()));
+    expect(pointsByHandOf(back, 0, ann)?.points).toBe(earned);
+    expect(totalOf(back, ann)).toBeCloseTo(earned);
+  });
+
+  it('are none when its room was not complete', () => {
+    const start = build(37, FFA_FIVE);
+    const ann = seatedAt(start, 1, 0);
+    const atRound2 = scoreThenPress(removeRosterUnit(start, ann));
+    const back = comeBack(atRound2, ann);
+    expect(back.pointsByHand ?? {}).toEqual({});
+    expect(missedCountedRounds(back, ann)).toBe(2);
+  });
+
+  it('keep a value the organiser set for that round', () => {
+    const scored = atEndOfRound1();
+    const ann = seatedAt(scored, 1, 0);
+    const byHand = setPointsByHand(scored, 0, ann, { points: 3, reason: 'Late start' });
+    const back = returned(returnUnit(pressNextRound(removeRosterUnit(byHand, ann)), ann, {}, testRuntime()));
+    expect(pointsByHandOf(back, 0, ann)).toEqual({ points: 3, reason: 'Late start' });
+  });
+});
+
+describe('swapped out while absent, then back', () => {
+  it('has its earlier results, and the replacement keeps the seat and is not a likely absentee', () => {
+    const atRound2 = scoreThenPress(build(37, FFA_FIVE));
+    const scored = scoreCurrentRound(atRound2, 0);
+    const key = 'r1-rm3-p5';
+    const ann = atRound2.assignments[1].filter((entry) => entry.room === 3)[5].name;
+    const earned = totalOf(atRound2, ann);
+    const absent = answerAbsence({ ...scored, scores: { ...scored.scores, [key]: 0 } }, [key], 'absent');
+
+    const swapped = swapIndividual(absent, ann, 'Bob');
+    expect(isLikelyAbsent(swapped, 'Bob')).toBe(false);
+    const back = returned(returnUnit(swapped, ann, {}, testRuntime()));
+
+    expect(back.returnedUnits).toEqual([
+      {
+        name: ann,
+        label: ann,
+        reason: 'swapped',
+        round: 1,
+        returnedRound: 2,
+        replacedBy: 'Bob',
+        absentRound: 1,
+      },
+    ]);
+    expect(totalOf(back, ann)).toBeCloseTo(earned as number);
+    expect(placed(back, 1)).toContain('Bob');
+    expect(placed(back, 1)).not.toContain(ann);
+    expect(rosterKeys(back.players)).toEqual(expect.arrayContaining([ann, 'Bob']));
+    expect(isLikelyAbsent(back, 'Bob')).toBe(false);
+  });
+});
+
+describe('swapped out in pooling and back, then a Custom bracket graph is edited live', () => {
+  it('reads the unit that was swapped out as itself and its replacement as itself', () => {
+    const start = { ...buildQualWaterfall(37, ALL_ROUTED_GRAPHS[37]), reserves: ['Sub'] };
+    const atRound2 = scoreThenPress(start);
+    const ann = seatedAt(atRound2, 1, 0);
+    const swapped = swapIndividual(atRound2, ann, 'Sub');
+    const back = returned(returnUnit(swapped, ann, {}, testRuntime()));
+    const roster = new Set(rosterKeys(back.players));
+    expect(currentUnit(back, roster, ann)).toBe(ann);
+    expect(currentUnit(back, roster, 'Sub')).toBe('Sub');
+    expect(currentUnit(swapped, new Set(rosterKeys(swapped.players)), ann)).toBe('Sub');
+
+    const atBracket = pressNextRound(playToQualificationExit(back));
+    const saved = applyWaterfallGraphEdit(atBracket, ALL_ROUTED_GRAPHS[37]);
+    expect(saved.ok).toBe(true);
+  });
+});
+
+describe('a 2v2 team with a vacant slot', () => {
+  const setup = { gameFormat: 'team-2v2v2v2', poolingPhase: 'qual-table', qualAdv: '8' } as const;
+  const vacant = (state: TournamentState): TournamentState => ({
+    ...state,
+    players: (state.players as TournamentTeam[]).map((team) =>
+      team.teamId === 't4' ? { ...team, members: [team.members[0], null] } : team,
+    ),
+  });
+  /** What the database keeps: the vacant slot is dropped from the end of the list. */
+  const throughDatabase = (state: TournamentState): TournamentState =>
+    JSON.parse(
+      JSON.stringify(state, (_key, value: unknown) =>
+        Array.isArray(value) && value.at(-1) === null ? value.slice(0, -1) : value,
+      ),
+    ) as TournamentState;
+
+  const atRound2 = () => scoreThenPress(vacant(build(31, setup, true)), 2);
+
+  it('comes back as it left: same id, name, members and vacant slot', () => {
+    const removed = removeRosterUnit(atRound2(), 't4');
+    const stored = throughDatabase(removed);
+    expect(returnRefusal(stored, 't4')).toBeNull();
+    const back = comeBack(stored, 't4');
+    const team = (back.players as TournamentTeam[]).find((entry) => entry.teamId === 't4');
+    expect(team).toEqual({ teamId: 't4', teamName: 'Team 4', members: [{ name: 'a3' }, null] });
+    expect(back.returnedUnits).toMatchObject([{ name: 't4', label: 'Team 4', reason: 'removed', round: 1 }]);
+    expect(back.withdrawnUnits).toEqual([]);
+  });
+
+  it('is refused while a member is an individual reserve, and so is the undo', () => {
+    const removed = removeRosterUnit(atRound2(), 't4');
+    expect(canUndoRemoval(removed, 't4')).toBe(true);
+    const taken = addReserveIndividual(removed, { name: 'a3' });
+    expect(taken).not.toBe(removed);
+    expect(returnRefusal(taken, 't4')).toEqual({ reason: 'name-in-use', name: 'a3' });
+    expect(returnUnit(taken, 't4', {}, testRuntime()).status).toBe('refused');
+    expect(canUndoRemoval(taken, 't4')).toBe(false);
+    expect(undoRemoval(taken, 't4')).toBe(taken);
+  });
+
+  it('is refused while a member plays in another team, or its team name is in use', () => {
+    const removed = removeRosterUnit(atRound2(), 't4');
+    const memberElsewhere = {
+      ...removed,
+      players: (removed.players as TournamentTeam[]).map((team) =>
+        team.teamId === 't5' ? { ...team, members: [{ name: 'A3' }, team.members[1]] } : team,
+      ),
+    };
+    expect(returnRefusal(memberElsewhere, 't4')).toEqual({ reason: 'name-in-use', name: 'a3' });
+    expect(canUndoRemoval(memberElsewhere, 't4')).toBe(false);
+    const nameElsewhere = {
+      ...removed,
+      reserves: [{ teamId: 'x', teamName: 'team 4', members: [{ name: 'z' }, null] }],
+    };
+    expect(returnRefusal(nameElsewhere as TournamentState, 't4')).toEqual({
+      reason: 'name-in-use',
+      name: 'Team 4',
+    });
+  });
+
+  it('is refused when a swapped-out team was stored without its unit', () => {
+    const swapped = swapIndividualTeamWithoutUnit(atRound2());
+    expect(returnRefusal(swapped, 't4')).toEqual({ reason: 'unit-unknown' });
+  });
+
+  it('comes back after a removal at round 2 even when stored with its slots as an object', () => {
+    const removed = removeRosterUnit(atRound2(), 't4');
+    const stored = JSON.parse(JSON.stringify(removed)) as TournamentState;
+    const entry = stored.withdrawnUnits[0];
+    const unit = entry.undo?.unit as TournamentTeam;
+    (unit as unknown as { members: unknown }).members = { 0: { name: 'a3' } };
+    const back = comeBack(stored, 't4');
+    expect((back.players as TournamentTeam[]).find((team) => team.teamId === 't4')?.members).toEqual([
+      { name: 'a3' },
+      null,
+    ]);
+  });
+});
+
+/** A swap recorded before the unit was kept on the withdrawal. */
+function swapIndividualTeamWithoutUnit(state: TournamentState): TournamentState {
+  const withdrawn = {
+    name: 't4',
+    label: 'Team 4',
+    members: ['a3'],
+    playedAnyMatch: true,
+    reason: 'swapped' as const,
+    round: 1,
+    replacedBy: 't99',
+  };
+  return {
+    ...state,
+    players: (state.players as TournamentTeam[]).filter((team) => team.teamId !== 't4'),
+    withdrawnUnits: [withdrawn],
+  };
+}
+
+describe('returning in the last qualifying round', () => {
+  it('lets the standings decide: a unit with enough points goes through', () => {
+    const atRound3 = playRounds(build(37, { ...FFA_FIVE, qualRoundsOverride: '3' }), 2);
+    expect(atRound3.curRound).toBe(2);
+    const [{ name: ann }] = computeQualificationStandings(atRound3);
+    const back = returned(returnUnit(removeRosterUnit(atRound3, ann), ann, {}, testRuntime()));
+    const scored = scoreCurrentRound(back, 0);
+    const ranked = computeQualificationStandings(scored).map((entry) => entry.name);
+    expect(ranked.indexOf(ann)).toBeLessThan(16);
+
+    const bracket = pressNextRound(scored);
+    expect(bracket.curRound).toBe(3);
+    expect(placed(bracket, 3)).toContain(ann);
+  });
+});
+
+describe('refused, and the state stays as it was', () => {
+  const left = (state: TournamentState) => {
+    const name = seatedAt(state, 1, 0);
+    return { removed: removeRosterUnit(state, name), name };
+  };
+
+  it('in a group stage', () => {
+    const start = build(37, {
+      gameFormat: 'individual-1v1',
+      poolingPhase: 'group-stage',
+      oddCountStrategy: 'bye',
+    });
+    const { removed, name } = left(start);
+    expect(returnUnit(removed, name, {}, testRuntime())).toEqual({
+      status: 'refused',
+      refusal: { reason: 'group-stage' },
+    });
+  });
+
+  it('in a fixed draw', () => {
+    const { removed, name } = left(build(37, { ...FFA_FIVE, drawPublication: 'fixed' }));
+    expect(returnRefusal(removed, name)).toEqual({ reason: 'fixed-draw' });
+  });
+
+  it('once the reserve window is closed', () => {
+    const { removed, name } = left(build(37, FFA_FIVE));
+    expect(returnRefusal({ ...removed, reserveOpen: false }, name)).toEqual({ reason: 'closed' });
+  });
+
+  it('for a unit that never left, or is on the roster', () => {
+    const start = build(37, FFA_FIVE);
+    expect(returnRefusal(start, 'P1')).toEqual({ reason: 'not-left' });
+    expect(returnRefusal(start, 'Nobody')).toEqual({ reason: 'not-left' });
+  });
+
+  it('with the strict odd-count strategy "None", where one more would leave a unit out of every pairing', () => {
+    const start = build(32, {
+      gameFormat: 'individual-1v1',
+      poolingPhase: 'qual-table',
+      qualAdv: '16',
+      oddCountStrategy: 'none',
+    });
+    const twice = removeRosterUnit(removeRosterUnit(start, 'P1'), 'P2');
+    expect(returnUnit(twice, 'P1', {}, testRuntime())).toEqual({ status: 'blocked', reason: 'strict-room' });
+  });
+});
+
+describe('leaving and coming back twice', () => {
+  it('keeps two records and one roster entry, and the second removal can be undone', () => {
+    const atRound2 = playRounds(build(37, FFA_FIVE), 1);
+    const ann = seatedAt(atRound2, 3, 2);
+    const first = comeBack(scoreThenPress(removeRosterUnit(atRound2, ann)), ann);
+    const atRound4 = scoreThenPress(first);
+    expect(placed(atRound4, 3)).toContain(ann);
+
+    const removedAgain = removeRosterUnit(atRound4, ann);
+    expect(canUndoRemoval(removedAgain, ann)).toBe(true);
+    const second = comeBack(scoreThenPress(removedAgain), ann);
+
+    expect(second.returnedUnits.map((unit) => [unit.name, unit.round, unit.returnedRound])).toEqual([
+      [ann, 1, 3],
+      [ann, 3, 5],
+    ]);
+    expect(rosterKeys(second.players).filter((name) => name === ann)).toHaveLength(1);
+    expect(second.withdrawnUnits).toEqual([]);
+  });
+});
+
+describe('before the start', () => {
+  it('a swapped-out unit joins the roster again and no record is written', () => {
+    const swapped = swapIndividual({ ...build(37, FFA_FIVE), started: false }, 'P7', 'Sub');
+    const back = returned(returnUnit(swapped, 'P7', {}, testRuntime()));
+    expect(rosterKeys(back.players)).toEqual(expect.arrayContaining(['P7', 'Sub']));
+    expect(back.withdrawnUnits).toEqual([]);
+    expect(back.returnedUnits).toEqual([]);
+    expect(placed(back, 0).sort()).toEqual(rosterKeys(back.players).sort());
+  });
+});
+
+describe('what a tournament stored earlier does not have', () => {
+  it('loads without returnedUnits, and an individual stored without its unit can come back', () => {
+    const atRound3 = playRounds(build(37, FFA_FIVE), 2);
+    const ann = seatedAt(atRound3, 2, 1);
+    const removed = removeRosterUnit(atRound3, ann);
+    const { returnedUnits: _none, ...stored } = removed;
+    const older = {
+      ...stored,
+      withdrawnUnits: removed.withdrawnUnits.map(({ undo: _undo, ...entry }) => entry),
+    };
+    const loaded = normalizeLiveTournamentState(JSON.parse(JSON.stringify(older)), {
+      tournamentId: () => 'x',
+    });
+    expect(loaded.returnedUnits).toEqual([]);
+    const back = comeBack(scoreThenPress(loaded), ann);
+    expect(rosterKeys(back.players)).toContain(ann);
+    expect(back.returnedUnits).toHaveLength(1);
+  });
+});
+
+describe('the record follows the schedule and the names', () => {
+  const backAt4 = () => {
+    const atRound3 = playRounds(build(37, FFA_FIVE), 2);
+    const ann = seatedAt(atRound3, 2, 1);
+    return { ann, state: comeBack(scoreThenPress(removeRosterUnit(atRound3, ann)), ann) };
+  };
+
+  it('is renamed with the unit', () => {
+    const { ann, state } = backAt4();
+    const renamed = renameIndividual(state, ann, 'Anna');
+    expect(renamed.returnedUnits).toMatchObject([{ name: 'Anna', label: 'Anna' }]);
+  });
+
+  it('is dropped with the schedule and with Clear roster', () => {
+    const { state } = backAt4();
+    expect(withoutDrawnSchedule(state).returnedUnits).toEqual([]);
+    expect(resetRoster(state).returnedUnits).toEqual([]);
+  });
+});

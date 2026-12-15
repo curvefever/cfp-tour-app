@@ -1,5 +1,6 @@
 import { getGameFormat } from './formats';
 import { generatedConfig } from './generated-config';
+import { pointsByHandKey } from './hand-points';
 import { regenerateForRoster } from './pre-start-roster';
 import { rebuildFutureRounds, refitFuturePoolingRounds } from './replan-future-rounds';
 import {
@@ -55,11 +56,35 @@ export interface ReserveAddOptions {
  * Counted pooling rounds a unit added now would miss: the qualification/Swiss
  * rounds up to and including the one in play. The leading non-counting rounds
  * (`excludeFromStandings`) are played but earn nothing, so they don't count.
+ * Given the key of a unit that is coming back, only the rounds it has nothing in: no seat, no bye and no points by hand
+ * (the rounds it played keep their results).
  */
-export function missedCountedRounds(state: Pick<TournamentState, 'rounds' | 'curRound'>): number {
+export function missedCountedRounds(
+  state: Pick<TournamentState, 'rounds' | 'curRound'> &
+    Partial<Pick<TournamentState, 'assignments' | 'byes' | 'pointsByHand'>>,
+  key?: string,
+): number {
   return state.rounds
     .slice(0, state.curRound + 1)
-    .filter((round) => (round.isQual || round.isSwiss) && !round.excludeFromStandings).length;
+    .filter(
+      (round, index) =>
+        (round.isQual || round.isSwiss) &&
+        !round.excludeFromStandings &&
+        (key === undefined || !hasPlaceInRound(state, index, key)),
+    ).length;
+}
+
+/** Whether the unit has a result in the round to keep: a seat (a room or a bye), a bye, or points set by hand. */
+function hasPlaceInRound(
+  state: Partial<Pick<TournamentState, 'assignments' | 'byes' | 'pointsByHand'>>,
+  roundIndex: number,
+  key: string,
+): boolean {
+  return (
+    (state.assignments?.[roundIndex] ?? []).some((entry) => entry.name === key) ||
+    (state.byes?.[roundIndex] ?? []).includes(key) ||
+    Boolean(state.pointsByHand?.[pointsByHandKey(roundIndex)]?.[key])
+  );
 }
 
 // The count after one more unit would leave a unit out of every pooling round
@@ -167,7 +192,7 @@ function addBeforeStart(
  * exact-headcount graph with nothing to absorb a late arrival; with a pooling phase the pooling exit refits the first
  * round to whoever arrives).
  */
-function drawCannotTakeNewcomer(state: TournamentState): BenchReason | null {
+export function drawCannotTakeNewcomer(state: TournamentState): BenchReason | null {
   if (state.cfg.poolingPhase === 'group-stage') return 'group-stage';
   if (state.gamemodeConfig.drawPublication === 'fixed') return 'fixed-draw';
   if (state.scheduleLogic === 'waterfall-bracket' && state.cfg.poolingPhase === 'none') {
@@ -194,7 +219,7 @@ export function addReserveUnit(
   // A pooling round in play stays as drawn: the joiner sits it out and is
   // drawn in, with everyone else, when the round advances.
   if (breaksStrictPooling(state)) return { status: 'blocked', reason: 'strict-room' };
-  const missedRounds = missedCountedRounds(state);
+  const missedRounds = missedCountedRounds(state, key);
   if (missedRounds >= 2 && !options.allowLateJoin) {
     return { status: 'confirm-late-join', missedRounds };
   }

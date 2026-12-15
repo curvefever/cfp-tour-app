@@ -1,6 +1,9 @@
 import { seatAbsenceAnswers, withSeatsShiftedDown } from './absences';
+import { computeQualificationStandings } from './advancement';
 import { sameStoredValueIgnoringEmpty, storedJson } from './app-written-bracket';
 import { rebuildFixedDrawHistory } from './fixed-draws';
+import { unitNameInUse } from './member-swaps';
+import { isCountedPoolingRound } from './pooling';
 import { invalidateStaleTieResolutions } from './room-ties';
 import { findUnit, insertingUnit, rosterKeys } from './roster';
 import { drawnAheadStatus } from './redraw';
@@ -102,6 +105,22 @@ function seatRecord(before: TournamentState, after: TournamentState, key: string
   };
 }
 
+/**
+ * The points the unit's seat had earned in the round in play, from the standings before the removal: a counted table or
+ * Swiss round whose room is complete (or a bye). Undefined when the round gave none, or 0: nothing is lost then.
+ */
+function seatPoints(
+  before: TournamentState,
+  seat: RemovalInPlayUndo['seat'],
+  key: string,
+): number | undefined {
+  const round = seat ? before.rounds[seat.roundIndex] : undefined;
+  if (!seat || !round || !isCountedPoolingRound(round)) return undefined;
+  const standing = computeQualificationStandings(before).find((entry) => entry.name === key);
+  const points = standing?.rounds?.find((result) => result.roundIndex === seat.roundIndex)?.points;
+  return points || undefined;
+}
+
 function inPlayRecord(before: TournamentState, after: TournamentState, key: string): RemovalInPlayUndo {
   const roundsUpTo = (lists: string[][]) =>
     lists
@@ -110,9 +129,12 @@ function inPlayRecord(before: TournamentState, after: TournamentState, key: stri
   const pools = Object.entries(before.pendingBracketSeeds).flatMap(([destination, seeds]) =>
     seeds.flatMap((seed, index) => (seed.name === key ? [{ destination, index, seed }] : [])),
   );
+  const seat = seatRecord(before, after, key);
+  const points = seatPoints(before, seat, key);
   return {
     curRound: before.curRound,
-    seat: seatRecord(before, after, key),
+    seat,
+    ...(points === undefined ? {} : { points }),
     qualTable: before.qualTable.flatMap((entry, index) => (entry.name === key ? [{ index, entry }] : [])),
     pools,
     poolsAfter: Object.fromEntries(
@@ -151,12 +173,16 @@ export function removalUndoRecord(
   return { unit, list, index, ...(before.started ? { inPlay: inPlayRecord(before, after, key) } : {}) };
 }
 
-/** The unit's latest withdrawal when it is a removal that left an undo record, and the unit is not back on a list. */
+/**
+ * The unit's latest withdrawal when it is a removal that left an undo record, and the unit is not back on a list. Also
+ * null once its name, or the name of one of its members, is registered again (as another unit, a member or an
+ * individual reserve): the undo would register a person twice.
+ */
 export function removalToUndo(state: TournamentState, name: string): WithdrawnUnit | null {
   const entry = [...state.withdrawnUnits].reverse().find((unit) => unit.name === name);
   if (!entry || entry.reason !== 'removed' || !entry.undo) return null;
   const inUse = findUnit(state.players, name) !== undefined || findUnit(state.reserves, name) !== undefined;
-  return inUse ? null : entry;
+  return inUse || unitNameInUse(state, entry.undo.unit) !== undefined ? null : entry;
 }
 
 /** The roster with the removed unit back at its place, and its withdrawal entry dropped. */

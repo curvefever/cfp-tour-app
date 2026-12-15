@@ -29,6 +29,7 @@ export type ScheduleParts = Pick<
   | 'defenderChanges'
   | 'memberChanges'
   | 'anonymousFinalists'
+  | 'returnedUnits'
   | 'cfg'
   | 'reserveOpen'
 >;
@@ -40,7 +41,8 @@ export type ScheduleParts = Pick<
  * Every path that starts a schedule over clears all of them: a generation, a refused redraw before the start, Back
  * to draft and Clear roster (`tournament-resets.ts`). What Generate writes besides these (`settings`, the snapshot of
  * the form, which `withoutDrawnSchedule` also drops, and the line-up of round 1) is written by the generation alone.
- * Kept by every caller: the roster, the reserves, the confirmations, the withdrawals, the Setup choices
+ * Kept by every caller: the roster, the reserves, the confirmations, the withdrawals (the units that came back,
+ * `returnedUnits`, go with the schedule: they name the rounds it drew them into), the Setup choices
  * `scheduleLogic` and `gameFormat`, the lifecycle and the info. Clear roster also clears the withdrawals, the
  * roster and the confirmations; no other path does.
  */
@@ -72,6 +74,7 @@ export function emptySchedule(): ScheduleParts {
     defenderChanges: {},
     memberChanges: {},
     anonymousFinalists: [],
+    returnedUnits: [],
     cfg: {},
     reserveOpen: true,
   };

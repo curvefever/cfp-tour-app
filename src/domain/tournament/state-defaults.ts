@@ -30,6 +30,7 @@ export function createDefaultTournamentState(overrides: Partial<TournamentState>
     waterfallSteps: [],
     defenderChanges: {},
     withdrawnUnits: [],
+    returnedUnits: [],
     membersWhoLeftAfterPlaying: [],
     memberChanges: {},
     anonymousFinalists: [],

@@ -136,14 +136,27 @@ export function isInField(state: TournamentState, name: string): boolean {
  */
 export function clickConfirmation(state: TournamentState, name: string): TournamentState {
   const marks = absenceMarks(state);
-  if (marks.absent.has(name) || marks.declared.has(name)) {
-    return setConfirmed(markBack(state, name), name, true);
-  }
+  if (marks.absent.has(name) || marks.declared.has(name)) return markUnitPresent(state, name);
   if (canDeclare(state) && isInField(state, name) && isConfirmed(state, name, scoredPlayers(state), marks)) {
     return declareAbsent(state, name);
   }
   if (marks.back.has(name)) return unmarkBack(state, name);
   return setConfirmed(state, name, !isManuallyConfirmed(state, name));
+}
+
+/**
+ * A unit answered present: its players' declarations are deleted, a real absence is answered (marked back) and every
+ * player of the unit is confirmed, as the click on the "?" of a likely absent player, or on the box of a likely absent
+ * team, does. A team is back once any member is, so one mark answers it. Also what a unit that comes back is given
+ * (unit-return.ts): it would otherwise return as likely absent because of its old absence.
+ */
+export function markUnitPresent(state: TournamentState, unit: string): TournamentState {
+  const teams = buildTeamMap(state);
+  if (!teams[unit]) return setConfirmed(markBack(state, unit), unit, true);
+  const names = playersOfUnit(teams, unit);
+  const withdrawn = names.reduce(withdrawDeclaration, state);
+  const back = isLikelyAbsent(withdrawn, unit) ? markBack(withdrawn, names[0]) : withdrawn;
+  return names.reduce((current, name) => setConfirmed(current, name, true), back);
 }
 
 /**
@@ -161,9 +174,7 @@ export function clickTeamConfirmation(state: TournamentState, teamId: string): T
     return names.reduce((current, name) => setConfirmed(current, name, !allByHand), state);
   }
   if (!isLikelyAbsent(state, teamId)) return declareTeamAbsent(state, teamId);
-  const withdrawn = names.reduce(withdrawDeclaration, state);
-  const back = isLikelyAbsent(withdrawn, teamId) ? markBack(withdrawn, names[0]) : withdrawn;
-  return names.reduce((current, name) => setConfirmed(current, name, true), back);
+  return markUnitPresent(state, teamId);
 }
 
 /** Marks or unmarks a name by hand; the same state object comes back when nothing changes. */

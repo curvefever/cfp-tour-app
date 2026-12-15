@@ -64,6 +64,7 @@ export function renameInSchedule(
   | 'luckyLosers'
   | 'anonymousFinalists'
   | 'withdrawnUnits'
+  | 'returnedUnits'
   | 'roundsAsSent'
   | 'pointsByHand'
 > {
@@ -95,6 +96,13 @@ export function renameInSchedule(
     withdrawnUnits: state.withdrawnUnits.map((unit) =>
       unit.replacedBy === undefined ? unit : { ...unit, replacedBy: rename(unit.replacedBy) },
     ),
+    // A unit that came back is on the roster again: its own name follows the rename, and its label when that is its name.
+    returnedUnits: state.returnedUnits.map((unit) => ({
+      ...unit,
+      name: rename(unit.name),
+      label: unit.label === unit.name ? rename(unit.name) : unit.label,
+      ...(unit.replacedBy === undefined ? {} : { replacedBy: rename(unit.replacedBy) }),
+    })),
     // The tie decisions kept with a corrected round name units too.
     ...(state.roundsAsSent && { roundsAsSent: mappingRoundsAsSentNames(state, { rename }).roundsAsSent }),
     // The points set by hand are kept under the unit's name.

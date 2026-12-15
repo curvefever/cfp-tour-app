@@ -33,6 +33,7 @@ describe('emptySchedule', () => {
       defenderChanges: fresh.defenderChanges,
       memberChanges: fresh.memberChanges,
       anonymousFinalists: fresh.anonymousFinalists,
+      returnedUnits: fresh.returnedUnits,
       cfg: fresh.cfg,
       reserveOpen: fresh.reserveOpen,
     });
