@@ -25,7 +25,7 @@ Implementer session, two stages, plan `plans/2026-12-18-past-room-ties-of-three.
 - `vitest related` on the stage's files: 261 files, 6904 tests passed (stage 1); the removal of `heldDecisions` ran the related tests of `RoomCorrection.tsx`. Lint, format and types clean. No live check.
 - Mutation: removing `?? poolingRoomTie(state, key)` fails the 5 tests above; the `heldDecisions` mutation fails none (above).
 
-Full suite: (final review).
+Full suite: passed on `a57f35a` (422 files, 10299 tests, exit code 0, no unhandled errors). Final review (planner): lint, format and types clean over the 4 code files the pass changed.
 
 **Out of scope.** Ties in bracket (non-pooling) past rooms, which ask nothing. Any change to how ties in play are decided.
 
