@@ -99,7 +99,7 @@ describe('the Decided strip on the Bracket', () => {
   const chips = decidedChips(state);
 
   it('shows a chip for each of the four kinds of decision', () => {
-    expect(chips.map((chip) => chip.decision.kind)).toEqual(['tie', 'tie', 'absence', 'absence']);
+    expect(chips.map((chip) => chip.decisions[0].kind)).toEqual(['tie', 'tie', 'absence', 'absence']);
     expect(chips[0].text).toMatch(/^Room A: .+ > .+$/);
     expect(chips[1].text).toMatch(/^Room B: .+ = .+ shared$/);
     expect(chips[2].text).toMatch(/^Room C: .+ absent$/);
@@ -205,5 +205,41 @@ describe('the Decided strip with the Likely absent line', () => {
     expect(view.getAllByText('Decided')).toHaveLength(1);
     expect(line.textContent).toContain('Decided · 1');
     expect(line.querySelector('button[aria-expanded]')).toBeTruthy();
+  });
+});
+
+describe('a unit absent from every game of its room', () => {
+  const built = buildState({
+    label: 'FFA 37',
+    count: 37,
+    teams: false,
+    setup: {
+      poolingPhase: 'qual-table',
+      qualRoundsOverride: '1',
+      nonCountingRounds: '0',
+      qualAdv: '24',
+      poolingGames: '2',
+    },
+  }) as TournamentState;
+  const scored = scoreCurrentRound(built, 0);
+  const keys = ['r0-rm3-p5-g1', 'r0-rm3-p5-g2'];
+  const state = answerAbsence(
+    { ...scored, scores: { ...scored.scores, ...Object.fromEntries(keys.map((key) => [key, 0])) } },
+    keys,
+    'absent',
+  );
+
+  it('reads as one chip, whose ↺ asks both questions again', () => {
+    let changed: TournamentState = state;
+    const [chip] = decidedChips(state);
+    const view = bracketOf(state, 'admin', (next) => {
+      changed = next;
+    });
+    expect(chip.text).toMatch(/^Room C: .+ absent$/);
+    expect(view.getAllByRole('button', { name: /^Change / })).toHaveLength(1);
+    fireEvent.click(view.getByRole('button', { name: `Change ${chip.text}` }));
+    expect(pendingAbsenceQuestions(changed).flatMap((room) => room.questions.map((q) => q.key))).toEqual(
+      keys,
+    );
   });
 });

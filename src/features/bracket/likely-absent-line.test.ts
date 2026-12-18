@@ -121,7 +121,13 @@ describe('a team on the line', () => {
   it('is one chip with the team’s label and its first member to click, once every member is absent', () => {
     const chips = likelyAbsentChips({ ...all, curRound: 1 });
     expect(chips).toEqual([
-      { unit: 'Red', label: 'Red', clickName: 'a', title: 'Absent in Round 1 — click when back' },
+      {
+        unit: 'Red',
+        label: 'Red',
+        clickName: 'a',
+        title: 'Absent in Round 1 — click when back',
+        stillAbsentLabel: 'Mark Red still absent in Round 2',
+      },
     ]);
   });
 

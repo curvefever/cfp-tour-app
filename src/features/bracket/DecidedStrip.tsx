@@ -35,7 +35,7 @@ export function DecidedChips({ chips }: { chips: DecidedChip[] }) {
           <button
             aria-label={`Change ${chip.text}`}
             className='inline-flex size-6 cursor-pointer items-center justify-center rounded-xs border-0 bg-transparent text-muted hover:bg-surface-low hover:text-foreground max-[700px]:size-8'
-            onClick={() => app.updateState((current) => takeBackDecision(current, chip.decision))}
+            onClick={() => app.updateState((current) => chip.decisions.reduce(takeBackDecision, current))}
             title='Change: ask again'
             type='button'
           >

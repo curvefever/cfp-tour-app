@@ -1,3 +1,4 @@
+import { absentInRoom } from '../../domain/tournament/absences';
 import { isTieResolved } from '../../domain/tournament/advancement';
 import { type DecisionInPlay, decisionsInPlay } from '../../domain/tournament/decisions-in-play';
 import { unitDisplay } from '../../domain/tournament/roster';
@@ -12,7 +13,8 @@ export interface DecidedChip {
   key: string;
   /** What the chip reads: "Room A: Rex > Kai", "Room B: Mo absent". */
   text: string;
-  decision: DecisionInPlay;
+  /** What ↺ takes back: one decision, or every answer of a seat that made its unit absent from the room. */
+  decisions: DecisionInPlay[];
 }
 
 function labelOf(state: TournamentState, names: readonly string[], separator: string): string {
@@ -45,15 +47,56 @@ function chipOf(state: TournamentState, decision: DecisionInPlay): DecidedChip {
     return {
       key: decision.key,
       text: `${roomLabelInPlay(state, decision.roundIndex, decision.room)}: ${who} ${decision.answer}`,
-      decision,
+      decisions: [decision],
     };
   }
   const { key, tie } = decision;
   const where = 'score' in tie ? tiedRoomName(state, key, tie.rm) : tieHeading(state, key, tie);
-  return { key, text: `${where}: ${tieOrderText(state, decision)}`, decision };
+  return { key, text: `${where}: ${tieOrderText(state, decision)}`, decisions: [decision] };
+}
+
+type AbsenceDecision = Extract<DecisionInPlay, { kind: 'absence' }>;
+
+/** The seat an answer belongs to, as one key: the round, the room and the unit. */
+const seatOfAnswer = (decision: AbsenceDecision) =>
+  `${decision.roundIndex}:${decision.room}:${decision.unit}`;
+
+/**
+ * One chip for the several answers of a seat that make its unit absent from its room (a team's members and games), so
+ * that one team does not fill the strip: "Room C: Red absent", whose ↺ takes them all back. A seat absent in part keeps
+ * its separate chips.
+ */
+function groupedChip(state: TournamentState, seat: AbsenceDecision[]): DecidedChip {
+  const [first] = seat;
+  const room = roomLabelInPlay(state, first.roundIndex, first.room);
+  return {
+    key: seat.map((decision) => decision.key).join('+'),
+    text: `${room}: ${unitDisplay(state, first.unit).label} absent`,
+    decisions: seat,
+  };
 }
 
 /** The chips of the Decided strip: one per decision of the rounds in play, ties first. */
 export function decidedChips(state: TournamentState): DecidedChip[] {
-  return decisionsInPlay(state).map((decision) => chipOf(state, decision));
+  const decisions = decisionsInPlay(state);
+  const seats = new Map<string, AbsenceDecision[]>();
+  for (const decision of decisions) {
+    if (decision.kind === 'absence' && decision.answer === 'absent') {
+      seats.set(seatOfAnswer(decision), [...(seats.get(seatOfAnswer(decision)) ?? []), decision]);
+    }
+  }
+  const grouped = new Set<AbsenceDecision[]>();
+  for (const seat of seats.values()) {
+    const [first] = seat;
+    const wholeSeat = absentInRoom(state, first.roundIndex, first.room).includes(first.unit);
+    if (seat.length > 1 && wholeSeat) grouped.add(seat);
+  }
+  const placed = new Set<AbsenceDecision[]>();
+  return decisions.flatMap((decision): DecidedChip[] => {
+    const seat = decision.kind === 'absence' ? seats.get(seatOfAnswer(decision)) : undefined;
+    if (!seat || !grouped.has(seat)) return [chipOf(state, decision)];
+    if (placed.has(seat)) return [];
+    placed.add(seat);
+    return [groupedChip(state, seat)];
+  });
 }

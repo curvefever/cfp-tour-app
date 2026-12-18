@@ -150,8 +150,8 @@ function seatQuestions(
   room: number,
   position: number,
   unit: string,
+  games = askedGames(state, roundIndex, room),
 ): AbsenceQuestion[] {
-  const games = askedGames(state, roundIndex, room);
   // Scores carry a game part whenever the round has several games, however few of them are asked (a match decided at game 1).
   const severalGames = (state.rounds[roundIndex]?.numGames ?? 1) > 1;
   const teamSize = scoredTeamSize(state);
@@ -318,6 +318,22 @@ export function membersPresentAtSeat(
   return Array.from({ length: size }, (_, slot) => slot).filter(
     (slot) => !isMemberMarkedAbsent(state, oneScoreTeamMemberKey(roundIndex, room, position, slot)),
   );
+}
+
+/**
+ * Every score key of the seat that can hold a 0 in any game of its round (not only the games asked now), for marking the
+ * seat absent in one click. Empty without `absenceVersion`, in the Final and for a seat with no score key.
+ */
+export function seatScoreKeys(
+  state: TournamentState,
+  roundIndex: number,
+  room: number,
+  position: number,
+): string[] {
+  const unit = unitsOfRoom(state, roundIndex, room)[position];
+  if (!usesAbsences(state) || !roundAsks(state.rounds[roundIndex]) || unit === undefined) return [];
+  const games = Math.max(state.rounds[roundIndex].numGames ?? 1, 1);
+  return seatQuestions(state, roundIndex, room, position, unit, games).map((question) => question.key);
 }
 
 /** The units absent from a room, in seat order. */

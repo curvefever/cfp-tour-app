@@ -126,4 +126,57 @@ describe('the likely-absent line on the Bracket', () => {
     expect(view.queryByText(/Likely absent/)).toBeNull();
     expect(view.queryByRole('button', { name: /likely absent/ })).toBeNull();
   });
+
+  it('gives each name a Still absent button, and one for all of them, with the line saying so', () => {
+    const view = bracketOf(state, 'admin');
+    const marked = chips.filter((chip) => chip.stillAbsentLabel !== null);
+    expect(marked.length).toBeGreaterThanOrEqual(2);
+    for (const chip of marked) {
+      expect(chip.stillAbsentLabel).toBe(`Mark ${chip.label} still absent in Round 2`);
+      expect(view.getByRole('button', { name: chip.stillAbsentLabel as string }).textContent).toBe(
+        'Still absent',
+      );
+    }
+    expect(view.getByRole('button', { name: `All ${marked.length} still absent` })).toBeTruthy();
+    expect(view.getByText(/or Still absent to score this round's 0\.$/)).toBeTruthy();
+  });
+
+  it('a click on Still absent writes the 0s and answers, and the name keeps only its back button', () => {
+    let changed: TournamentState = state;
+    const view = bracketOf(state, 'admin', (next) => {
+      changed = next;
+    });
+    const [first] = chips.filter((chip) => chip.stillAbsentLabel !== null);
+    fireEvent.click(view.getByRole('button', { name: first.stillAbsentLabel as string }));
+    expect(Object.values(changed.absences).filter((answer) => answer === 'absent').length).toBeGreaterThan(
+      Object.values(state.absences).filter((answer) => answer === 'absent').length,
+    );
+    cleanup();
+    const after = bracketOf(changed, 'admin');
+    expect(after.queryByRole('button', { name: first.stillAbsentLabel as string })).toBeNull();
+    expect(after.getByRole('button', { name: `Mark ${first.label} back` })).toBeTruthy();
+  });
+
+  it('All N still absent marks every name that can be', () => {
+    let changed: TournamentState = state;
+    const view = bracketOf(state, 'admin', (next) => {
+      changed = next;
+    });
+    const marked = chips.filter((chip) => chip.stillAbsentLabel !== null);
+    fireEvent.click(view.getByRole('button', { name: `All ${marked.length} still absent` }));
+    expect(likelyAbsentChips(changed).filter((chip) => chip.stillAbsentLabel !== null)).toHaveLength(0);
+  });
+
+  it('a name with a score above 0 has no Still absent button, and a lone name has no All button', () => {
+    const [first, second] = chips.filter((chip) => chip.stillAbsentLabel !== null);
+    const seat = state.assignments[1].find((entry) => entry.name === first.unit);
+    const room = seat?.room as number;
+    const position = state.assignments[1]
+      .filter((entry) => entry.room === room)
+      .findIndex((entry) => entry.name === first.unit);
+    const scored = { ...state, scores: { ...state.scores, [`r1-rm${room}-p${position}`]: 10 } };
+    const lone = likelyAbsentChips(scored).filter((chip) => chip.stillAbsentLabel !== null);
+    expect(lone.map((chip) => chip.unit)).not.toContain(first.unit);
+    expect(lone.map((chip) => chip.unit)).toContain(second.unit);
+  });
 });

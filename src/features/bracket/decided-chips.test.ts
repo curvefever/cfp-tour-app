@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { answerAbsence } from '../../domain/tournament/absence-answers';
+import { answerAbsence, markStillAbsent } from '../../domain/tournament/absence-answers';
+import { takeBackDecision } from '../../domain/tournament/decisions-in-play';
+import { afterRoundOne, pickAbsent } from '../../domain/tournament/__tests__/absentee-fixtures';
 import { getAllColumnTies } from '../../domain/tournament/advancement';
 import { resolveTournamentTie, shareTiedPoints } from '../../domain/tournament/score-edits';
 import { unitDisplay } from '../../domain/tournament/roster';
 import type { TournamentState } from '../../domain/tournament/types';
-import { buildState, scoreCurrentRound } from '../../domain/tournament/__tests__/play-through';
+import {
+  buildState,
+  pressNextRound,
+  scoreCurrentRound,
+} from '../../domain/tournament/__tests__/play-through';
 import { decidedChips } from './decided-chips';
 
 /** The chip texts of the Decided strip, as the organiser reads them. */
@@ -69,19 +75,76 @@ describe('the chip texts', () => {
     ]);
   });
 
-  it('an absence in a round of two games carries its game', () => {
-    const built = ffa37({ poolingGames: '2' });
-    const scored = scoreCurrentRound(built, 0);
+  describe('an absence in a round of two games', () => {
+    const scored = scoreCurrentRound(ffa37({ poolingGames: '2' }), 0);
     const keys = ['r0-rm3-p5-g1', 'r0-rm3-p5-g2'];
     const zeroed = {
       ...scored,
       scores: { ...scored.scores, ...Object.fromEntries(keys.map((key) => [key, 0])) },
     };
-    const state = answerAbsence(zeroed, keys, 'absent');
-    const unit = state.assignments[0].filter((entry) => entry.room === 3)[5].name;
-    expect(decidedChips(state).map((chip) => chip.text)).toEqual([
-      `Room C: ${label(state, unit)} · game 1 absent`,
-      `Room C: ${label(state, unit)} · game 2 absent`,
-    ]);
+    const unit = scored.assignments[0].filter((entry) => entry.room === 3)[5].name;
+
+    it('carries its game when the unit was absent from one game only', () => {
+      const state = answerAbsence(zeroed, [keys[0]], 'absent');
+      expect(decidedChips(state).map((chip) => chip.text)).toEqual([
+        `Room C: ${label(state, unit)} · game 1 absent`,
+      ]);
+    });
+
+    it('is one chip when the unit was absent from both, which takes both answers back', () => {
+      const state = answerAbsence(zeroed, keys, 'absent');
+      const chips = decidedChips(state);
+      expect(chips.map((chip) => chip.text)).toEqual([`Room C: ${label(state, unit)} absent`]);
+      expect(chips[0].decisions).toHaveLength(2);
+    });
+  });
+});
+
+describe('the answers of one team', () => {
+  // 13 teams of 2v2v2v2: round 1 played with two teams absent, then "Still absent" in round 2.
+  const start = buildState({
+    label: '2v2v2v2 13',
+    count: 13,
+    teams: true,
+    setup: { gameFormat: 'team-2v2v2v2', ...SETUP, qualRoundsOverride: '4', qualAdv: '8' },
+  }) as TournamentState;
+  const absent = pickAbsent(start, 2);
+  const inRoundTwo = pressNextRound(afterRoundOne(start, absent));
+  const marked = markStillAbsent(inRoundTwo, absent);
+
+  it('one chip for a team absent from its room, whatever the number of members it answered for', () => {
+    const chips = decidedChips(marked).filter((chip) =>
+      chip.decisions.every((decision) => decision.kind === 'absence' && decision.roundIndex === 1),
+    );
+    expect(chips).toHaveLength(2);
+    for (const chip of chips) {
+      expect(chip.decisions).toHaveLength(2);
+      expect(chip.text).toMatch(/^Room [A-Z]: .+ absent$/);
+    }
+  });
+
+  it('its ↺ takes every answer of the team back, and the other team keeps its chip', () => {
+    const [chip] = decidedChips(marked).filter((candidate) =>
+      candidate.decisions.every((d) => d.kind === 'absence' && d.roundIndex === 1),
+    );
+    const back = chip.decisions.reduce(takeBackDecision, marked);
+    const left = decidedChips(back).filter((candidate) =>
+      candidate.decisions.every((d) => d.kind === 'absence' && d.roundIndex === 1),
+    );
+    expect(left).toHaveLength(1);
+    for (const decision of chip.decisions) expect(back.absences[decision.key]).toBeUndefined();
+  });
+
+  it('a team absent in part keeps a chip for each answer', () => {
+    const [chip] = decidedChips(marked).filter((candidate) =>
+      candidate.decisions.every((d) => d.kind === 'absence' && d.roundIndex === 1),
+    );
+    const [kept] = chip.decisions;
+    const partial = chip.decisions.slice(1).reduce(takeBackDecision, marked);
+    const chips = decidedChips(partial).filter((candidate) =>
+      candidate.decisions.some((d) => d.key === kept.key),
+    );
+    expect(chips).toHaveLength(1);
+    expect(chips[0].decisions).toEqual([kept]);
   });
 });

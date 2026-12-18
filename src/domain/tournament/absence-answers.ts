@@ -1,12 +1,14 @@
 import {
   answerOf,
   oneScoreTeamMemberKey,
+  seatScoreKeys,
   withoutAbsenceAnswer,
   zeroScoresInPlay,
   zeroScoresOfRoom,
 } from './absences';
+import { likelyAbsentInRound } from './likely-absentees';
 import { invalidateStaleTieResolutions } from './room-ties';
-import { isCurrentRound } from './round-columns';
+import { isCurrentRound, roundsInPlay } from './round-columns';
 import { parseScoreKey } from './scoring';
 import type { AbsenceAnswer, TournamentState } from './types';
 
@@ -115,4 +117,66 @@ export function unmarkOneScoreTeamMemberAbsent(
   memberIndex: number,
 ): TournamentState {
   return clearAbsenceAnswer(state, oneScoreTeamMemberKey(roundIndex, room, position, memberIndex));
+}
+
+/** A seat the "Still absent" click marks: its place and every score key it has to answer. */
+interface StillAbsentSeat {
+  roundIndex: number;
+  room: number;
+  unit: string;
+  keys: string[];
+}
+
+/**
+ * Whether the seat's scores allow marking it absent: no score above 0, no answer "played". A seat with no score key (a
+ * Save your Buddy team without a defender) has nothing to mark.
+ */
+function canMarkSeat(state: TournamentState, keys: string[]): boolean {
+  return (
+    keys.length > 0 &&
+    keys.every((key) => (state.scores[key] ?? 0) === 0 && answerOf(state, key) !== 'played')
+  );
+}
+
+/** The seats of the rounds in play whose unit is still expected missing from them (ABS?) and can be marked absent. */
+function stillAbsentSeats(state: TournamentState): StillAbsentSeat[] {
+  return roundsInPlay(state).flatMap((roundIndex) => {
+    const likely = likelyAbsentInRound(state, roundIndex);
+    if (likely.size === 0) return [];
+    const seated: Record<number, number> = {};
+    return (state.assignments[roundIndex] ?? []).flatMap((entry): StillAbsentSeat[] => {
+      if (entry.room === null) return [];
+      const position = (seated[entry.room] = (seated[entry.room] ?? -1) + 1);
+      if (!likely.has(entry.name)) return [];
+      const keys = seatScoreKeys(state, roundIndex, entry.room, position);
+      return canMarkSeat(state, keys) ? [{ roundIndex, room: entry.room, unit: entry.name, keys }] : [];
+    });
+  });
+}
+
+/** The round of the first seat each unit still expected missing can be marked absent in, by unit. */
+export function stillAbsentRounds(state: TournamentState): Map<string, number> {
+  const rounds = new Map<string, number>();
+  for (const seat of stillAbsentSeats(state))
+    if (!rounds.has(seat.unit)) rounds.set(seat.unit, seat.roundIndex);
+  return rounds;
+}
+
+/**
+ * "Still absent": for each given unit expected missing from a round in play, writes a 0 under every score key of its
+ * seat (every member, every game of the round) and answers each absent, then checks the ties of the rooms once. A seat
+ * with a score above 0 or an answer "played" is never touched, nor is a bye or the Final. The same state comes back
+ * when there is nothing to mark, so a second press changes nothing. Typing the team's scores over the 0s drops the answers.
+ */
+export function markStillAbsent(state: TournamentState, units: string[]): TournamentState {
+  const wanted = new Set(units);
+  const keys = stillAbsentSeats(state)
+    .filter((seat) => wanted.has(seat.unit))
+    .flatMap((seat) => seat.keys);
+  if (keys.length === 0) return state;
+  const zeroed = {
+    ...state,
+    scores: { ...state.scores, ...Object.fromEntries(keys.map((key) => [key, 0])) },
+  };
+  return writeAnswers(zeroed, keys, 'absent');
 }

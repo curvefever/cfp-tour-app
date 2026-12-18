@@ -1,3 +1,4 @@
+import { stillAbsentRounds } from '../../domain/tournament/absence-answers';
 import { bracketRoundLabels } from '../../domain/tournament/bracket';
 import { declaredRoundOfUnit } from '../../domain/tournament/declared-absences';
 import { isLikelyAbsent, latestAbsenceRound } from '../../domain/tournament/likely-absentees';
@@ -18,6 +19,8 @@ export interface LikelyAbsentChip {
   clickName: string;
   /** The hover text, the same as the Players tab's toggle for this name. */
   title: string;
+  /** The label of its "Still absent" button, set when the unit's seat in a round in play can be marked absent ("Mark Ann still absent in Round 3"). */
+  stillAbsentLabel: string | null;
 }
 
 /** The column's seats in the order the Bracket reads: by room, then by seat, byes last. */
@@ -38,6 +41,7 @@ export function likelyAbsentChips(state: TournamentState): LikelyAbsentChip[] {
   if (!tracksLikelyAbsentees(state)) return [];
   const labels = bracketRoundLabels(state);
   const withdrawn = new Set(state.withdrawnUnits.map((unit) => unit.name));
+  const markable = stillAbsentRounds(state);
   const seen = new Set<string>();
   const chips: LikelyAbsentChip[] = [];
   for (const roundIndex of roundsInPlay(state)) {
@@ -48,6 +52,7 @@ export function likelyAbsentChips(state: TournamentState): LikelyAbsentChip[] {
       if (absenceRound === null) continue;
       const { label, members } = unitDisplay(state, unit);
       const round = destinationLabel(absenceRound, labels);
+      const markRound = markable.get(unit);
       chips.push({
         unit,
         label,
@@ -58,6 +63,10 @@ export function likelyAbsentChips(state: TournamentState): LikelyAbsentChip[] {
           declared: declaredRoundOfUnit(state, unit) === absenceRound,
           declarable: false,
         }),
+        stillAbsentLabel:
+          markRound === undefined
+            ? null
+            : `Mark ${label} still absent in ${destinationLabel(markRound, labels)}`,
       });
     }
   }
