@@ -4,6 +4,7 @@ import { absentInRoom, seatScoreKeys } from '../absences';
 import { ONE_SCORE_PER_TEAM } from '../formats';
 import { declareAbsent } from '../declared-absences';
 import { likelyAbsentInRound } from '../likely-absentees';
+import { setRoundScore } from '../score-edits';
 import { roomMatch } from '../match-format';
 import { isRoomScored } from '../scoring';
 import type { TournamentState } from '../types';
@@ -53,10 +54,8 @@ function byHand(state: TournamentState, units: string[]): TournamentState {
   return units.reduce((current, unit) => {
     const { room, position } = seatInRoundTwo(current, unit);
     const keys = seatScoreKeys(current, 1, room, position);
-    const zeroed = {
-      ...current,
-      scores: { ...current.scores, ...Object.fromEntries(keys.map((key) => [key, 0])) },
-    };
+    // Typed as the score boxes do (`setRoundScore`), then answered.
+    const zeroed = keys.reduce((typed, key) => setRoundScore(typed, key, 0, 1, room), current);
     return answerAbsence(zeroed, keys, 'absent');
   }, state);
 }

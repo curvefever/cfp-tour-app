@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { answerAbsence, markStillAbsent } from '../../domain/tournament/absence-answers';
-import { takeBackDecision } from '../../domain/tournament/decisions-in-play';
+import { decisionsInPlay, takeBackDecision } from '../../domain/tournament/decisions-in-play';
+import { scoreRound } from '../../domain/tournament/__tests__/dependency-play-fixtures';
+import { absentInRoom, seatScoreKeys } from '../../domain/tournament/absences';
 import { afterRoundOne, pickAbsent } from '../../domain/tournament/__tests__/absentee-fixtures';
 import { getAllColumnTies } from '../../domain/tournament/advancement';
 import { resolveTournamentTie, shareTiedPoints } from '../../domain/tournament/score-edits';
@@ -146,5 +148,33 @@ describe('the answers of one team', () => {
     );
     expect(chips).toHaveLength(1);
     expect(chips[0].decisions).toEqual([kept]);
+  });
+});
+
+describe('absent answers that do not make the unit absent from its room', () => {
+  // 2v2 Best of 3: one member absent in every game, the other member played. The team is not absent from the room.
+  const start = buildState({
+    label: '2v2 Best of 3',
+    count: 13,
+    teams: true,
+    setup: { gameFormat: 'team-2v2', poolingPhase: 'swiss', poolingBestOf: '3', oddCountStrategy: 'bye' },
+  }) as TournamentState;
+  const scored = scoreRound(start, 0);
+  const unit = scored.assignments[0].filter((entry) => entry.room === 1)[1].name;
+  const keys = seatScoreKeys(scored, 0, 1, 1);
+  const memberZero = keys.filter((key) => key.endsWith('-m0'));
+  const state = answerAbsence(
+    { ...scored, scores: { ...scored.scores, ...Object.fromEntries(memberZero.map((key) => [key, 0])) } },
+    memberZero,
+    'absent',
+  );
+
+  it('keeps one chip for each answer', () => {
+    expect(absentInRoom(state, 0, 1)).not.toContain(unit);
+    const chips = decidedChips(state);
+    // Only the games the match needed are asked (it was decided in game 2), each with its own chip.
+    expect(chips.length).toBeGreaterThan(1);
+    expect(chips).toHaveLength(decisionsInPlay(state).length);
+    for (const chip of chips) expect(chip.decisions).toHaveLength(1);
   });
 });

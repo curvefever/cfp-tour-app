@@ -127,17 +127,6 @@ interface StillAbsentSeat {
   keys: string[];
 }
 
-/**
- * Whether the seat's scores allow marking it absent: no score above 0, no answer "played". A seat with no score key (a
- * Save your Buddy team without a defender) has nothing to mark.
- */
-function canMarkSeat(state: TournamentState, keys: string[]): boolean {
-  return (
-    keys.length > 0 &&
-    keys.every((key) => (state.scores[key] ?? 0) === 0 && answerOf(state, key) !== 'played')
-  );
-}
-
 /** The seats of the rounds in play whose unit is still expected missing from them (ABS?) and can be marked absent. */
 function stillAbsentSeats(state: TournamentState): StillAbsentSeat[] {
   return roundsInPlay(state).flatMap((roundIndex) => {
@@ -149,7 +138,9 @@ function stillAbsentSeats(state: TournamentState): StillAbsentSeat[] {
       const position = (seated[entry.room] = (seated[entry.room] ?? -1) + 1);
       if (!likely.has(entry.name)) return [];
       const keys = seatScoreKeys(state, roundIndex, entry.room, position);
-      return canMarkSeat(state, keys) ? [{ roundIndex, room: entry.room, unit: entry.name, keys }] : [];
+      // A seat that played (a score above 0, an answer "played") is not listed as expected missing at all.
+      // A seat with no score key (a Save your Buddy team without a defender) has nothing to mark.
+      return keys.length > 0 ? [{ roundIndex, room: entry.room, unit: entry.name, keys }] : [];
     });
   });
 }
