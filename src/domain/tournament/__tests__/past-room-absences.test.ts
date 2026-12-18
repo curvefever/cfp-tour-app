@@ -6,7 +6,12 @@ import { OPEN_ABSENCE_MESSAGE, correctPastRoom, standingRedrawOffer } from '../p
 import { asSent } from '../round-as-sent';
 import { roomFinishOrder, scoreRoom } from '../room-results';
 import { detectTieBreaks } from '../room-ties';
+import { describeStandings } from '../standings-display';
 import { setRoundScore } from '../score-edits';
+import { replayBracketPools } from '../bracket-replay';
+import { isRoundDone } from '../round-columns';
+import { advanceTournamentRound } from '../transitions';
+import { applyWaterfallGraphEdit } from '../waterfall-live-edit';
 import type { AbsenceAnswer, TournamentState } from '../types';
 import { byeOf } from './absentee-fixtures';
 import { atEntry, indexOf, pressed, scoreRound } from './dependency-play-fixtures';
@@ -351,5 +356,95 @@ describe('the re-draw offer after an answer alone (Swiss 31)', () => {
     });
     expect(result.redrawOffer).toBe(1);
     expect(standingRedrawOffer(result)).toBe(1);
+  });
+});
+
+describe('a group stage of 4 (1v1 at 16)', () => {
+  // One build, round 1 scored: P16 at seat 2 of room 1 plays P1.
+  const built = buildState({
+    label: 'Groups 16',
+    count: 16,
+    teams: false,
+    setup: { gameFormat: 'individual-1v1', scheduleLogic: 'single-elimination', poolingPhase: 'group-stage' },
+  }) as TournamentState;
+  const scored = scoreCurrentRound(built, 0);
+  const key = keyOf(0, 1, 1);
+  const opponentOf = seatNameAt(scored, 0, 1, 0);
+  const roundOf = (state: TournamentState) =>
+    describeStandings(state)
+      ?.tables.flatMap((table) => table.entries)
+      .find((entry) => entry.name === opponentOf)?.rounds?.[0];
+  const inPlayRound = (answer: AbsenceAnswer) =>
+    roundOf(pressNextRound(answerAbsence(setRoundScore(scored, key, 0, 0, 1), [key], answer)));
+
+  it.each(['absent', 'played'] as const)(
+    'a past 0 answered %s reads as the same match answered in play',
+    (answer) => {
+      const sent = pressNextRound(scored);
+      const result = corrected(sent, {
+        roundIndex: 0,
+        room: 1,
+        scores: { [key]: 0 },
+        answers: { [key]: answer },
+      });
+      expect(roundOf(result)).toEqual(inPlayRound(answer));
+    },
+  );
+
+  it("the opponent's match turns void when the 0 is absent, and counts when it is played", () => {
+    const sent = pressNextRound(scored);
+    const absent = corrected(sent, {
+      roundIndex: 0,
+      room: 1,
+      scores: { [key]: 0 },
+      answers: { [key]: 'absent' },
+    });
+    expect(roundOf(absent)).toMatchObject({ walkover: true, score: null });
+    const played = corrected(absent, { roundIndex: 0, room: 1, scores: {}, answers: { [key]: 'played' } });
+    expect(roundOf(played)?.walkover).toBeUndefined();
+    expect(roundOf(played)?.score).toBe(scored.scores[keyOf(0, 1, 0)]);
+  });
+});
+
+describe('a sent bracket round answered with the next round scored (Custom bracket of 43)', () => {
+  const entry = withDependencyPlay(atEntry(43, UPPER_LOWER_GRAPH));
+  const [r4u, r4l, semiA] = [indexOf(entry, 'R4U'), indexOf(entry, 'R4L'), indexOf(entry, 'SemiA')];
+  const scoredEntry = scoreRound(scoreRound(entry, r4u), r4l);
+  const zeroKey = seatOf(scoredEntry, r4u, placesOf(scoredEntry, r4u, 2)[7]);
+  // The 0 was answered absent in play; R4U and R4L are sent on and SemiA is scored.
+  const zeroed = answerAbsence(
+    { ...scoredEntry, scores: { ...scoredEntry.scores, [zeroKey]: 0 } },
+    [zeroKey],
+    'absent',
+  );
+  const state = scoreRound(pressed(zeroed), semiA);
+  const result = corrected(state, { roundIndex: r4u, room: 2, scores: {}, answers: { [zeroKey]: 'played' } });
+
+  const poolsOf = (s: TournamentState) => {
+    const done = new Set(s.rounds.flatMap((_, index) => (isRoundDone(s, index) ? [index] : [])));
+    return replayBracketPools(s, done).pools;
+  };
+
+  it('keeps the line-ups and pools, and the replays still explain them', () => {
+    expect(result.assignments).toEqual(state.assignments);
+    expect(result.pendingBracketSeeds).toEqual(state.pendingBracketSeeds);
+    expect(poolsOf(result)).toEqual(poolsOf(state));
+  });
+
+  it('Next Round sends on exactly what it would have without the correction', () => {
+    const before = advanceTournamentRound(state);
+    const after = advanceTournamentRound(result);
+    expect(before.status).toBe('advanced');
+    expect(after.status).toBe('advanced');
+    if (before.status === 'advanced' && after.status === 'advanced') {
+      expect(after.state.assignments).toEqual(before.state.assignments);
+    }
+  });
+
+  it('a graph edit of a round not reached yet is accepted, and the answer stays', () => {
+    const text = (result.settings?.waterfallGraph ?? '').replaceAll('SemiB', 'Semi2');
+    const edited = applyWaterfallGraphEdit(result, text);
+    expect(edited.ok).toBe(true);
+    if (edited.ok) expect(edited.state.absences[zeroKey]).toBe('played');
   });
 });

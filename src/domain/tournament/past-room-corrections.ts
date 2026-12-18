@@ -1,4 +1,4 @@
-import { answerOf, oneScoreZeroCountsAsPlayed, zeroScoresOfRoom } from './absences';
+import { answerOf, roomAwaitsAbsenceAnswer, zeroScoresOfRoom } from './absences';
 import { withRoomAnswers } from './absence-answers';
 import { isTieResolved, roomBasedComputeAdvancement } from './advancement';
 import { bracketReached } from './after-exit';
@@ -142,14 +142,6 @@ function changedAnswers(
   });
 }
 
-/** Whether a 0 of the room waits for an answer (never where a 0 counts as played). */
-function roomHasOpenAbsence(state: TournamentState, roundIndex: number, room: number): boolean {
-  return (
-    !oneScoreZeroCountsAsPlayed(state) &&
-    zeroScoresOfRoom(state, roundIndex, room).some(({ key }) => answerOf(state, key) === undefined)
-  );
-}
-
 /** The bye of each unit of the room follows who is absent now (an absent bye earns no points). */
 function withByesFollowingAbsences(
   state: TournamentState,
@@ -231,7 +223,7 @@ export function correctPastRoom(
   }
   if (changes.length === 0 && answers.length === 0 && handChanged.length === 0)
     return { status: 'done', state };
-  if (roomHasOpenAbsence(answered, roundIndex, room))
+  if (roomAwaitsAbsenceAnswer(answered, roundIndex, room))
     return refused(state, 'open-absence', OPEN_ABSENCE_MESSAGE);
 
   const round = state.rounds[roundIndex];

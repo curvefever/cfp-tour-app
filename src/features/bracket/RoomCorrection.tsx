@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { isTieResolved } from '../../domain/tournament/advancement';
 import type { bracketRoundLabels } from '../../domain/tournament/bracket';
-import { answerOf, oneScoreZeroCountsAsPlayed, zeroScoresOfRoom } from '../../domain/tournament/absences';
+import { answerOf, roomAwaitsAbsenceAnswer, zeroScoresOfRoom } from '../../domain/tournament/absences';
 import { correctPastRoom, type PastRoomTieDecision } from '../../domain/tournament/past-room-corrections';
 import { pointsByHandOf } from '../../domain/tournament/hand-points';
 import { isPoolingRound } from '../../domain/tournament/pooling';
@@ -98,11 +98,8 @@ export function RoomCorrection({
   const [message, setMessage] = useState('');
   // The rows keep the order they had when the box opened: places and points follow the typed scores, the rows do not move.
   const [rowOrder] = useState(() => roomRows(state, roundIndex, room).rows.map((row) => row.name));
-  const waiting =
-    !oneScoreZeroCountsAsPlayed(draft) &&
-    zeroScoresOfRoom(draft, roundIndex, room).some(({ key }) => answerOf(draft, key) === undefined);
   // A tie at 0 only holds units that played: it is shown once no 0 waits for its answer.
-  const ties = waiting ? [] : openRoomTies(draft, roundIndex, room);
+  const ties = roomAwaitsAbsenceAnswer(draft, roundIndex, room) ? [] : openRoomTies(draft, roundIndex, room);
 
   function decide(key: string, change: (decision: PastRoomTieDecision) => PastRoomTieDecision) {
     setDecisions((current) => ({ ...current, [key]: change(current[key] ?? { key, picks: [] }) }));

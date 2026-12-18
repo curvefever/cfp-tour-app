@@ -411,3 +411,27 @@ describe('an answer changed in the box with no score changed', () => {
     expect(viewer.getByRole('tooltip').textContent).toMatch(/: \S+ played → absent$/);
   });
 });
+
+describe('a tie at 0 whose units change when a 0 is answered', () => {
+  it('never stores a pick of a unit that was then answered absent', () => {
+    const updates: TournamentState[] = [];
+    const view = bracketOf(afterFirstRound(), 'admin', updates);
+    fireEvent.click(view.getByRole('button', { name: 'Correct Room A of Round 1' }));
+    for (const seat of [0, 1, 2]) typeScore(view, `r0-rm1-p${seat}`, '0');
+    fireEvent.click(view.getByRole('button', { name: 'All 3 played' }));
+    // The three units tie at 0: pick the one that ranks next.
+    const pick = view.getAllByRole('button', { name: / ranks next$/ })[0];
+    const picked = (pick.textContent ?? '').replace(' ranks next', '');
+    fireEvent.click(pick);
+    // The picked unit is asked again and answered absent: the tie is now between the other two, and asks again.
+    fireEvent.click(view.getByRole('button', { name: `Change ${picked} played` }));
+    fireEvent.click(view.getByRole('button', { name: `${picked} absent` }));
+    expect(view.getAllByRole('button', { name: / ranks next$/ })).toHaveLength(2);
+    fireEvent.click(view.getAllByRole('button', { name: / ranks next$/ })[0]);
+    fireEvent.click(view.getByRole('button', { name: 'Save' }));
+    expect(updates).toHaveLength(1);
+    const names = Object.values(updates[0].tieResolutions).flat().map(String);
+    expect(names.join(',')).not.toContain(picked + ',');
+    expect(names).not.toContain(picked);
+  });
+});

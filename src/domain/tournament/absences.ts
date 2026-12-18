@@ -406,6 +406,14 @@ export function zeroScoresOfRoom(
   return roomQuestions(state, roundIndex, room);
 }
 
+/** Whether a 0 of the room waits for an answer: never where a 0 counts as played (`oneScoreZeroCountsAsPlayed`), never in the Final. */
+export function roomAwaitsAbsenceAnswer(state: TournamentState, roundIndex: number, room: number): boolean {
+  return (
+    !oneScoreZeroCountsAsPlayed(state) &&
+    zeroScoresOfRoom(state, roundIndex, room).some(({ key }) => answerOf(state, key) === undefined)
+  );
+}
+
 /** Every score of 0 in the rounds in play that the bar can ask about, answered or not, grouped by round and room. */
 export function zeroScoresInPlay(state: TournamentState): RoomAbsenceQuestions[] {
   const rooms: RoomAbsenceQuestions[] = [];
