@@ -178,3 +178,44 @@ describe('absent answers that do not make the unit absent from its room', () => 
     for (const chip of chips) expect(chip.decisions).toHaveLength(1);
   });
 });
+
+describe('a walkover in a Best of 3 room', () => {
+  // 1v1 Best of 3: the opponent's two wins decide the match, so the room asks only about game 1, but the seat is
+  // absent from every game.
+  const start = buildState({
+    label: '1v1 Best of 3',
+    count: 24,
+    teams: false,
+    setup: { gameFormat: 'individual-1v1', ...SETUP, qualRoundsOverride: '2', poolingBestOf: '3' },
+  }) as TournamentState;
+  const scored = scoreRound(start, 0);
+  const unit = scored.assignments[0].filter((entry) => entry.room === 1)[1].name;
+  const keys = seatScoreKeys(scored, 0, 1, 1);
+  // The seat typed 0 in every game and the opponent's seat left empty: the room reads as a walkover.
+  const opponent = new Set(seatScoreKeys(scored, 0, 1, 0));
+  const zeroed = {
+    ...scored,
+    scores: {
+      ...Object.fromEntries(Object.entries(scored.scores).filter(([key]) => !opponent.has(key))),
+      ...Object.fromEntries(keys.map((key) => [key, 0])),
+    },
+  };
+  const state = {
+    ...zeroed,
+    absences: { ...zeroed.absences, ...Object.fromEntries(keys.map((key) => [key, 'absent' as const])) },
+  };
+
+  it('is one chip for the seat, whatever the games the room asks about', () => {
+    expect(absentInRoom(state, 0, 1)).toContain(unit);
+    expect(decisionsInPlay(state).filter((decision) => decision.kind === 'absence')).toHaveLength(1);
+    expect(keys.length).toBeGreaterThan(1);
+    const chips = decidedChips(state).filter((chip) => chip.text.includes(label(state, unit)));
+    expect(chips.map((chip) => chip.text)).toEqual([`Room A: ${label(state, unit)} absent`]);
+  });
+
+  it('its ↺ leaves no answer on any game of the seat', () => {
+    const [chip] = decidedChips(state).filter((candidate) => candidate.text.includes(label(state, unit)));
+    const back = chip.decisions.reduce(takeBackDecision, state);
+    for (const key of keys) expect(back.absences[key]).toBeUndefined();
+  });
+});
