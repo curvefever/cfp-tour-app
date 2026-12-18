@@ -6,6 +6,31 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## Past-room ties of three or more: each pick adds to the one before (done — 2026-12-18)
+
+Implementer session, two stages, plan `plans/2026-12-18-past-room-ties-of-three.md` (built on `test`: stage 1 `50e012b`, review fix `heldDecisions` removed, stage 2 the docs commit). The bug was found in F4 plan 2, stage 1 (see "F4 plan 2" below), and the organiser asked for it right after that plan (2026-12-18). It was never in `docs/open-items.md`.
+
+**The bug.** In the ✎ box of a past pooling room a tie of three or more units could not be decided. Two picks of a 3-way tie left the card listing the third unit, and Save said "Decide the tie first." Ties of two worked, which is why no test caught it.
+
+**The cause.** Each pick goes through `resolveTournamentTie` (`score-edits.ts`), which looked the tie up in `getAllColumnTies`. That covers only the rounds in play, so in a past round the tie was undefined and the pick replaced the one before (`picks = [name]`). `withTieDecisions` in `past-room-corrections.ts` replays the picks through the same function, so Save had the same problem. `shareTiedPoints`, next to it, already found a past pooling room's tie through `poolingRoomTie(state, key)`.
+
+**The fix.** `resolveTournamentTie` finds the tie as `getAllColumnTies(state)[key] ?? poolingRoomTie(state, key)`, the lookup `shareTiedPoints` uses. A key that is no tie at all keeps today's `[name]`, and a tie in play is unchanged.
+- **The stored format** now matches a pick in play: `[picked, …, '#tied', every unit tied]`. A past room's pick used to be stored as a bare `[name]`. Old bare picks still read: `decisionHolds` checks the cover only when a `tied` record exists. A pick now also lapses if the tied units change later, as in play.
+- **`takeBackTieDecision` left alone**: it is only used by `decisions-in-play.ts` (the Decided strip's ↺ for ties in play); the box never calls it (its ↺ is on the answer chips).
+- **`heldDecisions` removed** (`RoomCorrection.tsx`; planner's review). It filtered the draft's tie decisions to the units the draft still ranks, so a pick of a unit answered absent afterwards would not be sent. Mutating it to the plain filter on the tie still standing (`Object.values(decisions).filter((decision) => decision.key in standing)`) failed no test, and a scratch variant (pick X, answer X absent, share the rest) did not either: `decisionHolds` (`scoring.ts`) requires every named unit of a stored decision to be in the tie now, so a stale pick is dropped by the replay in `correctPastRoom` whatever the box sends. The box sends the decisions of the ties that still stand, as before F4 plan 2; the render test "never stores a pick of a unit that was then answered absent" stays and pins the domain's behaviour through the box. (The F4 plan 2 entry's remark that this mutation "should fail once that pass lands" did not hold, for this reason.)
+
+**Testing.**
+- `past-room-corrections.test.ts` (7 new tests, 47 in the file; `table37` became `tableOf(count)`): FFA 37, a past qualification room with three level on the top score: picks [c, a] give c, a, b; one pick is refused with `open-tie`; four level, three picks, in the order picked; the Standings follow the order (the unit picked first has a higher total than when left last); FFA 43, one pick and the other two shared; a tie of two as before; a key that is no tie keeps `[name]`. Without the fix 3 of them fail.
+- `RoomCorrection.render.test.tsx`: in the box, a tie of three: three "ranks next" buttons, two picks, the card empties, Save goes through with the order picked (fails without the fix). **The changed test:** "a tie can be settled by picking who ranks next" (a tie of two) expected a bare one-name list, the shape of the bug; it now expects the stored list's second entry to be `#tied`.
+- `vitest related` on the stage's files: 261 files, 6904 tests passed (stage 1); the removal of `heldDecisions` ran the related tests of `RoomCorrection.tsx`. Lint, format and types clean. No live check.
+- Mutation: removing `?? poolingRoomTie(state, key)` fails the 5 tests above; the `heldDecisions` mutation fails none (above).
+
+Full suite: (final review).
+
+**Out of scope.** Ties in bracket (non-pooling) past rooms, which ask nothing. Any change to how ties in play are decided.
+
+---
+
 ## F4 plan 2: a 0 in a past room is asked, "Still absent" in one click, the group exit's refusal (done — 2026-12-18)
 
 Implementer session, four stages, plan `plans/2026-12-15-f4-2-absences-past-rounds-and-again.md` (built on `test`: stage 1 `25565fb`, review fixes `72a2d52`; stage 2 `84ad19b`, review fixes `5becc9c` and `978ded8`; stage 3 `e982f45`; stage 4 the docs commit). Bundle F of `docs/open-items.md`, F4's second and last plan; it closes "Absentees are asked only in a round in play, and only for a score of 0", which is now a Limitation of what stays.
@@ -24,7 +49,7 @@ Implementer session, four stages, plan `plans/2026-12-15-f4-2-absences-past-roun
 - Stage 3 (`e982f45`): `sendableRefusal` (`layered-plan.ts`), `Sendable.groups` (`app-plan-form.ts`), `GROUP_EXIT_ADVICE` and `whileGroupsRun` (`group-exit.ts`), applied in `planFromState` (`app-plan-replan.ts`); `playRound` marks every key of a seat.
 
 **Decisions during the build.**
-- **The 3-way tie in a past room** (found in stage 1): a tie of 3 or more units can't be resolved in the ✎ box, because `getAllColumnTies` covers only rounds in play, so `resolveTournamentTie` replaces the earlier pick and the box loops. It is from before this build. The organiser (2026-12-18) has it fixed in its own pass right after this plan; it is not in `docs/open-items.md`. The `heldDecisions` mutation (the draft's tie decisions kept or dropped when an answer changes) is observably equivalent today and should fail `RoomCorrection.render.test.tsx` once that pass lands.
+- **The 3-way tie in a past room** (found in stage 1): a tie of 3 or more units can't be resolved in the ✎ box, because `getAllColumnTies` covers only rounds in play, so `resolveTournamentTie` replaces the earlier pick and the box loops. It is from before this build. The organiser (2026-12-18) had it fixed in its own pass right after this plan ("Past-room ties of three or more", above); it was never in `docs/open-items.md`. The `heldDecisions` mutation (the draft's tie decisions kept or dropped when an answer changes) is observably equivalent today and should fail `RoomCorrection.render.test.tsx` once that pass lands.
 - **The "played" guard dropped** (stage 2 review): `markStillAbsent` first checked that a seat had not played; `likelyAbsentInRound` already leaves out a seat that played (any score above 0 or an answer "played"), so only "the seat has keys" remains, with a comment.
 - **The Best-of walkover chip** (stage 2 review, found in the live check): in a Best of N room the walkover decides the match at game 1, so `askedGames` drops to 1, `decisionsInPlay` lists only game 1's answer and the chip read "Room K: Q21 · game 1 absent" with a ↺ that took back game 1 only. Now a seat whose unit is absent from its room (`absentSeats`) is always one chip, "Room K: Q21 absent", and its ↺ takes back every "absent" answer of the seat in that round, listed or not (all its keys from `seatScoreKeys`; the 0s stay). A seat absent in part keeps its separate chips. A unit absent from both games of a two-game round used to show two chips and now shows one.
 - **The clause "or Still absent to score this round's 0"** shows only while a name can be marked (accepted by the planner).
