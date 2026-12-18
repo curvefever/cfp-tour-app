@@ -47,22 +47,6 @@ function draftAnswers(draft: TournamentState, roundIndex: number, room: number) 
   );
 }
 
-/** The decisions the draft still holds: those of a tie that stands, with only the units the draft still ranks (an answer can take a unit out of a tie). */
-function heldDecisions(
-  draft: TournamentState,
-  decisions: PastRoomTieDecision[],
-  standing: ReturnType<typeof detectTieBreaks>,
-): PastRoomTieDecision[] {
-  return decisions.flatMap((decision) => {
-    const tie = standing[decision.key];
-    if (!tie) return [];
-    const held = heldTieDecision(draft, decision.key, tie);
-    const picks = decision.picks.filter((name) => held.ranked.includes(name));
-    const share = decision.share?.every((name) => held.shared.includes(name)) ? decision.share : undefined;
-    return picks.length > 0 || share ? [{ ...decision, picks, ...(share ? { share } : {}) }] : [];
-  });
-}
-
 /** The points by hand the draft holds for each unit of the room: the value as stored, or null for none. */
 function draftHands(draft: TournamentState, roundIndex: number, room: number) {
   return Object.fromEntries(
@@ -123,7 +107,7 @@ export function RoomCorrection({
         scores: draftScores(state, draft, prefix),
         answers: draftAnswers(draft, roundIndex, room),
         pointsByHand: draftHands(draft, roundIndex, room),
-        tieDecisions: heldDecisions(draft, Object.values(decisions), standing),
+        tieDecisions: Object.values(decisions).filter((decision) => decision.key in standing),
       },
       Date.now(),
     );
