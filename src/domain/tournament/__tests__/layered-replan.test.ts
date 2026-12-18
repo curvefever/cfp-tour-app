@@ -615,7 +615,7 @@ describe('a new plan while the groups run, for 4v4 after groups of 4 (head to he
     expect(acceptLayeredPlan(played, { layeredInBracket: '14' })).toEqual({
       ok: false,
       message:
-        "6 groups can't each send the same number of teams to a layered bracket: choose Even split or Fair cut.",
+        "6 groups can't each send the same number of teams to a layered bracket; the plan in use stays.",
     });
   });
 });

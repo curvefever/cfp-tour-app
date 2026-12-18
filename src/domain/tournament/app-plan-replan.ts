@@ -1,6 +1,7 @@
 import { markAppWrittenStages, sameStoredValue } from './app-written-bracket';
 import { expectedToPlay } from './bracket-entry-default';
 import { generatedConfig } from './generated-config';
+import { whileGroupsRun } from './group-exit';
 import { likelyAbsentees } from './likely-absentees';
 import { rosterKeys } from './roster';
 import { applyMatchFormats } from './round-match-formats';
@@ -126,7 +127,7 @@ function planFromState<Plan>(
   const registered = rosterKeys(state.players).length;
   const firstRound = state.rounds[replannable.first].roundNum;
   const next = kind.planFor(settingsForPlay(kind, settings, playNow), registered, firstRound);
-  if (!next.ok) return next;
+  if (!next.ok) return { ok: false, message: whileGroupsRun(next.message) };
   return { ok: true, settings, firstRound, first: replannable.first, registered, next: next.plan };
 }
 

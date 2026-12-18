@@ -1,4 +1,5 @@
 import { answerAbsence } from '../absence-answers';
+import { seatScoreKeys } from '../absences';
 import { deriveRoomSize } from '../formats';
 import { generateTournament } from '../generation';
 import { addWalkUpIndividual } from '../reserves';
@@ -91,20 +92,20 @@ export function seatedRooms(state: TournamentState, label: string): number[] {
   return rooms.map((_, room) => seated.filter((entry) => entry.room === room + 1).length);
 }
 
-/** The score key of a unit's seat in a round, from the line-up. */
-function seatKey(state: TournamentState, round: number, name: string): string {
+/** Every score key of a unit's seat in a round, from the line-up: each member's score and each game of it. */
+function seatKeys(state: TournamentState, round: number, name: string): string[] {
   const seated: Record<number, number> = {};
   for (const entry of state.assignments[round] ?? []) {
     if (entry.room === null) continue;
     const position = (seated[entry.room] = (seated[entry.room] ?? -1) + 1);
-    if (entry.name === name) return `r${round}-rm${entry.room}-p${position}`;
+    if (entry.name === name) return seatScoreKeys(state, round, entry.room, position);
   }
   throw new Error(`${name} has no seat in round ${round}`);
 }
 
-/** The round in play scored, the given units answered absent in it, and Next Round pressed. */
+/** The round in play scored, the given units answered absent in it in every format, and Next Round pressed. */
 export function playRound(state: TournamentState, absent: string[]): TournamentState {
-  const keys = absent.map((name) => seatKey(state, state.curRound, name));
+  const keys = absent.flatMap((name) => seatKeys(state, state.curRound, name));
   const scored = scoreCurrentRound(state, 0);
   const zeroed = {
     ...scored,

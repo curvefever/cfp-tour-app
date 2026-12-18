@@ -346,6 +346,18 @@ export function groupExitTiePoints(tie: GroupExitTie): number {
   return rankingPoints(tie.players[0].entry) ?? 0;
 }
 
+/** The way out of a refusal that the groups cannot share a size, while Setup is open. */
+export const GROUP_EXIT_ADVICE = 'choose Even split or Fair cut.';
+
+/**
+ * A refusal of the groups' exit as the running Admin tells it: the exit cannot be changed once the groups run, so the
+ * advice to choose another one gives way to the plan in use staying.
+ */
+export function whileGroupsRun(message: string): string {
+  const advice = `: ${GROUP_EXIT_ADVICE}`;
+  return message.endsWith(advice) ? `${message.slice(0, -advice.length)}; the plan in use stays.` : message;
+}
+
 /** "3 groups (5, 4, 4)": the groups a roster is split into. */
 function describeGroupSizes(groupSizes: readonly number[]): string {
   return `${groupSizes.length} group${groupSizes.length === 1 ? '' : 's'} (${groupSizes.join(', ')})`;

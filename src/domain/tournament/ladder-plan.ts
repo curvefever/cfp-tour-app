@@ -75,7 +75,7 @@ export interface LadderInput {
    * The sizes the pooling exit can send (after a group stage, the totals its group exit allows), and the refusal in the
    * group exit's own words when no size the plan looks at is one of them. Absent: every size. Read in head to head.
    */
-  sendable?: { accepts: (size: number) => boolean; refusal: string };
+  sendable?: { accepts: (size: number) => boolean; refusal: string; groups?: number };
 }
 
 export interface LadderPlan {

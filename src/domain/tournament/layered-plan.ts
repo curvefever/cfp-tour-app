@@ -23,6 +23,7 @@ import {
   type SemiOthers,
   type SearchSettings,
 } from './layered-search';
+import { GROUP_EXIT_ADVICE } from './group-exit';
 import { seatInFullRooms, seatLevel, seatsNormally } from './layered-seating';
 import type { RoomSize } from './types';
 
@@ -121,9 +122,10 @@ export interface LayeredInput {
   formatLabel?: string;
   /**
    * The sizes the pooling exit can send (after a group stage, the totals its group exit allows), and the refusal in the
-   * group exit's own words when no size the plan looks at is one of them. Absent: every size.
+   * group exit's own words when no size the plan looks at is one of them. Absent: every size. `groups` is how many
+   * groups there are, for the words when sizes can be sent but none of them makes a bracket.
    */
-  sendable?: { accepts: (size: number) => boolean; refusal: string };
+  sendable?: { accepts: (size: number) => boolean; refusal: string; groups?: number };
 }
 
 export type LayeredNumber = PlanNumber;
@@ -947,16 +949,18 @@ function fullRoomsRefusal(input: LayeredInput, play: number, everyoneIn: boolean
 }
 
 /**
- * The pooling exit's refusal when it is the cause of no plan: no size from 70% of those who play up to all of them is one
- * it can send.
+ * The pooling exit's refusal when it is the cause of no plan. It is the cause when no size from 70% of those who play up
+ * to all of them is one it can send (its own words), and when sizes can be sent but none makes a bracket although the
+ * same input plans without the exit's limit (the groups cannot share any size that does).
  */
 function sendableRefusal(input: LayeredInput, play: number): string | null {
   const { sendable } = input;
   if (!sendable) return null;
-  for (let size = Math.ceil((7 * play) / 10); size <= play; size += 1) {
-    if (sendable.accepts(size)) return null;
-  }
-  return sendable.refusal;
+  let canSend = false;
+  for (let size = Math.ceil((7 * play) / 10); size <= play; size += 1) canSend ||= sendable.accepts(size);
+  if (!canSend) return sendable.refusal;
+  if (sendable.groups === undefined || !planWithin({ ...input, sendable: undefined }, false).ok) return null;
+  return `With ${sendable.groups} groups each sending the same number of ${unitsOf(input)}, no layered bracket fits the ${play} who play: ${GROUP_EXIT_ADVICE}`;
 }
 
 /**

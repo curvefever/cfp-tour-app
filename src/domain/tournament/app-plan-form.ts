@@ -1,6 +1,6 @@
 import { appWrittenStageOf, type AppWrittenLogic, type PlanNumber } from './app-written-bracket';
 import { deriveRoomSize, getGameFormat, unitLabelPluralLower } from './formats';
-import { groupsLineExit } from './group-exit';
+import { GROUP_EXIT_ADVICE, groupsLineExit } from './group-exit';
 import { groupSettingsOf, groupSizesOf } from './group-settings';
 import { headToHeadRooms } from './layered-search';
 import { matchFormatToken, parseMatchFormatToken } from './match-format';
@@ -240,6 +240,8 @@ export function appRoomSize(format: Readonly<GameFormatDefinition>): RoomSize {
 export interface Sendable {
   accepts: (size: number) => boolean;
   refusal: string;
+  /** How many groups there are. */
+  groups: number;
 }
 
 /**
@@ -258,7 +260,8 @@ export function groupExitSendable(
   const unitPlural = unitLabelPluralLower(form.gameFormat);
   return {
     accepts: (size) => groupsLineExit(groupSizes, mode, size, unitPlural).refusal === null,
-    refusal: `${groupSizes.length} groups can't each send the same number of ${unitPlural} to ${bracketName}: choose Even split or Fair cut.`,
+    groups: groupSizes.length,
+    refusal: `${groupSizes.length} groups can't each send the same number of ${unitPlural} to ${bracketName}: ${GROUP_EXIT_ADVICE}`,
   };
 }
 
