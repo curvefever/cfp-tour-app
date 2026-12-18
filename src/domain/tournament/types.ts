@@ -248,8 +248,10 @@ export interface ScoreCorrection {
   at: number;
   /** Set when a pooling round was corrected after the bracket was entered (its exit order is stored): the bracket keeps the table as it stood. */
   afterExit?: boolean;
-  /** Each score that changed; a missing `before` or `after` is no score (the database drops null). */
-  changes: Array<{ key: string; before?: number; after?: number }>;
+  /** Each score that changed; a missing `before` or `after` is no score (the database drops null). Read as `changes ?? []`: a correction of answers alone has none, and the database drops an empty list. */
+  changes?: Array<{ key: string; before?: number; after?: number }>;
+  /** Each answer of a score of 0 that differs from the stored one; a missing `before` or `after` is no answer. */
+  answers?: Array<{ key: string; before?: AbsenceAnswer; after?: AbsenceAnswer }>;
 }
 
 /** One press of Next Round in a Custom bracket of `dependencyPlayVersion`. */

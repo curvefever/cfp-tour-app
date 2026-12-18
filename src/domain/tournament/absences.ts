@@ -393,14 +393,25 @@ export function unitsAwaitingAnswer(state: TournamentState, roundIndex: number, 
   );
 }
 
+/**
+ * The scores of 0 of a room of any round that asks, answered or not: the questions the bar asks in a round in play and
+ * the box asks in a past room. Empty without `absenceVersion` and in the Final.
+ */
+export function zeroScoresOfRoom(
+  state: TournamentState,
+  roundIndex: number,
+  room: number,
+): AbsenceQuestion[] {
+  if (!usesAbsences(state) || !roundAsks(state.rounds[roundIndex])) return [];
+  return roomQuestions(state, roundIndex, room);
+}
+
 /** Every score of 0 in the rounds in play that the bar can ask about, answered or not, grouped by round and room. */
 export function zeroScoresInPlay(state: TournamentState): RoomAbsenceQuestions[] {
-  if (!usesAbsences(state)) return [];
   const rooms: RoomAbsenceQuestions[] = [];
   for (const roundIndex of roundsInPlay(state)) {
-    if (!roundAsks(state.rounds[roundIndex])) continue;
     for (const room of occupiedRooms(state, roundIndex)) {
-      const questions = roomQuestions(state, roundIndex, room);
+      const questions = zeroScoresOfRoom(state, roundIndex, room);
       if (questions.length) rooms.push({ roundIndex, room, questions });
     }
   }

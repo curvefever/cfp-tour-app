@@ -1,8 +1,11 @@
+import { answerOf, oneScoreZeroCountsAsPlayed, zeroScoresOfRoom } from './absences';
+import { withRoomAnswers } from './absence-answers';
 import { isTieResolved, roomBasedComputeAdvancement } from './advancement';
 import { bracketReached } from './after-exit';
 import { currentUnit, doubleEliminationContributions, routeWaterfallRound } from './bracket-replay';
 import { canGoBack, goBack } from './go-back';
 import { pointsByHandOf } from './hand-points';
+import { withAbsentByeFollowing } from './likely-absentees';
 import { keepsOwnCorrections } from './own-corrections';
 import { isPoolingRound } from './pooling';
 import {
@@ -26,7 +29,7 @@ import { rosterKeys } from './roster';
 import { resolveTournamentTie, setRoundScore, shareTiedPoints } from './score-edits';
 import { roomKeyPrefix } from './scoring';
 import { advanceTournamentRound } from './transitions';
-import type { ScoreCorrection, TournamentState } from './types';
+import type { AbsenceAnswer, ScoreCorrection, TournamentState } from './types';
 
 /**
  * Correcting a past room: retype its scores from the Bracket without Previous (docs/rules.md, "Correcting a past
@@ -36,6 +39,7 @@ import type { ScoreCorrection, TournamentState } from './types';
  */
 
 export const OPEN_TIE_MESSAGE = 'Decide the tie first.';
+export const OPEN_ABSENCE_MESSAGE = 'Answer every score of 0 first.';
 const NOT_CORRECTABLE_MESSAGE = 'This room can not be corrected.';
 
 export interface PastRoomTieDecision {
@@ -52,26 +56,31 @@ export interface PastRoomCorrection {
   room: number;
   /** The room's score keys the organiser changed, with the typed value (empty or invalid: no score). */
   scores: Record<string, string | number | null>;
+  /** The answer of each score of 0 of the room, by score key: what the box holds. A 0 with none is asked again and blocks the Save; a key that is not a 0 of the room is ignored. Left out: the stored answers stay. */
+  answers?: Record<string, AbsenceAnswer>;
   /** A pooling room's tie decisions, one per tie of the room; a bracket room asks nothing. */
   tieDecisions?: PastRoomTieDecision[];
   /** A pooling room's points by hand, by unit name: the value the box shows for each unit of the room, null for none. Units whose value is as stored are left alone. */
   pointsByHand?: Record<string, PointsByHandInput | null>;
 }
 
+type PastRoomRefusal = 'not-correctable' | 'not-in-room' | 'open-tie' | 'open-absence' | 'invalid-points';
+
 export type PastRoomResult =
   | { status: 'done'; state: TournamentState }
   | {
       status: 'refused';
-      reason: 'not-correctable' | 'not-in-room' | 'open-tie' | 'invalid-points';
+      reason: PastRoomRefusal;
       message: string;
       state: TournamentState;
     };
 
-const refused = (
-  state: TournamentState,
-  reason: 'not-correctable' | 'not-in-room' | 'open-tie' | 'invalid-points',
-  message: string,
-): PastRoomResult => ({ status: 'refused', reason, message, state });
+const refused = (state: TournamentState, reason: PastRoomRefusal, message: string): PastRoomResult => ({
+  status: 'refused',
+  reason,
+  message,
+  state,
+});
 
 /**
  * Whether a room of a past round can be corrected: a started tournament, a room of two or more units of a round that
@@ -96,7 +105,7 @@ function typedScore(value: string | number | null): number | null {
 function changedScores(
   state: TournamentState,
   scores: PastRoomCorrection['scores'],
-): ScoreCorrection['changes'] {
+): NonNullable<ScoreCorrection['changes']> {
   return Object.entries(scores).flatMap(([key, value]) => {
     const before = state.scores[key] ?? null;
     const after = typedScore(value);
@@ -116,6 +125,40 @@ function changedPointsByHand(
     if (input === null || stored === null) return input !== stored;
     return Number(input.points) !== stored.points || input.reason.trim() !== stored.reason;
   });
+}
+
+/** The answers the box holds for the room's 0s that differ from the stored ones, as the record keeps them. */
+function changedAnswers(
+  stored: TournamentState,
+  room: TournamentState,
+  roundIndex: number,
+  roomIndex: number,
+): NonNullable<ScoreCorrection['answers']> {
+  return zeroScoresOfRoom(room, roundIndex, roomIndex).flatMap(({ key }) => {
+    const before = answerOf(stored, key);
+    const after = answerOf(room, key);
+    if (before === after) return [];
+    return [{ key, ...(before === undefined ? {} : { before }), ...(after === undefined ? {} : { after }) }];
+  });
+}
+
+/** Whether a 0 of the room waits for an answer (never where a 0 counts as played). */
+function roomHasOpenAbsence(state: TournamentState, roundIndex: number, room: number): boolean {
+  return (
+    !oneScoreZeroCountsAsPlayed(state) &&
+    zeroScoresOfRoom(state, roundIndex, room).some(({ key }) => answerOf(state, key) === undefined)
+  );
+}
+
+/** The bye of each unit of the room follows who is absent now (an absent bye earns no points). */
+function withByesFollowingAbsences(
+  state: TournamentState,
+  roundIndex: number,
+  room: number,
+): TournamentState {
+  return (state.assignments[roundIndex] ?? [])
+    .filter((entry) => entry.room === room)
+    .reduce((current, entry) => withAbsentByeFollowing(current, entry.name), state);
 }
 
 /** The room ties' decisions applied through the writers of a tie in play: each pick, then the shared place. */
@@ -151,7 +194,7 @@ export function canRedrawAfterCorrection(state: TournamentState, roundIndex: num
 
 /**
  * Applies a Save of a corrected past room, or refuses it: the round's snapshot when it is routed by its scores and has
- * none, each changed score, the room tie's decision (a pooling room), each changed value of points by hand, one
+ * none, each changed score, the answers of the room's 0s (an open one refuses), the room tie's decision (a pooling room), each changed value of points by hand, one
  * `scoreCorrections` entry (for the scores) and the re-draw offer when it holds. An unchanged draft returns the same
  * state object.
  */
@@ -168,6 +211,14 @@ export function correctPastRoom(
     return refused(state, 'not-in-room', NOT_CORRECTABLE_MESSAGE);
   }
   const changes = changedScores(state, correction.scores);
+  const scored = changes.reduce(
+    (current, change) => setRoundScore(current, change.key, change.after ?? null, roundIndex, room),
+    state,
+  );
+  const answered = correction.answers
+    ? withRoomAnswers(scored, roundIndex, room, correction.answers)
+    : scored;
+  const answers = changedAnswers(state, answered, roundIndex, room);
   const handChanged = changedPointsByHand(state, roundIndex, correction.pointsByHand);
   const seated = new Set(
     (state.assignments[roundIndex] ?? []).filter((entry) => entry.room === room).map((entry) => entry.name),
@@ -178,35 +229,38 @@ export function correctPastRoom(
     const parsed = input === null ? null : parsePointsByHand(input);
     if (parsed?.status === 'invalid') return refused(state, 'invalid-points', parsed.message);
   }
-  if (changes.length === 0 && handChanged.length === 0) return { status: 'done', state };
+  if (changes.length === 0 && answers.length === 0 && handChanged.length === 0)
+    return { status: 'done', state };
+  if (roomHasOpenAbsence(answered, roundIndex, room))
+    return refused(state, 'open-absence', OPEN_ABSENCE_MESSAGE);
 
   const round = state.rounds[roundIndex];
   const pooling = isPoolingRound(round);
-  let next = state;
-  if (!pooling && !hasRoundAsSent(next, roundIndex)) {
-    next = {
-      ...next,
-      roundsAsSent: {
-        ...next.roundsAsSent,
-        [roundAsSentKey(roundIndex)]: snapshotRound(next, roundIndex, now),
-      },
-    };
-  }
-  for (const change of changes) {
-    next = setRoundScore(next, change.key, change.after ?? null, roundIndex, room);
-  }
+  // The snapshot is of the round as it stood; the scores and answers are then written, in that order, before the ties.
+  let next =
+    !pooling && !hasRoundAsSent(state, roundIndex)
+      ? {
+          ...answered,
+          roundsAsSent: {
+            ...answered.roundsAsSent,
+            [roundAsSentKey(roundIndex)]: snapshotRound(state, roundIndex, now),
+          },
+        }
+      : answered;
   if (pooling && correction.tieDecisions) next = withTieDecisions(next, correction.tieDecisions);
   if (pooling && roomHasOpenTie(next, roundIndex, room)) return refused(state, 'open-tie', OPEN_TIE_MESSAGE);
 
   for (const [name, input] of handChanged) next = setPointsByHand(next, roundIndex, name, input);
   const afterExit = pooling && bracketReached(next);
-  if (changes.length > 0) {
+  next = withByesFollowingAbsences(next, roundIndex, room);
+  if (changes.length > 0 || answers.length > 0) {
     const record: ScoreCorrection = {
       round: roundIndex,
       room,
       at: now,
       ...(afterExit ? { afterExit } : {}),
-      changes,
+      ...(changes.length > 0 ? { changes } : {}),
+      ...(answers.length > 0 ? { answers } : {}),
     };
     next = { ...next, scoreCorrections: [...(next.scoreCorrections ?? []), record] };
   }

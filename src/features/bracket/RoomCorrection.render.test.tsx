@@ -344,3 +344,70 @@ describe('a corrected room', () => {
     expect(kept[0].scores).toEqual(result.scores);
   });
 });
+
+describe('a score of 0 typed in the box', () => {
+  const state = afterFirstRound();
+  const open = (updates: TournamentState[]) => {
+    const view = bracketOf(state, 'admin', updates);
+    fireEvent.click(view.getByRole('button', { name: 'Correct Room A of Round 1' }));
+    typeScore(view, 'r0-rm1-p0', '0');
+    return view;
+  };
+
+  it('asks absent or played in a card, and Save is refused until it is answered', () => {
+    const updates: TournamentState[] = [];
+    const view = open(updates);
+    expect(view.getByText(/scored 0: absent or played\?$/)).toBeTruthy();
+    expect(view.getByRole('button', { name: /absent$/ })).toBeTruthy();
+    expect(view.getByRole('button', { name: /played$/ })).toBeTruthy();
+    fireEvent.click(view.getByRole('button', { name: 'Save' }));
+    expect(view.getByText('Answer every score of 0 first.')).toBeTruthy();
+    expect(updates).toHaveLength(0);
+  });
+
+  it('an answer turns the card into a chip, whose ↺ asks again', () => {
+    const view = open([]);
+    fireEvent.click(view.getByRole('button', { name: /absent$/ }));
+    expect(view.queryByText(/scored 0: absent or played\?$/)).toBeNull();
+    const again = view.getByRole('button', { name: /^Change .* absent$/ });
+    expect(again.closest('span')?.textContent).toMatch(/ absent↺$/);
+    fireEvent.click(again);
+    expect(view.getByText(/scored 0: absent or played\?$/)).toBeTruthy();
+  });
+
+  it('Save keeps the answer, and everyone reads it in the pop-up of the mark', () => {
+    const updates: TournamentState[] = [];
+    const view = open(updates);
+    fireEvent.click(view.getByRole('button', { name: /absent$/ }));
+    fireEvent.click(view.getByRole('button', { name: 'Save' }));
+    expect(updates).toHaveLength(1);
+    const key = 'r0-rm1-p0';
+    expect(updates[0].absences[key]).toBe('absent');
+    expect(updates[0].scoreCorrections?.[0].answers).toEqual([{ key, after: 'absent' }]);
+    const viewer = bracketOf(updates[0], 'viewer');
+    fireEvent.focus(viewer.getByRole('button', { name: 'Details of the corrections made to this room' }));
+    expect(viewer.getByRole('tooltip').textContent).toMatch(/, \S+ absent$/);
+  });
+});
+
+describe('an answer changed in the box with no score changed', () => {
+  it('says "played → absent" in the pop-up', () => {
+    const base = afterFirstRound();
+    const key = 'r0-rm1-p0';
+    const zeroed = {
+      ...base,
+      scores: { ...base.scores, [key]: 0 },
+      absences: { ...base.absences, [key]: 'played' as const },
+    };
+    const updates: TournamentState[] = [];
+    const view = bracketOf(zeroed, 'admin', updates);
+    fireEvent.click(view.getByRole('button', { name: 'Correct Room A of Round 1' }));
+    fireEvent.click(view.getByRole('button', { name: /^Change .* played$/ }));
+    fireEvent.click(view.getByRole('button', { name: /absent$/ }));
+    fireEvent.click(view.getByRole('button', { name: 'Save' }));
+    expect(updates[0].scoreCorrections?.[0].changes).toBeUndefined();
+    const viewer = bracketOf(updates[0], 'viewer');
+    fireEvent.focus(viewer.getByRole('button', { name: 'Details of the corrections made to this room' }));
+    expect(viewer.getByRole('tooltip').textContent).toMatch(/: \S+ played → absent$/);
+  });
+});

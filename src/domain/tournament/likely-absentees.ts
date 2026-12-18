@@ -201,6 +201,29 @@ function withAbsentBye(state: TournamentState, unit: string): TournamentState {
 }
 
 /**
+ * The state with each bye the unit holds in a round not sent on flagged `absentBye` exactly when the unit is likely absent
+ * from that round (`absenceVersion` 4 pairs likely absentees): after a past room's correction changed who was absent.
+ * Byes of rounds sent on never change; nothing is drawn again.
+ */
+export function withAbsentByeFollowing(state: TournamentState, unit: string): TournamentState {
+  if (!pairsLikelyAbsentees(state)) return state;
+  const assignments = state.assignments.map((round, roundIndex) => {
+    const bye = round.find((entry) => entry.name === unit && entry.room === null);
+    if (!bye || isRoundDone(state, roundIndex)) return round;
+    const absent = isLikelyAbsent(state, unit, roundIndex);
+    if (absent === Boolean(bye.absentBye)) return round;
+    return round.map((entry) => {
+      if (entry !== bye) return entry;
+      const { absentBye: _flag, ...normal } = entry;
+      return absent ? { ...normal, absentBye: true as const } : normal;
+    });
+  });
+  return assignments.every((round, index) => round === state.assignments[index])
+    ? state
+    : { ...state, assignments };
+}
+
+/**
  * Takes a player's back mark away (the organiser's undo); the same state comes back when it has none. A bye the unit
  * holds in a round not sent on, which it is likely absent for again, is an absent bye again (no points).
  */

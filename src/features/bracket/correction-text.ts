@@ -2,6 +2,7 @@ import type { SentBeforeCorrection } from '../../domain/tournament/past-room-cor
 import { unitDisplay } from '../../domain/tournament/roster';
 import { parseScoreKey } from '../../domain/tournament/scoring';
 import type { ScoreCorrection, TournamentState } from '../../domain/tournament/types';
+import { questionLabel } from './absence-banners';
 import { namesItsRooms, roomTitle } from '../tournament/components/room-title';
 import { destinationLabel } from '../tournament/components/exit-text';
 import type { bracketRoundLabels } from '../../domain/tournament/bracket';
@@ -51,7 +52,7 @@ function timeText(at: number, timeZone?: string): string {
 function changeText(
   state: TournamentState,
   record: ScoreCorrection,
-  change: ScoreCorrection['changes'][number],
+  change: NonNullable<ScoreCorrection['changes']>[number],
 ): string {
   const seat = parseScoreKey(change.key);
   if (!seat) return change.key;
@@ -62,14 +63,41 @@ function changeText(
   return `${unit}${game} ${change.before ?? '–'} → ${change.after ?? '–'}`;
 }
 
-/** The details of one saved correction: "Corrected 14 Dec, 18:05: P22 120 → 160, P07 80 → 90". */
+/** One answer of a 0: "P31 absent", or "P31 played → absent" when the room had an earlier answer. */
+function answerText(
+  state: TournamentState,
+  record: ScoreCorrection,
+  answer: NonNullable<ScoreCorrection['answers']>[number],
+): string {
+  const seat = parseScoreKey(answer.key);
+  if (!seat) return answer.key;
+  const entries = (state.assignments[record.round] ?? []).filter((entry) => entry.room === record.room);
+  const unit = entries[seat.position]?.name;
+  const who =
+    unit === undefined
+      ? `Seat ${seat.position + 1}`
+      : questionLabel(state, {
+          unit,
+          roundIndex: record.round,
+          ...(seat.memberIndex === null ? {} : { memberIndex: seat.memberIndex }),
+          ...(seat.game === null ? {} : { game: seat.game }),
+        });
+  return answer.before === undefined
+    ? `${who} ${answer.after ?? '–'}`
+    : `${who} ${answer.before} → ${answer.after ?? '–'}`;
+}
+
+/** The details of one saved correction: "Corrected 14 Dec, 18:05: P22 120 → 160, P31 absent". */
 export function correctionDetails(
   state: TournamentState,
   record: ScoreCorrection,
   timeZone?: string,
 ): string {
-  const changes = record.changes.map((change) => changeText(state, record, change)).join(', ');
-  return `Corrected ${timeText(record.at, timeZone)}: ${changes}`;
+  const parts = [
+    ...(record.changes ?? []).map((change) => changeText(state, record, change)),
+    ...(record.answers ?? []).map((answer) => answerText(state, record, answer)),
+  ];
+  return `Corrected ${timeText(record.at, timeZone)}: ${parts.join(', ')}`;
 }
 
 /** "As sent before this correction: P07 to Round 3, P22 out.", or null when no unit's destination changed. */

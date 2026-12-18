@@ -75,3 +75,32 @@ describe('wentOnLine', () => {
     );
   });
 });
+
+describe('correctionDetails of an answer', () => {
+  const base = scoreRound(entry, r4u);
+  const zeroKey = seatOf(base, r4u, placesOf(base, r4u, 1)[7]);
+  const zeroed = pressNextRound(
+    scoreRound(
+      {
+        ...base,
+        scores: { ...base.scores, [zeroKey]: 0 },
+        absences: { ...base.absences, [zeroKey]: 'played' },
+      },
+      r4l,
+    ),
+  );
+
+  it('says "P22 absent" for a first answer and "P22 played → absent" for a changed one, with no score change', () => {
+    const answered = corrected(zeroed, {
+      roundIndex: r4u,
+      room: 1,
+      scores: {},
+      answers: { [zeroKey]: 'absent' },
+    });
+    const [record] = correctionsOfRoom(answered, r4u, 1);
+    expect(record.changes).toBeUndefined();
+    expect(correctionDetails(answered, record, 'UTC')).toMatch(/: \S+ played → absent$/);
+    const first = { ...record, answers: [{ key: zeroKey, after: 'absent' as const }] };
+    expect(correctionDetails(answered, first, 'UTC')).toMatch(/: \S+ absent$/);
+  });
+});

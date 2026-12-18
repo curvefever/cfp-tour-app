@@ -1,7 +1,9 @@
 import {
   type AbsenceQuestion,
   oneScoreZeroCountsAsPlayed,
+  type RoomAbsenceQuestions,
   zeroScoresInPlay,
+  zeroScoresOfRoom,
 } from '../../domain/tournament/absences';
 import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
 import { withRoomName } from '../tournament/components/room-title';
@@ -71,47 +73,78 @@ function namesOf(list: Array<{ label: string }>): string {
   return list.map((question) => question.label).join(', ');
 }
 
+/** One room's bar, or none when every 0 of it is answered. `inBox`: the bar of a past room's box, which names no room and lists no answers (the chips do). */
+function roomBannerRow(
+  state: TournamentState,
+  roomQuestions: RoomAbsenceQuestions,
+  inBox: boolean,
+): AbsenceBannerRow[] {
+  const countedAsPlayed = oneScoreZeroCountsAsPlayed(state);
+  const named = roomQuestions.questions.map((question) => ({
+    key: question.key,
+    label: questionLabel(state, question),
+    answer: state.absences[question.key],
+  }));
+  const pending = named.filter((question) => !question.answer);
+  if (!pending.length) return [];
+  const answered = named.length > pending.length;
+  const count = `${pending.length} ${answered ? 'left' : 'at 0'}`;
+  const given = (answer: AbsenceAnswer, title: string) => {
+    const list = named.filter((question) => question.answer === answer);
+    return list.length ? [`${title}: ${namesOf(list)}`] : [];
+  };
+  let detail = `${namesOf(pending)} scored 0 — pick who was absent; the others played`;
+  if (inBox) detail = `${namesOf(pending)} scored 0: absent or played?`;
+  else if (answered)
+    detail = [
+      ...given('absent', 'Absent'),
+      ...given('played', 'Played'),
+      `still to answer: ${namesOf(pending)}`,
+    ].join(' — ');
+  const roomName = withRoomName(
+    bracketRoundLabels(state)[roomQuestions.roundIndex]?.label ?? '',
+    state.rounds[roomQuestions.roundIndex],
+    `Room ${roomLetter(roomQuestions.room)}`,
+  );
+  return [
+    {
+      key: `${roomQuestions.roundIndex}-${roomQuestions.room}`,
+      tone: countedAsPlayed ? 'warning' : 'danger',
+      heading: inBox ? `⚠ Score of 0 (${count})` : `⚠ Score of 0 — ${roomName} (${count})`,
+      detail: countedAsPlayed ? `${detail} — ${ONE_SCORE_NOTE}` : detail,
+      buttons: buttonsOf(pending),
+    },
+  ];
+}
+
 /**
  * The bars for the scores of 0 in the column in play that still have an unanswered question, one per room, in the
  * same place and pattern as the tie banners. Each names its round by the name the Bracket shows (a double elimination
  * numbers its rounds by column). Once some of a room's 0s are answered the heading counts what is left and the line lists the answers.
  */
 export function absenceBannerRows(state: TournamentState): AbsenceBannerRow[] {
-  const countedAsPlayed = oneScoreZeroCountsAsPlayed(state);
-  const labels = bracketRoundLabels(state);
-  return zeroScoresInPlay(state).flatMap((roomQuestions): AbsenceBannerRow[] => {
-    const named = roomQuestions.questions.map((question) => ({
-      key: question.key,
-      label: questionLabel(state, question),
-      answer: state.absences[question.key],
-    }));
-    const pending = named.filter((question) => !question.answer);
-    if (!pending.length) return [];
-    const roomName = withRoomName(
-      labels[roomQuestions.roundIndex]?.label ?? '',
-      state.rounds[roomQuestions.roundIndex],
-      `Room ${roomLetter(roomQuestions.room)}`,
-    );
-    const answered = named.length > pending.length;
-    const given = (answer: AbsenceAnswer, title: string) => {
-      const list = named.filter((question) => question.answer === answer);
-      return list.length ? [`${title}: ${namesOf(list)}`] : [];
-    };
-    const detail = answered
-      ? [
-          ...given('absent', 'Absent'),
-          ...given('played', 'Played'),
-          `still to answer: ${namesOf(pending)}`,
-        ].join(' — ')
-      : `${namesOf(pending)} scored 0 — pick who was absent; the others played`;
-    return [
-      {
-        key: `${roomQuestions.roundIndex}-${roomQuestions.room}`,
-        tone: countedAsPlayed ? 'warning' : 'danger',
-        heading: `⚠ Score of 0 — ${roomName} (${pending.length} ${answered ? 'left' : 'at 0'})`,
-        detail: countedAsPlayed ? `${detail} — ${ONE_SCORE_NOTE}` : detail,
-        buttons: buttonsOf(pending),
-      },
-    ];
-  });
+  return zeroScoresInPlay(state).flatMap((room) => roomBannerRow(state, room, false));
+}
+
+/** An answered 0 of a past room: its chip reads "P31 absent" and its ↺ asks again. */
+export interface AnsweredZero {
+  key: string;
+  text: string;
+}
+
+/** What a past room's box shows about its scores of 0: the bar while some wait, and a chip for each answered one. */
+export interface PastRoomAbsences {
+  row: AbsenceBannerRow | null;
+  answered: AnsweredZero[];
+}
+
+export function pastRoomAbsences(state: TournamentState, roundIndex: number, room: number): PastRoomAbsences {
+  const questions = zeroScoresOfRoom(state, roundIndex, room);
+  return {
+    row: roomBannerRow(state, { roundIndex, room, questions }, true)[0] ?? null,
+    answered: questions.flatMap((question) => {
+      const answer = state.absences[question.key];
+      return answer ? [{ key: question.key, text: `${questionLabel(state, question)} ${answer}` }] : [];
+    }),
+  };
 }

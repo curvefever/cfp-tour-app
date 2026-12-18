@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { isTieResolved } from '../../domain/tournament/advancement';
 import type { bracketRoundLabels } from '../../domain/tournament/bracket';
+import { answerOf, oneScoreZeroCountsAsPlayed, zeroScoresOfRoom } from '../../domain/tournament/absences';
 import { correctPastRoom, type PastRoomTieDecision } from '../../domain/tournament/past-room-corrections';
 import { pointsByHandOf } from '../../domain/tournament/hand-points';
 import { isPoolingRound } from '../../domain/tournament/pooling';
@@ -15,6 +16,7 @@ import { roomRows } from '../../domain/tournament/room-rows';
 import { RoomCard } from './RoomCard';
 import { ScoreDraftProvider } from './ScoreDraftContext';
 import { correctRoomLabel } from './correction-text';
+import { PastRoomAbsences } from './PastRoomAbsences';
 import { roundRoomContext } from './room-card-context';
 
 /** The ties of the room that the draft leaves undecided, by key. */
@@ -33,6 +35,32 @@ function draftScores(state: TournamentState, draft: TournamentState, prefix: str
   return Object.fromEntries(
     [...keys].filter((key) => key.startsWith(prefix)).map((key) => [key, draft.scores[key] ?? null]),
   );
+}
+
+/** The answer the draft holds for each score of 0 of the room (a 0 with none is left out: it is asked). */
+function draftAnswers(draft: TournamentState, roundIndex: number, room: number) {
+  return Object.fromEntries(
+    zeroScoresOfRoom(draft, roundIndex, room).flatMap(({ key }) => {
+      const answer = answerOf(draft, key);
+      return answer ? [[key, answer]] : [];
+    }),
+  );
+}
+
+/** The decisions the draft still holds: those of a tie that stands, with only the units the draft still ranks (an answer can take a unit out of a tie). */
+function heldDecisions(
+  draft: TournamentState,
+  decisions: PastRoomTieDecision[],
+  standing: ReturnType<typeof detectTieBreaks>,
+): PastRoomTieDecision[] {
+  return decisions.flatMap((decision) => {
+    const tie = standing[decision.key];
+    if (!tie) return [];
+    const held = heldTieDecision(draft, decision.key, tie);
+    const picks = decision.picks.filter((name) => held.ranked.includes(name));
+    const share = decision.share?.every((name) => held.shared.includes(name)) ? decision.share : undefined;
+    return picks.length > 0 || share ? [{ ...decision, picks, ...(share ? { share } : {}) }] : [];
+  });
 }
 
 /** The points by hand the draft holds for each unit of the room: the value as stored, or null for none. */
@@ -70,7 +98,11 @@ export function RoomCorrection({
   const [message, setMessage] = useState('');
   // The rows keep the order they had when the box opened: places and points follow the typed scores, the rows do not move.
   const [rowOrder] = useState(() => roomRows(state, roundIndex, room).rows.map((row) => row.name));
-  const ties = openRoomTies(draft, roundIndex, room);
+  const waiting =
+    !oneScoreZeroCountsAsPlayed(draft) &&
+    zeroScoresOfRoom(draft, roundIndex, room).some(({ key }) => answerOf(draft, key) === undefined);
+  // A tie at 0 only holds units that played: it is shown once no 0 waits for its answer.
+  const ties = waiting ? [] : openRoomTies(draft, roundIndex, room);
 
   function decide(key: string, change: (decision: PastRoomTieDecision) => PastRoomTieDecision) {
     setDecisions((current) => ({ ...current, [key]: change(current[key] ?? { key, picks: [] }) }));
@@ -85,15 +117,16 @@ export function RoomCorrection({
   }
   function save() {
     const prefix = roomKeyPrefix(roundIndex, room);
-    const standing = new Set(Object.keys(detectTieBreaks(roundIndex, draft.rounds[roundIndex], draft)));
+    const standing = detectTieBreaks(roundIndex, draft.rounds[roundIndex], draft);
     const result = correctPastRoom(
       app.state,
       {
         roundIndex,
         room,
         scores: draftScores(state, draft, prefix),
+        answers: draftAnswers(draft, roundIndex, room),
         pointsByHand: draftHands(draft, roundIndex, room),
-        tieDecisions: Object.values(decisions).filter((decision) => standing.has(decision.key)),
+        tieDecisions: heldDecisions(draft, Object.values(decisions), standing),
       },
       Date.now(),
     );
@@ -123,6 +156,7 @@ export function RoomCorrection({
           state={draft}
         />
       </ScoreDraftProvider>
+      <PastRoomAbsences draft={draft} room={room} roundIndex={roundIndex} setDraft={setDraft} />
       {ties.map(([key, tie]) => {
         const ranked = heldTieDecision(draft, key, tie).ranked;
         const remaining = tie.players.filter((player) => !ranked.includes(player.name));
