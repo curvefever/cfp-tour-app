@@ -42,7 +42,7 @@ Implementer session, four stages, plan `plans/2026-12-15-f4-2-absences-past-roun
 
 **Known edges.** The 3-way tie above (own pass). The Final never asks. Hand-written `sendable` without `groups` keeps the old words.
 
-Full suite: (final review).
+Full suite: passed on `e830895` (422 files, 10291 tests, exit code 0, no unhandled errors). Final review (planner): lint, format and types clean over the 30 code files the plan changed.
 
 **Out of scope.**
 - An "Absent" button for a first-time absentee.
