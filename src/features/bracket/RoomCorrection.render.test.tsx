@@ -12,7 +12,7 @@ import {
 import { UPPER_LOWER_GRAPH } from '../../domain/tournament/__tests__/upper-lower-graph';
 import { redrawAfterCorrection, wentOnBeforeCorrection } from '../../domain/tournament/past-room-corrections';
 import { withoutRoundsAsSent } from '../../domain/tournament/round-as-sent';
-import { SHARED_TIE_MARK } from '../../domain/tournament/scoring';
+import { SHARED_TIE_MARK, TIED_UNITS_MARK } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
 import { unfoldEverything } from '../../test-support/bracket-rows';
 import { renderApp } from '../../test-support/test-app';
@@ -192,7 +192,8 @@ describe('the correction box', () => {
     fireEvent.click(view.getAllByRole('button', { name: / ranks next$/ })[0]);
     fireEvent.click(view.getByRole('button', { name: 'Save' }));
     expect(updates).toHaveLength(1);
-    expect(Object.values(updates[0].tieResolutions).some((names) => names.length === 1)).toBe(true);
+    // The pick is stored as in play: the ranked unit, then the record of the units that were tied.
+    expect(Object.values(updates[0].tieResolutions).some((names) => names[1] === TIED_UNITS_MARK)).toBe(true);
   });
 });
 
@@ -433,5 +434,31 @@ describe('a tie at 0 whose units change when a 0 is answered', () => {
     const names = Object.values(updates[0].tieResolutions).flat().map(String);
     expect(names.join(',')).not.toContain(picked + ',');
     expect(names).not.toContain(picked);
+  });
+});
+
+describe('a tie of three in the box', () => {
+  it('two picks decide it: the card empties, and Save goes through with the order picked', () => {
+    const updates: TournamentState[] = [];
+    const view = bracketOf(afterFirstRound(), 'admin', updates);
+    fireEvent.click(view.getByRole('button', { name: 'Correct Room A of Round 1' }));
+    const level = String(afterFirstRound().scores['r0-rm1-p1']);
+    typeScore(view, 'r0-rm1-p0', level);
+    typeScore(view, 'r0-rm1-p2', level);
+    expect(view.getAllByRole('button', { name: / ranks next$/ })).toHaveLength(3);
+    const first = view.getAllByRole('button', { name: / ranks next$/ })[2];
+    const second = (view.getAllByRole('button', { name: / ranks next$/ })[0].textContent ?? '').replace(
+      ' ranks next',
+      '',
+    );
+    const firstName = (first.textContent ?? '').replace(' ranks next', '');
+    fireEvent.click(first);
+    expect(view.getAllByRole('button', { name: / ranks next$/ })).toHaveLength(2);
+    fireEvent.click(view.getByRole('button', { name: `${second} ranks next` }));
+    expect(view.queryByText(/^Tied on /)).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'Save' }));
+    expect(updates).toHaveLength(1);
+    const stored = Object.values(updates[0].tieResolutions).find((names) => names.includes(firstName));
+    expect(stored?.slice(0, 2)).toEqual([firstName, second]);
   });
 });

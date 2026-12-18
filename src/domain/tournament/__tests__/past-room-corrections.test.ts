@@ -19,6 +19,7 @@ import { renameIndividual } from '../roster-edits';
 import { asSent } from '../round-as-sent';
 import { isRoundDone, roundsInPlay } from '../round-columns';
 import { detectTieBreaks } from '../room-ties';
+import { SHARED_TIE_MARK as SHARED_MARK } from '../scoring';
 import { resolveTournamentTie, setRoundScore } from '../score-edits';
 import { resetTournamentState } from '../tournament-resets';
 import { advanceTournamentRound } from '../transitions';
@@ -71,14 +72,21 @@ function replayedPools(state: TournamentState) {
   return replayBracketPools(state, done).pools;
 }
 
-/** FFA 37, four table rounds: rounds 1 and 2 played and sent on, round 3 scored (in play). */
-function table37(): TournamentState {
-  const built = buildState({ label: 'FFA 37', count: 37, teams: false, setup: QUAL_FOUR }) as TournamentState;
+/** FFA of `count`, four table rounds: rounds 1 and 2 played and sent on, round 3 scored (in play). */
+function tableOf(count: number): TournamentState {
+  const built = buildState({
+    label: `FFA ${count}`,
+    count,
+    teams: false,
+    setup: QUAL_FOUR,
+  }) as TournamentState;
   return scoreCurrentRound(
     pressNextRound(scoreCurrentRound(pressNextRound(scoreCurrentRound(built, 0)), 0)),
     0,
   );
 }
+
+const table37 = () => tableOf(37);
 
 describe('a table round corrected while the next one is scored (FFA 37)', () => {
   const state = table37();
@@ -654,5 +662,99 @@ describe('a layered bracket (53): a table round corrected after the entry, then 
     for (const change of result.scoreCorrections?.[0].changes ?? []) {
       expect(removed.scores[change.key] ?? null).toBe(change.after ?? null);
     }
+  });
+});
+
+describe('a tie of three or more units in a past pooling room', () => {
+  const LEVEL = 99_999;
+  /** Room 1 of round 2 with its first `count` units level on a top score, and the tie's key. */
+  function levelRoom(source: TournamentState, count: number) {
+    const names = placesOf(source, 1, 1).slice(0, count);
+    const scores = Object.fromEntries(names.map((name) => [seatOf(source, 1, name), LEVEL]));
+    const typed = { ...source, scores: { ...source.scores, ...scores } };
+    const key = Object.keys(detectTieBreaks(1, typed.rounds[1], typed)).find((entry) =>
+      entry.startsWith('r1-rm1-'),
+    ) as string;
+    return { names, scores, key };
+  }
+  const correct = (source: TournamentState, count: number, picks: string[], share?: string[]) => {
+    const { names, scores, key } = levelRoom(source, count);
+    return correctPastRoom(
+      source,
+      {
+        roundIndex: 1,
+        room: 1,
+        scores,
+        tieDecisions: [
+          {
+            key,
+            picks: picks.map((index) => names[Number(index)]),
+            ...(share ? { share: share.map((index) => names[Number(index)]) } : {}),
+          },
+        ],
+      },
+      NOW,
+    );
+  };
+
+  it('three level: two picks decide it, and the unit left goes last', () => {
+    const state = table37();
+    const { names } = levelRoom(state, 3);
+    const result = correct(state, 3, ['2', '0']);
+    expect(result.status).toBe('done');
+    expect(placesOf(result.state, 1, 1).slice(0, 3)).toEqual([names[2], names[0], names[1]]);
+  });
+
+  it('three level: one pick leaves the other two tied, and Save waits for the decision', () => {
+    const result = correct(table37(), 3, ['2']);
+    expect(result).toMatchObject({ status: 'refused', reason: 'open-tie' });
+  });
+
+  it('four level: three picks, in the order picked', () => {
+    const state = table37();
+    const { names } = levelRoom(state, 4);
+    const result = correct(state, 4, ['3', '1', '0']);
+    expect(result.status).toBe('done');
+    expect(placesOf(result.state, 1, 1).slice(0, 4)).toEqual([names[3], names[1], names[0], names[2]]);
+  });
+
+  it('the Standings follow the order picked: the unit picked first gets the better place than when left last', () => {
+    const state = table37();
+    const { names } = levelRoom(state, 3);
+    const first = correct(state, 3, ['2', '0']);
+    const last = correct(state, 3, ['0', '1']);
+    expect(first.status).toBe('done');
+    expect(last.status).toBe('done');
+    const [champion] = [names[2]];
+    expect(totalOf((first as { state: TournamentState }).state, champion)).toBeGreaterThan(
+      totalOf((last as { state: TournamentState }).state, champion) ?? 0,
+    );
+  });
+
+  it('FFA 43: one pick and the other two share their places', () => {
+    const state = tableOf(43);
+    const { names } = levelRoom(state, 3);
+    const result = correct(state, 3, ['1'], ['0', '2']);
+    expect(result.status).toBe('done');
+    const done = (result as { state: TournamentState }).state;
+    expect(placesOf(done, 1, 1)[0]).toBe(names[1]);
+    expect(Object.values(done.tieResolutions).some((list) => list.includes(SHARED_MARK))).toBe(true);
+  });
+
+  it('a tie of two works as it did', () => {
+    const state = table37();
+    const { names } = levelRoom(state, 2);
+    const result = correct(state, 2, ['1']);
+    expect(result.status).toBe('done');
+    expect(placesOf((result as { state: TournamentState }).state, 1, 1).slice(0, 2)).toEqual([
+      names[1],
+      names[0],
+    ]);
+  });
+
+  it("resolveTournamentTie keeps today's pick for a key that is no tie at all", () => {
+    const state = table37();
+    const picked = resolveTournamentTie(state, 'r1-rm1-s123456', placesOf(state, 1, 1)[0]);
+    expect(picked.tieResolutions['r1-rm1-s123456']).toEqual([placesOf(state, 1, 1)[0]]);
   });
 });

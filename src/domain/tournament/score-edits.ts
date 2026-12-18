@@ -129,12 +129,13 @@ export function connectAnonymousFinalist(state: TournamentState, alias: string):
 }
 
 export function resolveTournamentTie(state: TournamentState, key: string, name: string): TournamentState {
-  // A stored decision that no longer holds for the tie is replaced, not added to.
-  const tie = getAllColumnTies(state)[key];
+  // A stored decision that no longer holds for the tie is replaced, not added to. A tie of a past pooling room (the
+  // ✎ box) is not among the rounds in play: its own tie is found as `shareTiedPoints` finds it.
+  const tie = getAllColumnTies(state)[key] ?? poolingRoomTie(state, key);
   const { ranked, shared } = tie ? heldTieDecision(state, key, tie) : { ranked: [], shared: [] };
   if (shared.length > 0) return state;
   const picks = ranked.includes(name) ? ranked : [...ranked, name];
-  // With no such tie in the rounds in play there are no tied units to record.
+  // With no such tie there are no tied units to record.
   const list = tie ? tieDecisionList({ ranked: picks, shared: [] }, tie) : picks;
   return {
     ...state,
