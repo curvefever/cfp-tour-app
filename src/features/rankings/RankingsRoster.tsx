@@ -39,7 +39,14 @@ import { useRosterApp } from './useRosterApp';
 import type { useTournamentApp } from '../tournament/TournamentProvider';
 import { refuseUnstorableNames } from '../tournament/unstorable-names';
 import { ConfirmToggle, TeamConfirmationLabel } from './ConfirmToggle';
-import { canRestore, returnConfirmText, returnQuestionText, returnRefusalText, undoHint } from './left-units';
+import {
+  canRestore,
+  missedGroupMatchesText,
+  returnConfirmText,
+  returnQuestionText,
+  returnRefusalText,
+  undoHint,
+} from './left-units';
 import {
   confirmationCountText,
   confirmationView,
@@ -74,11 +81,18 @@ function reserveConfirmation(
   }
   if (result.status !== 'confirm-late-join') return null;
   if (returning) {
-    return { text: returnConfirmText(state, label, result.missedRounds), options: { allowLateJoin: true } };
+    return {
+      text: returnConfirmText(state, label, result.missedRounds, result.missedMatches),
+      options: { allowLateJoin: true },
+    };
   }
   const joinsFrom = destinationLabel(nextColumnStart(state), bracketRoundLabels(state));
+  const misses =
+    result.missedMatches === undefined
+      ? `misses ${result.missedRounds} qualifying rounds, which count as 0 points`
+      : missedGroupMatchesText(result.missedMatches);
   return {
-    text: `"${label}" joins from ${joinsFrom} and misses ${result.missedRounds} qualifying rounds, which count as 0 points. Add anyway?`,
+    text: `"${label}" joins from ${joinsFrom} and ${misses}. Add anyway?`,
     options: { allowLateJoin: true },
   };
 }

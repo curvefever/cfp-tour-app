@@ -4,6 +4,7 @@ import { joinerGroup, restSeatsLeft, scheduledMatches } from '../group-joiner';
 import { drawnAheadStatus } from '../redraw';
 import { addReserveUnit, addWalkUpIndividual, type ReserveAddResult } from '../reserves';
 import { removeRosterUnit } from '../unit-removal';
+import { returnUnit } from '../unit-return';
 import { renameIndividual } from '../roster-edits';
 import type { GroupStageMatch, TournamentState } from '../types';
 import { pressNextRound, scoreCurrentRound, scoreThenPress } from './play-through';
@@ -248,9 +249,42 @@ describe('a round drawn ahead (Next Round, then ← Previous)', () => {
 describe('the late-join confirmation counts group rounds', () => {
   it('asks from two missed group rounds, and joins once confirmed', () => {
     const start = playedOn(started(15, { groupSize: '5' }), 1);
-    expect(addWalkUpIndividual(start, 'Late')).toEqual({ status: 'confirm-late-join', missedRounds: 2 });
+    expect(addWalkUpIndividual(start, 'Late')).toEqual({
+      status: 'confirm-late-join',
+      missedRounds: 2,
+      missedMatches: 1,
+    });
     const state = added(addWalkUpIndividual(start, 'Late', { allowLateJoin: true }));
     expect(roundsOf(state, 'Late')).toEqual([2, 3, 4]);
     expect(addWalkUpIndividual(started(15, { groupSize: '5' }), 'Late')).toMatchObject({ status: 'added' });
+  });
+
+  it('17 (5,4,4,4): two missed rounds, but one missed match, the number the join stores', () => {
+    const start = playedOn(started(17), 1);
+    const asked = addWalkUpIndividual(start, 'Late');
+    expect(asked).toEqual({ status: 'confirm-late-join', missedRounds: 2, missedMatches: 1 });
+    expect(missed(join(start), 'Late')).toBe(1);
+  });
+
+  it('15 (5,5,5) double: the rest seats make up every match, so the confirm names none', () => {
+    const start = playedOn(started(15, { groupSize: '5', roundRobinMode: 'double' }), 1);
+    expect(addWalkUpIndividual(start, 'Late')).toEqual({
+      status: 'confirm-late-join',
+      missedRounds: 2,
+      missedMatches: 0,
+    });
+    expect(missed(join(start), 'Late')).toBeUndefined();
+  });
+
+  it('a unit coming back asks with the matches it would miss in its own group', () => {
+    const start = started(15, { groupSize: '5' });
+    const leaver = start.groups[1].members[0];
+    const gone = playedOn(removeRosterUnit(start, leaver), 3);
+    const asked = returnUnit(gone, leaver);
+    expect(asked).toMatchObject({ status: 'confirm-late-join', missedRounds: 3 });
+    const confirmed = returnUnit(gone, leaver, { allowLateJoin: true });
+    if (confirmed.status !== 'added') throw new Error('expected the return');
+    expect(confirmed.state.groups[1].members).toContain(leaver);
+    expect(asked).toMatchObject({ missedMatches: missed(confirmed.state, leaver) ?? 0 });
   });
 });

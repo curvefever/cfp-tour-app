@@ -47,7 +47,12 @@ export type ReserveAddResult =
   | { status: 'blocked'; reason: 'generation'; message: string }
   | { status: 'benched'; reason: BenchReason; state: TournamentState }
   | { status: 'confirm-over-cap'; room: number; count: number }
-  | { status: 'confirm-late-join'; missedRounds: number };
+  | {
+      status: 'confirm-late-join';
+      missedRounds: number;
+      /** A group stage only: the matches the joiner would miss in the group it goes to, which count as 0. */
+      missedMatches?: number;
+    };
 
 export interface ReserveAddOptions {
   allowOverCap?: boolean;
@@ -192,20 +197,28 @@ function addBeforeStart(
 /**
  * A group stage: the joiner takes the rest seats of a group (`group-joiner.ts`) from the next round on. It sits the
  * round in play out, as in any pooling round, and a round drawn ahead that nobody has scored is drawn again by the
- * next press from the rounds as patched.
+ * next press from the rounds as patched. The confirm for a late join (2 or more counted rounds missed) names the
+ * matches it would miss, read from the joined state so it can't differ from what the join stores.
  */
 function addToGroupStage(state: TournamentState, key: string, options: ReserveAddOptions): ReserveAddResult {
   const groupIndex = options.intoGroup ?? joinerGroup(state);
   if (groupIndex === null || restSeatsLeft(state, groupIndex).length === 0) {
     return { status: 'blocked', reason: 'group-stage' };
   }
-  const missedRounds = missedCountedRounds(state, key);
-  if (missedRounds >= 2 && !options.allowLateJoin) return { status: 'confirm-late-join', missedRounds };
   const moved = moveReserveToPlayers(state, key);
   if (!moved) return { status: 'blocked', reason: 'room-cap' };
   const settled =
     drawnAheadStatus(moved, moved.curRound) === 'redraw' ? discardDrawsAfter(moved, moved.curRound) : moved;
-  return { status: 'added', state: withGroupJoiner(settled, key, groupIndex) };
+  const joined = withGroupJoiner(settled, key, groupIndex);
+  const missedRounds = missedCountedRounds(state, key);
+  if (missedRounds >= 2 && !options.allowLateJoin) {
+    return {
+      status: 'confirm-late-join',
+      missedRounds,
+      missedMatches: joined.missedGroupMatches?.[key] ?? 0,
+    };
+  }
+  return { status: 'added', state: joined };
 }
 
 /**

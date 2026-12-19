@@ -132,9 +132,26 @@ export function canRestore(state: TournamentState, name: string): boolean {
 }
 
 /** What the confirm of a return says when the unit misses qualifying rounds that count as 0 points. */
-export function returnConfirmText(state: TournamentState, label: string, missedRounds: number): string {
+export function returnConfirmText(
+  state: TournamentState,
+  label: string,
+  missedRounds: number,
+  missedMatches?: number,
+): string {
   const from = destinationLabel(nextColumnStart(state), bracketRoundLabels(state));
-  return `"${label}" comes back from ${from} and misses ${missedRounds} qualifying rounds, which count as 0 points. Earlier results are kept. Bring back?`;
+  const misses =
+    missedMatches === undefined
+      ? `misses ${missedRounds} qualifying rounds, which count as 0 points`
+      : missedGroupMatchesText(missedMatches);
+  return `"${label}" comes back from ${from} and ${misses}. Earlier results are kept. Bring back?`;
+}
+
+/** What a late joiner misses in a group stage: the matches, not the rounds (a rest seat can make up every one). */
+export function missedGroupMatchesText(missedMatches: number): string {
+  if (missedMatches === 0) return 'misses no group match';
+  return missedMatches === 1
+    ? 'misses 1 group match, which counts as 0 points'
+    : `misses ${missedMatches} group matches, which count as 0 points`;
 }
 
 /** The question typed in the Reserves field when its name is one of a unit that left. */

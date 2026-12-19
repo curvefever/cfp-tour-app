@@ -382,3 +382,53 @@ describe('a rename to the name of a unit that left', () => {
     );
   });
 });
+
+describe('the confirm of a late joiner in a group stage names matches, not rounds', () => {
+  const GROUPS = {
+    gameFormat: 'individual-1v1',
+    poolingPhase: 'group-stage',
+    oddCountStrategy: 'bye',
+    groupSize: '4',
+  } as const;
+  const groupStart = (count: number, extra: Record<string, string> = {}) => ({
+    ...generated(count, { ...GROUPS, ...extra }),
+    started: true,
+  });
+  const PLAYER_BOX = 'Name of a new/walk-up player';
+
+  it('a walk-up: one missed match, whatever the rounds', () => {
+    show(played(groupStart(17), 1));
+    confirms = [false];
+    fireEvent.change(screen.getByPlaceholderText(PLAYER_BOX), { target: { value: 'Late' } });
+    click('＋ Add new player');
+    expect(confirmTexts).toEqual([
+      '"Late" joins from Round 3 and misses 1 group match, which counts as 0 points. Add anyway?',
+    ]);
+  });
+
+  it('a walk-up whose rest seats make up every match: it misses none', () => {
+    show(played(groupStart(15, { groupSize: '5', roundRobinMode: 'double' }), 1));
+    confirms = [false];
+    fireEvent.change(screen.getByPlaceholderText(PLAYER_BOX), { target: { value: 'Late' } });
+    click('＋ Add new player');
+    expect(confirmTexts).toEqual(['"Late" joins from Round 3 and misses no group match. Add anyway?']);
+  });
+
+  it('a unit coming back: the matches it would miss in its own group, and the earlier results kept', () => {
+    const start = groupStart(15, { groupSize: '5' });
+    const leaver = start.groups[1].members[0];
+    show(played(removeRosterUnit(start, leaver), 3));
+    confirms = [false];
+    click(`Bring back ${leaver}`);
+    expect(confirmTexts).toEqual([
+      `"${leaver}" comes back from Round 5 and misses 3 group matches, which count as 0 points. Earlier results are kept. Bring back?`,
+    ]);
+  });
+
+  it('a table keeps the rounds text', () => {
+    show(leftAndMissed(3));
+    confirms = [false];
+    click('Bring back P5');
+    expect(confirmTexts[0]).toContain('misses 3 qualifying rounds, which count as 0 points');
+  });
+});
