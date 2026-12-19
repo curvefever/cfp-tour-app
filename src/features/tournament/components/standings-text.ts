@@ -214,8 +214,17 @@ const WALKOVER_TITLE = 'Opponent absent: counted as a win, no other match counte
 /** What a counted round without a result of the unit's own was: a match void for it, or a bye (a group stage with per-match standings). */
 export type MissedRound = 'void' | 'bye';
 
+/** The matches under a Points cell: "4 played", or "2 played + 2 missed" when a joiner's missed matches count as 0. */
+const matchesText = (matches: number, missed = 0): string =>
+  missed ? `${matches - missed} played + ${missed} missed` : `${matches} played`;
+
 /** What a row's Points cell shows: points per match like any points value (one decimal at most) with the total and matches under it, or the points total alone. */
-export function pointsCell(entry: { totalFP: number | null; matches?: number; averagePoints?: number }): {
+export function pointsCell(entry: {
+  totalFP: number | null;
+  matches?: number;
+  averagePoints?: number;
+  missedMatches?: number;
+}): {
   main: string;
   detail: string | null;
 } {
@@ -226,7 +235,7 @@ export function pointsCell(entry: { totalFP: number | null; matches?: number; av
   const total = formatStandingValue(entry.totalFP);
   return {
     main: formatStandingValue(entry.averagePoints),
-    detail: `${total} ${total === '1' ? 'pt' : 'pts'} · ${entry.matches} played`,
+    detail: `${total} ${total === '1' ? 'pt' : 'pts'} · ${matchesText(entry.matches, entry.missedMatches)}`,
   };
 }
 

@@ -9,11 +9,15 @@ import { compareStandings, sameStanding, sameTableStanding } from '../standing-c
 import { type GroupMatchPoints, groupSeats, withHeadToHead } from '../group-standings';
 import { earlierGroupStandings } from '../legacy/earlier-rules';
 import { removeRosterUnit } from '../unit-removal';
+import { addWalkUpIndividual } from '../reserves';
+import { returnUnit } from '../unit-return';
+import { swapIndividual } from '../unit-swaps';
+import { pointsCell } from '../../../features/tournament/components/standings-text';
 import { scoreKeysForPosition } from '../scoring';
 import { createDefaultTournamentState } from '../state-defaults';
 import type { TournamentStanding, TournamentState, WithdrawnUnit } from '../types';
-import { buildState, pressNextRound, scoreCurrentRound } from './play-through';
-import { buildRound } from './test-fixtures';
+import { buildState, pressNextRound, scoreCurrentRound, scoreThenPress } from './play-through';
+import { buildRound, generated, testRuntime } from './test-fixtures';
 
 /** One match of a hand-built group: the two units in room order, then their scores. */
 type Match = [string, string, number, number];
@@ -24,11 +28,13 @@ interface GroupOptions {
   withdrawn?: WithdrawnUnit[];
   /** False builds the tournament as it was stored before per-match standings. */
   averaged?: boolean;
+  /** The matches units that joined late missed, by name (`missedGroupMatches`). */
+  missed?: Record<string, number>;
 }
 
 /** One group A of `members`, a head-to-head round per entry of `rounds`, the last one in play. Standard points: a win 2, a loss 1. */
 function groupState(rounds: Match[][], options: GroupOptions): TournamentState {
-  const { members, absences = {}, withdrawn = [], averaged = true } = options;
+  const { members, absences = {}, withdrawn = [], averaged = true, missed } = options;
   return createDefaultTournamentState({
     gameFormat: 'individual-1v1',
     started: true,
@@ -66,6 +72,7 @@ function groupState(rounds: Match[][], options: GroupOptions): TournamentState {
     ),
     absences,
     withdrawnUnits: withdrawn,
+    ...(missed ? { missedGroupMatches: missed } : {}),
   });
 }
 
@@ -824,3 +831,96 @@ describe('withHeadToHead with Sweep (a Swiss from pointsVersion 7)', () => {
     expect(table.map((entry) => entry.headToHead)).toEqual([9, 3, 3, 0]);
   });
 });
+
+describe('the matches a late joiner missed count as 0', () => {
+  /** X plays Y in Round 1; J joins and plays X, then Y, winning both (a win 2 points). */
+  const JOINER_ROUNDS: Match[][] = [[['X', 'Y', 300, 200]], [['X', 'J', 100, 200]], [['Y', 'J', 100, 300]]];
+  const joinerGroup = (missed?: Record<string, number>) =>
+    groupState(JOINER_ROUNDS, { members: ['J', 'X', 'Y'], ...(missed ? { missed } : {}) });
+
+  it('a joiner with one missed match reads its two matches and one counted 0', () => {
+    const line = lineOf(joinerGroup({ J: 1 }), 'J');
+    expect(line).toMatchObject({ totalFP: 4, matches: 3, missedMatches: 1 });
+    expect(line?.averagePoints).toBeCloseTo(4 / 3);
+    expect(line?.rounds).toHaveLength(2);
+  });
+
+  it("the organiser's example: two wins and two missed matches read points over 4, a rest it would have had costs nothing", () => {
+    const line = lineOf(joinerGroup({ J: 2 }), 'J');
+    expect(line).toMatchObject({ totalFP: 4, matches: 4, missedMatches: 2, averagePoints: 1 });
+    expect(lineOf(joinerGroup(), 'J')).toMatchObject({ totalFP: 4, matches: 2, averagePoints: 2 });
+  });
+
+  it('a joiner with none missed reads as any member', () => {
+    const line = lineOf(joinerGroup({}), 'J');
+    expect(line?.missedMatches).toBeUndefined();
+    expect(line).toMatchObject({ matches: 2, averagePoints: 2 });
+  });
+
+  it('only the points per match change: the room share is the results alone', () => {
+    const state = joinerGroup({ J: 2 });
+    expect(lineOf(state, 'J')?.roomShare).toBe(lineOf(joinerGroup(), 'J')?.roomShare);
+  });
+
+  it('a unit with only missed matches has a counted 0, not a walkover win', () => {
+    const state = groupState([[['X', 'Y', 300, 200]]], { members: ['J', 'X', 'Y'], missed: { J: 1 } });
+    expect(lineOf(state, 'J')).toMatchObject({ totalFP: 0, matches: 1, missedMatches: 1, averagePoints: 0 });
+  });
+
+  it('the Points cell says what they are', () => {
+    const line = lineOf(joinerGroup({ J: 2 }), 'J');
+    expect(pointsCell(line!)).toEqual({ main: '1', detail: '4 pts · 2 played + 2 missed' });
+    expect(pointsCell(lineOf(joinerGroup(), 'J')!).detail).toBe('4 pts · 2 played');
+  });
+
+  const GROUPS = {
+    gameFormat: 'individual-1v1',
+    poolingPhase: 'group-stage',
+    oddCountStrategy: 'bye',
+    groupSize: '4',
+  } as const;
+
+  it('17 teams, a walk-up after Round 1: its line reads the matches it plays plus its one missed', () => {
+    const start = { ...generated(17, GROUPS), started: true } as TournamentState;
+    const result = addWalkUpIndividual(start, 'Late', {}, testRuntime());
+    if (result.status !== 'added') throw new Error(JSON.stringify(result));
+    let state = result.state;
+    for (let round = 0; round < 3; round += 1) state = scoreThenPress(state);
+    state = scoreCurrentRound(state, 0);
+    const line = lineIn(state, 'B', 'Late');
+    expect(line).toMatchObject({ matches: 2, missedMatches: 1 });
+  });
+
+  it('a swap hands the missed matches to the replacement with the seat', () => {
+    const start = { ...generated(17, GROUPS), started: true } as TournamentState;
+    const joined = addWalkUpIndividual(start, 'Late', {}, testRuntime());
+    if (joined.status !== 'added') throw new Error(JSON.stringify(joined));
+    // Round 2 is drawn with the joiner on its group's bye: it has a seat to hand over.
+    const seated = scoreThenPress(joined.state);
+    const swapped = swapIndividual(seated, 'Late', 'Sub');
+    expect(swapped).not.toBe(seated);
+    expect(swapped.missedGroupMatches).toEqual({ Sub: 1 });
+    expect(lineIn(swapped, 'B', 'Sub')).toMatchObject({ missedMatches: 1 });
+  });
+
+  it('a unit that left and came back keeps its results before leaving, and its missed match counts', () => {
+    const start = { ...generated(16, GROUPS), started: true } as TournamentState;
+    const afterRound1 = scoreThenPress(start);
+    const name = afterRound1.assignments[0].find((entry) => entry.room === 1)?.name as string;
+    const before = lineIn(afterRound1, 'A', name);
+    const result = returnUnit(
+      removeRosterUnit(afterRound1, name),
+      name,
+      { allowLateJoin: true },
+      testRuntime(),
+    );
+    if (result.status !== 'added') throw new Error(JSON.stringify(result));
+    const line = lineIn(result.state, 'A', name);
+    expect(line?.rounds?.[0]).toEqual(before?.rounds?.[0]);
+    expect(line?.missedMatches).toBe(1);
+  });
+});
+
+function lineIn(state: TournamentState, group: string, name: string) {
+  return computeGroupStandings(state)[group]?.find((entry) => entry.name === name);
+}

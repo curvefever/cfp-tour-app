@@ -326,6 +326,8 @@ export interface TournamentStanding {
   rounds?: StandingRoundResult[];
   /** Group stage with `groupAverageVersion` 2 only: the counted matches (a no-show's 0 included; byes and matches void for the unit are not). */
   matches?: number;
+  /** A group stage unit that joined after the start (or came back): how many of `matches` are the matches it missed, counted as 0 (`missedGroupMatches`). Absent when none. */
+  missedMatches?: number;
   /** Group stage with `groupAverageVersion` 2 only: `totalFP` ÷ `matches`, set once the unit has a counted match. Groups are ranked by it (`rankingPoints`, standing-compare.ts). */
   averagePoints?: number;
   /** On a unit level with others on points: the points it took from its matches against those units (a mini-table, group-standings.ts). The first tie-break, before the room share; units still level after both are the organiser's to place. Set in a group stage with `groupAverageVersion` 2 (points per match), and from `pointsVersion` 5 in a Swiss or a head-to-head qualification table when every unit of the run played every other (`ranksHeadToHeadFirst`). */

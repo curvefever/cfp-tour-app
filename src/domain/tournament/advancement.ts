@@ -500,6 +500,8 @@ export function rankStandings(
 export interface StandingAccumulator {
   name: string;
   rounds: RoundOutcome[];
+  /** Counted matches worth 0 that belong to no round: a group stage joiner's missed matches (`missedGroupMatches`). */
+  missed?: number;
 }
 
 /**
@@ -513,9 +515,9 @@ export function materializeStandings(entries: StandingAccumulator[], averaged = 
   return entries
     .map((entry) => {
       const shares = entry.rounds.flatMap((round) => (round.share === null ? [] : [round.share]));
-      const totalFP = entry.rounds.length
-        ? entry.rounds.reduce((total, round) => total + round.points, 0)
-        : null;
+      const missed = entry.missed ?? 0;
+      const counted = entry.rounds.length + missed;
+      const totalFP = counted ? entry.rounds.reduce((total, round) => total + round.points, 0) : null;
       return {
         name: entry.name,
         totalFP,
@@ -523,8 +525,9 @@ export function materializeStandings(entries: StandingAccumulator[], averaged = 
         played: shares.length,
         roomShare: shares.length ? shares.reduce((total, share) => total + share, 0) / shares.length : null,
         rounds: entry.rounds.map(({ share: _share, ...result }) => result),
-        ...(averaged ? { matches: entry.rounds.length } : {}),
-        ...(averaged && totalFP !== null ? { averagePoints: totalFP / entry.rounds.length } : {}),
+        ...(averaged ? { matches: counted } : {}),
+        ...(averaged && missed ? { missedMatches: missed } : {}),
+        ...(averaged && totalFP !== null ? { averagePoints: totalFP / counted } : {}),
       };
     })
     .sort(compareStandings);
@@ -660,7 +663,19 @@ export function computeGroupStandings(
 ): Record<string, TournamentStanding[]> {
   const byGroup = new Map<string, Map<string, StandingAccumulator>>();
   for (const group of state.groups) {
-    byGroup.set(group.label, new Map(group.members.map((name) => [name, { name, rounds: [] }])));
+    byGroup.set(
+      group.label,
+      new Map(
+        group.members.map((name) => [
+          name,
+          {
+            name,
+            rounds: [],
+            ...(state.missedGroupMatches?.[name] ? { missed: state.missedGroupMatches[name] } : {}),
+          },
+        ]),
+      ),
+    );
   }
 
   const seats = groupSeats(state);
@@ -730,7 +745,7 @@ function countAbsentOpponentWins(
 ): void {
   for (const entries of groups) {
     for (const entry of entries.values()) {
-      if (entry.rounds.length === 0) entry.rounds.push(...(wins.get(entry.name) ?? []));
+      if (entry.rounds.length === 0 && !entry.missed) entry.rounds.push(...(wins.get(entry.name) ?? []));
     }
   }
 }

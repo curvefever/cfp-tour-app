@@ -64,6 +64,18 @@ function replaceAssignedUnit(state: TournamentState, oldKey: string, newKey: str
   return movePointsByHand(next, roundIndex, oldKey, newKey);
 }
 
+/** A group stage joiner's missed matches belong to its seat: the unit that takes the seat over has them. */
+function missedMatchesHandedOver(
+  state: TournamentState,
+  oldKey: string,
+  newKey: string,
+): Pick<TournamentState, 'missedGroupMatches'> | Record<string, never> {
+  const missed = state.missedGroupMatches?.[oldKey];
+  if (missed === undefined) return {};
+  const { [oldKey]: _handed, ...rest } = state.missedGroupMatches ?? {};
+  return { missedGroupMatches: { ...rest, [newKey]: missed } };
+}
+
 function movePoolingByeCount(counts: Record<string, number>, oldKey: string, newKey: string) {
   if (counts[oldKey] === undefined) return counts;
   const { [oldKey]: moved, ...rest } = counts;
@@ -164,6 +176,7 @@ function swapUnit(
           ...group,
           members: group.members.map((name) => (name === outgoingKey ? incomingKey : name)),
         })),
+        ...missedMatchesHandedOver(replaced, outgoingKey, incomingKey),
       },
       outgoingKey,
       incomingKey,
