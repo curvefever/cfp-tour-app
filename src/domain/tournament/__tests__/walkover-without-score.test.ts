@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../absence-answers';
 import { hasBlockingAbsenceQuestions } from '../absences';
@@ -195,7 +196,7 @@ describe('a tournament stored before absenceVersion 6', () => {
     const walkover = walkoverIn(started(37, false, MATCH_RESULTS), 1, [1]);
     const earlier: TournamentState = {
       ...walkover,
-      gamemodeConfig: { ...walkover.gamemodeConfig, absenceVersion: 5 },
+      gamemodeConfig: { ...storedBeforeRulesVersion(walkover.gamemodeConfig), absenceVersion: 5 },
     };
     expect(isRoomScored(earlier, 0, 1)).toBe(false);
   });

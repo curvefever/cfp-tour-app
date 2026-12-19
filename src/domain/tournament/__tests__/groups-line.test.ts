@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import {
   GROUP_BAND_KEY_PREFIX,
@@ -310,7 +311,10 @@ describe('the organiser example: 3 groups of 4, fair cut 8, Groups: 1-4->R1, 5-8
     const heldGenerated = generated(12, waiting, { groupExit: 'fair-cut' });
     const heldVersion = {
       ...heldGenerated,
-      gamemodeConfig: { ...heldGenerated.gamemodeConfig, dependencyPlayVersion: 1 as const },
+      gamemodeConfig: {
+        ...storedBeforeRulesVersion(heldGenerated.gamemodeConfig),
+        dependencyPlayVersion: 1 as const,
+      },
     };
     const exit = atTheExit(heldVersion, (state) => scoreCurrentRound(state, 4));
     const next = pressNextRound(exit);

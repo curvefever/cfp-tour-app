@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { computeQualificationStandings } from '../advancement';
 import { holdsAbsentBye, markBack, unmarkBack } from '../likely-absentees';
@@ -33,7 +34,7 @@ function atByeRound(setup: typeof STANDARD | typeof MATCH_RESULTS) {
 /** The same tournament as version 3 stored it: no flag on any bye. */
 const withoutFlags = (state: TournamentState): TournamentState => ({
   ...state,
-  gamemodeConfig: { ...state.gamemodeConfig, absenceVersion: 3 },
+  gamemodeConfig: { ...storedBeforeRulesVersion(state.gamemodeConfig), absenceVersion: 3 },
   assignments: state.assignments.map((round) => round.map(({ absentBye: _flag, ...entry }) => entry)),
 });
 

@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { computeGroupStandings, getAllTies, hasPendingTies, selectGroupExit } from '../advancement';
 import { removeRosterUnit } from '../unit-removal';
@@ -148,7 +149,7 @@ describe('a team whose opponents were both absent, a round of 2 games under poin
     const generated = groupStage(9, 3, 6, { scoring: 'match-results', tieMargin: '100', poolingGames: '2' });
     const start = {
       ...generated,
-      gamemodeConfig: { ...generated.gamemodeConfig, pointsVersion: 5 as const },
+      gamemodeConfig: { ...storedBeforeRulesVersion(generated.gamemodeConfig), pointsVersion: 5 as const },
     };
     const { name } = firstUnitOfA(start);
     const state = playGroupRounds(start, groupRounds(start) - 1, { absent: awayFrom(name) });

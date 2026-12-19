@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureTournaments, loadedState } from '../../../e2e/screens/fixtures';
 import { buildState, scoreCurrentRound } from '../../domain/tournament/__tests__/play-through';
+import { storedBeforeRulesVersion } from '../../domain/tournament/rule-versions';
 import { swapIndividual } from '../../domain/tournament/unit-swaps';
 import {
   describeStandings,
@@ -179,7 +180,7 @@ describe('a group stage scored by match results (10 teams 4v4, one match void)',
   it('a tournament of pointsVersion 5 keeps the per-game sentence, and says the games add up when a round has several', () => {
     const earlier = {
       ...state,
-      gamemodeConfig: { ...state.gamemodeConfig, pointsVersion: 5 as const },
+      gamemodeConfig: { ...storedBeforeRulesVersion(state.gamemodeConfig), pointsVersion: 5 as const },
       rounds: state.rounds.map((round) => (round.isGroupStage ? { ...round, numGames: 2 } : round)),
     };
     const display = describeStandings(earlier);

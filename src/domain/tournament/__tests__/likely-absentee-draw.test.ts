@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../absence-answers';
 import { generateTournament } from '../generation';
@@ -272,7 +273,7 @@ function bracketAfterR1(version: 2 | 3): TournamentState {
   let state: TournamentState = {
     ...result.state,
     started: true,
-    gamemodeConfig: { ...result.state.gamemodeConfig, absenceVersion: version },
+    gamemodeConfig: { ...storedBeforeRulesVersion(result.state.gamemodeConfig), absenceVersion: version },
   };
   while (state.rounds[state.curRound].customLabel !== 'R1') {
     state = pressNextRound(scoreCurrentRound(state, 0));
@@ -318,7 +319,7 @@ describe('the first round after a pooling exit', () => {
         named(8).map((_, index) => [`r0-rm1-p${index}`, index === 0 || index === 7 ? 0 : 50 - index]),
       ),
     });
-    const config = { ...state.gamemodeConfig, absenceVersion: version };
+    const config = { ...storedBeforeRulesVersion(state.gamemodeConfig), absenceVersion: version };
     return answerAbsence({ ...state, gamemodeConfig: config }, ['r0-rm1-p0', 'r0-rm1-p7'], 'absent');
   };
   const roomsOf = (version: 2 | 3) => {

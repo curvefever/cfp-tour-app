@@ -1,3 +1,4 @@
+import { asksOneScorePerTeamZeros, storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../absence-answers';
 import {
@@ -34,7 +35,7 @@ function scoredRoundOne(count: number, setup: Setup): TournamentState {
 /** The state as stored before `absenceVersion` 5: a 0 under One score per team is never asked. */
 const withVersion4 = (state: TournamentState): TournamentState => ({
   ...state,
-  gamemodeConfig: { ...state.gamemodeConfig, absenceVersion: 4 },
+  gamemodeConfig: { ...storedBeforeRulesVersion(state.gamemodeConfig), absenceVersion: 4 },
 });
 
 /** Types a 0 for the team at `position` of a room of the current round, every game of it. */
@@ -62,9 +63,9 @@ const FOURS: Setup = { gameFormat: 'team-2v2v2v2', poolingPhase: 'qual-table', q
 describe('31 teams of 2v2v2v2, One score per team, a qualification table (absenceVersion 5)', () => {
   const zeroed = () => zeroSeat(scoredRoundOne(31, FOURS), 1, 3);
 
-  it('writes absenceVersion 5, and a 0 asks and blocks Next Round', () => {
+  it('asks One score per team zeros, and a 0 asks and blocks Next Round', () => {
     const state = zeroed();
-    expect(state.gamemodeConfig.absenceVersion).toBe(6);
+    expect(asksOneScorePerTeamZeros(state)).toBe(true);
     expect(oneScoreZeroCountsAsPlayed(state)).toBe(false);
     expect(state.rounds[0].rooms[0]).toBe(4);
     expect(hasBlockingAbsenceQuestions(state)).toBe(true);

@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../absence-answers';
 import { absentInRoom } from '../absences';
@@ -108,7 +109,10 @@ describe('a 0 typed in a past room (FFA 37)', () => {
 
   it('is never asked in a tournament without absences', () => {
     const { state, key } = sent37();
-    const old = { ...state, gamemodeConfig: { ...state.gamemodeConfig, absenceVersion: undefined } };
+    const old = {
+      ...state,
+      gamemodeConfig: { ...storedBeforeRulesVersion(state.gamemodeConfig), absenceVersion: undefined },
+    };
     const result = corrected(old, { roundIndex: 0, room: 1, scores: { [key]: 0 } });
     expect(result.scores[key]).toBe(0);
   });

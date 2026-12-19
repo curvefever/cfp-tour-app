@@ -7,11 +7,24 @@ import { computeSwissRoundCount } from '../pooling';
 import { computeRankings } from '../rankings';
 import { getMinimumBracketUnits } from '../schedule-generation';
 import { roomPairKey } from '../room-history';
+import { CURRENT_RULES_VERSION } from '../rule-versions';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import { createTournamentRuntime } from '../runtime';
 import { applyTournamentSettings } from '../tournament-settings';
 import { fixedIdSource, generatedState, rosterFor, sequenceRandom } from './test-fixtures';
 import { ONE_SCORE_PER_TEAM } from '../formats';
+
+/** The stamps a tournament stored before the rules version carries; generation writes none of them. */
+const OLD_RULE_STAMPS = [
+  'pointsVersion',
+  'cutVersion',
+  'groupAverageVersion',
+  'absenceVersion',
+  'vacantSlotVersion',
+  'dependencyPlayVersion',
+  'roomSizeCutVersion',
+  'bestPickSeedVersion',
+] as const;
 
 function names(count: number): string[] {
   return Array.from({ length: count }, (_, index) => `P${index + 1}`);
@@ -837,7 +850,7 @@ describe('generateTournament -- positional-points scoring', () => {
     expect(result.state.gamemodeConfig.positionalPointsTable).toEqual([10, 8, 6, 5, 4, 3, 2, 1]);
   });
 
-  it('writes pointsVersion 6 into the gamemodeConfig it builds, with or without pooling', () => {
+  it('writes the current rules version and none of the old stamps, with or without pooling', () => {
     const state = createDefaultTournamentState({ confirmedCount: 37, players: names(37) });
     for (const poolingPhase of ['qual-table', 'none'] as const) {
       const result = generateTournament(
@@ -846,7 +859,10 @@ describe('generateTournament -- positional-points scoring', () => {
         createTournamentRuntime(),
       );
       expect(result.status).toBe('generated');
-      if (result.status === 'generated') expect(result.state.gamemodeConfig.pointsVersion).toBe(7);
+      if (result.status !== 'generated') continue;
+      const { gamemodeConfig } = result.state;
+      expect(gamemodeConfig.rulesVersion).toBe(CURRENT_RULES_VERSION);
+      for (const stamp of OLD_RULE_STAMPS) expect(gamemodeConfig).not.toHaveProperty(stamp);
     }
   });
 

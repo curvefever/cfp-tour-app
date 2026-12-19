@@ -1,3 +1,4 @@
+import { forfeitWinIsTieWin, storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../absence-answers';
 import { computeQualificationStandings } from '../advancement';
@@ -33,13 +34,13 @@ function matchResultsState(count: number, setup: Setup): TournamentState {
 /** The state as a tournament generated before `pointsVersion` 4: a win against an absent or removed opponent is a full Win. */
 const withPointsVersion3 = (state: TournamentState): TournamentState => ({
   ...state,
-  gamemodeConfig: { ...state.gamemodeConfig, pointsVersion: 3 },
+  gamemodeConfig: { ...storedBeforeRulesVersion(state.gamemodeConfig), pointsVersion: 3 },
 });
 
 /** The state as a tournament generated before `pointsVersion` 6: each game of a round has its own result. */
 const withPointsVersion5 = (state: TournamentState): TournamentState => ({
   ...state,
-  gamemodeConfig: { ...state.gamemodeConfig, pointsVersion: 5 },
+  gamemodeConfig: { ...storedBeforeRulesVersion(state.gamemodeConfig), pointsVersion: 5 },
 });
 
 /** Types 0 for the seat at `position` of a room of the current round and answers it absent: its opponent stays alone. */
@@ -119,7 +120,7 @@ describe('a bye under match results is a Tie Win', () => {
 
   it('from pointsVersion 4 a unit left alone because its opponent was removed earns a Tie Win, as a bye does', () => {
     const state = scoreCurrentRound(matchResultsState(15, {}), 0);
-    expect(state.gamemodeConfig.pointsVersion).toBe(7);
+    expect(forfeitWinIsTieWin(state)).toBe(true);
     const [first, second] = state.assignments[0]
       .filter((entry) => entry.room === 1)
       .map((entry) => entry.name);

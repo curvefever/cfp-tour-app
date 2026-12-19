@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { beforeEach, describe } from 'vitest';
 import { generateTournament } from '../generation';
 import { createTournamentRuntime } from '../runtime';
@@ -53,7 +54,9 @@ export function withoutColumns(state: TournamentState): TournamentState {
 export function withoutDependencyPlay<T extends { gamemodeConfig: TournamentState['gamemodeConfig'] }>(
   state: T,
 ): T {
-  const { dependencyPlayVersion: _version, ...gamemodeConfig } = state.gamemodeConfig;
+  const { dependencyPlayVersion: _version, ...gamemodeConfig } = storedBeforeRulesVersion(
+    state.gamemodeConfig,
+  );
   return { ...state, gamemodeConfig };
 }
 
@@ -64,7 +67,10 @@ export function withoutDependencyPlay<T extends { gamemodeConfig: TournamentStat
 export function withDependencyPlay<T extends { gamemodeConfig: TournamentState['gamemodeConfig'] }>(
   state: T,
 ): T {
-  return { ...state, gamemodeConfig: { ...state.gamemodeConfig, dependencyPlayVersion: 1 } };
+  return {
+    ...state,
+    gamemodeConfig: { ...storedBeforeRulesVersion(state.gamemodeConfig), dependencyPlayVersion: 1 },
+  };
 }
 
 /**

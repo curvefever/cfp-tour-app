@@ -1,6 +1,7 @@
 import { getAllColumnTies, isTieResolved } from '../../src/domain/tournament/advancement';
 import { absentInRoom } from '../../src/domain/tournament/absences';
 import { likelyAbsentees } from '../../src/domain/tournament/likely-absentees';
+import { storedBeforeRulesVersion } from '../../src/domain/tournament/rule-versions';
 import { resolveTournamentTie } from '../../src/domain/tournament/score-edits';
 import { advanceTournamentRound } from '../../src/domain/tournament/transitions';
 import type { PersistedSetup, TournamentState } from '../../src/domain/tournament/types';
@@ -56,7 +57,7 @@ function setupOf(job: PoolingJob, system: PoolingSystem): Partial<PersistedSetup
 /** October's rooms read the table as it is: no `pointsVersion`, so a smaller room's points are not scaled. */
 function withScenarioRules(state: TournamentState, scenario: Scenario): TournamentState {
   if (scenario !== 'october') return state;
-  const { pointsVersion: _version, ...gamemodeConfig } = state.gamemodeConfig;
+  const { pointsVersion: _version, ...gamemodeConfig } = storedBeforeRulesVersion(state.gamemodeConfig);
   return { ...state, gamemodeConfig };
 }
 

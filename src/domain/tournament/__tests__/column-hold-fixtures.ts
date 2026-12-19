@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { ONE_SCORE_PER_TEAM } from '../formats';
 import type { TournamentState } from '../types';
 import { applyWaterfallGraphEdit } from '../waterfall-live-edit';
@@ -63,7 +64,7 @@ export function atBracketEntry(count: number, version: 1 | 2): TournamentState {
   if (!generated) throw new Error('generation failed');
   let state: TournamentState = {
     ...generated,
-    gamemodeConfig: { ...generated.gamemodeConfig, dependencyPlayVersion: version },
+    gamemodeConfig: { ...storedBeforeRulesVersion(generated.gamemodeConfig), dependencyPlayVersion: version },
   };
   for (let guard = 0; guard < 12 && !state.rounds[state.curRound].isWaterfall; guard += 1) {
     state = pressed(scoreRound(state, state.curRound));

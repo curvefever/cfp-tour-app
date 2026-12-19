@@ -9,6 +9,7 @@ import {
 } from '../../domain/tournament/formats';
 import { ENTRY_ROUND_RECAP, formHasEntryRound } from '../../domain/tournament/entry-round';
 import { matchResultSettings } from '../../domain/tournament/match-results';
+import { usesScaledPoints } from '../../domain/tournament/rule-versions';
 import { scoringSystemLabel } from '../../domain/tournament/scoring';
 import { groupExitIsTotal } from '../../domain/tournament/group-exit';
 import { poolingRoundsOf, type PoolingRounds } from '../../domain/tournament/pooling-rounds';
@@ -16,7 +17,7 @@ import { createDefaultSetup } from '../../domain/tournament/state-defaults';
 import { parseMatchOverrides } from '../../domain/tournament/round-match-formats';
 import { roundNoteNames } from '../../domain/tournament/round-notes';
 import { readTournamentSettings } from '../../domain/tournament/tournament-settings';
-import type { PointsVersion, TournamentSettings, TournamentState } from '../../domain/tournament/types';
+import type { TournamentSettings, TournamentState } from '../../domain/tournament/types';
 import { parseMatchFormatToken } from '../../domain/tournament/match-format';
 import { waterfallGraphQualAdvance } from '../../domain/tournament/waterfall-draft';
 import { standingsKindOfSetup } from '../../domain/tournament/waterfall-numbering';
@@ -51,11 +52,7 @@ type RecapTitle = 'FORMAT' | 'POOLING' | 'SCORING' | 'BRACKET';
 interface RecapEntry {
   group: RecapTitle;
   label: string | ((settings: TournamentSettings) => string);
-  value: (
-    settings: TournamentSettings,
-    pointsVersion: PointsVersion | undefined,
-    state: TournamentState,
-  ) => string;
+  value: (settings: TournamentSettings, state: TournamentState) => string;
 }
 
 const orDefault = (value: string, fallback: string) => value.trim() || fallback;
@@ -115,18 +112,14 @@ function finalsFormatText(settings: TournamentSettings): string {
 }
 
 /** "Match results: 3 / 2 / 1 / 0, tie margin 100" for a tournament scored by match results (its resolved settings), else the system's name. */
-function scoringText(
-  settings: TournamentSettings,
-  pointsVersion: PointsVersion | undefined,
-  state: TournamentState,
-): string {
+function scoringText(settings: TournamentSettings, state: TournamentState): string {
   const results = matchResultSettings(state);
   if (settings.scoring === 'match-results' && results) {
     return `Match results: ${results.points.join(' / ')}, tie margin ${results.tieMargin}`;
   }
   return scoringSystemLabel(
     settings.poolingPhase === 'none' && !formHasEntryRound(settings) ? 'fairpoints' : settings.scoring,
-    pointsVersion,
+    usesScaledPoints(state),
   );
 }
 
@@ -195,7 +188,7 @@ const RECAP: Record<RecapField, RecapEntry> = {
   qualAdv: {
     group: 'POOLING',
     label: 'Advance to bracket',
-    value: (settings, _pointsVersion, state) => {
+    value: (settings, state) => {
       if (standingsKindOfSetup(settings) !== 'qual') {
         return advanceText(settings, state);
       }
@@ -277,7 +270,7 @@ const RECAP: Record<RecapField, RecapEntry> = {
   nonCountingRounds: {
     group: 'POOLING',
     label: 'Non-counting rounds',
-    value: (settings, _pointsVersion, state) => nonCountingText(settings, state),
+    value: (settings, state) => nonCountingText(settings, state),
   },
   groupSize: {
     group: 'POOLING',
@@ -301,7 +294,7 @@ const RECAP: Record<RecapField, RecapEntry> = {
       if (!groupExitIsTotal(settings)) return 'Qualifiers per group';
       return settings.scheduleLogic === 'upper-lower' ? 'Total out of the groups' : 'Advance to bracket';
     },
-    value: (settings, _pointsVersion, state) =>
+    value: (settings, state) =>
       groupExitIsTotal(settings)
         ? `${advanceText(settings, state)} in all`
         : orDefault(settings.qualifiersPerGroup, '—'),
@@ -309,19 +302,19 @@ const RECAP: Record<RecapField, RecapEntry> = {
   qualRoundsOverride: {
     group: 'POOLING',
     label: 'Qualification rounds',
-    value: (settings, _pointsVersion, state) =>
+    value: (settings, state) =>
       orDefault(settings.qualRoundsOverride, automaticPoolingText(settings, state, 'rounds')),
   },
   swissRoundsOverride: {
     group: 'POOLING',
     label: 'Swiss rounds',
-    value: (settings, _pointsVersion, state) =>
+    value: (settings, state) =>
       orDefault(settings.swissRoundsOverride, automaticPoolingText(settings, state, 'rounds')),
   },
   scoring: {
     group: 'SCORING',
     label: 'Scoring system',
-    value: (settings, pointsVersion, state) => scoringText(settings, pointsVersion, state),
+    value: (settings, state) => scoringText(settings, state),
   },
   positionalPointsTable: {
     group: 'SCORING',
@@ -391,7 +384,7 @@ const RECAP: Record<RecapField, RecapEntry> = {
   matchOverrides: {
     group: 'BRACKET',
     label: 'Round overrides',
-    value: (settings, _pointsVersion, state) => overridesText(settings, state),
+    value: (settings, state) => overridesText(settings, state),
   },
 };
 
@@ -425,7 +418,7 @@ export function settingsRecapGroups(state: TournamentState): RecapGroup[] {
       .filter((field) => RECAP[field].group === title)
       .map((field) => ({
         label: typeof RECAP[field].label === 'function' ? RECAP[field].label(settings) : RECAP[field].label,
-        value: RECAP[field].value(settings, state.gamemodeConfig.pointsVersion, state),
+        value: RECAP[field].value(settings, state),
       })),
   })).filter((group) => group.items.length > 0);
   groups.push({

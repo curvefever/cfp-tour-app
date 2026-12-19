@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { isMemberMarkedAbsent, markOneScoreTeamMemberAbsent } from '../absences';
 import { ONE_SCORE_PER_TEAM } from '../formats';
@@ -232,7 +233,7 @@ describe('swapTeamMember and the hand absent marks of One score per team', () =>
     const inPlay: TournamentState = {
       ...base,
       curRound: 1,
-      gamemodeConfig: { ...base.gamemodeConfig, dependencyPlayVersion: 1 },
+      gamemodeConfig: { ...storedBeforeRulesVersion(base.gamemodeConfig), dependencyPlayVersion: 1 },
       waterfallSteps: [{ sent: [0], drew: [1, 2] }],
     };
     const marked = markOneScoreTeamMemberAbsent(inPlay, 2, 1, 0, 1);

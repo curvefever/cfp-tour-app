@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { rosterKeys } from '../roster';
 import { scoreKey } from '../scoring';
 import type { RoundAssignment, TournamentState } from '../types';
@@ -104,12 +105,18 @@ export function absentIn(state: TournamentState, roundIndex: number, unit: strin
 
 /** The same tournament stored under `pointsVersion` 4: room share alone after points. */
 export function withPointsVersion4(state: TournamentState): TournamentState {
-  return { ...state, gamemodeConfig: { ...state.gamemodeConfig, pointsVersion: 4 } };
+  return {
+    ...state,
+    gamemodeConfig: { ...storedBeforeRulesVersion(state.gamemodeConfig), pointsVersion: 4 },
+  };
 }
 
 /** The same tournament stored under `pointsVersion` 6: head to head first, with no Sweep. */
 export function withPointsVersion6(state: TournamentState): TournamentState {
-  return { ...state, gamemodeConfig: { ...state.gamemodeConfig, pointsVersion: 6 } };
+  return {
+    ...state,
+    gamemodeConfig: { ...storedBeforeRulesVersion(state.gamemodeConfig), pointsVersion: 6 },
+  };
 }
 
 /**

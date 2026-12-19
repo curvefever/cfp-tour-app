@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { clickConfirmationAndSeat, moveReturningUnit } from '../returning-unit';
 import { returningMoveOf } from '../returning-match';
@@ -159,7 +160,10 @@ describe('the question when a paired absentee comes back', () => {
   it('keeps the old outcome on a version 3 tournament: no question', () => {
     const { state, sharing } = roundTwo(14, 3);
     const [unit] = sharing;
-    const v3: TournamentState = { ...state, gamemodeConfig: { ...state.gamemodeConfig, absenceVersion: 3 } };
+    const v3: TournamentState = {
+      ...state,
+      gamemodeConfig: { ...storedBeforeRulesVersion(state.gamemodeConfig), absenceVersion: 3 },
+    };
     const click = clickConfirmationAndSeat(v3, unit);
     expect(click.question).toBeUndefined();
     expect(returningMoveOf(click.state, 1, unit)).toBeNull();

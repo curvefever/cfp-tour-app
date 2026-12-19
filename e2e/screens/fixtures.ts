@@ -9,6 +9,7 @@ import { currentColumn, roundColumn, roundsInPlay } from '../../src/domain/tourn
 import { goBack } from '../../src/domain/tournament/go-back';
 import { UPPER_LOWER_GRAPH } from '../../src/domain/tournament/__tests__/upper-lower-graph';
 import { WATERFALL_EXAMPLES } from '../../src/domain/tournament/waterfall-examples';
+import { storedBeforeRulesVersion } from '../../src/domain/tournament/rule-versions';
 import type {
   PersistedSetup,
   GameNotes,
@@ -754,7 +755,7 @@ function dependencyPlay37(
   const column = upperLowerAtColumn(2);
   const base: TournamentState = {
     ...column,
-    gamemodeConfig: { ...column.gamemodeConfig, dependencyPlayVersion: 1 },
+    gamemodeConfig: { ...storedBeforeRulesVersion(column.gamemodeConfig), dependencyPlayVersion: 1 },
     waterfallSteps: [
       { sent: labelIndexes(column, ['R4U', 'R4L']), drew: labelIndexes(column, ['R5R', 'SemiA', 'R5L']) },
     ],
@@ -787,7 +788,9 @@ function dependencyPlay37(
 
 /** The state as a tournament generated before dependency play stores it: its Custom bracket is played a column at a time. */
 function withoutDependencyPlay(state: TournamentState): TournamentState {
-  const { dependencyPlayVersion: _version, ...gamemodeConfig } = state.gamemodeConfig;
+  const { dependencyPlayVersion: _version, ...gamemodeConfig } = storedBeforeRulesVersion(
+    state.gamemodeConfig,
+  );
   return { ...state, gamemodeConfig };
 }
 

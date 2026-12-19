@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../../domain/tournament/rule-versions';
 import { describe, expect, it } from 'vitest';
 import { markOneScoreTeamMemberAbsent, oneScoreTeamMemberKey } from '../../domain/tournament/absences';
 import { answerAbsence } from '../../domain/tournament/absence-answers';
@@ -195,7 +196,10 @@ describe('One score per team member marks', () => {
 
   it('offers the same marks in a tournament of absenceVersion 2', () => {
     const base = oneScorePerTeam();
-    const state = { ...base, gamemodeConfig: { ...base.gamemodeConfig, absenceVersion: 2 as const } };
+    const state = {
+      ...base,
+      gamemodeConfig: { ...storedBeforeRulesVersion(base.gamemodeConfig), absenceVersion: 2 as const },
+    };
     expect(oneScoreTeamMarkChoices(state).map((choice) => choice.teamLabel)).toEqual(['Red', 'Blue']);
     const marked = markOneScoreTeamMemberAbsent(state, 0, 1, 1, 0);
     expect(oneScoreTeamMarkRows(marked).map((row) => row.label)).toEqual(['Cy (Blue)']);

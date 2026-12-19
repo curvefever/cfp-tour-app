@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { answerAbsence } from '../absence-answers';
 import { generateTournament } from '../generation';
 import { createTournamentRuntime } from '../runtime';
@@ -16,7 +17,7 @@ import { generated } from './test-fixtures';
 
 /** The tournament without the rule-version mark: fixed places in every Custom bracket round. */
 export function unmarked(state: TournamentState): TournamentState {
-  const { roomSizeCutVersion: _mark, ...gamemodeConfig } = state.gamemodeConfig;
+  const { roomSizeCutVersion: _mark, ...gamemodeConfig } = storedBeforeRulesVersion(state.gamemodeConfig);
   return { ...state, gamemodeConfig };
 }
 

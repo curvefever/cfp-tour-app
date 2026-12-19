@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getAllTies } from '../advancement';
 import { routeWaterfallRound } from '../bracket-replay';
 import { customFairCutAdvancement, fairCutTieKey } from '../fair-cut';
-import { withoutAppWrittenMark } from '../rule-versions';
+import { comparesBySize, withoutAppWrittenMark } from '../rule-versions';
 import { resolveTournamentTie } from '../score-edits';
 import { advanceTournamentRound } from '../transitions';
 import type { TournamentRound, TournamentState } from '../types';
@@ -142,8 +142,8 @@ describe('the structural test (oneBoundaryOf)', () => {
 describe('the mark', () => {
   it('is written on a new tournament, and survives a hand edit of an upper and lower graph', () => {
     const state = upperLower(32, '');
-    expect(state.gamemodeConfig.roomSizeCutVersion).toBe(1);
-    expect(withoutAppWrittenMark(state.gamemodeConfig).roomSizeCutVersion).toBe(1);
+    expect(comparesBySize(state)).toBe(true);
+    expect(comparesBySize({ gamemodeConfig: withoutAppWrittenMark(state.gamemodeConfig) })).toBe(true);
   });
 });
 

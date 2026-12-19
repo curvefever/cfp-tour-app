@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { pendingAbsenceQuestions } from '../absences';
 import { answerAbsence } from '../absence-answers';
 import { getAllColumnTies, isTieResolved } from '../advancement';
@@ -33,13 +34,13 @@ export interface SweepConfig {
 
 /** The state as a tournament stored before the scaled-points rule scores it (no `pointsVersion`): for tests of the earlier rule, or ones whose expectations were captured under it. */
 export function withEarlierPointsRule(state: TournamentState): TournamentState {
-  const { pointsVersion: _pointsVersion, ...gamemodeConfig } = state.gamemodeConfig;
+  const { pointsVersion: _pointsVersion, ...gamemodeConfig } = storedBeforeRulesVersion(state.gamemodeConfig);
   return { ...state, gamemodeConfig };
 }
 
 /** The state as a tournament stored before the fair cut (no `cutVersion`): the app reads it as the stamped one, which the tests that use this check (`legacy/earlier-rules.ts`). */
 export function withEarlierCutRule(state: TournamentState): TournamentState {
-  const { cutVersion: _cutVersion, ...gamemodeConfig } = state.gamemodeConfig;
+  const { cutVersion: _cutVersion, ...gamemodeConfig } = storedBeforeRulesVersion(state.gamemodeConfig);
   return { ...state, gamemodeConfig };
 }
 
@@ -68,7 +69,9 @@ export function withShortRoomPlan(state: TournamentState): TournamentState {
 
 /** The state as a tournament stored before absentees (no `absenceVersion`): no questions, no marks, no per-player weighting. */
 export function withoutAbsenceRule(state: TournamentState): TournamentState {
-  const { absenceVersion: _absenceVersion, ...gamemodeConfig } = state.gamemodeConfig;
+  const { absenceVersion: _absenceVersion, ...gamemodeConfig } = storedBeforeRulesVersion(
+    state.gamemodeConfig,
+  );
   return { ...state, gamemodeConfig };
 }
 

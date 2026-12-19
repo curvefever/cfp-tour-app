@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../absence-answers';
 import {
@@ -19,7 +20,10 @@ const four = ['Ann', 'Bob', 'Cy', 'Di'];
 /** A tournament of absenceVersion 3 whose every round seats the four in one room. */
 function threeRounds(scores: TournamentState['scores'], version: 1 | 2 | 3 = 3): TournamentState {
   const state = oneRoomState({ players: four, rounds: [{}, {}, {}], scores });
-  return { ...state, gamemodeConfig: { ...state.gamemodeConfig, absenceVersion: version } };
+  return {
+    ...state,
+    gamemodeConfig: { ...storedBeforeRulesVersion(state.gamemodeConfig), absenceVersion: version },
+  };
 }
 
 /** Round 1 played with Ann absent (a 0 answered absent), the others scored. */
@@ -102,7 +106,10 @@ describe('likely absentees', () => {
       players: [teamOf('Red', ['a', 'b']), teamOf('Blue', ['c', 'd'])],
       scores: { 'r0-rm1-p0-m0': 0, 'r0-rm1-p0-m1': 0, 'r0-rm1-p1-m0': 50, 'r0-rm1-p1-m1': 50 },
     });
-    const state = { ...base, gamemodeConfig: { ...base.gamemodeConfig, absenceVersion: 3 as const } };
+    const state = {
+      ...base,
+      gamemodeConfig: { ...storedBeforeRulesVersion(base.gamemodeConfig), absenceVersion: 3 as const },
+    };
     const half = answerAbsence(state, ['r0-rm1-p0-m0'], 'absent');
     expect(likelyAbsentees(half, 1).size).toBe(0);
     const all = answerAbsence(half, ['r0-rm1-p0-m1'], 'absent');
@@ -120,7 +127,10 @@ describe('likely absentees', () => {
       players: [teamOf('Red', ['a', 'b']), teamOf('Blue', ['c', 'd'])],
       scores: { 'r0-rm1-p0': 0, 'r0-rm1-p1': 50, 'r1-rm1-p0': 0, 'r1-rm1-p1': 50 },
     });
-    const state = { ...base, gamemodeConfig: { ...base.gamemodeConfig, absenceVersion: 3 as const } };
+    const state = {
+      ...base,
+      gamemodeConfig: { ...storedBeforeRulesVersion(base.gamemodeConfig), absenceVersion: 3 as const },
+    };
     const absent = answerAbsence({ ...state, curRound: 0 }, ['r0-rm1-p0'], 'absent');
     expect([...likelyAbsentees(absent, 1)]).toEqual(['Red']);
     expect(isLikelyAbsent(absent, 'Red', 2)).toBe(false);
@@ -150,7 +160,10 @@ describe('the back marks of a tournament', () => {
       players: [teamOf('Red', ['a', 'b']), teamOf('Blue', ['c', 'd'])],
       scores: { 'r0-rm1-p0-m0': 0, 'r0-rm1-p0-m1': 0, 'r0-rm1-p1-m0': 50, 'r0-rm1-p1-m1': 50 },
     });
-    const state = { ...base, gamemodeConfig: { ...base.gamemodeConfig, absenceVersion: 3 as const } };
+    const state = {
+      ...base,
+      gamemodeConfig: { ...storedBeforeRulesVersion(base.gamemodeConfig), absenceVersion: 3 as const },
+    };
     const absent = answerAbsence(state, ['r0-rm1-p0-m0', 'r0-rm1-p0-m1'], 'absent');
     const renamed = renameTeamMember(markBack(absent, 'b'), 'Red', 1, 'bee');
     expect(renamed.backFromAbsence).toEqual({ bee: 0 });

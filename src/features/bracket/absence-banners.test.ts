@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../../domain/tournament/rule-versions';
 import { describe, expect, it } from 'vitest';
 import { answerAbsence, clearAbsenceAnswer } from '../../domain/tournament/absence-answers';
 import { generate, playedRound } from '../../domain/tournament/__tests__/fair-cut-fixtures';
@@ -118,7 +119,10 @@ describe('absenceBannerRows', () => {
       players: [teamOf('Red', ['a', 'b']), teamOf('Blue', ['c', 'd'])],
       scores: { 'r0-rm1-p0': 0, 'r0-rm1-p1': 50 },
     });
-    const state = { ...base, gamemodeConfig: { ...base.gamemodeConfig, absenceVersion: 5 as const } };
+    const state = {
+      ...base,
+      gamemodeConfig: { ...storedBeforeRulesVersion(base.gamemodeConfig), absenceVersion: 5 as const },
+    };
     const [row] = absenceBannerRows(state);
     expect(row.tone).toBe('danger');
     expect(row.detail).toBe('Red scored 0 — pick who was absent; the others played');

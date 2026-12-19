@@ -1,4 +1,5 @@
 import { parseEliminationTargets } from './elimination-targets';
+import { CURRENT_RULES_VERSION } from './rule-versions';
 import { wholeNumber } from './round-match-formats';
 import { getMinimumBracketUnits } from './schedule-generation';
 import { defaultSemisSize } from './single-elimination';
@@ -231,14 +232,7 @@ export function planStoredSettings(
     scoring: config.scoring,
     ...(positionalPointsTable !== undefined ? { positionalPointsTable } : {}),
     ...(matchResults ? { matchResultPoints: matchResults.points, tieMargin: matchResults.tieMargin } : {}),
-    pointsVersion: 7,
-    cutVersion: 2,
-    groupAverageVersion: 2,
-    absenceVersion: 6,
-    vacantSlotVersion: 1,
-    dependencyPlayVersion: 2,
-    roomSizeCutVersion: 1,
-    bestPickSeedVersion: 1,
+    rulesVersion: CURRENT_RULES_VERSION,
     ...(plan.entryRound ? { entryRoundVersion: 1 as const } : {}),
     ...(chosen === 'upper-lower' ? { upperLowerVersion: 2 as const, upperLowerPlay: plan.unitCount } : {}),
     ...(layeredPlay !== undefined ? { layeredVersion: 1 as const, layeredPlay } : {}),

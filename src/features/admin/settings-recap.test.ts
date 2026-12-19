@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GAME_FORMATS } from '../../domain/tournament/formats';
 import { QUAL_GRAPH as GENERATING_QUAL_GRAPH } from '../../domain/tournament/__tests__/qual-waterfall';
 import { generateTournament } from '../../domain/tournament/generation';
+import { storedBeforeRulesVersion } from '../../domain/tournament/rule-versions';
 import { createTournamentRuntime } from '../../domain/tournament/runtime';
 import { createDefaultSetup, createDefaultTournamentState } from '../../domain/tournament/state-defaults';
 import { SETTING_KEYS, settingsFromForm } from '../../domain/tournament/tournament-settings';
@@ -138,13 +139,22 @@ describe('settingsRecapGroups', () => {
     expect(items['Tie margin']).toBeUndefined();
   });
 
-  it('names Standard points as the scaled rule for a tournament with pointsVersion 2, and as before without it', () => {
-    const state = stateOf({ poolingPhase: 'qual-table', qualAdv: '24' });
-    const scaled = { ...state, gamemodeConfig: { ...state.gamemodeConfig, pointsVersion: 2 as const } };
-    expect(itemsOf(settingsRecapGroups(scaled))['Scoring system']).toBe(
+  it('names Standard points as the scaled rule for a generated tournament, and as before for one stored without pointsVersion', () => {
+    const result = generateTournament(
+      createDefaultTournamentState({
+        confirmedCount: 37,
+        players: Array.from({ length: 37 }, (_, index) => `P${index + 1}`),
+      }),
+      createDefaultSetup({ poolingPhase: 'qual-table', qualAdv: '24' }),
+      createTournamentRuntime(),
+    );
+    if (result.status !== 'generated') throw new Error(`generation failed: ${JSON.stringify(result)}`);
+    const state = result.state;
+    expect(itemsOf(settingsRecapGroups(state))['Scoring system']).toBe(
       'Standard points (FFA: 10, 8, 6, 5, 4, 3, 2, 1; other formats: 1st = largest room size, −1 per place; smaller rooms scaled)',
     );
-    expect(itemsOf(settingsRecapGroups(state))['Scoring system']).toBe(
+    const { pointsVersion: _points, ...stored } = storedBeforeRulesVersion(state.gamemodeConfig);
+    expect(itemsOf(settingsRecapGroups({ ...state, gamemodeConfig: stored }))['Scoring system']).toBe(
       'Standard points (1st = largest room size, −1 per place)',
     );
   });

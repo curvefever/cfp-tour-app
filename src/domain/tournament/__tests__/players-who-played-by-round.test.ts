@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { swapTeamMember } from '../member-swaps';
 import { namesWhoPlayed, playersWhoPlayed } from '../players-who-played';
@@ -16,7 +17,10 @@ function inRoundTwo(count: number): TournamentState {
   });
   if (!built) throw new Error('generation failed');
   return pressNextRound(
-    scoreCurrentRound({ ...built, gamemodeConfig: { ...built.gamemodeConfig, absenceVersion: 3 } }, 2),
+    scoreCurrentRound(
+      { ...built, gamemodeConfig: { ...storedBeforeRulesVersion(built.gamemodeConfig), absenceVersion: 3 } },
+      2,
+    ),
   );
 }
 

@@ -77,6 +77,16 @@ describe('normalizeLiveTournamentState', () => {
     expect(stored({ scoring: 'fairpoints' }).gamemodeConfig.pointsVersion).toBeUndefined();
   });
 
+  it('keeps the rules version through the Firebase round trip, and leaves it absent on a tournament stored without it', () => {
+    const stored = (gamemodeConfig: object) =>
+      normalizeLiveTournamentState(
+        unmarshalFromFirebase(marshalForFirebase({ title: 'Cup', gamemodeConfig })),
+        fixedIds,
+      );
+    expect(stored({ scoring: 'fairpoints', rulesVersion: 1 }).gamemodeConfig.rulesVersion).toBe(1);
+    expect(stored({ scoring: 'fairpoints' }).gamemodeConfig.rulesVersion).toBeUndefined();
+  });
+
   it('keeps the room sizes, the last resorts in order, through the Firebase round trip', () => {
     const roomSize = { min: 6, max: 8, ideal: 8, lastResort: [5, 9, 4, 10] };
     const stored = normalizeLiveTournamentState(

@@ -4,13 +4,7 @@ import { buildTeamMap } from './roster';
 import { roundsInPlay } from './round-columns';
 import { absentInRoom } from './absences';
 import { keepsVacatedSlotScores, scoresWalkoverWithoutScore } from './rule-versions';
-import type {
-  PointsVersion,
-  ScoringSystemKey,
-  TeamScoringRuleKey,
-  TournamentRound,
-  TournamentState,
-} from './types';
+import type { ScoringSystemKey, TeamScoringRuleKey, TournamentRound, TournamentState } from './types';
 
 export function scoreOrDefault(
   raw: string | number | null | undefined,
@@ -364,12 +358,9 @@ export const SCORING_SYSTEM_OPTION_LABELS: Record<ScoringSystemKey, string> = {
 /** What the Admin recap calls Standard points in a tournament generated before `pointsVersion` existed. */
 const EARLIER_STANDARD_POINTS_LABEL = 'Standard points (1st = largest room size, −1 per place)';
 
-/** The recap's name for a tournament's scoring system: the earlier Standard label when the tournament has no `pointsVersion`. */
-export function scoringSystemLabel(
-  system: ScoringSystemKey,
-  pointsVersion: PointsVersion | undefined,
-): string {
-  return system === 'fairpoints' && pointsVersion === undefined
+/** The recap's name for a tournament's scoring system: the earlier Standard label when the tournament does not scale points (`usesScaledPoints`). */
+export function scoringSystemLabel(system: ScoringSystemKey, scaledPoints: boolean): string {
+  return system === 'fairpoints' && !scaledPoints
     ? EARLIER_STANDARD_POINTS_LABEL
     : SCORING_SYSTEM_OPTION_LABELS[system];
 }

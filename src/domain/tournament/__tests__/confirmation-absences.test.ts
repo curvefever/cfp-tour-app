@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../absence-answers';
 import {
@@ -16,7 +17,7 @@ import { oneRoomState, teamOf } from './test-fixtures';
 const four = ['Ann', 'Bob', 'Cy', 'Di'];
 
 function withVersion(state: TournamentState, version: 1 | 2 | 3 | undefined): TournamentState {
-  const { absenceVersion: _removed, ...rest } = state.gamemodeConfig;
+  const { absenceVersion: _removed, ...rest } = storedBeforeRulesVersion(state.gamemodeConfig);
   return { ...state, gamemodeConfig: version === undefined ? rest : { ...rest, absenceVersion: version } };
 }
 

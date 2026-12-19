@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { groupSizesOf } from '../group-settings';
 import { computeRankings } from '../rankings';
@@ -14,7 +15,10 @@ import stored1793555835749 from './old-tournaments/1793555835749.json';
 /** Rankings of the units out at a group stage whose groups differ in size (`groupOutOrder`), in a marked tournament. */
 
 function marked(state: TournamentState): TournamentState {
-  return { ...state, gamemodeConfig: { ...state.gamemodeConfig, roomSizeCutVersion: 1 } };
+  return {
+    ...state,
+    gamemodeConfig: { ...storedBeforeRulesVersion(state.gamemodeConfig), roomSizeCutVersion: 1 },
+  };
 }
 
 /** The units out at the group cut, best first, with their ranks. */

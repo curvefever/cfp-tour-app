@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../../domain/tournament/rule-versions';
 import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../../domain/tournament/absence-answers';
 import { markBack } from '../../domain/tournament/likely-absentees';
@@ -114,7 +115,10 @@ describe('a team on the line', () => {
     players: [teamOf('Red', ['a', 'b']), teamOf('Blue', ['c', 'd'])],
     scores: { 'r0-rm1-p0-m0': 0, 'r0-rm1-p0-m1': 0, 'r0-rm1-p1-m0': 50, 'r0-rm1-p1-m1': 50 },
   });
-  const state = { ...base, gamemodeConfig: { ...base.gamemodeConfig, absenceVersion: 3 as const } };
+  const state = {
+    ...base,
+    gamemodeConfig: { ...storedBeforeRulesVersion(base.gamemodeConfig), absenceVersion: 3 as const },
+  };
   const half = answerAbsence(state, ['r0-rm1-p0-m0'], 'absent');
   const all = answerAbsence(half, ['r0-rm1-p0-m1'], 'absent');
 

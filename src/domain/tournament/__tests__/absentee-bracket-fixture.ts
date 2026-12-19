@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { answerAbsence } from '../absence-answers';
 import { generateTournament } from '../generation';
 import { createTournamentRuntime } from '../runtime';
@@ -72,7 +73,7 @@ export function afterRound1(
   const started: TournamentState = {
     ...result.state,
     started: true,
-    gamemodeConfig: { ...result.state.gamemodeConfig, absenceVersion: version },
+    gamemodeConfig: { ...storedBeforeRulesVersion(result.state.gamemodeConfig), absenceVersion: version },
   };
   const keys = absentSeats.map(([room, position]) => `r0-rm${room}-p${position}`);
   const scored = scoreCurrentRound(started, 0);

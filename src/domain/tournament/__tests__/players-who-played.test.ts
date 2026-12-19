@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { markOneScoreTeamMemberAbsent } from '../absences';
 import { answerAbsence } from '../absence-answers';
@@ -44,7 +45,10 @@ function started(
 ): TournamentState {
   const built = buildState({ label: gameFormat, count, setup: { gameFormat }, teams });
   if (!built) throw new Error('generation failed');
-  return { ...built, gamemodeConfig: { ...built.gamemodeConfig, absenceVersion: 3 } };
+  return {
+    ...built,
+    gamemodeConfig: { ...storedBeforeRulesVersion(built.gamemodeConfig), absenceVersion: 3 },
+  };
 }
 
 describe('playersWhoPlayed, individual format', () => {

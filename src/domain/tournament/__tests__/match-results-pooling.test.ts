@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { computeQualificationStandings } from '../advancement';
 import { detectTieBreaks } from '../room-ties';
@@ -104,7 +105,10 @@ describe('match results in a 4v4 qualification table, 13 teams', () => {
   it('counts it as a full win in a tournament generated before pointsVersion 4', () => {
     const state = played();
     const [present, gone] = seated(state, 0, 1);
-    const earlier = { ...state, gamemodeConfig: { ...state.gamemodeConfig, pointsVersion: 3 as const } };
+    const earlier = {
+      ...state,
+      gamemodeConfig: { ...storedBeforeRulesVersion(state.gamemodeConfig), pointsVersion: 3 as const },
+    };
     expect(pointsOf(removeRosterUnit(earlier, gone), present)).toBe(3);
   });
 });

@@ -1,3 +1,4 @@
+import { columnHoldsRound, hasDependencyPlayVersion, storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import type { TournamentState } from '../types';
 import { goBack } from '../go-back';
@@ -16,9 +17,10 @@ import { buildState } from './play-through';
  */
 
 describe.each([19, 20, 23])('the organiser graph with %i teams', (count) => {
-  it('is generated with dependencyPlayVersion 2', () => {
+  it('is generated with the rule that a COLUMN only places a round', () => {
     const generated = buildState({ label: 'column-hold', count, teams: true, setup: SETUP });
-    expect(generated?.gamemodeConfig.dependencyPlayVersion).toBe(2);
+    expect(generated && hasDependencyPlayVersion(generated)).toBe(true);
+    expect(generated && columnHoldsRound(generated)).toBe(false);
   });
 
   it('version 2: Semi A is drawn when the Quarter is sent on, with Round 6 Lower still in play and Round 7 Lower to come', () => {
@@ -113,7 +115,10 @@ B: 1-4->Final, 5-8->eliminated`;
   /** The bracket entered from the qualification table, in the given version of dependency play. */
   function entered(version: 1 | 2): TournamentState {
     const exit = playToQualificationExit(buildQualWaterfall(16, GRAPH, { qualAdv: '16' }, { columns: true }));
-    return pressed({ ...exit, gamemodeConfig: { ...exit.gamemodeConfig, dependencyPlayVersion: version } });
+    return pressed({
+      ...exit,
+      gamemodeConfig: { ...storedBeforeRulesVersion(exit.gamemodeConfig), dependencyPlayVersion: version },
+    });
   }
 
   it('version 2: is drawn at entry with the entry column, as a press that sends nothing', () => {

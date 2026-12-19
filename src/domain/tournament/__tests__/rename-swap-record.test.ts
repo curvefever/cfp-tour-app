@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { computeGroupStandings } from '../advancement';
 import { answerAbsence } from '../absence-answers';
@@ -61,7 +62,10 @@ describe('a rename follows the swap record', () => {
     const base = oneRoomState({
       scores: { 'r0-rm1-p0': 0, 'r0-rm1-p1': 50, 'r1-rm1-p0': 0, 'r1-rm1-p1': 50 },
     });
-    const state = { ...base, gamemodeConfig: { ...base.gamemodeConfig, absenceVersion: 3 as const } };
+    const state = {
+      ...base,
+      gamemodeConfig: { ...storedBeforeRulesVersion(base.gamemodeConfig), absenceVersion: 3 as const },
+    };
     const absent = answerAbsence({ ...state, curRound: 0 }, ['r0-rm1-p0'], 'absent');
     const swapped = swapIndividual({ ...absent, reserves: ['Zed'] }, 'Ann', 'Zed');
     expect(isLikelyAbsent(swapped, 'Zed', 1)).toBe(false);

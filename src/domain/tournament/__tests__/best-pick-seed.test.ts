@@ -1,3 +1,4 @@
+import { seedsBestLosersLast, storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { bestPlaceChoice, bestPlaceTieKey } from '../best-place';
 import { replayBracketPools, routeWaterfallRound } from '../bracket-replay';
@@ -26,7 +27,7 @@ import { atEntry, indexOf, pressed, scoreRound } from './dependency-play-fixture
 
 const entry = atBracketEntry();
 const withoutMark = (state: TournamentState): TournamentState => {
-  const { bestPickSeedVersion: _mark, ...gamemodeConfig } = state.gamemodeConfig;
+  const { bestPickSeedVersion: _mark, ...gamemodeConfig } = storedBeforeRulesVersion(state.gamemodeConfig);
   return { ...state, gamemodeConfig };
 };
 const r5 = (state: TournamentState) => indexOf(state, 'Round 5 Lower');
@@ -38,8 +39,8 @@ describe('the organiser’s case: Round 6 Lower after Round 5', () => {
   const scored = round5Scored(entry);
   const sent = pressed(scored);
 
-  it('generation writes the mark', () => {
-    expect(entry.gamemodeConfig.bestPickSeedVersion).toBe(1);
+  it('generation turns the rule on', () => {
+    expect(seedsBestLosersLast(entry)).toBe(true);
   });
 
   it('draws Q1 v Q12, Q3 v Q7, Q5 v Q8 and Q11 v Q10: the picks are the last two seeds, Q7 first', () => {

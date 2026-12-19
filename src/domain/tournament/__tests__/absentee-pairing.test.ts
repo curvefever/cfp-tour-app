@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { roomFinishOrder } from '../room-results';
 import { deriveRoomSize, getGameFormat } from '../formats';
@@ -150,7 +151,10 @@ describe.each(FORMATS)('a Swiss of $label', ({ setup }) => {
     const old = {
       ...afterRoundOne(start, units),
     };
-    const v3: TournamentState = { ...old, gamemodeConfig: { ...old.gamemodeConfig, absenceVersion: 3 } };
+    const v3: TournamentState = {
+      ...old,
+      gamemodeConfig: { ...storedBeforeRulesVersion(old.gamemodeConfig), absenceVersion: 3 },
+    };
     const advanced = pressed(v3);
     const before = draw(v3, new Set()).seeded;
     expect(roomsOf(advanced.assignments[1])).toEqual(roomsOf(before));
@@ -216,7 +220,10 @@ describe.each(FORMATS)('a Swiss of $label, through Next Round', ({ setup }) => {
     const units = pickAbsent(start, absentCount);
     const answered = afterRoundOne(start, units);
     const state: TournamentState = version
-      ? { ...answered, gamemodeConfig: { ...answered.gamemodeConfig, absenceVersion: version } }
+      ? {
+          ...answered,
+          gamemodeConfig: { ...storedBeforeRulesVersion(answered.gamemodeConfig), absenceVersion: version },
+        }
       : answered;
     return { next: pressed(state), absent: new Set(units), state };
   };

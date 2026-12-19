@@ -323,19 +323,19 @@ describe('SCORING_SYSTEM_OPTION_LABELS', () => {
 });
 
 describe('scoringSystemLabel', () => {
-  it('names Standard points as Setup does for a tournament with pointsVersion 2', () => {
-    expect(scoringSystemLabel('fairpoints', 2)).toBe(SCORING_SYSTEM_OPTION_LABELS.fairpoints);
+  it('names Standard points as Setup does for a tournament that scales points', () => {
+    expect(scoringSystemLabel('fairpoints', true)).toBe(SCORING_SYSTEM_OPTION_LABELS.fairpoints);
   });
 
-  it('keeps the earlier Standard label for a tournament without pointsVersion', () => {
-    expect(scoringSystemLabel('fairpoints', undefined)).toBe(
+  it('keeps the earlier Standard label for a tournament that does not scale points', () => {
+    expect(scoringSystemLabel('fairpoints', false)).toBe(
       'Standard points (1st = largest room size, −1 per place)',
     );
   });
 
   it('names the Custom table the same in both', () => {
-    expect(scoringSystemLabel('positional-points', 2)).toBe('Custom points table');
-    expect(scoringSystemLabel('positional-points', undefined)).toBe('Custom points table');
+    expect(scoringSystemLabel('positional-points', true)).toBe('Custom points table');
+    expect(scoringSystemLabel('positional-points', false)).toBe('Custom points table');
   });
 });
 

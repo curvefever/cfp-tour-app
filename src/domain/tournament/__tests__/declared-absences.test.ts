@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { afterRound } from './absentee-fixtures';
 import { clickConfirmation, clickTeamConfirmation, confirmationSource } from '../confirmations';
@@ -283,7 +284,7 @@ describe('where a declaration is not made', () => {
   });
 
   it('absenceVersion 2: the click confirms or unconfirms by hand', () => {
-    const { absenceVersion: _version, ...rest } = scored.gamemodeConfig;
+    const { absenceVersion: _version, ...rest } = storedBeforeRulesVersion(scored.gamemodeConfig);
     const earlier = { ...scored, gamemodeConfig: { ...rest, absenceVersion: 2 as const } };
     expect(canDeclare(earlier)).toBe(false);
     const confirmed = clickConfirmation(earlier, name);

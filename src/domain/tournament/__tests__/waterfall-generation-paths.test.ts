@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generateTournament } from '../generation';
 import { computeRankings } from '../rankings';
 import { rosterKeys } from '../roster';
+import { columnHoldsRound, hasDependencyPlayVersion } from '../rule-versions';
 import { createTournamentRuntime } from '../runtime';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import { advanceTournamentRound } from '../transitions';
@@ -88,7 +89,8 @@ function generated(players: unknown[], count: number, setup: Record<string, unkn
     createTournamentRuntime(),
   );
   if (result.status !== 'generated') throw new Error(`generation failed: ${result.message}`);
-  expect(result.state.gamemodeConfig.dependencyPlayVersion).toBe(2);
+  expect(hasDependencyPlayVersion(result.state)).toBe(true);
+  expect(columnHoldsRound(result.state)).toBe(false);
   return { ...result.state, started: true };
 }
 

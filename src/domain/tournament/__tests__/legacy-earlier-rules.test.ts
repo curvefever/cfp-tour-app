@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { computeGroupStandings, roomBasedComputeAdvancement } from '../advancement';
 import { usesFairCut } from '../fair-cut';
@@ -12,7 +13,11 @@ import { generated } from './test-fixtures';
 
 /** The state as a tournament stored before the two stamps holds it: neither `cutVersion` nor `groupAverageVersion`. */
 function withoutStamps(state: TournamentState): TournamentState {
-  const { cutVersion: _cut, groupAverageVersion: _group, ...gamemodeConfig } = state.gamemodeConfig;
+  const {
+    cutVersion: _cut,
+    groupAverageVersion: _group,
+    ...gamemodeConfig
+  } = storedBeforeRulesVersion(state.gamemodeConfig);
   return { ...state, gamemodeConfig };
 }
 
@@ -34,7 +39,7 @@ describe('the switches of the earlier rules (legacy/earlier-rules.ts)', () => {
     expect(earlierGroupAverageSwitch(state)).toBe(true);
   });
 
-  it('generation still writes both stamps, so a stored tournament stays self-describing', () => {
+  it('a generated tournament answers true through its rules version, which holds both rules', () => {
     const elimination = generated(31, { gameFormat: 'team-2v2v2v2', scheduleLogic: 'single-elimination' });
     expect(earlierFairCutSwitch(elimination)).toBe(true);
     const groups = generated(13, { gameFormat: 'individual-1v1', poolingPhase: 'group-stage' });

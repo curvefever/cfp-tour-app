@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { computeGroupStandings, hasPendingTies } from '../advancement';
 import { detectTieBreaks } from '../room-ties';
@@ -339,7 +340,7 @@ describe('generating with match results', () => {
       scoring: 'match-results',
       matchResultPoints: [3, 2, 1, 0],
       tieMargin: 100,
-      groupAverageVersion: 2,
+      rulesVersion: 1,
     });
     expect(result.state.settings).toMatchObject({ matchResultPoints: '3, 2, 1, 0', tieMargin: '' });
   });
@@ -380,7 +381,7 @@ describe('a no-show under a table whose Loss is worth 1', () => {
   it('still gets 0: below a loss', () => {
     const state = roomState({ points: [3, 2, 1, 1], games: [[1400, 0]] });
     state.absences = { 'r0-rm1-p1': 'absent' };
-    state.gamemodeConfig = { ...state.gamemodeConfig, absenceVersion: 1 };
+    state.gamemodeConfig = { ...storedBeforeRulesVersion(state.gamemodeConfig), absenceVersion: 1 };
     const table = computeGroupStandings(state).A;
     expect(table.find((entry) => entry.name === 'Y')).toMatchObject({ totalFP: 0, matches: 1 });
     expect(table.find((entry) => entry.name === 'X')).toMatchObject({ totalFP: 3, matches: 1 });

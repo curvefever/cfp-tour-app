@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../../domain/tournament/rule-versions';
 import { describe, expect, it } from 'vitest';
 import {
   buildState,
@@ -95,7 +96,10 @@ describe('roomPoints', () => {
   it('with pointsVersion 2 gives a room of 7 its scaled points, next to a room of 8 (37 players)', () => {
     const earlier = start(37);
     const state = scoreRooms(
-      { ...earlier, gamemodeConfig: { ...earlier.gamemodeConfig, pointsVersion: 2 } },
+      {
+        ...earlier,
+        gamemodeConfig: { ...storedBeforeRulesVersion(earlier.gamemodeConfig), pointsVersion: 2 },
+      },
       [1, 3],
     );
     const points = roomPoints(describeStandings(state), 0);

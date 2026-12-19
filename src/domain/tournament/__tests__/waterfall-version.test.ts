@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generateTournament } from '../generation';
 import { nextColumnStart, roundsInPlay, usesDependencyPlay } from '../round-columns';
 import { createTournamentRuntime } from '../runtime';
+import { columnHoldsRound, hasDependencyPlayVersion } from '../rule-versions';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import type { TournamentState } from '../types';
 import { atEntry, indexOf, onlyFinalInPlay, pressed, scoreRound } from './dependency-play-fixtures';
@@ -31,7 +32,8 @@ function generated(scheduleLogic: 'waterfall-bracket' | 'single-elimination'): T
 describe('a newly generated Custom bracket', () => {
   it('stores the version and plays by dependency play from the pooling exit to the Final', () => {
     const generatedState = generated('waterfall-bracket');
-    expect(generatedState.gamemodeConfig.dependencyPlayVersion).toBe(2);
+    expect(hasDependencyPlayVersion(generatedState)).toBe(true);
+    expect(columnHoldsRound(generatedState)).toBe(false);
     expect(generatedState.waterfallSteps).toEqual([]);
     let current = pressNextRound(playToQualificationExit(generatedState));
     expect(usesDependencyPlay(current)).toBe(true);
@@ -51,7 +53,8 @@ describe('a newly generated Custom bracket', () => {
 
   it('writes the version for a tournament that is not a Custom bracket, with no effect on it', () => {
     const state = generated('single-elimination');
-    expect(state.gamemodeConfig.dependencyPlayVersion).toBe(2);
+    expect(hasDependencyPlayVersion(state)).toBe(true);
+    expect(columnHoldsRound(state)).toBe(false);
     expect(usesDependencyPlay(state)).toBe(false);
   });
 });

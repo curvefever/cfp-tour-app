@@ -54,8 +54,7 @@ const headToHeadOf = (state: TournamentState, names: string[]) =>
 describe('head to head first in a 1v1 Swiss of 17 (a bye every round)', () => {
   const state = playedRounds(swissOf(17, 3), A_BEAT_B);
 
-  it('stores pointsVersion 7 and turns the rule on', () => {
-    expect(state.gamemodeConfig.pointsVersion).toBe(7);
+  it('turns the rule on', () => {
     expect(ranksHeadToHeadFirst(state)).toBe(true);
     expect(levelWith(state, A)).toEqual([A, B]);
   });
@@ -416,10 +415,10 @@ describe('which qualification tables rank head to head first', () => {
   it.each([
     ['an FFA table of 37', 37, 'ffa-individual', 0],
     ['a 2v2v2v2 table of 31 teams', 31, 'team-2v2v2v2', 2],
-  ] as const)('%s does not, under pointsVersion 7 too', (_label, count, gameFormat, teamSize) => {
+  ] as const)('%s does not, under the current rules too', (_label, count, gameFormat, teamSize) => {
     const base = generated(count, { gameFormat, poolingPhase: 'qual-table', nonCountingRounds: '0' });
     const state = scoreCurrentRound({ ...base, started: true }, teamSize);
-    expect(state.gamemodeConfig.pointsVersion).toBe(7);
+    expect(state.gamemodeConfig.rulesVersion).toBeDefined();
     expect(ranksHeadToHeadFirst(state)).toBe(false);
     const table = computeQualificationStandings(state);
     expect(table).toEqual(computeQualificationStandings(withPointsVersion4(state)));

@@ -1,3 +1,4 @@
+import { asksOneScorePerTeamZeros, storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../absence-answers';
 import { routeWaterfallRound } from '../bracket-replay';
@@ -105,8 +106,8 @@ const indexOf = (state: TournamentState, label: string): number =>
   state.rounds.findIndex((round: TournamentRound) => round.customLabel === label);
 
 describe('a generated Custom bracket with absentees in a room', () => {
-  it('generation writes the current absenceVersion (6; version 4 plus the 0 of One score per team asking)', () => {
-    expect(r1WithFiveAbsent().gamemodeConfig.absenceVersion).toBe(6);
+  it('generation writes the current rules (absences up to the 0 of One score per team asking)', () => {
+    expect(asksOneScorePerTeamZeros(r1WithFiveAbsent())).toBe(true);
   });
 
   it('Next Round is not blocked: Semi A gets 7 (one short), Lower gets 8 (full), the overflow absentee is out', () => {
@@ -144,7 +145,10 @@ describe('a generated Custom bracket with absentees in a room', () => {
 
   it('a v1 state keeps the first absentee in, as before', () => {
     const state = r1WithFiveAbsent();
-    const v1 = { ...state, gamemodeConfig: { ...state.gamemodeConfig, absenceVersion: 1 as const } };
+    const v1 = {
+      ...state,
+      gamemodeConfig: { ...storedBeforeRulesVersion(state.gamemodeConfig), absenceVersion: 1 as const },
+    };
     expect(computeRankings(v1)?.eliminatedList).toEqual([]);
   });
 

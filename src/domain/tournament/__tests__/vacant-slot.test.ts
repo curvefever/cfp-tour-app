@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { removeTeamMember } from '../member-swaps';
 import { setTeamDefender } from '../roster-edits';
@@ -53,7 +54,7 @@ function pastScores(state: TournamentState, before: number): Array<[number, stri
 const teamIn = (state: TournamentState, teamId: string) => findUnit(state.players, teamId) as TournamentTeam;
 const firstTeam = (state: TournamentState) => (state.assignments[state.curRound] ?? [])[0].name;
 const withoutVersion = (state: TournamentState): TournamentState => {
-  const { vacantSlotVersion: _version, ...config } = state.gamemodeConfig;
+  const { vacantSlotVersion: _version, ...config } = storedBeforeRulesVersion(state.gamemodeConfig);
   return { ...state, gamemodeConfig: config };
 };
 

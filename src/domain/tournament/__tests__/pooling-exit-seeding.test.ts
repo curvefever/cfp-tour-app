@@ -1,3 +1,4 @@
+import { storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { orderedQualificationTable, selectGroupExit } from '../advancement';
 import { isFedOnlyByStandings } from '../bracket-replay';
@@ -276,7 +277,10 @@ describe('seedFromPoolingExit: a Swiss is drawn strictly by the standings', () =
         ranks(8).map((_, index) => [`r0-rm1-p${index}`, index === 0 || index === 7 ? 0 : 50 - index]),
       ),
     });
-    const withVersion = { ...state, gamemodeConfig: { ...state.gamemodeConfig, absenceVersion: 3 as const } };
+    const withVersion = {
+      ...state,
+      gamemodeConfig: { ...storedBeforeRulesVersion(state.gamemodeConfig), absenceVersion: 3 as const },
+    };
     const absent = answerAbsence(withVersion, ['r0-rm1-p0', 'r0-rm1-p7'], 'absent');
     const seeded = seedFromPoolingExit({ state: absent, roundIndex: 0, advancing: advance(ranks(8)) });
     // Everyone shared the one room of round 1, so a qualification table would trade; a Swiss does not.
