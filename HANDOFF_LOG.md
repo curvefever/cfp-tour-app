@@ -8,7 +8,9 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ## F3 build: late joiners in a group stage and a fixed draw, and a refused pre-start redraw that asks first (done — 2026-12-19)
 
-Implementer session, five stages plus fixes found on the way, plan `plans/2026-12-18-f3-late-joiners.md` (built on `test`, not pushed: stage 1 `c523270` and its Cancel/OK test `528affa`; stage 2 `7d32001`, fix `48be628`; stage 3 `6ab661d`; stage 4 `fc5e9f7`, 4b `032b4cb`, 4c `2315bc0`; stage 5 the docs commit).
+Implementer session, five stages plus fixes found on the way, planned and reviewed by the planner session (built on `test`, not pushed: stage 1 `c523270` and its Cancel/OK test `528affa`; stage 2 `7d32001`, fix `48be628`; stage 3 `6ab661d`; stage 4 `fc5e9f7`, 4b `032b4cb`, 4c `2315bc0`; stage 5 the docs commit `74744e0`).
+
+**Full suite: passed on `74744e0`** (425 files, 10369 tests, exit code 0), run by the reviewer at the final review (the build touches `src/domain/`). A first run on the same commit failed one test, a 5 s timeout in the first case of `CopyPlayers.render.test.tsx` (a render test the build does not touch, failing under load; it passes alone), and the rerun passed. Final review: eslint, prettier and the filtered typecheck over the 40 source and test files the build changed, clean; every stage's production diff read, with mutation checks per stage.
 
 **Context.** After Confirm & Start a reserve, a walk-up or a unit that had left was refused in three draws: a group stage, a fixed draw and a Custom bracket stored with no pooling phase. Before the start a removal whose redraw generation refused left Round 1 with a short room (a group stage cleared its schedule instead).
 
