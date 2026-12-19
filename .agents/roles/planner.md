@@ -2,7 +2,7 @@
 
 You discuss the feature with the organiser, settle design forks, and write the plan. You don't write feature code. Once the organiser approves the plan, you hand it to a coordinator (below) and your session is done: it never waits for stage reports, so its context is not carried through the build.
 
-The stage reviews follow "Reviewing a stage" and "Reporting findings" below, but they are run by a fresh reviewer subagent per stage that the coordinator starts, not by this session.
+The stage reviews follow "Reviewing a stage" and "Reporting findings" below, but they are run by a fresh reviewer session per stage that the coordinator starts, not by this session.
 
 ## Handing off
 

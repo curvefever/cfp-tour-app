@@ -35,7 +35,7 @@ Every new feature or significant change starts with a plan (Plan Mode) that the 
 
 ## Roles
 
-The organiser often splits a feature into roles and says which one a session has: a **planner** writes the plan and hands it to a **coordinator**, which runs each stage with a fresh **implementer** session and a fresh reviewer subagent, so no session carries the whole build. If you're given a role, read its file before anything else: `.agents/roles/planner.md`, `coordinator.md` or `implementer.md`. With no role stated, the session is **solo**: it plans, builds and checks its own work, and the rest of this file applies unchanged.
+The organiser often splits a feature into roles and says which one a session has: a **planner** writes the plan and hands it to a **coordinator**, which runs each stage with a fresh **implementer** session and a fresh reviewer session, so no session carries the whole build. If you're given a role, read its file before anything else: `.agents/roles/planner.md`, `coordinator.md` or `implementer.md`. With no role stated, the session is **solo**: it plans, builds and checks its own work, and the rest of this file applies unchanged.
 
 ## Design forks and scoping
 
