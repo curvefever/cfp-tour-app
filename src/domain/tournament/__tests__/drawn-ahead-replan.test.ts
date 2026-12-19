@@ -4,6 +4,7 @@ import { goBack } from '../go-back';
 import { addWalkUpIndividual } from '../reserves';
 import { createTournamentRuntime } from '../runtime';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
+import { canUndoRemoval, undoRemoval } from '../removal-undo';
 import { removeRosterUnit } from '../unit-removal';
 import type { TournamentState } from '../types';
 import { scoreCurrentRound, scoreThenPress } from './play-through';
@@ -70,15 +71,41 @@ describe.each(tables)('%s', (_name, make) => {
     expect(next.assignments[2].filter((entry) => entry.room !== null)).toHaveLength(38);
   });
 
-  it('a removal keeps the drawn-ahead round and its scores, and re-plans the rounds after it for 36', () => {
+  it('a removal takes the unit out of the drawn-ahead round too, the later seats of its room moving up with their scores', () => {
     const before = back();
     const after = removeRosterUnit(before, 'P5');
-    expect(after.assignments[1]).toEqual(before.assignments[1]);
-    expect(after.rounds[1]).toEqual(before.rounds[1]);
+    expect(after.assignments[1]).toHaveLength(36);
+    expect(after.assignments[1].map((entry) => entry.name)).not.toContain('P5');
     expect(after.rounds[2].players).toBe(36);
-    // The room in play lost P5's seat and shifted the scores up, as always; the drawn-ahead round's scores are untouched.
-    const roundOne = (scores: TournamentState['scores']) =>
-      Object.entries(scores).filter(([key]) => key.startsWith('r1-'));
-    expect(roundOne(after.scores)).toEqual(roundOne(before.scores));
+    const scoreOf = (state: TournamentState, name: string) => {
+      const entries = state.assignments[1];
+      const room = entries.find((entry) => entry.name === name)?.room;
+      const position = entries
+        .filter((entry) => entry.room === room)
+        .findIndex((entry) => entry.name === name);
+      return state.scores[`r1-rm${room}-p${position}`];
+    };
+    for (const { name } of after.assignments[1]) {
+      expect(scoreOf(after, name)).toBeDefined();
+      expect(scoreOf(after, name)).toBe(scoreOf(before, name));
+    }
+  });
+
+  it('play goes on after a removal: the next round seats 36 and never the removed unit', () => {
+    const next = scoreThenPress(scoreThenPress(removeRosterUnit(back(), 'P5')));
+    expect(next.curRound).toBe(2);
+    expect(next.assignments[2].map((entry) => entry.name)).not.toContain('P5');
+    expect(next.assignments[2].filter((entry) => entry.room !== null)).toHaveLength(36);
+  });
+
+  it('that removal cannot be undone: the undo would not put the shifted scores back', () => {
+    const after = removeRosterUnit(back(), 'P5');
+    expect(canUndoRemoval(after, 'P5')).toBe(false);
+    expect(undoRemoval(after, 'P5')).toBe(after);
+  });
+
+  it('a removal with no round drawn ahead is as it was, undo included', () => {
+    const removed = removeRosterUnit(make(), 'P5');
+    expect(canUndoRemoval(removed, 'P5')).toBe(true);
   });
 });

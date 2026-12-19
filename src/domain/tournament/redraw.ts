@@ -38,6 +38,15 @@ export function drawnAheadStatus(state: TournamentState, roundIndex: number): Dr
   return 'redraw';
 }
 
+/** The rounds drawn ahead that stay as they are (they have scores, `drawnAheadStatus` 'locked'): from the round after the one in play up to the one before `firstRoundLeft`. Empty when nothing is drawn ahead or the draw ahead will be redone. */
+export function lockedDrawnAheadRounds(state: TournamentState): number[] {
+  const first = firstRoundLeft(state);
+  return Array.from(
+    { length: Math.max(0, first - state.curRound - 1) },
+    (_, offset) => state.curRound + 1 + offset,
+  );
+}
+
 /** The first round a joiner can be given: the one after the round in play, or after a round drawn ahead that stays as it is (it has scores). */
 export function firstRoundLeft(state: TournamentState): number {
   return drawnAheadStatus(state, state.curRound) === 'locked'

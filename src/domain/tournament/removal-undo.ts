@@ -6,7 +6,7 @@ import { unitNameInUse } from './member-swaps';
 import { isCountedPoolingRound } from './pooling';
 import { invalidateStaleTieResolutions } from './room-ties';
 import { findUnit, insertingUnit, rosterKeys } from './roster';
-import { drawnAheadStatus } from './redraw';
+import { drawnAheadStatus, lockedDrawnAheadRounds } from './redraw';
 import { isCurrentRound, roundColumn, roundInPlayOf } from './round-columns';
 import { scoredTeamSize, scoreKeysForPosition } from './scoring';
 import type { FutureRounds, RemovalInPlayUndo, RemovalUndo, TournamentState, WithdrawnUnit } from './types';
@@ -134,9 +134,13 @@ function inPlayRecord(before: TournamentState, after: TournamentState, key: stri
   );
   const seat = seatRecord(before, after, key);
   const points = seatPoints(before, seat, key);
+  const lockedRounds = lockedDrawnAheadRounds(before).filter((round) =>
+    (before.assignments[round] ?? []).some((entry) => entry.name === key),
+  );
   return {
     curRound: before.curRound,
     seat,
+    ...(lockedRounds.length ? { lockedRounds } : {}),
     ...(points === undefined ? {} : { points }),
     qualTable: before.qualTable.flatMap((entry, index) => (entry.name === key ? [{ index, entry }] : [])),
     pools,
@@ -199,6 +203,8 @@ export function withRemovalReversed(state: TournamentState, entry: WithdrawnUnit
 }
 
 function inPlayStillHolds(state: TournamentState, play: RemovalInPlayUndo): boolean {
+  // The removal also took the unit out of a round drawn ahead with scores, which the undo does not put back.
+  if (play.lockedRounds) return false;
   if (state.curRound !== play.curRound) return false;
   const { seat } = play;
   if (seat) {

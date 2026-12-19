@@ -7,14 +7,15 @@ import { invalidateStaleTieResolutions } from './room-ties';
 import { findUnit, unitDisplay, withoutUnit } from './roster';
 import { namesWhoPlayed } from './players-who-played';
 import { mappingRoundsAsSentNames } from './round-as-sent';
+import { lockedDrawnAheadRounds } from './redraw';
 import { roundInPlayOf } from './round-columns';
 import { scoredTeamSize, scoreKeysForPosition } from './scoring';
 import type { RemovalUndo, TournamentRound, TournamentState, WithdrawnUnit } from './types';
 
 /** Removing a unit from the roster, and what a removal shares with a swap: the withdrawal record, the published rounds, the absence handed on. */
 
-function removeUnitFromCurrentRoom(state: TournamentState, key: string): TournamentState {
-  const roundIndex = roundInPlayOf(state, key);
+/** The unit's seat in round `roundIndex` taken away: the later seats of its room move up with their scores and answers. */
+function removeUnitFromSeat(state: TournamentState, key: string, roundIndex: number): TournamentState {
   const assignments = state.assignments[roundIndex] ?? [];
   const found = assignments.find((entry) => entry.name === key);
   if (!found || found.room === null) {
@@ -60,6 +61,18 @@ function removeUnitFromCurrentRoom(state: TournamentState, key: string): Tournam
     },
     roundIndex,
     room,
+  );
+}
+
+/**
+ * The unit out of the round in play and of every round drawn ahead that has scores (it stays as it is, so the unit
+ * would otherwise play on in it and be drawn into the rounds after it). `state` is the state before the removal.
+ */
+function removeUnitFromRoundsDrawn(state: TournamentState, key: string): TournamentState {
+  const inPlay = removeUnitFromSeat(state, key, roundInPlayOf(state, key));
+  return lockedDrawnAheadRounds(state).reduce(
+    (current, roundIndex) => removeUnitFromSeat(current, key, roundIndex),
+    inPlay,
   );
 }
 
@@ -181,7 +194,7 @@ function withoutPendingUnit(
 }
 
 export function removeRosterUnit(state: TournamentState, key: string): TournamentState {
-  let next = removeUnitFromCurrentRoom(recordWithdrawal(state, key, 'removed'), key);
+  let next = removeUnitFromRoundsDrawn(recordWithdrawal(state, key, 'removed'), key);
   const strip = (values: string[]) => values.filter((name) => name !== key);
   const tieResolutions = Object.fromEntries(
     Object.entries(next.tieResolutions).map(([tieKey, value]) => {

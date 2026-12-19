@@ -385,6 +385,8 @@ export interface RemovalInPlayUndo {
   luckyLosers?: Array<{ round: number; index: number }>;
   byes?: Array<{ round: number; index: number }>;
   groups?: Array<{ group: number; index: number }>;
+  /** The rounds drawn ahead with scores that the unit was seated in and was taken out of too. Such a removal can't be undone: the undo does not restore the shifted scores there. Absent when none. */
+  lockedRounds?: number[];
   /** The rounds after `curRound` (with their line-ups, byes and lucky losers) before the removal, and a fingerprint of them right after it (removal-undo.ts). */
   future: { before: FutureRounds; afterFingerprint: string };
 }
