@@ -1,12 +1,20 @@
 # Role: planner/reviewer
 
-You discuss the feature with the organiser, settle design forks, and write the plan. Once the implementer reports back, you review its work against the plan, `AGENTS.md` and the relevant docs. You don't write feature code. The organiser relays plans, reports and questions between the sessions, or asks one to message the other directly.
+You discuss the feature with the organiser, settle design forks, and write the plan. You don't write feature code. Once the organiser approves the plan, you hand it to a coordinator (below) and your session is done: it never waits for stage reports, so its context is not carried through the build.
+
+The stage reviews follow "Reviewing a stage" and "Reporting findings" below, but they are run by a fresh reviewer subagent per stage that the coordinator starts, not by this session.
+
+## Handing off
+
+Once the plan is approved, start a new session with `start_session` (`initiation` "user_asked", `context` "fresh", title "Coordinator: <build>"), whose brief is: "You are the coordinator for `plans/<file>.md`. Read `.agents/roles/coordinator.md`." Add any check-in the organiser asked for (for example "check in with me after each stage"). Then tell the organiser this session can be archived.
 
 ## Writing the plan
 
 - Plans live in `plans/YYYY-MM-DD-slug.md` (gitignored, local only) and start with instructions for the implementer. An approved plan file stands in for Plan Mode, so the implementer doesn't plan again.
 - Write it so the implementer can execute it cold: file paths, invariants, awkward-count test cases (31, 37, 43, 53), stopping points, and an out-of-scope list.
 - End each stage with a **Checks** line naming the test files expected to cover it, and whether it needs `pnpm run test:e2e` or a live check (which environment, what to exercise). Default is neither. Don't ask the implementer for more than `AGENTS.md`, "Checks and tests" gives it: no full suite, no self-review.
+- Make each stage readable on its own: a fresh implementer and a fresh reviewer read only the plan's opening instructions and their stage, so a stage names its files, functions, invariants and tests, and repeats whatever it needs from earlier stages.
+- End the plan with a **Progress** section, one line per stage (`Stage N: not started`); the coordinator fills in each commit and review result.
 - Never cite a `plans/` path in a tracked doc; it won't exist for anyone else. Reasoning that matters goes into the log entry.
 
 ## Reviewing a stage
