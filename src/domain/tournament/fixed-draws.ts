@@ -65,6 +65,33 @@ export function buildFixedSwissSchedule(roster: string[], roundCount: number): R
   return rounds;
 }
 
+/**
+ * The byes of a fixed round: `count` units from `roster`, the fewest byes so far first (`selectPoolingBye`), counted into
+ * `poolingByeCounts`. A unit in `spare` is given a bye only when nobody else is left to take it. Returns the units
+ * still to be seated and the byes.
+ */
+export function takeFixedByes(
+  roster: string[],
+  count: number,
+  poolingByeCounts: Record<string, number>,
+  spare: ReadonlySet<string>,
+): { pool: string[]; byes: RoundAssignment[] } {
+  let pool = roster;
+  const byes: RoundAssignment[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const others = pool.filter((name) => !spare.has(name));
+    const candidate = selectPoolingBye(
+      (others.length > 0 ? others : pool).map((name) => ({ name })),
+      poolingByeCounts,
+    );
+    if (!candidate) break;
+    byes.push({ name: candidate.name, room: null, isLucky: false });
+    poolingByeCounts[candidate.name] = (poolingByeCounts[candidate.name] ?? 0) + 1;
+    pool = pool.filter((name) => name !== candidate.name);
+  }
+  return { pool, byes };
+}
+
 /** One wave at a time, as the live path does, with every tier equal: repeat avoidance is the only signal. */
 function fillFixedRooms(
   members: WaveMember[],
@@ -82,6 +109,35 @@ function fillFixedRooms(
     diversityWeight: 1,
     balanceWeight: 0,
   }).map(({ name, room }) => ({ name, room, isLucky: false }));
+}
+
+/**
+ * The rooms of one fixed round for the units in `pool`, who have no tier to tell them apart: a round with mixed room
+ * sizes fills its smaller rooms apart, by the units with the fewest smaller-room seats so far
+ * (`smallerSeats`, smaller-room-seats.ts), the units in `lastForSmaller` after every other.
+ */
+export function fixedRoomLineUp(
+  pool: string[],
+  roomSizes: number[],
+  roomHistory: Record<string, number>,
+  smallerSeats: Record<string, number>,
+  lastForSmaller: ReadonlySet<string>,
+  roundIndex: number,
+): RoundAssignment[] {
+  const allRoomNumbers = roomSizes.map((_, index) => index + 1);
+  const members = pool.map((name) => ({ name, tierRank: 0 }));
+  const split = splitForSmallerRooms(members, roomSizes, smallerSeats, lastForSmaller);
+  if (!split) return fillFixedRooms(members, allRoomNumbers, roomSizes, roomHistory, roundIndex);
+  return [
+    ...fillFixedRooms(split.small, split.smallRooms, roomSizes, roomHistory, roundIndex),
+    ...fillFixedRooms(
+      split.large,
+      allRoomNumbers.filter((room) => !split.smallRooms.includes(room)),
+      roomSizes,
+      roomHistory,
+      roundIndex,
+    ),
+  ];
 }
 
 /**
@@ -110,45 +166,13 @@ export function buildFixedRoomSchedule(
   const poolingByeCounts: Record<string, number> = {};
   const result: RoundAssignment[][] = [];
 
+  const seatWeights = rounds.map(smallerRoomSeatWeight);
   for (const [roundIndex, round] of rounds.entries()) {
-    let pool = roster;
-    const byeAssignments: RoundAssignment[] = [];
-    for (let i = 0; i < round.byeCount; i += 1) {
-      const candidate = selectPoolingBye(
-        pool.map((name) => ({ name })),
-        poolingByeCounts,
-      );
-      if (!candidate) break;
-      byeAssignments.push({ name: candidate.name, room: null, isLucky: false });
-      poolingByeCounts[candidate.name] = (poolingByeCounts[candidate.name] ?? 0) + 1;
-      pool = pool.filter((name) => name !== candidate.name);
-    }
-
-    const allRoomNumbers = round.rooms.map((_, index) => index + 1);
-    // A round with mixed room sizes fills its smaller rooms apart, by the units with the fewest smaller-room
-    // seats so far (smaller-room-seats.ts); a fixed draw refuses late joiners, so none go last.
-    const members = pool.map((name) => ({ name, tierRank: 0 }));
-    const seatWeights = rounds.map(smallerRoomSeatWeight);
-    const split = splitForSmallerRooms(
-      members,
-      round.rooms,
-      countSmallerRoomSeats(result, seatWeights),
-      new Set(),
-    );
-    const roomAssignments = split
-      ? [
-          ...fillFixedRooms(split.small, split.smallRooms, round.rooms, roomHistory, roundIndex),
-          ...fillFixedRooms(
-            split.large,
-            allRoomNumbers.filter((room) => !split.smallRooms.includes(room)),
-            round.rooms,
-            roomHistory,
-            roundIndex,
-          ),
-        ]
-      : fillFixedRooms(members, allRoomNumbers, round.rooms, roomHistory, roundIndex);
-
-    const roundAssignments = [...roomAssignments, ...byeAssignments];
+    // Nobody is a late joiner at generation, so none go last.
+    const { pool, byes } = takeFixedByes(roster, round.byeCount, poolingByeCounts, new Set());
+    const smallerSeats = countSmallerRoomSeats(result, seatWeights);
+    const rooms = fixedRoomLineUp(pool, round.rooms, roomHistory, smallerSeats, new Set(), roundIndex);
+    const roundAssignments = [...rooms, ...byes];
     result.push(roundAssignments);
     roomHistory = recordRoomHistory(roomHistory, roundAssignments, roundIndex);
   }

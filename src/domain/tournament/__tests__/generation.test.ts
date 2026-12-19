@@ -869,12 +869,9 @@ describe('generateTournament -- fixed draw publication', () => {
     expect(result.status).toBe('generated');
     if (result.status !== 'generated') return;
     expect(result.state.gamemodeConfig.drawPublication).toBe('adaptive');
-    // reserveOpen forced on so addReserveUnit reaches its fixed-draw check.
-    expect(
-      addReserveUnit({ ...result.state, reserveOpen: true, started: true }, 'Reserve 1'),
-    ).not.toMatchObject({
-      status: 'blocked',
-      reason: 'fixed-draw',
+    // reserveOpen forced on so addReserveUnit reaches the draw: with no fixed draw stored it joins like any reserve.
+    expect(addReserveUnit({ ...result.state, reserveOpen: true, started: true }, 'Reserve 1')).toMatchObject({
+      status: 'added',
     });
   });
 

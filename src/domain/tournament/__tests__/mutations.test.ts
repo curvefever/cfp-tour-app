@@ -936,11 +936,11 @@ describe('addReserveUnit -- which tournaments take a reserve', () => {
     expect(addReserveUnit(state, 'P3')).toEqual({ status: 'blocked', reason: 'group-stage' });
   });
 
-  it('blocks a reserve for a fixed-draw tournament regardless of round count -- the whole schedule is already published', () => {
+  it('takes a reserve for a fixed-draw tournament: its rounds left are drawn again (fixed-draw-redraw.test.ts)', () => {
     const state = workingRoundState({
       gamemodeConfig: { roomSize: ROOM_SIZE, drawPublication: 'fixed' },
     });
-    expect(addReserveUnit(state, 'P3')).toEqual({ status: 'blocked', reason: 'fixed-draw' });
+    expect(addReserveUnit(state, 'P3')).toMatchObject({ status: 'added' });
   });
 
   it('blocks a reserve for a waterfall bracket without a pooling phase -- its routing table is validated against the exact entrant count at generation time, with no mechanism to fold in a late arrival', () => {

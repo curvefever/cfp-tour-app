@@ -1,4 +1,5 @@
 import { getGameFormat } from './formats';
+import { redrawFixedRoundsLeft, keepDrawnRounds } from './fixed-draw-redraw';
 import { generatedConfig } from './generated-config';
 import { joinerGroup, restSeatsLeft, withGroupJoiner } from './group-joiner';
 import { pointsByHandKey } from './hand-points';
@@ -23,10 +24,10 @@ import type { TournamentState, TournamentTeam } from './types';
 /** The reserves: admitting one to the roster before or after the start, walk-ups and the bench, and why a joiner can't be drawn in. */
 
 /** Why a walk-up can't join the draw but may still wait on the bench for a ⇄ Swap. */
-export type BenchReason = 'group-stage' | 'fixed-draw' | 'waterfall-bracket';
+export type BenchReason = 'group-stage' | 'waterfall-bracket';
 
 const isBenchReason = (reason: string): reason is BenchReason =>
-  reason === 'group-stage' || reason === 'fixed-draw' || reason === 'waterfall-bracket';
+  reason === 'group-stage' || reason === 'waterfall-bracket';
 
 export type ReserveAddResult =
   | { status: 'added'; state: TournamentState }
@@ -35,7 +36,6 @@ export type ReserveAddResult =
       reason:
         | 'closed'
         | 'group-stage'
-        | 'fixed-draw'
         | 'waterfall-bracket'
         | 'strict-room'
         | 'room-cap'
@@ -210,15 +210,12 @@ function addToGroupStage(state: TournamentState, key: string, options: ReserveAd
 
 /**
  * Why the draw can't take a newcomer, or null when it can: a group stage in which no group has a resting member in
- * a round left (every group plays every round); a fixed draw (its whole schedule was
- * published at generation time, with no mechanism to fold a joiner into an already-decided round: blocking is far lower
- * risk than silently rewriting a draw players may have seen); a Custom bracket with no pooling phase (its routing is an
+ * a round left (every group plays every round); a Custom bracket with no pooling phase (its routing is an
  * exact-headcount graph with nothing to absorb a late arrival; with a pooling phase the pooling exit refits the first
- * round to whoever arrives).
+ * round to whoever arrives). A fixed draw takes a joiner: its rounds left are drawn again (`fixed-draw-redraw.ts`).
  */
 export function drawCannotTakeNewcomer(state: TournamentState): BenchReason | null {
   if (state.cfg.poolingPhase === 'group-stage') return joinerGroup(state) === null ? 'group-stage' : null;
-  if (state.gamemodeConfig.drawPublication === 'fixed') return 'fixed-draw';
   if (state.scheduleLogic === 'waterfall-bracket' && state.cfg.poolingPhase === 'none') {
     return 'waterfall-bracket';
   }
@@ -250,10 +247,19 @@ export function addReserveUnit(
   }
   const moved = moveReserveToPlayers(state, key);
   if (!moved) return { status: 'blocked', reason: 'room-cap' };
-  if (isWaterfall) return { status: 'added', state: replanUpperLower(refitFuturePoolingRounds(moved)) };
-  const rebuilt = rebuildFutureRounds(moved);
-  if (!rebuilt) return { status: 'blocked', reason: 'room-cap' };
-  return { status: 'added', state: rebuilt };
+  const fixed = state.gamemodeConfig.drawPublication === 'fixed';
+  const settled =
+    fixed && drawnAheadStatus(moved, moved.curRound) === 'redraw'
+      ? discardDrawsAfter(moved, moved.curRound)
+      : moved;
+  const replanned = isWaterfall
+    ? replanUpperLower(refitFuturePoolingRounds(settled))
+    : rebuildFutureRounds(settled);
+  if (!replanned) return { status: 'blocked', reason: 'room-cap' };
+  return {
+    status: 'added',
+    state: fixed ? redrawFixedRoundsLeft(keepDrawnRounds(settled, replanned)) : replanned,
+  };
 }
 
 /**

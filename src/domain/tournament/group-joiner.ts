@@ -1,6 +1,6 @@
 import { groupSettingsOfCfg, groupSizesOf } from './group-settings';
 import { pointsByHandOf } from './hand-points';
-import { drawnAheadStatus } from './redraw';
+import { firstRoundLeft } from './redraw';
 import { lastAssignedRound } from './round-columns';
 import type { GroupStageMatch, TournamentRound, TournamentState } from './types';
 
@@ -12,8 +12,7 @@ import type { GroupStageMatch, TournamentRound, TournamentState } from './types'
 
 /** The group rounds a joiner can still be given: the ones after the round in play, and after any round drawn ahead that stays as it is. */
 function roundsLeft(state: TournamentState): number[] {
-  const first =
-    drawnAheadStatus(state, state.curRound) === 'locked' ? lastAssignedRound(state) + 1 : state.curRound + 1;
+  const first = firstRoundLeft(state);
   return state.rounds.flatMap((round, index) => (index >= first && round.isGroupStage ? [index] : []));
 }
 

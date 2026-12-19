@@ -425,9 +425,9 @@ describe('refused, and the state stays as it was', () => {
     });
   });
 
-  it('in a fixed draw', () => {
+  it('not in a fixed draw: it comes back like anywhere else', () => {
     const { removed, name } = left(build(37, { ...FFA_FIVE, drawPublication: 'fixed' }));
-    expect(returnRefusal(removed, name)).toEqual({ reason: 'fixed-draw' });
+    expect(returnRefusal(removed, name)).toBeNull();
   });
 
   it('once the reserve window is closed', () => {

@@ -5,14 +5,12 @@ import type { TournamentState } from '../../domain/tournament/types';
 /** Where a walk-up can't join, as the bench message says it. */
 const BENCH_TARGET: Record<BenchReason, string> = {
   'group-stage': 'the group stage (no group has a free match left)',
-  'fixed-draw': 'a fixed draw',
   'waterfall-bracket': 'a custom bracket',
 };
 
 /** The reserves hint's subject, as a sentence opener: "During the group stage", "In a fixed draw". */
 const BENCH_CONTEXT: Record<BenchReason, string> = {
   'group-stage': 'In a group stage with no free match left',
-  'fixed-draw': 'In a fixed draw',
   'waterfall-bracket': 'In a custom bracket',
 };
 

@@ -30,11 +30,7 @@ export interface BackRow {
 }
 
 /** The refusals that are the same for every unit that left (the draw, the window); the others belong to one unit. */
-const GENERAL_REFUSALS: ReadonlyArray<ReturnRefusal['reason']> = [
-  'closed',
-  'fixed-draw',
-  'waterfall-bracket',
-];
+const GENERAL_REFUSALS: ReadonlyArray<ReturnRefusal['reason']> = ['closed', 'waterfall-bracket'];
 
 export const isGeneralRefusal = (refusal: ReturnRefusal): boolean =>
   GENERAL_REFUSALS.includes(refusal.reason);
@@ -44,8 +40,6 @@ export function returnRefusalText(refusal: ReturnRefusal): string {
   switch (refusal.reason) {
     case 'closed':
       return 'No one can come back once eliminations have started.';
-    case 'fixed-draw':
-      return 'No one can come back to a fixed-draw tournament — the whole schedule was already published at generation time.';
     case 'waterfall-bracket':
       return 'No one can come back to a custom bracket without a pooling phase — its routing is built for the exact entrant count.';
     case 'name-in-use':

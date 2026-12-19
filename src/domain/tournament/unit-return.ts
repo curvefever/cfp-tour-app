@@ -34,7 +34,7 @@ export type ReturnRefusal =
   | { reason: 'not-left' }
   /** The reserve window is closed: eliminations have started. */
   | { reason: 'closed' }
-  /** The draw can't take a newcomer after the start (fixed draw, Custom bracket with no pooling phase). */
+  /** The draw can't take a newcomer after the start (a group stage with no free match, a Custom bracket with no pooling phase). */
   | { reason: Exclude<BenchReason, 'group-stage'> }
   /** A group stage: its group has no resting member in any round left, so no match is free for it. */
   | { reason: 'group-no-rest' }

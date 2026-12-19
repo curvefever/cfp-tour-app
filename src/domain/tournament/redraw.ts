@@ -38,6 +38,13 @@ export function drawnAheadStatus(state: TournamentState, roundIndex: number): Dr
   return 'redraw';
 }
 
+/** The first round a joiner can be given: the one after the round in play, or after a round drawn ahead that stays as it is (it has scores). */
+export function firstRoundLeft(state: TournamentState): number {
+  return drawnAheadStatus(state, state.curRound) === 'locked'
+    ? lastAssignedRound(state) + 1
+    : state.curRound + 1;
+}
+
 /**
  * True when advancing into `round` counted its bye in `poolingByeCounts`: the
  * generic no-elimination branch (selectPoolingBye) and Swiss (swissPair)

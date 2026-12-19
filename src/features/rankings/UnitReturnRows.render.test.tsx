@@ -234,10 +234,10 @@ describe('when nobody can come back', () => {
     expect(button('Bring back P7')).toBeNull();
   });
 
-  it('says it for a fixed draw', () => {
+  it('says nothing general for a fixed draw: its units come back', () => {
     const start = { ...generated(37, { ...FFA, drawPublication: 'fixed' }), started: true };
     show(leftAndMissed(2, start));
-    expect(text()).toContain('No one can come back to a fixed-draw tournament');
+    expect(text()).not.toContain('No one can come back');
   });
 });
 
@@ -306,10 +306,7 @@ describe('a typed name of a unit that left', () => {
     expect(saved[1].assignments[0].some((entry) => entry.name === 'P5')).toBe(true);
   });
 
-  it("asks nothing in a fixed draw or a group stage, where the unit can't come back: today's message", () => {
-    const fixed = { ...generated(37, { ...FFA, drawPublication: 'fixed' }), started: true };
-    show(leftAndMissed(2, fixed));
-    typePlayer('P5');
+  it("asks nothing in a group stage where the unit can't come back: today's message", () => {
     const group = {
       ...generated(37, {
         gameFormat: 'individual-1v1',
@@ -323,7 +320,6 @@ describe('a typed name of a unit that left', () => {
     expect(confirmTexts).toEqual([]);
     expect(saved).toHaveLength(0);
     expect(alerts).toEqual([
-      '"P5" left this tournament earlier — a new player needs a different name (for example "P5 2").',
       '"P7" left this tournament earlier — a new player needs a different name (for example "P7 2").',
     ]);
   });

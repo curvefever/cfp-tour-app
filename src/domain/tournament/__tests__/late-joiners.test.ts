@@ -396,11 +396,6 @@ describe('what stays blocked (a walk-up the draw refuses waits on the bench whil
     expect(addWalkUpIndividual(start, 'Late')).toMatchObject({ status: 'benched', reason: 'group-stage' });
   });
 
-  it('a fixed draw', () => {
-    const start = build(37, { ...FFA_QUAL, drawPublication: 'fixed' });
-    expect(addWalkUpIndividual(start, 'Late')).toMatchObject({ status: 'benched', reason: 'fixed-draw' });
-  });
-
   it('the strict odd-count strategy "None": 32 players, one more would leave a unit out of every pairing', () => {
     const start = build(32, {
       gameFormat: 'individual-1v1',
@@ -676,11 +671,6 @@ describe('the reserve bench: a walk-up the draw refuses stays in the reserves fo
     const swapped = swapIndividual(state, 'P1', 'Late');
     expect(swapped.players).toContain('Late');
     expect(swapped.reserves).toEqual([]);
-  });
-
-  it('a fixed draw benches the walk-up too', () => {
-    const result = addWalkUpIndividual(build(37, { ...FFA_QUAL, drawPublication: 'fixed' }), 'Late');
-    expect(benched(result).reserves).toEqual(['Late']);
   });
 
   it('after the first elimination the window is closed: still refused as closed', () => {

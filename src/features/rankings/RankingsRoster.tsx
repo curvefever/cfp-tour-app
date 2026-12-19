@@ -131,8 +131,6 @@ function handleReserveResult(
   const messages = {
     closed: `Reserve window has closed — eliminations have begun.${PLAYER_SWAP_NOTE(state)}`,
     'group-stage': `Reserves can't be added now — no group has a resting unit in the rounds left, so every group plays every round. To replace an absentee with a reserve, use ⇄ Swap in ${isTeamFormat(state) ? 'Manage Teams' : 'Manage Players'} until the first elimination.${PLAYER_SWAP_NOTE(state)}`,
-    'fixed-draw':
-      "Reserves can't be added to a fixed-draw tournament — the whole schedule was already published at generation time, with no mechanism to fold a new entrant into an already-decided future round.",
     'waterfall-bracket': `${isTeamFormat(state) ? 'Teams' : 'Players'} can't be added to a custom bracket without a pooling phase — its routing is built for the exact entrant count. To replace an absentee, use ⇄ Swap until the first elimination.${PLAYER_SWAP_NOTE(state)}`,
     'strict-room':
       'Can\'t add — with "None" as the odd-count strategy every pooling round must pair everyone, and one more would leave a unit out.',

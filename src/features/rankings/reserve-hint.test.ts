@@ -57,10 +57,8 @@ describe('the line under the reserve bench', () => {
     );
   });
 
-  it('words a fixed draw and a custom bracket without pooling to match', () => {
-    expect(reserveAddHint(fixedDraw())).toBe(
-      'Click ＋ to add a reserve. In a fixed draw it waits on the bench and can replace a player with ⇄ Swap.',
-    );
+  it('words a custom bracket without pooling to match; a fixed draw takes a walk-up, so it has no bench words', () => {
+    expect(reserveAddHint(fixedDraw())).not.toContain('bench');
     expect(reserveAddHint(customBracket())).toBe(
       'Click ＋ to add a reserve. In a custom bracket it waits on the bench and can replace a player with ⇄ Swap.',
     );
@@ -94,7 +92,6 @@ describe('benchReasonOf is the reason a walk-up is benched for', () => {
 
   it.each([
     ['a group stage', groupPlayers, 'group-stage'],
-    ['a fixed draw', fixedDraw, 'fixed-draw'],
     ['a custom bracket without pooling', customBracket, 'waterfall-bracket'],
   ] as const)('%s', (_name, make, reason) => {
     const state = make();
@@ -121,7 +118,6 @@ describe('benchedMessage', () => {
     expect(benchedMessage(groupTeams(), 'group-stage')).toBe(
       "Added to the reserves. It can't join the group stage (no group has a free match left) now, but it can replace a team with ⇄ Swap until the first elimination.",
     );
-    expect(benchedMessage(fixedDraw(), 'fixed-draw')).toContain("can't join a fixed draw now");
     expect(benchedMessage(customBracket(), 'waterfall-bracket')).toContain('replace a player');
   });
 });

@@ -34,11 +34,6 @@ describe('a draw that cannot take a newcomer: one answer for the bench and for t
       'group-stage',
     ],
     [
-      'fixed draw',
-      started(generated(37, { scheduleLogic: 'single-elimination', drawPublication: 'fixed' })),
-      'fixed-draw',
-    ],
-    [
       'Custom bracket stored with no pooling',
       started(
         withoutEntryRound(
