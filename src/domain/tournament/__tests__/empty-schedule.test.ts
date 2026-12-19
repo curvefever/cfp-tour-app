@@ -30,6 +30,7 @@ describe('emptySchedule', () => {
       roundsAsSent: {},
       scoreCorrections: [],
       pointsByHand: {},
+      missedGroupMatches: {},
       defenderChanges: fresh.defenderChanges,
       memberChanges: fresh.memberChanges,
       anonymousFinalists: fresh.anonymousFinalists,

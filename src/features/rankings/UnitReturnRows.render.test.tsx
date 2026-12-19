@@ -219,7 +219,7 @@ describe('when nobody can come back', () => {
     expect(text().match(/No one can come back/g)).toHaveLength(1);
   });
 
-  it('says it for a group stage', () => {
+  it('says it, in the row of a unit swapped out of a group stage', () => {
     const start = {
       ...generated(37, {
         gameFormat: 'individual-1v1',
@@ -230,7 +230,7 @@ describe('when nobody can come back', () => {
     };
     show(swapIndividual(start, 'P7', 'Sub'));
     expect(text()).toContain('P7 · swapped out in Round 1 for Sub · never played');
-    expect(text()).toContain('No one can come back during the group stage');
+    expect(text()).toContain("can't come back during the group stage: its replacement holds its group seat");
     expect(button('Bring back P7')).toBeNull();
   });
 

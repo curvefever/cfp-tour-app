@@ -4,14 +4,14 @@ import type { TournamentState } from '../../domain/tournament/types';
 
 /** Where a walk-up can't join, as the bench message says it. */
 const BENCH_TARGET: Record<BenchReason, string> = {
-  'group-stage': 'the group stage',
+  'group-stage': 'the group stage (no group has a free match left)',
   'fixed-draw': 'a fixed draw',
   'waterfall-bracket': 'a custom bracket',
 };
 
 /** The reserves hint's subject, as a sentence opener: "During the group stage", "In a fixed draw". */
 const BENCH_CONTEXT: Record<BenchReason, string> = {
-  'group-stage': 'During the group stage',
+  'group-stage': 'In a group stage with no free match left',
   'fixed-draw': 'In a fixed draw',
   'waterfall-bracket': 'In a custom bracket',
 };
@@ -28,6 +28,9 @@ export function reserveAddHint(state: TournamentState): string {
   const reason = benchReasonOf(state);
   if (reason) {
     return `Click ＋ to add a reserve. ${BENCH_CONTEXT[reason]} it waits on the bench and can replace ${unitOf(state)} with ⇄ Swap.`;
+  }
+  if (state.started && state.cfg.poolingPhase === 'group-stage') {
+    return 'Click ＋ to add a reserve. They join from the next round, in the smallest group that has a free match.';
   }
   const join = state.started
     ? 'They join from the next round'

@@ -32,7 +32,6 @@ export interface BackRow {
 /** The refusals that are the same for every unit that left (the draw, the window); the others belong to one unit. */
 const GENERAL_REFUSALS: ReadonlyArray<ReturnRefusal['reason']> = [
   'closed',
-  'group-stage',
   'fixed-draw',
   'waterfall-bracket',
 ];
@@ -45,8 +44,6 @@ export function returnRefusalText(refusal: ReturnRefusal): string {
   switch (refusal.reason) {
     case 'closed':
       return 'No one can come back once eliminations have started.';
-    case 'group-stage':
-      return 'No one can come back during the group stage — the groups and the round-robin schedule are fixed once the tournament starts.';
     case 'fixed-draw':
       return 'No one can come back to a fixed-draw tournament — the whole schedule was already published at generation time.';
     case 'waterfall-bracket':
@@ -55,6 +52,10 @@ export function returnRefusalText(refusal: ReturnRefusal): string {
       return `can't come back: "${refusal.name}" is registered again`;
     case 'unit-unknown':
       return "can't come back: its players were not recorded when it left";
+    case 'group-no-rest':
+      return "can't come back: its group has no free match in the rounds left";
+    case 'group-replaced':
+      return "can't come back during the group stage: its replacement holds its group seat";
     case 'not-left':
       return "can't come back: it is on the roster already";
   }

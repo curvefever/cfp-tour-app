@@ -22,9 +22,9 @@ function built(count: number, teams: boolean, setup: Partial<PersistedSetup>): T
   return state;
 }
 
-const groupTeams = () => built(13, true, GROUPS_4V4);
+const groupTeams = () => built(12, true, GROUPS_4V4);
 const groupPlayers = () =>
-  built(13, false, { gameFormat: 'individual-1v1', poolingPhase: 'group-stage', oddCountStrategy: 'bye' });
+  built(12, false, { gameFormat: 'individual-1v1', poolingPhase: 'group-stage', oddCountStrategy: 'bye' });
 const fixedDraw = () =>
   built(37, false, { poolingPhase: 'qual-table', qualAdv: '16', drawPublication: 'fixed' });
 /** A Custom bracket stored before entry rounds: with no pooling phase a walk-up waits on the bench. */
@@ -50,10 +50,10 @@ R2: 1-6->Final, 7-8->eliminated
 describe('the line under the reserve bench', () => {
   it('says ＋ puts the reserve on the bench during a group stage, and what it can do there', () => {
     expect(reserveAddHint(groupTeams())).toBe(
-      'Click ＋ to add a reserve. During the group stage it waits on the bench and can replace a team with ⇄ Swap.',
+      'Click ＋ to add a reserve. In a group stage with no free match left it waits on the bench and can replace a team with ⇄ Swap.',
     );
     expect(reserveAddHint(groupPlayers())).toBe(
-      'Click ＋ to add a reserve. During the group stage it waits on the bench and can replace a player with ⇄ Swap.',
+      'Click ＋ to add a reserve. In a group stage with no free match left it waits on the bench and can replace a player with ⇄ Swap.',
     );
   });
 
@@ -119,7 +119,7 @@ describe('benchReasonOf is the reason a walk-up is benched for', () => {
 describe('benchedMessage', () => {
   it('names where it cannot join, and who ⇄ Swap replaces', () => {
     expect(benchedMessage(groupTeams(), 'group-stage')).toBe(
-      "Added to the reserves. It can't join the group stage now, but it can replace a team with ⇄ Swap until the first elimination.",
+      "Added to the reserves. It can't join the group stage (no group has a free match left) now, but it can replace a team with ⇄ Swap until the first elimination.",
     );
     expect(benchedMessage(fixedDraw(), 'fixed-draw')).toContain("can't join a fixed draw now");
     expect(benchedMessage(customBracket(), 'waterfall-bracket')).toContain('replace a player');

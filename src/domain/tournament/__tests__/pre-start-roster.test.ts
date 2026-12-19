@@ -90,8 +90,8 @@ describe('adding a reserve before Confirm & Start redraws the schedule', () => {
     expect(joined.confirmedCount).toBe(38);
   });
 
-  it('after the start the same group stage still refuses a joiner: it waits on the bench', () => {
-    const started = { ...generated(37, GROUP_STAGE), started: true };
+  it('after the start a group stage of groups of 4 only still refuses a joiner: it waits on the bench', () => {
+    const started = { ...generated(36, { ...GROUP_STAGE, groupSize: '4' }), started: true };
     expect(addWalkUpIndividual(started, 'Late', {}, testRuntime())).toMatchObject({
       status: 'benched',
       reason: 'group-stage',

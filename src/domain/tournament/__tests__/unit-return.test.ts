@@ -415,16 +415,13 @@ describe('refused, and the state stays as it was', () => {
     return { removed: removeRosterUnit(state, name), name };
   };
 
-  it('in a group stage', () => {
-    const start = build(37, {
-      gameFormat: 'individual-1v1',
-      poolingPhase: 'group-stage',
-      oddCountStrategy: 'bye',
-    });
-    const { removed, name } = left(start);
+  it('in a group stage whose group has no free match in the rounds left', () => {
+    const lastRound = playRounds(build(16, GROUPS_1V1), 2);
+    const name = seatedAt(lastRound, 1, 0);
+    const removed = removeRosterUnit(lastRound, name);
     expect(returnUnit(removed, name, {}, testRuntime())).toEqual({
       status: 'refused',
-      refusal: { reason: 'group-stage' },
+      refusal: { reason: 'group-no-rest' },
     });
   });
 
@@ -596,6 +593,73 @@ describe('a name that was shared when the unit left', () => {
   });
 });
 
+const GROUPS_1V1 = {
+  gameFormat: 'individual-1v1',
+  poolingPhase: 'group-stage',
+  oddCountStrategy: 'bye',
+  groupSize: '4',
+} as const;
+
+describe('in a group stage, after the start', () => {
+  const groupOf = (state: TournamentState, name: string) =>
+    state.groups.findIndex((group) => group.members.includes(name));
+  const roundsWith = (state: TournamentState, name: string) =>
+    state.rounds.flatMap((round, index) =>
+      (round.matches ?? []).some((match) => match.pair.includes(name)) ? [index] : [],
+    );
+
+  it('a removed unit comes back to its own group and plays the members its removal had left resting', () => {
+    const start = build(16, GROUPS_1V1);
+    const name = seatedAt(start, 1, 0);
+    const own = groupOf(start, name);
+    const removed = removeRosterUnit(start, name);
+    expect(roundsWith(removed, name)).toEqual([0]);
+    const back = comeBack(removed, name);
+    expect(groupOf(back, name)).toBe(own);
+    expect(roundsWith(back, name)).toEqual([0, 1, 2]);
+    // The same matches as before it left, each round the same pairs (the returner's now listed second).
+    const pairs = (state: TournamentState) =>
+      state.rounds
+        .filter((round) => round.isGroupStage)
+        .map((round) => (round.matches ?? []).map((match) => [...match.pair].sort().join('|')).sort());
+    expect(pairs(back)).toEqual(pairs(start));
+    // 3 scheduled, 3 matches: nothing missed.
+    expect(back.missedGroupMatches ?? {}).toEqual({});
+    expect(back.returnedUnits.map((unit) => unit.name)).toEqual([name]);
+  });
+
+  it('a unit that left after Round 2 gets Round 3 back, and misses nothing it was scheduled', () => {
+    const start = playRounds(build(16, GROUPS_1V1), 1);
+    const name = seatedAt(start, 1, 0);
+    const back = comeBack(removeRosterUnit(start, name), name);
+    expect(roundsWith(back, name)).toEqual([0, 1, 2]);
+    expect(back.missedGroupMatches ?? {}).toEqual({});
+  });
+
+  it('is refused when its own group has no free match left, with a reason of its own', () => {
+    const lastRound = playRounds(build(16, GROUPS_1V1), 2);
+    const name = seatedAt(lastRound, 1, 0);
+    const removed = removeRosterUnit(lastRound, name);
+    expect(returnRefusal(removed, name)).toEqual({ reason: 'group-no-rest' });
+  });
+
+  it('is refused for a unit swapped out: its replacement holds its group seat', () => {
+    const start = build(16, GROUPS_1V1);
+    const swapped = swapIndividual(start, 'P7', 'Sub');
+    expect(returnRefusal(swapped, 'P7')).toEqual({ reason: 'group-replaced' });
+    expect(returnUnit(swapped, 'P7', {}, testRuntime())).toEqual({
+      status: 'refused',
+      refusal: { reason: 'group-replaced' },
+    });
+  });
+
+  it('is not refused for the group stage as a whole when other groups have a free match', () => {
+    const start = build(17, GROUPS_1V1);
+    const name = start.groups[1].members[0];
+    expect(returnRefusal(removeRosterUnit(start, name), name)).toBeNull();
+  });
+});
+
 describe('before the start, in a group stage', () => {
   it('a swapped-out unit comes back (only a started draw refuses a newcomer)', () => {
     const start = {
@@ -604,7 +668,7 @@ describe('before the start, in a group stage', () => {
     };
     const swapped = swapIndividual(start, 'P7', 'Sub');
     expect(returnRefusal(swapped, 'P7')).toBeNull();
-    expect(returnRefusal({ ...swapped, started: true }, 'P7')).toEqual({ reason: 'group-stage' });
+    expect(returnRefusal({ ...swapped, started: true }, 'P7')).toEqual({ reason: 'group-replaced' });
     expect(rosterKeys(returned(returnUnit(swapped, 'P7', {}, testRuntime())).players)).toContain('P7');
   });
 });

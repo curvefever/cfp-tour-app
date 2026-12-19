@@ -65,6 +65,7 @@ export function renameInSchedule(
   | 'anonymousFinalists'
   | 'withdrawnUnits'
   | 'returnedUnits'
+  | 'missedGroupMatches'
   | 'roundsAsSent'
   | 'pointsByHand'
 > {
@@ -103,6 +104,8 @@ export function renameInSchedule(
       label: unit.label === unit.name ? rename(unit.name) : unit.label,
       ...(unit.replacedBy === undefined ? {} : { replacedBy: rename(unit.replacedBy) }),
     })),
+    // The missed matches of a joiner of a group stage are kept under its name.
+    ...(state.missedGroupMatches && { missedGroupMatches: renameKeys(state.missedGroupMatches, rename) }),
     // The tie decisions kept with a corrected round name units too.
     ...(state.roundsAsSent && { roundsAsSent: mappingRoundsAsSentNames(state, { rename }).roundsAsSent }),
     // The points set by hand are kept under the unit's name.

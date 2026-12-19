@@ -162,6 +162,11 @@ export function patchPublishedFutureRounds(
   return { ...state, rounds, ...rebuildFixedDrawHistory(rounds, state.assignments, state.curRound) };
 }
 
+/** A record without the entry of `key` (a removed joiner's missed matches go with it: a return works them out again). */
+function withoutKey(record: Record<string, number>, key: string): Record<string, number> {
+  return Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
+}
+
 /** A removed unit must not be drawn into a later round it was only waiting for. */
 function withoutPendingUnit(
   pools: TournamentState['pendingBracketSeeds'],
@@ -194,6 +199,9 @@ export function removeRosterUnit(state: TournamentState, key: string): Tournamen
     byes: next.byes.map(strip),
     groups: next.groups.map((group) => ({ ...group, members: strip(group.members) })),
     tieResolutions,
+    ...(next.missedGroupMatches?.[key] === undefined
+      ? {}
+      : { missedGroupMatches: withoutKey(next.missedGroupMatches, key) }),
   };
   // The tie decisions a corrected round keeps are rewritten the same way.
   next = mappingRoundsAsSentNames(next, { strip: key });

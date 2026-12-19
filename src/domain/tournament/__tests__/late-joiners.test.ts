@@ -387,8 +387,8 @@ describe('swapping a late joiner, who is in no room yet', () => {
 });
 
 describe('what stays blocked (a walk-up the draw refuses waits on the bench while a swap can still use it)', () => {
-  it('group stage 1v1 at 37', () => {
-    const start = build(37, {
+  it('group stage 1v1 at 36, every group of 4 plays every round', () => {
+    const start = build(36, {
       gameFormat: 'individual-1v1',
       poolingPhase: 'group-stage',
       oddCountStrategy: 'bye',
@@ -636,7 +636,7 @@ describe('the reserve bench: a walk-up the draw refuses stays in the reserves fo
     scheduleLogic: 'single-elimination',
   } as const;
   const groups1v1 = () =>
-    build(13, { gameFormat: 'individual-1v1', poolingPhase: 'group-stage', oddCountStrategy: 'bye' });
+    build(12, { gameFormat: 'individual-1v1', poolingPhase: 'group-stage', oddCountStrategy: 'bye' });
   const walkUpTeam: TournamentTeam = {
     teamId: 'walkup',
     teamName: 'Late Team',
@@ -644,7 +644,7 @@ describe('the reserve bench: a walk-up the draw refuses stays in the reserves fo
   };
 
   function groups4v4(): TournamentState {
-    const state = buildState({ label: 'bench', count: 13, teams: true, setup: GROUPS_4V4 });
+    const state = buildState({ label: 'bench', count: 12, teams: true, setup: GROUPS_4V4 });
     if (!state) throw new Error('generation failed');
     return state;
   }
@@ -654,7 +654,7 @@ describe('the reserve bench: a walk-up the draw refuses stays in the reserves fo
     return result.state;
   };
 
-  it('13 teams 4v4 in a group stage, round 2 in play: the walk-up team is benched, then ⇄ Swap brings it in', () => {
+  it('12 teams 4v4 in a group stage, round 2 in play: the walk-up team is benched, then ⇄ Swap brings it in', () => {
     const round2 = scoreThenPress(groups4v4(), 4);
     expect(round2.curRound).toBe(1);
     const state = benched(addWalkUpTeam(round2, walkUpTeam));
@@ -668,7 +668,7 @@ describe('the reserve bench: a walk-up the draw refuses stays in the reserves fo
     expect(swapped.reserves).toEqual([]);
   });
 
-  it('13 players 1v1 in a group stage, round 2 in play: the walk-up is benched, then swapped in', () => {
+  it('12 players 1v1 in a group stage, round 2 in play: the walk-up is benched, then swapped in', () => {
     const round2 = scoreThenPress(groups1v1());
     const state = benched(addWalkUpIndividual(round2, 'Late'));
     expect(state.reserves).toEqual(['Late']);

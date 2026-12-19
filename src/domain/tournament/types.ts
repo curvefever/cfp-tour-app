@@ -634,6 +634,8 @@ export interface TournamentState {
   withdrawnUnits: WithdrawnUnit[];
   /** The units that left and came back, oldest first (unit-return.ts). A stored tournament without it gets the empty list from the loader's defaults. */
   returnedUnits: ReturnedUnit[];
+  /** The matches a unit that joined a group stage after it started (or came back to it) missed, by unit key: the matches a member of its group was scheduled to play minus the matches it was given (group-joiner.ts), worked out when it joined. They count as 0 in its group's table (group-standings.ts). Omitted when 0. Read as `?? {}`: a stored tournament without the field, and the database dropping an empty record, both mean none. */
+  missedGroupMatches?: Record<string, number>;
   /** Team formats: the names of members who played and then left a team that stayed (swapped out or removed from a slot), recorded as they left. Copy players lists them. Absent in a tournament stored before it existed: read it as empty. */
   membersWhoLeftAfterPlaying: string[];
   /** Team formats: who held a slot until each swap, fill or removal, by teamId, oldest first (member-history.ts). A room reads the line-up of its round from it. Absent in a tournament stored before it existed, and dropped by the database when empty: read it as empty (every round then reads the current members). */

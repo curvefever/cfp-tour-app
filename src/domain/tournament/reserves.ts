@@ -1,7 +1,9 @@
 import { getGameFormat } from './formats';
 import { generatedConfig } from './generated-config';
+import { joinerGroup, restSeatsLeft, withGroupJoiner } from './group-joiner';
 import { pointsByHandKey } from './hand-points';
 import { regenerateForRoster } from './pre-start-roster';
+import { discardDrawsAfter, drawnAheadStatus } from './redraw';
 import { rebuildFutureRounds, refitFuturePoolingRounds } from './replan-future-rounds';
 import {
   findUnit,
@@ -50,10 +52,12 @@ export type ReserveAddResult =
 export interface ReserveAddOptions {
   allowOverCap?: boolean;
   allowLateJoin?: boolean;
+  /** A group stage: the group the unit goes to (a unit coming back goes to its own), instead of the one the rule picks. */
+  intoGroup?: number;
 }
 
 /**
- * Counted pooling rounds a unit added now would miss: the qualification/Swiss
+ * Counted pooling rounds a unit added now would miss: the qualification, Swiss and group
  * rounds up to and including the one in play. The leading non-counting rounds
  * (`excludeFromStandings`) are played but earn nothing, so they don't count.
  * Given the key of a unit that is coming back, only the rounds it has nothing in: no seat, no bye and no points by hand
@@ -68,7 +72,7 @@ export function missedCountedRounds(
     .slice(0, state.curRound + 1)
     .filter(
       (round, index) =>
-        (round.isQual || round.isSwiss) &&
+        (round.isQual || round.isSwiss || round.isGroupStage) &&
         !round.excludeFromStandings &&
         (key === undefined || !hasPlaceInRound(state, index, key)),
     ).length;
@@ -186,14 +190,34 @@ function addBeforeStart(
 }
 
 /**
- * Why the draw can't take a newcomer, or null when it can: a group stage; a fixed draw (its whole schedule was
+ * A group stage: the joiner takes the rest seats of a group (`group-joiner.ts`) from the next round on. It sits the
+ * round in play out, as in any pooling round, and a round drawn ahead that nobody has scored is drawn again by the
+ * next press from the rounds as patched.
+ */
+function addToGroupStage(state: TournamentState, key: string, options: ReserveAddOptions): ReserveAddResult {
+  const groupIndex = options.intoGroup ?? joinerGroup(state);
+  if (groupIndex === null || restSeatsLeft(state, groupIndex).length === 0) {
+    return { status: 'blocked', reason: 'group-stage' };
+  }
+  const missedRounds = missedCountedRounds(state, key);
+  if (missedRounds >= 2 && !options.allowLateJoin) return { status: 'confirm-late-join', missedRounds };
+  const moved = moveReserveToPlayers(state, key);
+  if (!moved) return { status: 'blocked', reason: 'room-cap' };
+  const settled =
+    drawnAheadStatus(moved, moved.curRound) === 'redraw' ? discardDrawsAfter(moved, moved.curRound) : moved;
+  return { status: 'added', state: withGroupJoiner(settled, key, groupIndex) };
+}
+
+/**
+ * Why the draw can't take a newcomer, or null when it can: a group stage in which no group has a resting member in
+ * a round left (every group plays every round); a fixed draw (its whole schedule was
  * published at generation time, with no mechanism to fold a joiner into an already-decided round: blocking is far lower
  * risk than silently rewriting a draw players may have seen); a Custom bracket with no pooling phase (its routing is an
  * exact-headcount graph with nothing to absorb a late arrival; with a pooling phase the pooling exit refits the first
  * round to whoever arrives).
  */
 export function drawCannotTakeNewcomer(state: TournamentState): BenchReason | null {
-  if (state.cfg.poolingPhase === 'group-stage') return 'group-stage';
+  if (state.cfg.poolingPhase === 'group-stage') return joinerGroup(state) === null ? 'group-stage' : null;
   if (state.gamemodeConfig.drawPublication === 'fixed') return 'fixed-draw';
   if (state.scheduleLogic === 'waterfall-bracket' && state.cfg.poolingPhase === 'none') {
     return 'waterfall-bracket';
@@ -214,7 +238,8 @@ export function addReserveUnit(
   if (undrawable) return { status: 'blocked', reason: undrawable };
   const isWaterfall = state.scheduleLogic === 'waterfall-bracket';
   const round = state.rounds[state.curRound];
-  if (!round?.isNoElim || round.isGroupStage) return seatInRoundInPlay(state, key, options);
+  if (round?.isGroupStage) return addToGroupStage(state, key, options);
+  if (!round?.isNoElim) return seatInRoundInPlay(state, key, options);
 
   // A pooling round in play stays as drawn: the joiner sits it out and is
   // drawn in, with everyone else, when the round advances.

@@ -30,6 +30,7 @@ export type ScheduleParts = Pick<
   | 'memberChanges'
   | 'anonymousFinalists'
   | 'returnedUnits'
+  | 'missedGroupMatches'
   | 'cfg'
   | 'reserveOpen'
 >;
@@ -75,6 +76,7 @@ export function emptySchedule(): ScheduleParts {
     memberChanges: {},
     anonymousFinalists: [],
     returnedUnits: [],
+    missedGroupMatches: {},
     cfg: {},
     reserveOpen: true,
   };

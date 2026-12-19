@@ -2,6 +2,7 @@ import { bracketReached } from './after-exit';
 import { markUnitPresent } from './confirmations';
 import { getGameFormat } from './formats';
 import { pointsByHandKey, pointsByHandOf } from './hand-points';
+import { joinerGroup, restSeatsLeft } from './group-joiner';
 import { unitNameInUse } from './member-swaps';
 import { withHand } from './points-by-hand';
 import {
@@ -33,8 +34,12 @@ export type ReturnRefusal =
   | { reason: 'not-left' }
   /** The reserve window is closed: eliminations have started. */
   | { reason: 'closed' }
-  /** The draw can't take a newcomer after the start (group stage, fixed draw, Custom bracket with no pooling phase). */
-  | { reason: BenchReason }
+  /** The draw can't take a newcomer after the start (fixed draw, Custom bracket with no pooling phase). */
+  | { reason: Exclude<BenchReason, 'group-stage'> }
+  /** A group stage: its group has no resting member in any round left, so no match is free for it. */
+  | { reason: 'group-no-rest' }
+  /** A group stage: it left by a swap, and its replacement holds its group seat. */
+  | { reason: 'group-replaced' }
   /** Its name, or the name of one of its members, is registered again. */
   | { reason: 'name-in-use'; name: string }
   /** A team stored without its unit (a swap recorded before the unit was kept): its slots are unknown. */
@@ -73,18 +78,35 @@ function unitAsItLeft(state: TournamentState, entry: WithdrawnUnit): string | To
 /**
  * Why the unit can't come back now, or null when it can: it did not leave (or is back on the roster), the reserve
  * window is closed, after the start the draw can't take a newcomer (the unit would be seated twice in past rounds, so
- * it isn't put on the bench either), a name of it is registered again, or a team was stored without its unit.
+ * it isn't put on the bench either), a name of it is registered again, or a team was stored without its unit. In a
+ * group stage the unit's own group needs a resting member in a round left, and a unit swapped out can't come back.
  */
 export function returnRefusal(state: TournamentState, name: string): ReturnRefusal | null {
   const entry = withdrawalToReverse(state, name);
   if (!entry) return { reason: 'not-left' };
   if (!state.reserveOpen) return { reason: 'closed' };
   const unavailable = state.started ? drawCannotTakeNewcomer(state) : null;
-  if (unavailable) return { reason: unavailable };
+  if (unavailable && unavailable !== 'group-stage') return { reason: unavailable };
+  const groupRefusal = groupReturnRefusal(state, entry);
+  if (groupRefusal) return groupRefusal;
   const unit = unitAsItLeft(state, entry);
   if (unit === undefined) return { reason: 'unit-unknown' };
   const taken = unitNameInUse(state, unit, entry.sharedNames);
   return taken === undefined ? null : { reason: 'name-in-use', name: taken };
+}
+
+/** The group a unit that left goes back to: its own, as the removal recorded it. Undefined for a unit that was in none (a reserve), which joins like a newcomer. */
+function ownGroupOf(entry: WithdrawnUnit): number | undefined {
+  return listOf(entry.undo?.inPlay?.groups)[0]?.group;
+}
+
+/** A group stage after the start: why this unit can't take a free match back, or null. */
+function groupReturnRefusal(state: TournamentState, entry: WithdrawnUnit): ReturnRefusal | null {
+  if (!state.started || state.cfg.poolingPhase !== 'group-stage') return null;
+  if (entry.reason === 'swapped') return { reason: 'group-replaced' };
+  const own = ownGroupOf(entry);
+  const hasFreeMatch = own === undefined ? joinerGroup(state) !== null : restSeatsLeft(state, own).length > 0;
+  return hasFreeMatch ? null : { reason: 'group-no-rest' };
 }
 
 /** The points the seat had earned in the round it left in, set by hand unless the organiser set a value for it already. */
@@ -180,7 +202,13 @@ export function returnUnit(
     ),
     entry,
   );
-  const result = addReserveUnit(prepared, name, options, runtime);
+  const intoGroup = state.started && state.cfg.poolingPhase === 'group-stage' ? ownGroupOf(entry) : undefined;
+  const result = addReserveUnit(
+    prepared,
+    name,
+    intoGroup === undefined ? options : { ...options, intoGroup },
+    runtime,
+  );
   if (result.status === 'benched') return { status: 'blocked', reason: result.reason };
   if (result.status !== 'added' || !state.started) return result;
   const record = returnedRecord(entry, roundDrawnInto(result.state, name));
