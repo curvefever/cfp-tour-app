@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { removeRosterUnit } from '../../domain/tournament/unit-removal';
 import { pressNextRound, scoreCurrentRound } from '../../domain/tournament/__tests__/play-through';
 import { generated, testRuntime } from '../../domain/tournament/__tests__/test-fixtures';
+import { createDefaultSetup } from '../../domain/tournament/state-defaults';
 import type { TournamentState, TournamentTeam } from '../../domain/tournament/types';
 import { ManageRoster } from './RankingsRoster';
 
@@ -17,6 +18,8 @@ vi.mock('../tournament/TournamentProvider', () => ({
     runtime: testRuntime(),
     updateState: (update: TournamentState | ((state: TournamentState) => TournamentState)) =>
       saved.push(typeof update === 'function' ? update(current) : update),
+    updateSetup: () => undefined,
+    setup: createDefaultSetup(),
   }),
 }));
 
@@ -344,5 +347,33 @@ describe('Manage teams: what a refused change says', () => {
     click('Rename a0');
     expect(saved).toHaveLength(1);
     expect((saved[0].players as TournamentTeam[])[0].members[0]?.name).toBe('Zara');
+  });
+});
+
+describe('Manage players before the start: a removal whose redraw is refused', () => {
+  /** 12 players, single elimination with no pooling: the draw can't be redone for 11. */
+  const drawn = () => generated(12, { scheduleLogic: 'single-elimination', poolingPhase: 'none' });
+
+  it('Cancel on the second question changes nothing: the unit stays, the schedule stays drawn, no alert', () => {
+    show(drawn());
+    confirms = [true, false];
+    click('Remove P3');
+    expect(window.confirm).toHaveBeenCalledTimes(2);
+    expect(String(vi.mocked(window.confirm).mock.calls[1][0])).toContain('at least 12');
+    expect(saved).toHaveLength(0);
+    expect(alerts).toEqual([]);
+  });
+
+  it('OK withdraws the unit, clears the schedule and says so', () => {
+    show(drawn());
+    confirms = [true, true];
+    click('Remove P3');
+    expect(saved).toHaveLength(1);
+    expect(saved[0].players).toHaveLength(11);
+    expect(saved[0].players).not.toContain('P3');
+    expect(saved[0].withdrawnUnits).toMatchObject([{ name: 'P3', reason: 'removed' }]);
+    expect(saved[0].rounds).toEqual([]);
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toContain('The schedule was cleared');
   });
 });
