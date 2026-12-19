@@ -1,4 +1,5 @@
 import { groupSettingsOfCfg, groupSizesOf } from './group-settings';
+import { pointsByHandOf } from './hand-points';
 import { drawnAheadStatus } from './redraw';
 import { lastAssignedRound } from './round-columns';
 import type { GroupStageMatch, TournamentRound, TournamentState } from './types';
@@ -64,16 +65,30 @@ export function scheduledMatches(state: TournamentState, groupIndex: number): nu
 const matchesOfRounds = (rounds: readonly TournamentRound[]): GroupStageMatch[] =>
   rounds.flatMap((round) => (round.isGroupStage ? (round.matches ?? []) : []));
 
-/** The matches of a unit in every group round, played, in play or published. */
-const matchesOfUnit = (rounds: readonly TournamentRound[], key: string): number =>
-  matchesOfRounds(rounds).filter((match) => match.pair.includes(key)).length;
+/**
+ * The matches a unit has in the group rounds: one for each round it has a place in. A round reached (the round in
+ * play, a round before it, a round drawn ahead and kept) counts when the unit has a room seat in it or points set by
+ * hand there (the points a removal kept: it played that room); the published match of a round it left in is no
+ * match it played. A round not reached counts from its published matches.
+ */
+function matchesOfUnit(state: TournamentState, key: string): number {
+  const reachedTo = Math.max(state.curRound, lastAssignedRound(state));
+  return state.rounds.filter((round, index) => {
+    if (!round.isGroupStage || !(round.matches ?? []).some((match) => match.pair.includes(key))) return false;
+    if (index > reachedTo) return true;
+    const seated = (state.assignments[index] ?? []).some(
+      (entry) => entry.name === key && entry.room !== null,
+    );
+    return seated || pointsByHandOf(state, index, key) !== null;
+  }).length;
+}
 
 /**
  * The matches a unit that joined (or came back) misses and counts 0 for: what a member of its group was scheduled to
  * play minus the matches it has, never below 0. Worked out when it joins and stored (`missedGroupMatches`).
  */
 export function missedMatchesOf(state: TournamentState, key: string, groupIndex: number): number {
-  return Math.max(0, scheduledMatches(state, groupIndex) - matchesOfUnit(state.rounds, key));
+  return Math.max(0, scheduledMatches(state, groupIndex) - matchesOfUnit(state, key));
 }
 
 /** Which of the resting members the joiner plays: fewest meetings with it so far, then fewest matches, then member order. */

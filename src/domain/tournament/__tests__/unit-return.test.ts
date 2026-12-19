@@ -8,8 +8,8 @@ import { freeWinCounts } from '../swiss-pairing';
 import { lateJoinersOf } from '../late-joiners';
 import { isLikelyAbsent } from '../likely-absentees';
 import { addReserveIndividual } from '../member-swaps';
-import { pointsByHandOf } from '../hand-points';
-import { setPointsByHand } from '../points-by-hand';
+import { pointsByHandKey, pointsByHandOf } from '../hand-points';
+import { setPointsByHand, withHand } from '../points-by-hand';
 import { computeRankings } from '../rankings';
 import { canUndoRemoval, undoRemoval } from '../removal-undo';
 import { addWalkUpIndividual, missedCountedRounds, type ReserveAddResult } from '../reserves';
@@ -623,17 +623,39 @@ describe('in a group stage, after the start', () => {
         .filter((round) => round.isGroupStage)
         .map((round) => (round.matches ?? []).map((match) => [...match.pair].sort().join('|')).sort());
     expect(pairs(back)).toEqual(pairs(start));
-    // 3 scheduled, 3 matches: nothing missed.
-    expect(back.missedGroupMatches ?? {}).toEqual({});
+    // 3 scheduled; it left in Round 1 without a score, so it played 2 of them: the match of the round it left in
+    // stays published but has no room seat.
+    expect(back.assignments[0].some((entry) => entry.name === name)).toBe(false);
+    expect(back.missedGroupMatches).toEqual({ [name]: 1 });
     expect(back.returnedUnits.map((unit) => unit.name)).toEqual([name]);
   });
 
-  it('a unit that left after Round 2 gets Round 3 back, and misses nothing it was scheduled', () => {
+  it('a unit that left in Round 2 gets Round 3 back, and misses the round it left in', () => {
     const start = playRounds(build(16, GROUPS_1V1), 1);
     const name = seatedAt(start, 1, 0);
     const back = comeBack(removeRosterUnit(start, name), name);
     expect(roundsWith(back, name)).toEqual([0, 1, 2]);
+    expect(back.missedGroupMatches).toEqual({ [name]: 1 });
+  });
+
+  it('a round it left in that has points set by hand counts as played: nothing missed', () => {
+    const scored = scoreCurrentRound(build(16, GROUPS_1V1), 0);
+    const name = seatedAt(scored, 1, 0);
+    const removed = withHand(removeRosterUnit(scored, name), pointsByHandKey(0), name, {
+      points: 3,
+      reason: KEPT_POINTS_REASON,
+    });
+    const back = comeBack(removed, name);
+    expect(roundsWith(back, name)).toEqual([0, 1, 2]);
     expect(back.missedGroupMatches ?? {}).toEqual({});
+  });
+
+  it('a scored room alone keeps no points in a group stage (F4 keeps them in a table or a Swiss): the round counts as missed', () => {
+    const scored = scoreCurrentRound(build(16, GROUPS_1V1), 0);
+    const name = seatedAt(scored, 1, 0);
+    const back = comeBack(removeRosterUnit(scored, name), name);
+    expect(pointsByHandOf(back, 0, name)).toBeNull();
+    expect(back.missedGroupMatches).toEqual({ [name]: 1 });
   });
 
   it('is refused when its own group has no free match left, with a reason of its own', () => {
