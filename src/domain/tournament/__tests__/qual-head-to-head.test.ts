@@ -6,7 +6,7 @@ import {
   rankStandings,
 } from '../advancement';
 import { computeRankings } from '../rankings';
-import { ranksHeadToHeadFirst } from '../rule-versions';
+import { CURRENT_RULES_VERSION, ranksHeadToHeadFirst } from '../rule-versions';
 import { sameTableStanding } from '../standing-compare';
 import { swissPair } from '../swiss-pairing';
 import type { TournamentStanding, TournamentState } from '../types';
@@ -418,7 +418,7 @@ describe('which qualification tables rank head to head first', () => {
   ] as const)('%s does not, under the current rules too', (_label, count, gameFormat, teamSize) => {
     const base = generated(count, { gameFormat, poolingPhase: 'qual-table', nonCountingRounds: '0' });
     const state = scoreCurrentRound({ ...base, started: true }, teamSize);
-    expect(state.gamemodeConfig.rulesVersion).toBeDefined();
+    expect(state.gamemodeConfig.rulesVersion).toBe(CURRENT_RULES_VERSION);
     expect(ranksHeadToHeadFirst(state)).toBe(false);
     const table = computeQualificationStandings(state);
     expect(table).toEqual(computeQualificationStandings(withPointsVersion4(state)));

@@ -153,6 +153,10 @@ describe('settingsRecapGroups', () => {
     expect(itemsOf(settingsRecapGroups(state))['Scoring system']).toBe(
       'Standard points (FFA: 10, 8, 6, 5, 4, 3, 2, 1; other formats: 1st = largest room size, −1 per place; smaller rooms scaled)',
     );
+    const storedWithPoints = { ...state, gamemodeConfig: storedBeforeRulesVersion(state.gamemodeConfig) };
+    expect(itemsOf(settingsRecapGroups(storedWithPoints))['Scoring system']).toBe(
+      'Standard points (FFA: 10, 8, 6, 5, 4, 3, 2, 1; other formats: 1st = largest room size, −1 per place; smaller rooms scaled)',
+    );
     const { pointsVersion: _points, ...stored } = storedBeforeRulesVersion(state.gamemodeConfig);
     expect(itemsOf(settingsRecapGroups({ ...state, gamemodeConfig: stored }))['Scoring system']).toBe(
       'Standard points (1st = largest room size, −1 per place)',

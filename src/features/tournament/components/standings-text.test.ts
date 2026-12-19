@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CURRENT_RULES_VERSION } from '../../../domain/tournament/rule-versions';
 import { describeStandings, type StandingsDisplay } from '../../../domain/tournament/standings-display';
 import { scoreCurrentRound } from '../../../domain/tournament/__tests__/play-through';
 import {
@@ -450,7 +451,7 @@ describe('the tie-break text of a table that ranks head to head first (pointsVer
   it('an FFA qualification table of 37 keeps them under the current rules too', () => {
     const base = generated(37, { poolingPhase: 'qual-table', nonCountingRounds: '0' });
     const ffa = scoreCurrentRound({ ...base, started: true }, 0);
-    expect(ffa.gamemodeConfig.rulesVersion).toBeDefined();
+    expect(ffa.gamemodeConfig.rulesVersion).toBe(CURRENT_RULES_VERSION);
     expect(tieBreakText(ffa)).toEqual(['Tie-break', ROOM_SHARE_ALONE]);
   });
 });

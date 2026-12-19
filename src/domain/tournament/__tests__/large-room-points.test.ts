@@ -3,7 +3,7 @@ import { computeQualificationStandings } from '../advancement';
 import { deriveRoomSize } from '../formats';
 import { generateTournament } from '../generation';
 import { roomPointsByPlace } from '../room-results';
-import { usesScaledPoints } from '../rule-versions';
+import { scalesLargerRooms } from '../rule-versions';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import type { GameFormatKey, PointsVersion, ScoringSystemKey, TournamentState } from '../types';
 import { scoreCurrentRound } from './play-through';
@@ -80,7 +80,7 @@ describe('an FFA of 9 generated now, one pooling room', () => {
   );
 
   it('scores scaled rooms (the current rules) and seats all nine in one room', () => {
-    expect(usesScaledPoints(started)).toBe(true);
+    expect(scalesLargerRooms(started)).toBe(true);
     expect(started.rounds[0].rooms).toEqual([9]);
   });
 

@@ -49,7 +49,7 @@ export function withoutColumns(state: TournamentState): TournamentState {
 
 /**
  * The state as a tournament generated before dependency play stores it: no `dependencyPlayVersion`, so its Custom
- * bracket is played a column at a time. Generation writes the version now; a test that needs column play strips it.
+ * bracket is played a column at a time. Generation writes a rules version now, which holds dependency play; a test that needs column play puts the config through `storedBeforeRulesVersion` and strips the stamp.
  */
 export function withoutDependencyPlay<T extends { gamemodeConfig: TournamentState['gamemodeConfig'] }>(
   state: T,
@@ -61,8 +61,8 @@ export function withoutDependencyPlay<T extends { gamemodeConfig: TournamentStat
 }
 
 /**
- * The state played by dependency play (`dependencyPlayVersion` 1): what generation writes now. `buildQualWaterfall` strips
- * it (a test of column play starts from a state without it), so a dependency play test sets it here.
+ * The state played by dependency play (`dependencyPlayVersion` 1), as a tournament stored before the rules version holds it.
+ * `buildQualWaterfall` strips it (a test of column play starts from a state without it), so a dependency play test sets it here.
  */
 export function withDependencyPlay<T extends { gamemodeConfig: TournamentState['gamemodeConfig'] }>(
   state: T,
