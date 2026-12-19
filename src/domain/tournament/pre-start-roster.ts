@@ -30,8 +30,7 @@ const sameKeys = (left: readonly string[], right: readonly string[]) =>
 /**
  * True unless the drawn schedule no longer fits the roster: round 1's seats plus byes (and a fixed draw's
  * published round 1) are exactly the roster's units. A tournament with nothing drawn yet has nothing to be
- * stale. The head count the schedule was built for (`cfg.n`) is not compared: a pre-start removal whose
- * redraw was refused leaves a short room on purpose, and the organiser can still start it.
+ * stale. The head count the schedule was built for (`cfg.n`) is not compared.
  */
 export function scheduleMatchesRoster(state: TournamentState): boolean {
   if (!state.rounds.length) return true;

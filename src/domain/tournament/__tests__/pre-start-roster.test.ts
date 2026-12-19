@@ -3,6 +3,7 @@ import { generateTournament } from '../generation';
 import { addReserveUnit, addWalkUpIndividual, type ReserveAddResult } from '../reserves';
 import { removeRosterUnit } from '../unit-removal';
 import { reloadRosterBeforeStart, removeUnitBeforeStart } from '../pre-start-edits';
+import { withoutDrawnSchedule } from '../tournament-resets';
 import {
   regenerateForRoster,
   scheduleMatchesRoster,
@@ -201,27 +202,57 @@ describe('removing a unit before Confirm & Start redraws the schedule', () => {
     expect(state.confirmedCount).toBe(37);
   });
 
-  it('a waterfall without pooling built for the exact count: removed anyway, the refusal is the message generation gives', () => {
+  it('a waterfall without pooling built for the exact count: asks first, with the message generation gives; confirmed, it clears', () => {
     const start = generated(16, {
       scheduleLogic: 'waterfall-bracket',
       poolingPhase: 'none',
       waterfallGraph: EXACT_COUNT_GRAPH,
     });
-    const { state, redrawRefusal } = removeUnitBeforeStart(start, 'P3', testRuntime());
     const plain = removeRosterUnit(start, 'P3');
-    expect(state).toEqual({ ...plain, confirmedCount: 15 });
     const regenerated = regenerateForRoster(plain, testRuntime());
     if (regenerated.status !== 'invalid') throw new Error(JSON.stringify(regenerated));
+    const asked = removeUnitBeforeStart(start, 'P3', testRuntime());
+    expect(asked.state).toBe(start);
+    expect(asked.confirmClear).toBe(regenerated.message);
+    expect(asked.scheduleCleared).toBeUndefined();
+    const { state, redrawRefusal, scheduleCleared } = removeUnitBeforeStart(start, 'P3', testRuntime(), {
+      allowClear: true,
+    });
+    expect(scheduleCleared).toBe(true);
     expect(redrawRefusal).toBe(regenerated.message);
+    expect(state).toEqual({ ...withoutDrawnSchedule(plain), confirmedCount: 15 });
   });
 
-  it("a removal below the format's minimum is carried out, with the refusal", () => {
+  it("a removal below the format's minimum asks first; confirmed, it clears the schedule", () => {
     const start = generated(12, { scheduleLogic: 'single-elimination', poolingPhase: 'none' });
-    const { state, redrawRefusal } = removeUnitBeforeStart(start, 'P3', testRuntime());
+    const asked = removeUnitBeforeStart(start, 'P3', testRuntime());
+    expect(asked.state).toBe(start);
+    expect(asked.confirmClear).toContain('at least 12');
+    const { state, redrawRefusal, scheduleCleared } = removeUnitBeforeStart(start, 'P3', testRuntime(), {
+      allowClear: true,
+    });
+    expect(scheduleCleared).toBe(true);
+    expect(redrawRefusal).toContain('at least 12');
+    expect(state.rounds).toEqual([]);
     expect(state.players).toHaveLength(11);
     expect(state.confirmedCount).toBe(11);
-    expect(redrawRefusal).toContain('at least 12');
+    expect(state.withdrawnUnits).toMatchObject([{ name: 'P3', reason: 'removed', playedAnyMatch: false }]);
     nowhere(state, 'P3');
+  });
+
+  it('an FFA qualification table at 12, single elimination after it: removing one goes below the minimum, asks first; confirmed, it clears', () => {
+    const start = generated(12, { ...FFA_QUAL, qualAdv: '12', scheduleLogic: 'single-elimination' });
+    const asked = removeUnitBeforeStart(start, 'P5', testRuntime());
+    expect(asked.state).toBe(start);
+    expect(asked.confirmClear).toBeDefined();
+    const { state, scheduleCleared } = removeUnitBeforeStart(start, 'P5', testRuntime(), {
+      allowClear: true,
+    });
+    expect(scheduleCleared).toBe(true);
+    expect(state.rounds).toEqual([]);
+    expect(state.players).toHaveLength(11);
+    expect(state.confirmedCount).toBe(11);
+    expect(state.withdrawnUnits).toMatchObject([{ name: 'P5', reason: 'removed' }]);
   });
 
   it('with no rounds yet it is the plain removal and the count follows', () => {
@@ -236,15 +267,21 @@ describe('removing a unit before Confirm & Start redraws the schedule', () => {
     expect(state.withdrawnUnits).toMatchObject([{ name: 'P2', reason: 'removed' }]);
   });
 
-  it('a tournament generated before settings were stored gets the plain removal, no message', () => {
+  it('a tournament generated before settings were stored cannot be redrawn: asks first; confirmed, it clears', () => {
     const start = withoutSettings(generated(37, FFA_QUAL));
-    const { state, redrawRefusal } = removeUnitBeforeStart(start, 'P3', testRuntime());
-    expect(redrawRefusal).toBeUndefined();
-    expect(state).toEqual({ ...removeRosterUnit(start, 'P3'), confirmedCount: 36 });
+    const asked = removeUnitBeforeStart(start, 'P3', testRuntime());
+    expect(asked.state).toBe(start);
+    expect(asked.confirmClear).toContain('settings were stored');
+    const { state, scheduleCleared } = removeUnitBeforeStart(start, 'P3', testRuntime(), {
+      allowClear: true,
+    });
+    expect(scheduleCleared).toBe(true);
+    expect(state.rounds).toEqual([]);
+    expect(state.confirmedCount).toBe(36);
   });
 });
 
-describe('a pre-start removal whose redraw is refused, in a group stage', () => {
+describe('a pre-start removal whose redraw is refused, in a group stage and elsewhere', () => {
   const groups: Setup = { ...GROUP_STAGE, groupSize: '4' };
 
   it.each([
@@ -256,10 +293,15 @@ describe('a pre-start removal whose redraw is refused, in a group stage', () => 
     ],
     ['per group 4 at 12 (4/4/4)', { qualifiersPerGroup: '4' }, 12, /smallest group.*3 groups [(]4, 4, 3[)]/],
   ] as const)(
-    '%s: the schedule and its settings are cleared, the roster count follows',
+    '%s: asks first; confirmed, the schedule and its settings are cleared and the roster count follows',
     (_label, setup, count, refusal) => {
       const start = generated(count, { ...groups, ...setup });
-      const { state, redrawRefusal, scheduleCleared } = removeUnitBeforeStart(start, 'P3', testRuntime());
+      const asked = removeUnitBeforeStart(start, 'P3', testRuntime());
+      expect(asked.state).toBe(start);
+      expect(asked.confirmClear).toMatch(refusal);
+      const { state, redrawRefusal, scheduleCleared } = removeUnitBeforeStart(start, 'P3', testRuntime(), {
+        allowClear: true,
+      });
       expect(scheduleCleared).toBe(true);
       expect(redrawRefusal).toMatch(refusal);
       expect(state.rounds).toEqual([]);
@@ -295,11 +337,13 @@ describe('a pre-start removal whose redraw is refused, in a group stage', () => 
     expect(state.groups.flatMap((group) => group.members)).toHaveLength(count - 1);
   });
 
-  it('a format that is not a group stage keeps the short room: no clearing', () => {
-    const start = generated(12, { scheduleLogic: 'single-elimination', poolingPhase: 'none' });
-    const { state, scheduleCleared } = removeUnitBeforeStart(start, 'P3', testRuntime());
+  it('a redraw that succeeds asks nothing, in any format', () => {
+    const larger = generated(20, { scheduleLogic: 'single-elimination', poolingPhase: 'none' });
+    const { state, confirmClear, scheduleCleared } = removeUnitBeforeStart(larger, 'P3', testRuntime());
+    expect(confirmClear).toBeUndefined();
     expect(scheduleCleared).toBeUndefined();
     expect(state.rounds.length).toBeGreaterThan(0);
+    expect(state.confirmedCount).toBe(19);
   });
 });
 
@@ -359,15 +403,31 @@ describe('reloading the roster in Setup after Generate', () => {
     nothingStale(state, ['P3']);
   });
 
-  it('a reload for another game format drops the schedule, keeps the roster and says why', () => {
+  it('a reload the stored settings cannot take asks first: nothing changes, the answer says why', () => {
     const start = generated(37, FFA_QUAL);
     const teams = rosterFor('team-2v2v2v2', 24) as TournamentTeam[];
-    const { state, redrawRefusal } = reloadRosterBeforeStart(
+    const asked = reloadRosterBeforeStart(
       start,
       'team-2v2v2v2',
       { players: teams, reserves: [], reserveIndividuals: [] },
       testRuntime(),
     );
+    expect(asked.state).toBe(start);
+    expect(asked.confirmClear).toContain('game format');
+    expect(asked.scheduleCleared).toBeUndefined();
+  });
+
+  it('a confirmed reload for another game format drops the schedule, keeps the roster and says why', () => {
+    const start = generated(37, FFA_QUAL);
+    const teams = rosterFor('team-2v2v2v2', 24) as TournamentTeam[];
+    const { state, redrawRefusal, scheduleCleared } = reloadRosterBeforeStart(
+      start,
+      'team-2v2v2v2',
+      { players: teams, reserves: [], reserveIndividuals: [] },
+      testRuntime(),
+      { allowClear: true },
+    );
+    expect(scheduleCleared).toBe(true);
     expect(redrawRefusal).toContain('game format');
     expect(state.rounds).toEqual([]);
     expect(state.assignments).toEqual([]);
@@ -377,27 +437,29 @@ describe('reloading the roster in Setup after Generate', () => {
     expect(state.settings).toBeUndefined();
   });
 
-  it('a reload below the minimum of the format drops the schedule with the message of generation', () => {
+  it('a reload below the minimum of the format asks first; confirmed, it drops the schedule with the message of generation', () => {
     const start = generated(12, { scheduleLogic: 'single-elimination', poolingPhase: 'none' });
-    const { state, redrawRefusal } = reloadRosterBeforeStart(
-      start,
-      'ffa-individual',
-      { players: rosterFor('ffa-individual', 8), reserves: [], reserveIndividuals: [] },
-      testRuntime(),
-    );
+    const typed = { players: rosterFor('ffa-individual', 8), reserves: [], reserveIndividuals: [] };
+    const asked = reloadRosterBeforeStart(start, 'ffa-individual', typed, testRuntime());
+    expect(asked.state).toBe(start);
+    expect(asked.confirmClear).toContain('at least 12');
+    const { state, redrawRefusal } = reloadRosterBeforeStart(start, 'ffa-individual', typed, testRuntime(), {
+      allowClear: true,
+    });
     expect(redrawRefusal).toContain('at least 12');
     expect(state.rounds).toEqual([]);
     expect(state.players).toHaveLength(8);
   });
 
-  it('a tournament generated before settings were stored drops the schedule', () => {
+  it('a tournament generated before settings were stored asks first; confirmed, it drops the schedule', () => {
     const start = withoutSettings(generated(37, FFA_QUAL));
-    const { state, redrawRefusal } = reloadRosterBeforeStart(
-      start,
-      'ffa-individual',
-      { players: rosterFor('ffa-individual', 36), reserves: [], reserveIndividuals: [] },
-      testRuntime(),
-    );
+    const typed = { players: rosterFor('ffa-individual', 36), reserves: [], reserveIndividuals: [] };
+    const asked = reloadRosterBeforeStart(start, 'ffa-individual', typed, testRuntime());
+    expect(asked.state).toBe(start);
+    expect(asked.confirmClear).toBeDefined();
+    const { state, redrawRefusal } = reloadRosterBeforeStart(start, 'ffa-individual', typed, testRuntime(), {
+      allowClear: true,
+    });
     expect(redrawRefusal).toBeDefined();
     expect(state.rounds).toEqual([]);
   });
@@ -475,7 +537,7 @@ describe('scheduleMatchesRoster', () => {
     expect(scheduleMatchesRoster({ ...start, players })).toBe(false);
   });
 
-  it('stays true after a pre-start removal whose redraw was refused: the short room can still start', () => {
+  it('is true after a confirmed pre-start removal whose redraw was refused: the schedule is cleared', () => {
     const exactCount = generated(16, {
       scheduleLogic: 'waterfall-bracket',
       poolingPhase: 'none',
@@ -483,9 +545,11 @@ describe('scheduleMatchesRoster', () => {
     });
     const belowMinimum = generated(12, { scheduleLogic: 'single-elimination', poolingPhase: 'none' });
     for (const start of [exactCount, belowMinimum]) {
-      const { state, redrawRefusal } = removeUnitBeforeStart(start, 'P3', testRuntime());
+      const { state, redrawRefusal } = removeUnitBeforeStart(start, 'P3', testRuntime(), {
+        allowClear: true,
+      });
       expect(redrawRefusal).toBeDefined();
-      expect(state.cfg.n).toBe(start.players.length);
+      expect(state.rounds).toEqual([]);
       expect(state.players).toHaveLength(start.players.length - 1);
       expect(scheduleMatchesRoster(state)).toBe(true);
     }

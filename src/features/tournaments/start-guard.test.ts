@@ -77,13 +77,15 @@ describe('startDrawRefusal', () => {
     expect(startDrawRefusal(stored(state), START_PATCH, TOURNAMENT_ID)).toBeNull();
   });
 
-  it('accepts the short room left by a pre-start removal whose redraw was refused (16 -> 15)', () => {
+  it('accepts the cleared schedule left by a confirmed pre-start removal whose redraw was refused (16 -> 15)', () => {
     const exactCount = generated(16, {
       scheduleLogic: 'waterfall-bracket',
       poolingPhase: 'none',
       waterfallGraph: EXACT_COUNT_GRAPH,
     });
-    const { state, redrawRefusal } = removeUnitBeforeStart(exactCount, 'P3', testRuntime());
+    const { state, redrawRefusal } = removeUnitBeforeStart(exactCount, 'P3', testRuntime(), {
+      allowClear: true,
+    });
     expect(redrawRefusal).toBeDefined();
     expect(startDrawRefusal(stored(state), START_PATCH, TOURNAMENT_ID)).toBeNull();
   });

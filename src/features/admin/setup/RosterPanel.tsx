@@ -9,7 +9,13 @@ import { Button, ButtonRow, SectionPanel, Textarea } from '../../../components/u
 import { PresenceField } from '../../presence/PresenceField';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
 import { plural } from './plural';
-import { rosterLoadStatus, scheduleReloadStatus, skippedStatus } from './roster-status';
+import {
+  CANCELLED_LOAD_STATUS,
+  clearConfirmation,
+  rosterLoadStatus,
+  scheduleReloadStatus,
+  skippedStatus,
+} from './roster-status';
 import { useSetupChange, useSetupUpdate } from './useSetupChange';
 import { useSetupNumbering } from './useWaterfallNumbering';
 
@@ -34,10 +40,15 @@ export function RosterPanel({ onLoaded }: { onLoaded: () => void }) {
 
   /**
    * Stores the typed roster, compared with the roster in use; before the start a schedule already generated is redone
-   * for it, or cleared. The boxes are then rewritten from the stored roster, so they show the roster in use.
+   * for it, or, after a confirmation, cleared (Cancel loads nothing and leaves the boxes as typed). The boxes are then
+   * rewritten from the stored roster, so they show the roster in use.
    */
   function applyRoster(typed: Pick<TournamentState, 'players' | 'reserves' | 'reserveIndividuals'>): string {
-    const edit = reloadRosterBeforeStart(state, setup.gameFormat, typed, runtime);
+    let edit = reloadRosterBeforeStart(state, setup.gameFormat, typed, runtime);
+    if (edit.confirmClear) {
+      if (!window.confirm(clearConfirmation(edit.confirmClear))) return CANCELLED_LOAD_STATUS;
+      edit = reloadRosterBeforeStart(state, setup.gameFormat, typed, runtime, { allowClear: true });
+    }
     const stored = edit.state;
     const changed = stored !== state;
     if (changed) {

@@ -252,23 +252,26 @@ function renamePlayer(state: TournamentState, name: string, apply: UpdateState) 
 
 /**
  * Removes a unit from the roster. Before Confirm & Start the roster count follows and, with a schedule
- * drawn, the draw is redone for the smaller roster; when it can't be, the unit is removed all the same and
- * the organiser is told why (a group stage's schedule is cleared, to generate again).
+ * drawn, the draw is redone for the smaller roster. When it can't be, the organiser is asked first: OK
+ * removes the unit and clears the schedule (to generate again), Cancel changes nothing.
  */
 function removeUnit(state: TournamentState, key: string, label: string, app: RosterApp) {
   if (state.started) {
     app.updateState((current) => removeRosterUnit(current, key));
     return;
   }
-  const { state: next, redrawRefusal, scheduleCleared } = removeUnitBeforeStart(state, key, app.runtime);
-  app.updateState(next);
-  if (scheduleCleared) {
-    window.alert(
-      `Removed "${label}". The schedule was cleared: ${redrawRefusal} Change the settings in Setup and click Generate again.`,
+  let edit = removeUnitBeforeStart(state, key, app.runtime);
+  if (edit.confirmClear) {
+    const ok = window.confirm(
+      `Removing "${label}" means the schedule can't be redone: ${edit.confirmClear} The drawn schedule will be cleared, and you change Setup and Generate again. Remove and clear the schedule?`,
     );
-  } else if (redrawRefusal) {
+    if (!ok) return;
+    edit = removeUnitBeforeStart(state, key, app.runtime, { allowClear: true });
+  }
+  app.updateState(edit.state);
+  if (edit.scheduleCleared) {
     window.alert(
-      `Removed "${label}". The draw couldn't be redone: ${redrawRefusal} Round 1 keeps a short room.`,
+      `Removed "${label}". The schedule was cleared: ${edit.redrawRefusal} Change the settings in Setup and click Generate again.`,
     );
   }
 }

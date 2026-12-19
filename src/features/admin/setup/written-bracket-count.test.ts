@@ -67,7 +67,10 @@ describe('before Confirm & Start', () => {
 
   it('a removal after which the draw cannot be redone (a ladder of 21 down to 20)', () => {
     const state = drawn(21);
-    const edit = removeUnitBeforeStart(state, first(state), testRuntime());
+    const asked = removeUnitBeforeStart(state, first(state), testRuntime());
+    expect(asked.confirmClear).toMatch(/^A ladder needs at least 18/);
+    expect(asked.state).toBe(state);
+    const edit = removeUnitBeforeStart(state, first(state), testRuntime(), { allowClear: true });
     expect(edit.redrawRefusal).toMatch(/^A ladder needs at least 18/);
     expectTheRosterCounted(edit.state, 20);
   });

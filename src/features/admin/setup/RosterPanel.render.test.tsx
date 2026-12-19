@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { testRuntime } from '../../../domain/tournament/__tests__/test-fixtures';
+import { generated, testRuntime } from '../../../domain/tournament/__tests__/test-fixtures';
 import { createDefaultSetup, createDefaultTournamentState } from '../../../domain/tournament/state-defaults';
 import type { PersistedSetup, TournamentState } from '../../../domain/tournament/types';
 import { RosterPanel } from './RosterPanel';
@@ -163,5 +163,36 @@ describe('Load roster & reserves compares with the roster in use', () => {
     expect(saved[0].players).toEqual(['Ann', 'Bob', 'Cy', 'Fay']);
     expect(screen.getByText(/skipped, removed or swapped out earlier: Eve/)).toBeTruthy();
     expect(boxes.at(-1)).toMatchObject({ roster: 'Ann\nBob\nCy\nFay', reserves: 'Dee' });
+  });
+});
+
+describe('Load roster & reserves when the drawn schedule cannot be redone', () => {
+  const eight = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].join('\n');
+  const loadEight = () => {
+    current = {
+      state: generated(12, { scheduleLogic: 'single-elimination', poolingPhase: 'none' }),
+      setup: createDefaultSetup({ gameFormat: 'ffa-individual', roster: eight }),
+    };
+    render(<RosterPanel onLoaded={() => (loaded += 1)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Load roster & reserves' }));
+  };
+
+  it('asks first, and Cancel loads nothing and keeps the boxes as typed', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    loadEight();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(String(confirm.mock.calls[0][0])).toContain('at least 12');
+    expect(saved).toHaveLength(0);
+    expect(boxes).toHaveLength(0);
+    expect(screen.getByText(/Roster not loaded/)).toBeTruthy();
+  });
+
+  it('OK loads the roster and clears the schedule', () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    loadEight();
+    expect(saved).toHaveLength(1);
+    expect(saved[0].rounds).toEqual([]);
+    expect(saved[0].players).toHaveLength(8);
+    expect(screen.getByText(/schedule cleared: .*at least 12/)).toBeTruthy();
   });
 });

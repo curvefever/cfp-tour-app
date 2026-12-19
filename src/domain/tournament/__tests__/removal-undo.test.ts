@@ -293,7 +293,9 @@ describe('before Confirm & Start', () => {
       poolingPhase: 'group-stage',
       oddCountStrategy: 'bye',
     });
-    const { state: removed, scheduleCleared } = removeUnitBeforeStart(start, 'P5', testRuntime());
+    const { state: removed, scheduleCleared } = removeUnitBeforeStart(start, 'P5', testRuntime(), {
+      allowClear: true,
+    });
     const { state } = undoRemovalBeforeStart(removed, 'P5', testRuntime());
     expect(rosterOf(state)).toEqual(rosterOf(start));
     if (scheduleCleared) expect(state.rounds).toEqual([]);
