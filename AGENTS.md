@@ -64,7 +64,7 @@ What the tests cover, and what they don't: `docs/platform.md`, "Tests".
 
 ### When the full suite runs
 
-`vitest related` finds only the tests that import a changed file; the full suite also catches behaviour that travels through shared state or fixtures. It runs in **one** of these two cases, **never both for the same code**:
+`vitest related` finds only the tests that import a changed file; the full suite also catches behaviour that travels through shared state or fixtures. If `.claude/worktrees/` holds anything, run `pnpm exec vitest run --exclude "**/.claude/**"` instead of `pnpm test`. "Passed" means exit code 0 from the run itself (the grep above hides "Unhandled Errors", which fail the prod deploy). It runs in **one** of these two cases, **never both for the same code**:
 
 1. **At the end of a build that touches shared code**: `src/domain/`, `src/features/sync/`, `src/features/tournament/`, `src/features/shell/`, `src/components/ui/`, `src/lib/` or `src/routes/`. The reviewer runs it at the final review; a solo session before reporting done.
 2. **Before a push to `main`**, only if no passing full run already covers the code being pushed. **A run from case 1 covers it: when the push is asked for, don't run the suite again.**

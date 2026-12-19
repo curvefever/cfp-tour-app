@@ -6,6 +6,23 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## Studies kept only in session memory, recorded here (done — 2026-12-19)
+
+**Context.** To cut token use, the session memory was pruned to a few standing rules. Two study results lived only there, so they are recorded here. Neither changed the app. The scripts and write-ups are in the local `plans/` folder (not tracked).
+
+**2v2 pooling: groups or Swiss** (organiser's question, 2026-12-08, about 20 teams registered, 16 to the bracket, Upper and Lower levels after). A scratch model, not the engine (game noise sigma 2.0, calibrated to "Which pooling system ranks best" within about 0.1):
+- 2026-12-08, top 5 seeded only: true top 8 in the Upper, out of 8: Swiss 5 5.55, Swiss 4 5.42, groups with the top 5 split 5.35, random groups 5.08. Who reaches the bracket is about equal for all.
+- 2026-12-12, after prod test run `1797073128742` (Swiss 4, random round 1: three teams finished 5 or more places off): groups seeded as pots over the whole roster beat every Swiss at 20 (average places off 0.90 for 5×4, 1.01 for 4×5, against 1.45 to 1.70 for Swiss 4 and 5); random groups are worst (2.1 to 2.35). With very rough seeds, seeded groups still lead (1.34 against 1.58). At 16, seeded 4×4 groups have the fewest places off (1.11 against 1.43 to 1.61), but a seeded Swiss 4 puts the real top 8 in places 1 to 8 best (0.64 against 1.03). Swiss 5 is no better than Swiss 4. Three-level seeding (best, middle, weakest) gets about half of full seeding's gain when it also orders units inside score groups; groups seeded only by their top 4 (1.73) are worse than an unseeded Swiss 4 (1.61).
+- Not done: an engine-faithful study.
+
+**Pairing inside a Swiss score group** (2026-12-14, after prod `1797166792425`; 2v2, 4 rounds, 12 qualify, 13 to 23 teams, 20,000 runs each, on a patched `swiss-pairing.ts` in a throwaway worktree). Neighbours (1v2, 3v4) are slightly worse from 15 teams up (+0.02 to +0.05 places off); best against worst (fold) equals today's rule within noise; Buchholz was not rerun (E2 found it worse than room share). The organiser's framing: Swiss is a qualifier, accuracy is the goal, the best meeting early doesn't matter. Planner's recommendation: keep today's rule; nothing was changed.
+
+**Out of scope.** No app change. The memory's other build notes duplicated entries already in this log.
+
+Full suite: not run (no code).
+
+---
+
 ## F3 build: late joiners in a group stage and a fixed draw, and a refused pre-start redraw that asks first (done — 2026-12-19)
 
 Implementer session, five stages plus fixes found on the way, planned and reviewed by the planner session (built on `test`, not pushed: stage 1 `c523270` and its Cancel/OK test `528affa`; stage 2 `7d32001`, fix `48be628`; stage 3 `6ab661d`; stage 4 `fc5e9f7`, 4b `032b4cb`, 4c `2315bc0`; stage 5 the docs commit `74744e0`).
