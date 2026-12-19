@@ -1,5 +1,5 @@
 import { getGameFormat } from './formats';
-import { redrawFixedRoundsLeft, keepDrawnRounds } from './fixed-draw-redraw';
+import { redrawFixedRoundsLeft } from './fixed-draw-redraw';
 import { generatedConfig } from './generated-config';
 import { joinerGroup, restSeatsLeft, withGroupJoiner } from './group-joiner';
 import { pointsByHandKey } from './hand-points';
@@ -258,7 +258,7 @@ export function addReserveUnit(
   if (!replanned) return { status: 'blocked', reason: 'room-cap' };
   return {
     status: 'added',
-    state: fixed ? redrawFixedRoundsLeft(keepDrawnRounds(settled, replanned)) : replanned,
+    state: fixed ? redrawFixedRoundsLeft(replanned) : replanned,
   };
 }
 

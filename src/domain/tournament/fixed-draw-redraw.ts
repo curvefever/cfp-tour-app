@@ -113,21 +113,3 @@ export function redrawFixedRoundsLeft(state: TournamentState): TournamentState {
   }
   return { ...state, rounds, ...rebuildFixedDrawHistory(rounds, state.assignments, first - 1) };
 }
-
-/**
- * The state `replanned` made after a join, with the rounds drawn ahead that stay as they are put back: a round with
- * scores (`drawnAheadStatus` 'locked') keeps its shape, its line-up and its byes, and so does every round before it.
- * `before` is the state with the joiner, the replan not yet made. Only the rounds after those are the replan's.
- */
-export function keepDrawnRounds(before: TournamentState, replanned: TournamentState): TournamentState {
-  const through = firstRoundLeft(before) - 1;
-  if (through <= before.curRound) return replanned;
-  const kept = <T>(old: T[], fresh: T[]): T[] => [...old.slice(0, through + 1), ...fresh.slice(through + 1)];
-  return {
-    ...replanned,
-    rounds: kept(before.rounds, replanned.rounds),
-    assignments: before.assignments,
-    byes: kept(before.byes, replanned.byes),
-    luckyLosers: kept(before.luckyLosers, replanned.luckyLosers),
-  };
-}

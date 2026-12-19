@@ -2,13 +2,18 @@ import { getGameFormat } from './formats';
 import { generatedConfig } from './generated-config';
 import { groupSettingsOfCfg } from './group-settings';
 import { refitPoolingRound } from './pooling';
+import { firstRoundLeft } from './redraw';
 import { validateRoomCap } from './room-distribution';
 import { rosterKeys } from './roster';
 import { buildScheduleRounds } from './schedule-generation';
 import { replanUpperLower } from './upper-lower-replan';
 import type { TournamentState } from './types';
 
-/** The rounds not yet reached, planned again for the roster count after a unit leaves or a reserve joins. */
+/**
+ * The rounds not yet reached, planned again for the roster count after a unit leaves or a reserve joins. A round drawn
+ * ahead that has scores (Next Round, a score, then Previous) is not one of them: it stays as it is, with every round
+ * before it, and the replan starts after it (`firstRoundLeft`).
+ */
 
 export function rebuildFutureRounds(state: TournamentState): TournamentState | null {
   const round = state.rounds[state.curRound];
@@ -31,21 +36,16 @@ export function rebuildFutureRounds(state: TournamentState): TournamentState | n
   });
   // A builder that refuses is not caught here, as before: the message is the builder's own.
   if (!progression.ok) throw new Error(progression.error);
-  const rounds = [
-    ...state.rounds.slice(0, state.curRound + 1),
-    ...progression.rounds.slice(state.curRound + 1),
-  ];
+  const first = firstRoundLeft(state);
+  const rounds = [...state.rounds.slice(0, first), ...progression.rounds.slice(first)];
   if (validateRoomCap(rounds, format)) return null;
-  const emptyTail = Array.from(
-    { length: Math.max(0, rounds.length - state.curRound - 1) },
-    () => [] as string[],
-  );
+  const emptyTail = Array.from({ length: Math.max(0, rounds.length - first) }, () => [] as string[]);
   return {
     ...state,
     rounds,
-    assignments: state.assignments.slice(0, state.curRound + 1),
-    byes: [...state.byes.slice(0, state.curRound + 1), ...emptyTail.map(() => [])],
-    luckyLosers: [...state.luckyLosers.slice(0, state.curRound + 1), ...emptyTail.map(() => [])],
+    assignments: state.assignments.slice(0, first),
+    byes: [...state.byes.slice(0, first), ...emptyTail.map(() => [])],
+    luckyLosers: [...state.luckyLosers.slice(0, first), ...emptyTail.map(() => [])],
   };
 }
 
@@ -59,8 +59,9 @@ export function refitFuturePoolingRounds(state: TournamentState): TournamentStat
   if (!config) return state;
   const { roomSize } = config;
   const count = rosterKeys(state.players).length;
+  const first = firstRoundLeft(state);
   const rounds = state.rounds.map((round, index) =>
-    index > state.curRound && round.isNoElim && !round.isGroupStage && !round.isWaterfall
+    index >= first && round.isNoElim && !round.isGroupStage && !round.isWaterfall
       ? refitPoolingRound(round, count, roomSize, state.gamemodeConfig.oddCountStrategy)
       : round,
   );

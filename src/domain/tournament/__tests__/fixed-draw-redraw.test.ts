@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generateTournament } from '../generation';
 import { generatedConfig } from '../generated-config';
 import { lateJoinersOf } from '../late-joiners';
+import { redrawFixedRoundsLeft } from '../fixed-draw-redraw';
 import { rebuildFixedDrawHistory } from '../fixed-draws';
 import { goBack } from '../go-back';
 import { addReserveUnit, addWalkUpIndividual, type ReserveAddResult } from '../reserves';
@@ -10,6 +11,7 @@ import { rosterKeys } from '../roster';
 import { createTournamentRuntime } from '../runtime';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import { removeRosterUnit } from '../unit-removal';
+import { withUnit } from '../roster';
 import { returnUnit } from '../unit-return';
 import type { RoundAssignment, TournamentState } from '../types';
 import { scoreCurrentRound, scoreThenPress } from './play-through';
@@ -320,5 +322,23 @@ describe('what still refuses in a fixed draw', () => {
       status: 'blocked',
       reason: 'strict-room',
     });
+  });
+});
+
+describe('redrawFixedRoundsLeft on its own', () => {
+  it('refits every round left to the roster itself: 37 + 1 added to the roster with no replan seats 38 in the shape of 38', () => {
+    const start = build(37, FFA_FIXED);
+    const stale = fixedLeft(start).map(({ round }) => round.rooms);
+    const redrawn = redrawFixedRoundsLeft({ ...start, players: withUnit(start.players, 'Late') });
+    expectEveryRoundLeftSeatsTheRoster(redrawn);
+    const { rooms } = distributeRoomsWithBye(
+      38,
+      generatedConfig(redrawn)!.roomSize,
+      redrawn.gamemodeConfig.oddCountStrategy,
+    );
+    for (const [index, { round }] of fixedLeft(redrawn).entries()) {
+      expect(round.rooms).toEqual(rooms);
+      expect(round.rooms).not.toEqual(stale[index]);
+    }
   });
 });
