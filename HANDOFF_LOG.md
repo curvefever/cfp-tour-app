@@ -24,6 +24,8 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 **Out of scope.** No entry was re-prioritised; the bundles' contents and the work queue's order are unchanged except for removing what is built.
 
+**Follow-up (same day): the four unplaced entries placed**, at the organiser's request. Round 1's bye to the first roster unit → **E6** (a draw question, likely small, not waiting for E3); an absent unit's round-1 bye points → **D8**, Decision pending (left open by D1); the fair cut in Custom bracket rounds with lines per room or several boundaries → **G10** (`waterfall-fair-cut.ts`; its BEST-line part stays the parked "A best of a place read as the fair cut"); counting pair meetings → **E4** (the simulation shows first whether it changes a draw). Chunk names skip D5–D7, E5 and G5–G9, which earlier log entries already use. The three new chunks are listed under "To place" in the work queue; "Not in a bundle yet" is gone.
+
 ## Studies kept only in session memory, recorded here (done — 2026-12-19)
 
 **Context.** To cut token use, the session memory was pruned to a few standing rules. Two study results lived only there, so they are recorded here. Neither changed the app. The scripts and write-ups are in the local `plans/` folder (not tracked).
