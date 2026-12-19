@@ -6,6 +6,20 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## D3 narrowed, D8 decided, the work queue reordered (decided — 2026-12-19, docs only)
+
+The organiser's decisions, recorded in `docs/rules.md` and `docs/backlog.md`:
+
+- **D3, tie wins and tie losses beyond the pooling phase: narrowed, low priority.** Not for multi-unit rooms (no single opponent to measure a margin against) or rounds decided by places. Still open for Best-of matches, read as the pooling phase reads a Best of 3 (2–1 a Tie Win). The parked "Match results for Best of 5 and 7" is the pooling side of the same question, so it moved into D3 (low-stakes call, open to correction).
+- **D8, a unit absent from round 1 that gets the bye: it keeps the bye's points.** Nothing is known about absentees before round 1, and a bye has no score to answer "absent" to. From round 2 a likely absentee's bye still earns nothing (`absentBye`). E6 (round 1's bye goes to the roster's first unit) is a separate entry and still open.
+- **I5**, the ideas not requested, became an entry of its own in bundle I. "The header band" moved to I2 beside the header's narrow layout, since both change the header.
+- **The Setup rework in three passes**: I3a, a quick pass on the biggest annoyances right after J3; I3b, the full rework after B and A2; I3c, a last pass on the small Setup additions of the bundles built after I3b (G1, G3, D2 to D4). This answers the concern that D2 and D4 add settings after the rework.
+- **G4 split**: its small items are queued; templates, a starter wizard and a drag-and-drop canvas wait for a scoping session (they had been set aside earlier as not to be proposed unprompted).
+- **"Three levels above 48 in the bracket"** (never seen by the organiser) went into B4 (low-stakes call): B4 makes the layered bracket take over upper and lower's large FFA fields, where three levels appear, so its live check shows one.
+- **The work queue** follows the organiser's order: J5 before the builds that add rule switches (E4's `bestPickSeedVersion`, D4, possibly B6), so they land on the one rules version. Bundle B does not need finishing first: nothing in it is half-built, and B6's plan only needs refreshing before it runs.
+
+Full suite: not run (docs only).
+
 ## One backlog: `docs/open-items.md` and `docs/roadmap.md` merged into `docs/backlog.md` (done — 2026-12-19, docs only)
 
 **Context.** The two files had grown into a mix of requests, gaps, accepted limitations, built items, evidence and history, with every entry listed twice (by topic, and again by title in the build bundles) across two files split by size. The double index had already drifted: four Gaps sat in no bundle though the header said every one did. The organiser chose one file organised by bundle.
