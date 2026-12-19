@@ -333,7 +333,7 @@ export function tieredSeed(options: {
  * reaching the actual Final is the single highest-stakes reseed, same
  * reasoning semisApproachProgress uses for the round feeding Semis. The
  * progress blends the same warm-up and Semis weights as the generic path
- * (`docs/open-items.md`, "Double elimination draw weights").
+ * (`docs/backlog.md`, "Double elimination draw weights").
  */
 export function doubleEliminationApproachProgress(
   rounds: TournamentRound[],

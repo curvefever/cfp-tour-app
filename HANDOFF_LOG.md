@@ -6,6 +6,24 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## One backlog: `docs/open-items.md` and `docs/roadmap.md` merged into `docs/backlog.md` (done — 2026-12-19, docs only)
+
+**Context.** The two files had grown into a mix of requests, gaps, accepted limitations, built items, evidence and history, with every entry listed twice (by topic, and again by title in the build bundles) across two files split by size. The double index had already drifted: four Gaps sat in no bundle though the header said every one did. The organiser chose one file organised by bundle.
+
+**What changed.**
+- `docs/backlog.md`: the work queue, then each bundle's chunks with their entries written under them (the roadmap's projects included), then "Not in a bundle yet", "Parked" and "Waiting on CFP". Tags: To do, Gap, Decision pending, Idea. Dates, screenshot names and run ids dropped, except the tournament ids needed to look again.
+- Accepted limitations leave the backlog: about 30 were already stated in `rules.md`, `views.md`, `platform.md` or `seeding.md` and were deleted; 11 were not, and each became one sentence in the section that describes that behaviour (the fair cut's spare-cut contender, a walk-up's swap in a group round, the newest-removal undo, the group exit draw and absentees, the viewer preview's names in the downloaded state, Next Round racing a score in flight, the rules text sent on leaving its box, an expired token read as anonymous, the Standings displays against the real cut, parallel exit colours and the purple clamp, Anonymous Finals and the race or team Final). The flaky render tests and the screens suite's date noise and Windows tip went to `platform.md`, "Tests".
+- The organiser's standing rules for app-written brackets moved from bundle B into `rules.md`, "Bracket phases". Left out as superseded: "a ladder follows a table" (the ladder now also runs with no pooling phase) and the "13 or 14" games figure.
+- Pointers to the old files updated in `AGENTS.md`, `HANDOFF.md`, `rules.md`, `views.md`, `real-scores.md` and a comment in `wave-draw.ts`. Two pointers hid content that existed only in open-items (the iOS scrollbar, the Rankings number that can improve in dependency play); that content is now written inline in `views.md`.
+
+**Removed, not moved.** Built or settled: the Sweep and walkover-bye entries (D5), F2 and F3, the work queue's "Built" paragraph, the roadmap's "Same rules everywhere" and its built recaps, B6's decisions (in `plans/2026-12-12-head-to-head-upper-rest.md`), the skill-seed figures (in this log and `plans/2026-12-12-swiss-vs-groups-seeding-study.md`). Dropped as too minor to keep: the graph editor's column hints offering a column the save refuses (its message says why); the three rare round-name renumbering cases (`views.md` states the local-only rule); a tournament finished before winners were stored has no winner on its card (Reopen, then Finish); the presence tag's details (a crashed tab's tag for 30 s, one key per account, no tag in the graph editor); "Redraw this round without them" and the absentee simulation, both not built; a tie still level on room share goes to the organiser's card; the 2v2v2v2v2 gap's untaken fix (rooms two short in the Lower level's first round); the observation that band boundaries carry very different stakes (ideas, none requested: a playoff room at a boundary, each band's path in the editor, advice on placing boundaries); the names of the four flaky render tests.
+
+**Low-stakes calls, open to correction.** The four Gaps that sat in no bundle (round 1's bye to the first roster unit, an absent unit's round-1 bye, Custom bracket rounds with lines per room, and the roadmap's pair-meeting count) are listed under "Not in a bundle yet" for the organiser to place, not put into chunks. "Three levels above 48" stays as a Gap under bundle B. The presentation mode and typing a ladder's moves are under "Parked".
+
+**Testing.** Docs only, plus one comment in `wave-draw.ts`: `eslint` and `prettier --check` on it pass. Every reference to the old files outside the log and `plans/` was updated (grep). Full suite: not run (a comment-only change in `src/domain/`).
+
+**Out of scope.** No entry was re-prioritised; the bundles' contents and the work queue's order are unchanged except for removing what is built.
+
 ## Studies kept only in session memory, recorded here (done — 2026-12-19)
 
 **Context.** To cut token use, the session memory was pruned to a few standing rules. Two study results lived only there, so they are recorded here. Neither changed the app. The scripts and write-ups are in the local `plans/` folder (not tracked).

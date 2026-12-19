@@ -101,7 +101,7 @@ Registered units that don't show up are common. In Classic FFA the 5 absentees s
 
 ## Community scoring conventions in the spreadsheets
 
-- FFA (Classic, Colosseum, Anniversary, Winner Picks): points table 10, 8, 6, 5, 4, 3, 2, 1 (Winner Picks splits a tie: two 3rd places earn 5.5 each), an absentee earns 0, so a room with one absentee awards 10 down to 2 (last place dropped, like the app's Standard points). Tie-break: score ÷ the room's highest score (Classic FFA), total raw score (Colosseum). The app's Standard points award 8 down to 1 instead (`docs/open-items.md`).
+- FFA (Classic, Colosseum, Anniversary, Winner Picks): points table 10, 8, 6, 5, 4, 3, 2, 1 (Winner Picks splits a tie: two 3rd places earn 5.5 each), an absentee earns 0, so a room with one absentee awards 10 down to 2 (last place dropped, like the app's Standard points). Tie-break: score ÷ the room's highest score (Classic FFA), total raw score (Colosseum). The app's Standard points award 8 down to 1 instead.
 - Classic Teams: 6, 4, 2, 0; a room of 3 awards 6, 4, 2. Same order as the app's Standard points.
 - Save Your Buddy: 4, 3, 2, 1.
 - 1v1: a win earns 4 and a loss 0, but a win by 10 points or less earns 2.5 and the loser 1.5: the margin counts (5 of 77 games).

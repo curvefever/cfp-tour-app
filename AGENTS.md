@@ -14,9 +14,9 @@ Dev server: `pnpm dev`. File-structure conventions: `.agents/skills/` (read when
 Each has one job; don't blend them.
 
 - **`HANDOFF.md`**: short current-state index (what the app is, core value, code map, rules summary, which doc covers what). Read it fresh at the start of every real work session; don't trust this conversation's memory, or an earlier write-up, about what's done.
-- **`docs/*.md`**: current-state reference, one file per area. Read the ones your task touches, and `docs/open-items.md` when planning, diagnosing or closing out.
+- **`docs/*.md`**: current-state reference, one file per area. Read the ones your task touches. They describe how the app behaves, accepted limits included.
 - **`HANDOFF_LOG.md`**: dated, append-only build history and the reasoning behind decisions. `grep` it (entry title, function, date); never read it whole.
-- **`docs/roadmap.md`**: projects raised but not started. An entry moves to the log once built.
+- **`docs/backlog.md`**: what is not built yet (organiser requests, known gaps, open decisions, parked ideas), by build bundle, with the work queue. Read it when planning, diagnosing or closing out; a build deletes the entries it settles.
 
 `HANDOFF.md` and `docs/` describe the app as it is now: dates, "was replaced", "fixed on" belong in the log. These files are hand-formatted: never run `prettier --write` on `HANDOFF.md`, `HANDOFF_LOG.md` or `docs/*.md`.
 
@@ -87,4 +87,4 @@ Pushing deploys automatically (`docs/platform.md`, "Deployment"): `test` goes to
 
 - Append a dated `HANDOFF_LOG.md` entry: context and reasoning, independently testable parts, testing performed (including the awkward-count cases), and an explicit "Out of scope" section. Parked items are written down, never just dropped.
 - Update the `docs/` file(s) whose current-state description changed, in present tense, and `HANDOFF.md` only if its summary, code map or doc table changes.
-- Update `docs/open-items.md` if the build closes or changes a known gap, limitation or open question.
+- Update `docs/backlog.md`: delete the entries the build settles, and add what it leaves open. An accepted limit goes in the `docs/` file that describes that behaviour, not in the backlog.

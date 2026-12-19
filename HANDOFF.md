@@ -15,8 +15,7 @@ Handle "uncomfortable" registration counts automatically. Whatever the headcount
 | `docs/seeding.md` | how units are placed in rooms between rounds; Bracket's future-round projections |
 | `docs/views.md` | any tab's UI; the design principles for viewer-facing work |
 | `docs/platform.md` | login and permissions, Firebase sync, persistence, deployment, what the tests cover, driving the app by script in a live check |
-| `docs/open-items.md` | planning a feature, diagnosing a bug, closing out a build |
-| `docs/roadmap.md` | larger future projects not started yet |
+| `docs/backlog.md` | what is not built yet, and the work queue: planning a feature, diagnosing a bug, closing out a build |
 | `docs/real-scores.md` | anything that depends on what real scores look like per game mode: tie-breaks, lucky losers, relative scores, simulations |
 | `HANDOFF_LOG.md` | why something is the way it is — `grep` an entry title, function or date; don't read it whole |
 
