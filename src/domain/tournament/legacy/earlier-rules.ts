@@ -1,8 +1,8 @@
 /**
  * The two rules that tournaments stored before `cutVersion` 2 and `groupAverageVersion` 2 played, kept for a possible
  * return or a comparison. NOTHING IN THE APP IMPORTS THIS FILE: every tournament, stamped or not, is read by the
- * rules that were `cutVersion` 2 and `groupAverageVersion` 2. Generation still writes both stamps, so a stored
- * tournament stays self-describing.
+ * rules that were `cutVersion` 2 and `groupAverageVersion` 2. A new tournament carries the rules version instead of
+ * the two stamps, and the rules version includes both rules.
  *
  * To wire the earlier rules back, the switches below go where they were read before:
  * - `earlierFairCutSwitch`: `usesFairCut` (`fair-cut.ts`, which then returns false without it), `bracket.ts` (the
@@ -24,6 +24,7 @@ import {
   type StandingsOptions,
 } from '../advancement';
 import { isWalkoverRoom, roomOutcomes, walkoverOutcome, type RoundOutcome } from '../room-results';
+import { hasRulesVersion } from '../rule-versions';
 import type { TournamentState, TournamentStanding } from '../types';
 
 /** A state as far as a switch needs it. */
@@ -31,12 +32,12 @@ type WithConfig = Pick<TournamentState, 'gamemodeConfig'>;
 
 /** `cutVersion` 2: an elimination round cuts by the fair cut (`fair-cut.ts`). Earlier: every room advances the same number and the rest are lucky losers across rooms. */
 export function earlierFairCutSwitch(state: Partial<WithConfig>): boolean {
-  return state.gamemodeConfig?.cutVersion === 2;
+  return hasRulesVersion(state) || state.gamemodeConfig?.cutVersion === 2;
 }
 
 /** `groupAverageVersion` 2: a group stage ranks by points per match played. Earlier: total points, a bye and a lone unit's walkover counted as wins. */
 export function earlierGroupAverageSwitch(state: WithConfig): boolean {
-  return state.gamemodeConfig.groupAverageVersion === 2;
+  return hasRulesVersion(state) || state.gamemodeConfig.groupAverageVersion === 2;
 }
 
 /** The results of a room played as usual: none for a walkover room or a live room not fully scored yet. */

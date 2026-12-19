@@ -1,12 +1,26 @@
 /**
- * The switches of the rules that changed after tournaments had been stored, read in one place. `generation.ts` writes
- * them on every new tournament (`gamemodeConfig`); a stored tournament without one keeps the earlier rule, so each
- * helper says what that earlier rule was. Nothing outside this file, `generation.ts` and `types.ts` reads or names the
- * stored fields. Two stamps are written and no longer read: `cutVersion` and `groupAverageVersion` (their earlier
- * rules, and the switches that told them apart, are in `legacy/earlier-rules.ts`).
+ * The switches of the rules that changed after tournaments had been stored, read in one place.
+ *
+ * A new tournament stores one number, `gamemodeConfig.rulesVersion` (`CURRENT_RULES_VERSION`), raised by one per rule
+ * change. Each rule helper asks whether the tournament's rules version is at least the one the rule came with
+ * (`hasRule`). A tournament stored before the rules version existed has none: it reads its own stamps (`pointsVersion`,
+ * `absenceVersion`, ...), and the earlier rule where a stamp is missing, so each helper says what that earlier rule was.
+ * A config with a rules version never reads the stamps, even when they are present.
+ *
+ * "From `pointsVersion` 5", "`absenceVersion` 4" and the like, in comments and docs elsewhere, name rules that every
+ * tournament with a rules version has. `storedBeforeRulesVersion` is the written definition of version 1: the config
+ * of a tournament stored before the rules version, with the same rules.
+ *
+ * To add a rule: raise `RulesVersion` (`types.ts`) and `CURRENT_RULES_VERSION` to N, and read the new rule as
+ * `hasRule(state, N, () => false)`: a tournament stored before the rules version never has a later rule.
+ *
+ * Nothing outside this file, `generation-plan-bracket.ts`, `legacy/earlier-rules.ts` and `types.ts` reads or names the
+ * stored fields. Two stamps are not read: `cutVersion` and `groupAverageVersion` (their earlier rules, and the switches
+ * that told them apart, are in `legacy/earlier-rules.ts`). The format marks (`upperLowerVersion`, `entryRoundVersion`,
+ * `layeredVersion`, `ladderVersion`) say which bracket the app wrote, not which rules apply; they are read as they are.
  */
 import { matchResultsAllowed } from './match-results';
-import type { TournamentState } from './types';
+import type { RulesVersion, TournamentState } from './types';
 
 type GamemodeConfig = TournamentState['gamemodeConfig'];
 
@@ -16,24 +30,66 @@ type WithConfig = Pick<TournamentState, 'gamemodeConfig'>;
 /** The same, for the callers (`round-columns.ts`, `bracket.ts`) that also take a state with no config at all. */
 type WithOptionalConfig = Partial<WithConfig>;
 
+/** The rules a new tournament plays. Raise it, and `RulesVersion`, with each rule change. */
+export const CURRENT_RULES_VERSION: RulesVersion = 1;
+
+/** The stamps a tournament stored before the rules version holds for rules version 1: the written definition of version 1. */
+const RULE_STAMPS_OF_VERSION_1 = {
+  pointsVersion: 7,
+  cutVersion: 2,
+  groupAverageVersion: 2,
+  absenceVersion: 6,
+  vacantSlotVersion: 1,
+  dependencyPlayVersion: 2,
+  roomSizeCutVersion: 1,
+  bestPickSeedVersion: 1,
+} as const satisfies Partial<GamemodeConfig>;
+
+/** Whether the tournament plays by a rules version (`gamemodeConfig.rulesVersion`), and so reads no stamp. */
+export function hasRulesVersion(state: WithOptionalConfig): boolean {
+  return state.gamemodeConfig?.rulesVersion !== undefined;
+}
+
+/**
+ * The config as a tournament stored before the rules version would hold it, with the same rules: `rulesVersion` taken
+ * off and version 1's eight stamps written instead. A config without `rulesVersion` comes back unchanged. For tests and
+ * fixtures that model an older tournament from a newly generated one.
+ */
+export function storedBeforeRulesVersion(gamemodeConfig: GamemodeConfig): GamemodeConfig {
+  if (gamemodeConfig.rulesVersion === undefined) return gamemodeConfig;
+  const { rulesVersion: _rulesVersion, ...rest } = gamemodeConfig;
+  return { ...rest, ...RULE_STAMPS_OF_VERSION_1 };
+}
+
+/** A rule that came with rules version `since`; a tournament stored before the rules version reads `stored` from its own stamps instead. */
+function hasRule(
+  state: WithOptionalConfig,
+  since: RulesVersion,
+  stored: (config: Partial<GamemodeConfig>) => boolean,
+): boolean {
+  const rulesVersion = state.gamemodeConfig?.rulesVersion;
+  if (rulesVersion !== undefined) return rulesVersion >= since;
+  return stored(state.gamemodeConfig ?? {});
+}
+
 /** `pointsVersion` 2: a smaller room reads the points table scaled to its size. Earlier: the same table in every room, Standard from the largest room size down to 1, a Custom table read place by place. */
 export function usesScaledPoints(state: WithConfig): boolean {
-  return (state.gamemodeConfig.pointsVersion ?? 0) >= 2;
+  return hasRule(state, 1, (c) => (c.pointsVersion ?? 0) >= 2);
 }
 
 /** `pointsVersion` 3: a room larger than the table's largest reads it scaled, as smaller rooms do (rooms of 9 and 10 in FFA, an over-cap room). Earlier: such a room reads the table as it is, so its places past the table earn nothing. */
 export function scalesLargerRooms(state: WithConfig): boolean {
-  return (state.gamemodeConfig.pointsVersion ?? 0) >= 3;
+  return hasRule(state, 1, (c) => (c.pointsVersion ?? 0) >= 3);
 }
 
 /** `pointsVersion` 4: under match results, a win against an absent or removed opponent in a Swiss or qualification table is a Tie Win for each game, like a bye. Earlier: the bye is a Tie Win and such a win a full Win. */
 export function forfeitWinIsTieWin(state: WithConfig): boolean {
-  return (state.gamemodeConfig.pointsVersion ?? 0) >= 4;
+  return hasRule(state, 1, (c) => (c.pointsVersion ?? 0) >= 4);
 }
 
 /** `pointsVersion` 6: under match results, a round of several summed games is one match: the games' scores are added up and the round has one result (a bye or a win without playing is one result too). Earlier: each game had its own result and the round's points were their sum. */
 export function scoresMatchPerRound(state: WithConfig): boolean {
-  return (state.gamemodeConfig.pointsVersion ?? 0) >= 6;
+  return hasRule(state, 1, (c) => (c.pointsVersion ?? 0) >= 6);
 }
 
 /**
@@ -45,7 +101,7 @@ export function scoresMatchPerRound(state: WithConfig): boolean {
 export function ranksHeadToHeadFirst(
   state: WithConfig & Pick<TournamentState, 'cfg' | 'gameFormat'>,
 ): boolean {
-  if ((state.gamemodeConfig.pointsVersion ?? 0) < 5) return false;
+  if (!hasRule(state, 1, (c) => (c.pointsVersion ?? 0) >= 5)) return false;
   const { poolingPhase } = state.cfg;
   if (poolingPhase === 'swiss') return true;
   return (
@@ -61,7 +117,7 @@ export function ranksHeadToHeadFirst(
  * (versions 5 and 6): such a run keeps its room-share order. The group stage has its own head to head, with no Sweep.
  */
 export function sweepsHeadToHead(state: WithConfig & Pick<TournamentState, 'cfg' | 'gameFormat'>): boolean {
-  return ranksHeadToHeadFirst(state) && (state.gamemodeConfig.pointsVersion ?? 0) >= 7;
+  return ranksHeadToHeadFirst(state) && hasRule(state, 1, (c) => (c.pointsVersion ?? 0) >= 7);
 }
 
 /**
@@ -69,12 +125,12 @@ export function sweepsHeadToHead(state: WithConfig & Pick<TournamentState, 'cfg'
  * (a bye it was present for, or a walkover win) is passed over for the units with fewer. Earlier: only the byes counted.
  */
 export function countsWalkoverAsBye(state: WithConfig): boolean {
-  return (state.gamemodeConfig.pointsVersion ?? 0) >= 7;
+  return hasRule(state, 1, (c) => (c.pointsVersion ?? 0) >= 7);
 }
 
 /** `dependencyPlayVersion` 1 or more: a Custom bracket plays by dependency play. Earlier: a column at a time, Next Round sends on the whole column in play. */
 export function hasDependencyPlayVersion(state: WithOptionalConfig): boolean {
-  return (state.gamemodeConfig?.dependencyPlayVersion ?? 0) >= 1;
+  return hasRule(state, 1, (c) => (c.dependencyPlayVersion ?? 0) >= 1);
 }
 
 /**
@@ -82,7 +138,7 @@ export function hasDependencyPlayVersion(state: WithOptionalConfig): boolean {
  * From 2 it only places the round in the layout: the round is drawn as soon as its own feeders are sent on.
  */
 export function columnHoldsRound(state: WithOptionalConfig): boolean {
-  return (state.gamemodeConfig?.dependencyPlayVersion ?? 0) < 2;
+  return !hasRule(state, 1, (c) => (c.dependencyPlayVersion ?? 0) >= 2);
 }
 
 /**
@@ -92,7 +148,7 @@ export function columnHoldsRound(state: WithOptionalConfig): boolean {
  * Earlier: every room sends the same places on, Rankings put place first, and the group exit's ties merge into one card.
  */
 export function comparesBySize(state: WithOptionalConfig): boolean {
-  return state.gamemodeConfig?.roomSizeCutVersion === 1;
+  return hasRule(state, 1, (c) => c.roomSizeCutVersion === 1);
 }
 
 /**
@@ -101,27 +157,27 @@ export function comparesBySize(state: WithOptionalConfig): boolean {
  * room's seed, level with that room's winner.
  */
 export function seedsBestLosersLast(state: WithOptionalConfig): boolean {
-  return state.gamemodeConfig?.bestPickSeedVersion === 1;
+  return hasRule(state, 1, (c) => c.bestPickSeedVersion === 1);
 }
 
 /** `absenceVersion` 1 or more: a typed 0 asks whether the unit was absent. Earlier: no questions, no marks, no per-player weighting. */
 export function usesAbsences(state: WithConfig): boolean {
-  return (state.gamemodeConfig.absenceVersion ?? 0) >= 1;
+  return hasRule(state, 1, (c) => (c.absenceVersion ?? 0) >= 1);
 }
 
 /** `absenceVersion` 2 or more: a Custom bracket room keeps an absentee out of any seat above its last place. Earlier (version 1): an absentee was routed by its rank. */
 export function routesAbsenteesByLastPlace(state: WithConfig): boolean {
-  return (state.gamemodeConfig.absenceVersion ?? 0) >= 2;
+  return hasRule(state, 1, (c) => (c.absenceVersion ?? 0) >= 2);
 }
 
 /** `absenceVersion` 4: a head-to-head pooling draw after the first round pairs the likely absentees together, and a leftover one takes a bye worth no points. Earlier (versions 1 to 3): the draws give each likely absentee a real opponent in a room of two. */
 export function pairsLikelyAbsentees(state: WithConfig): boolean {
-  return (state.gamemodeConfig.absenceVersion ?? 0) >= 4;
+  return hasRule(state, 1, (c) => (c.absenceVersion ?? 0) >= 4);
 }
 
 /** `absenceVersion` 5: a score of 0 under One score per team asks whether the team was absent and blocks Next Round, as in every other mode. Earlier (versions 1 to 4): such a 0 is never asked and counts as played unless a member is marked absent by hand. */
 export function asksOneScorePerTeamZeros(state: WithConfig): boolean {
-  return (state.gamemodeConfig.absenceVersion ?? 0) >= 5;
+  return hasRule(state, 1, (c) => (c.absenceVersion ?? 0) >= 5);
 }
 
 /**
@@ -129,17 +185,17 @@ export function asksOneScorePerTeamZeros(state: WithConfig): boolean {
  * the one present: its unit has the walkover. Earlier (versions 1 to 5): the room waits for a score of the present unit too.
  */
 export function scoresWalkoverWithoutScore(state: WithConfig): boolean {
-  return (state.gamemodeConfig.absenceVersion ?? 0) >= 6;
+  return hasRule(state, 1, (c) => (c.absenceVersion ?? 0) >= 6);
 }
 
 /** `absenceVersion` 3: the draws and the confirmation marks know who was absent last round. Earlier (versions 1 and 2): the draws and marks ignore who was absent last round. */
 export function tracksLikelyAbsentees(state: WithConfig): boolean {
-  return (state.gamemodeConfig.absenceVersion ?? 0) >= 3;
+  return hasRule(state, 1, (c) => (c.absenceVersion ?? 0) >= 3);
 }
 
 /** `vacantSlotVersion` 1: a team slot vacated after it played keeps its stored scores in every round, and a vacant slot is never "missing". Earlier: a vacant slot reads 0 in every round, past rounds included. */
 export function keepsVacatedSlotScores(state: WithConfig): boolean {
-  return state.gamemodeConfig.vacantSlotVersion === 1;
+  return hasRule(state, 1, (c) => c.vacantSlotVersion === 1);
 }
 
 /** `upperLowerVersion`: the Custom bracket is the built-in upper and lower bracket. It marks a format, not an earlier rule: without it the Custom bracket is the organiser's own graph. */

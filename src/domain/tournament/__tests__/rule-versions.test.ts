@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   columnHoldsRound,
+  comparesBySize,
+  countsWalkoverAsBye,
+  CURRENT_RULES_VERSION,
+  forfeitWinIsTieWin,
   hasDependencyPlayVersion,
   hasAppWrittenMark,
   isLadderBracket,
@@ -10,9 +14,17 @@ import {
   ladderPlayOf,
   layeredKeptPlayOf,
   layeredPlayOf,
+  keepsVacatedSlotScores,
+  pairsLikelyAbsentees,
   ranksHeadToHeadFirst,
   routesAbsenteesByLastPlace,
+  asksOneScorePerTeamZeros,
   scalesLargerRooms,
+  scoresMatchPerRound,
+  scoresWalkoverWithoutScore,
+  seedsBestLosersLast,
+  storedBeforeRulesVersion,
+  sweepsHeadToHead,
   tracksLikelyAbsentees,
   usesAbsences,
   usesScaledPoints,
@@ -28,6 +40,7 @@ import {
   withUpperLowerPlay,
 } from '../rule-versions';
 import type { GameFormatKey, PoolingPhaseKey, TournamentState } from '../types';
+import { generated, type Setup } from './test-fixtures';
 
 function withConfig(config: Record<string, unknown>): Pick<TournamentState, 'gamemodeConfig'> {
   return { gamemodeConfig: config };
@@ -219,5 +232,127 @@ describe('head to head first (pointsVersion 5)', () => {
     expect(read('group-stage', 'individual-1v1')).toBe(false);
     expect(read('swiss', 'individual-1v1', { pointsVersion: 4 })).toBe(false);
     expect(read('swiss', 'individual-1v1', {})).toBe(false);
+  });
+});
+
+describe('the rules version', () => {
+  const swiss = { cfg: { poolingPhase: 'swiss' as const }, gameFormat: 'individual-1v1' as const };
+
+  /** Every rule switch (not the format marks) read from one state, by name. */
+  function ruleSwitches(state: TournamentState): Record<string, boolean> {
+    return {
+      usesScaledPoints: usesScaledPoints(state),
+      scalesLargerRooms: scalesLargerRooms(state),
+      forfeitWinIsTieWin: forfeitWinIsTieWin(state),
+      scoresMatchPerRound: scoresMatchPerRound(state),
+      countsWalkoverAsBye: countsWalkoverAsBye(state),
+      ranksHeadToHeadFirst: ranksHeadToHeadFirst(state),
+      sweepsHeadToHead: sweepsHeadToHead(state),
+      hasDependencyPlayVersion: hasDependencyPlayVersion(state),
+      columnHoldsRound: columnHoldsRound(state),
+      comparesBySize: comparesBySize(state),
+      seedsBestLosersLast: seedsBestLosersLast(state),
+      usesAbsences: usesAbsences(state),
+      routesAbsenteesByLastPlace: routesAbsenteesByLastPlace(state),
+      pairsLikelyAbsentees: pairsLikelyAbsentees(state),
+      asksOneScorePerTeamZeros: asksOneScorePerTeamZeros(state),
+      scoresWalkoverWithoutScore: scoresWalkoverWithoutScore(state),
+      tracksLikelyAbsentees: tracksLikelyAbsentees(state),
+      keepsVacatedSlotScores: keepsVacatedSlotScores(state),
+    };
+  }
+
+  /** A generated state's config with its rule stamps taken off and the rules version put on. */
+  function withRulesVersionOnly(state: TournamentState): TournamentState {
+    const {
+      pointsVersion: _points,
+      cutVersion: _cut,
+      groupAverageVersion: _group,
+      absenceVersion: _absence,
+      vacantSlotVersion: _vacant,
+      dependencyPlayVersion: _dependency,
+      roomSizeCutVersion: _size,
+      bestPickSeedVersion: _best,
+      ...rest
+    } = state.gamemodeConfig;
+    return { ...state, gamemodeConfig: { ...rest, rulesVersion: 1 } };
+  }
+
+  it("version 1 reads as today's rules: every switch true except columnHoldsRound", () => {
+    const state = { ...swiss, gamemodeConfig: { rulesVersion: 1 as const } } as unknown as TournamentState;
+    const answers = ruleSwitches(state);
+    expect(answers.columnHoldsRound).toBe(false);
+    expect(Object.entries(answers).filter(([name, on]) => !on && name !== 'columnHoldsRound')).toEqual([]);
+    expect(CURRENT_RULES_VERSION).toBe(1);
+  });
+
+  it('wins over the stamps, even older ones that are present', () => {
+    const state = withConfig({
+      rulesVersion: 1,
+      pointsVersion: 2,
+      absenceVersion: 1,
+      dependencyPlayVersion: 1,
+    });
+    expect(countsWalkoverAsBye(state)).toBe(true);
+    expect(pairsLikelyAbsentees(state)).toBe(true);
+    expect(hasDependencyPlayVersion(state)).toBe(true);
+    expect(columnHoldsRound(state)).toBe(false);
+  });
+
+  const equivalenceCases: Array<[string, number, Setup]> = [
+    ['FFA, 37', 37, {}],
+    [
+      'head to head Swiss with match results, 31',
+      31,
+      { gameFormat: 'individual-1v1', poolingPhase: 'swiss', scoring: 'match-results', tieMargin: '5' },
+    ],
+    ['group stage, 53', 53, { gameFormat: 'individual-1v1', poolingPhase: 'group-stage', groupSize: '4' }],
+    ['upper and lower bracket, 43', 43, { scheduleLogic: 'upper-lower' }],
+  ];
+
+  it.each(equivalenceCases)(
+    'reads every switch of a new tournament as storedBeforeRulesVersion of it does: %s',
+    (_name, count, setup) => {
+      const version1 = withRulesVersionOnly(generated(count, setup));
+      const stored = {
+        ...version1,
+        gamemodeConfig: storedBeforeRulesVersion(version1.gamemodeConfig),
+      };
+      expect(stored.gamemodeConfig.rulesVersion).toBeUndefined();
+      expect(ruleSwitches(version1)).toEqual(ruleSwitches(stored));
+      expect(ruleSwitches(version1).usesAbsences).toBe(true);
+    },
+  );
+
+  it('storedBeforeRulesVersion writes the eight stamps and drops the rules version', () => {
+    const config = { rulesVersion: 1, upperLowerVersion: 2 } as TournamentState['gamemodeConfig'];
+    expect(storedBeforeRulesVersion(config)).toEqual({
+      upperLowerVersion: 2,
+      pointsVersion: 7,
+      cutVersion: 2,
+      groupAverageVersion: 2,
+      absenceVersion: 6,
+      vacantSlotVersion: 1,
+      dependencyPlayVersion: 2,
+      roomSizeCutVersion: 1,
+      bestPickSeedVersion: 1,
+    });
+  });
+
+  it('storedBeforeRulesVersion returns a config without a rules version as it is', () => {
+    const config = { pointsVersion: 3 } as TournamentState['gamemodeConfig'];
+    expect(storedBeforeRulesVersion(config)).toBe(config);
+  });
+
+  it('leaves the format marks as they are', () => {
+    const marks = { upperLowerVersion: 2, upperLowerPlay: 31 };
+    for (const config of [marks, { ...marks, rulesVersion: 1 }]) {
+      const state = withConfig(config);
+      expect([
+        isUpperLowerBracket(state),
+        asksBeforeUpperLowerReplan(state),
+        upperLowerPlayOf(state),
+      ]).toEqual([true, true, 31]);
+    }
   });
 });

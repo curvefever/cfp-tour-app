@@ -28,6 +28,12 @@ describe('the switches of the earlier rules (legacy/earlier-rules.ts)', () => {
     expect(earlierGroupAverageSwitch({ gamemodeConfig: {} })).toBe(false);
   });
 
+  it('both answer true for a config with a rules version and no stamps', () => {
+    const state = { gamemodeConfig: { rulesVersion: 1 as const } } as Pick<TournamentState, 'gamemodeConfig'>;
+    expect(earlierFairCutSwitch(state)).toBe(true);
+    expect(earlierGroupAverageSwitch(state)).toBe(true);
+  });
+
   it('generation still writes both stamps, so a stored tournament stays self-describing', () => {
     const elimination = generated(31, { gameFormat: 'team-2v2v2v2', scheduleLogic: 'single-elimination' });
     expect(earlierFairCutSwitch(elimination)).toBe(true);
