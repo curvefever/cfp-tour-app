@@ -43,8 +43,13 @@ function NoteBox({
   const [error, setError] = useState('');
   return (
     <div className='min-w-0 flex-1'>
-      <div className='flex flex-wrap items-start gap-2'>
-        <NoteTextarea className='min-w-24 flex-1' id={id} note={note} onSave={onSave} />
+      <div className='flex flex-wrap items-start gap-1.5'>
+        <NoteTextarea
+          className='min-w-24 flex-1 px-2 placeholder:text-xs'
+          id={id}
+          note={note}
+          onSave={onSave}
+        />
         <NotePictureControl
           caption={note ? <RoundNoteLines note={note} /> : undefined}
           imageId={picture}
@@ -72,7 +77,7 @@ function GameNoteRowFields({ game, id, row }: { game: GameNoteRow; id: string; r
     }));
   }
   return (
-    <div className='flex items-start gap-2'>
+    <div className='flex items-start gap-1.5'>
       <label className='w-16 shrink-0 pt-1.25 text-[13px] leading-5 text-muted wrap-break-word' htmlFor={id}>
         {gameNoteRowLabel(game)}
       </label>
@@ -99,8 +104,8 @@ function RoundNoteRowFields({ row, id }: { row: RoundNoteRow; id: string }) {
     }));
   }
   return (
-    <div className='flex min-w-0 flex-col gap-1.5 rounded border border-surface-hover bg-surface-low p-2'>
-      <div className='flex items-start gap-2'>
+    <div className='flex min-w-0 flex-col gap-1.5 rounded border border-surface-hover bg-surface-low p-1.5'>
+      <div className='flex items-start gap-1.5'>
         <label className='w-16 shrink-0 pt-1.25 text-sm leading-5 font-bold wrap-break-word' htmlFor={id}>
           {roundNoteRowLabel(row)}
         </label>
@@ -143,7 +148,7 @@ export function RoundNotesField() {
       </div>
       {rows.length > 0 ? (
         <>
-          <div className='grid grid-cols-[repeat(auto-fill,minmax(min(250px,100%),1fr))] items-start gap-2.5'>
+          <div className='grid grid-cols-[repeat(auto-fill,minmax(min(262px,100%),1fr))] items-start gap-2.5'>
             {rows.map((row, index) => (
               <RoundNoteRowFields id={`${ROUND_NOTE_CONTROL_PREFIX}${index}`} key={row.name} row={row} />
             ))}
