@@ -7,18 +7,17 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **I3a**, the quick Setup pass.
-2. **I2**, then **I1** (several plans, the schedule picture's entries first).
-3. **G10**, **G2**, then **G4**'s small ones.
-4. **H4**, then **H1**.
-5. **E6**, then **E4**.
-6. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
-7. **A2**, once bundle B is done.
-8. **I3b**, the full Setup rework, then **I5**.
-9. **J4**.
-10. **G3**, then **G1**.
-12. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
-13. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
+1. **I2**, then **I1** (several plans, the schedule picture's entries first).
+2. **G10**, **G2**, then **G4**'s small ones.
+3. **H4**, then **H1**.
+4. **E6**, then **E4**.
+5. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
+6. **A2**, once bundle B is done.
+7. **I3b**, the full Setup rework, then **I5**.
+8. **J4**.
+9. **G3**, then **G1**.
+10. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
+11. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
 **Later, bigger or unclear:** I4, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
 
@@ -72,6 +71,7 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
   - **Gap — A live graph edit can move a Qual or Groups band boundary into an unresolved tie**, which the default order then decides silently (kept tie resolutions cover only the old boundaries).
   - **Gap — Copy settings moves pictures by the rename map over all of `info/notePictures`** (`renameNotePictureRounds`), so a picture the tournament already had under a copied round's name moves too. A precise move needs the copy to return the ids it placed.
   - **Gap — A `COLUMN` number holds a round back in dependency play, and the Bracket doesn't say why** (decided: a layout change only).
+  - **Gap — The running Admin's read-only graph says "Ready to generate."** (Setup's message) on a started tournament.
 - **G3. To do — Double elimination after a pooling phase, entering by place**: the top qualifiers into the Winners bracket, the lower ones straight into the Losers bracket (today every qualifier enters the Winners bracket; in head to head the two-level layered bracket already covers it). Raised on test tournament `1793550672870`, whose double-elimination columns were also found poorly organised: to look at with the organiser. Touches `double-elimination.ts`, `double-elimination-shared-final.ts`, `seedFromPoolingExit`.
 - **G4. Ideas for the graph editor:**
   - **To do — The small ones**: every validation problem at once (`validateAndOrderWaterfallGraph` reports the first); rank-order seating inside a destination, or a band routed to a given room; the qualification table drawn as a node; a warning for a round no one reaches (`docs/rules.md`, "A short entry round").
@@ -104,8 +104,7 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
   - **Idea — The header band**, no direction yet; looked at with the header's narrow layout above.
   - **Gap — Phone layout gaps**: the "Delete screenshot" ✕ on a lobby thumbnail is 26 px, not 44 (a row under the picture is not designed); at 360 px the admin's five tabs scroll sideways (they fit from 375 px); links inside a sentence aren't 44 px targets.
 - **I3. The Setup screen, in three passes** (each a plan of its own):
-  - **I3a. To do — A quick pass on the biggest annoyances**. The organiser lists them when it is planned; the layered bracket's small Setup changes are candidates.
-  - **I3b. To do — The full rework**, after B and A2 have added to Setup. With it: moving the roster's loading (Setup's ROSTER panel) into the Players tab; as a starting point, the redesign leftovers (the exit icon's glyph, the emoji marks ✋ ⚖ ⚠, the Q17 board's Setup controls: toggles, steppers, a roster list; the folded-round ideas "your place, big" and "standings after the round").
+  - **I3b. To do — The full rework**, after B and A2 have added to Setup. With it: moving the roster's loading (Setup's ROSTER panel) into the Players tab; as a starting point, the redesign leftovers (the exit icon's glyph, the emoji marks ✋ ⚖ ⚠, the Q17 board's Setup controls: toggles, steppers, a roster list; the folded-round ideas "your place, big" and "standings after the round"; the Custom bracket graph panel of the running Admin, about 930 px for a 9-round graph at 1024 px: fold it by default or compact its read-only view).
   - **I3c. To do — A last pass on the small Setup additions** of the bundles built after I3b (G1, G3, D2's target score, D3, D4's match format), once the last of them is built.
 - **I4. To do — Review the texts on the whole website**, last. Already found: `waterfall-best.ts` ("room(s)" and "--"), `roster.ts` ("team(s)"), the head-count check's "players are registered --" in a team format, the other "--" in the Custom bracket checks, a built-in Final or Semis that messages through `plainRoundName` as "Round N", and `waterfall-graph-check.ts`'s "The Qual line sends no qualification rank on" under an entry round, where the editor says "Entry round".
 - **I5. Ideas, not requested, for the Final, Rankings and the Bracket's rows**: the Final as a live leaderboard (reordering after each game, likely with a "next game" step); a tie for 3rd on the Rankings podium (a fourth or a shared card); game scores outside the Bracket (Rankings, the export image, which game each unit won); gold, silver and bronze on the Final's rows; "ABS?" on the admin's EXPECTED rows and team member lines, with a legend row.

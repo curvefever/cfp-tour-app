@@ -6,6 +6,41 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## I3a: a quick pass on the running Admin's wasted space (2026-12-20)
+
+**Context.** The running Admin spent most of its length on things the organiser does not use: a "Tournament progress" panel (a stage list, a bar, the current round's rooms table) that the Bracket already shows, a yellow caution box, correction controls of 40 px with a whole row each, and a Round settings editor that took one wide row per round. A cheap layout pass, in two stages; nothing in `src/domain/` changed, no rule, no stored field. The full Setup/Admin rework stays I3b. Plan: `plans/2026-12-20-i3a-quick-admin-pass.md`.
+
+**The organiser's decisions** (asked 2026-12-20):
+- Remove the "Tournament progress" panel (stage list, progress bar, the rooms table): not useful.
+- The current round's rooms table (`RoomsOverview`) goes; the Bracket already shows the rooms.
+- Round settings: small cards, wrapping (about 3 a row on a desktop, 1 on a phone), on Setup and on the running Admin alike.
+- Correct line-up: rooms side by side, each room a narrow column, the room select right beside the name.
+- Also: the yellow caution box becomes a line in the panel header; a tighter Settings recap; compact controls (32 px high) in the corrections on a desktop, phones keeping their 44 px.
+
+**What moved, what was deleted.**
+- Stage 1 (`fbc8b884`, `d7fd11f1`): `ProgressSection.tsx`, `ProgressSubsection.tsx` and `live-corrections/RoomsOverview.tsx` deleted. `progress-summary.ts` shrank to `currentRoundName(state)` and was renamed `current-round-name.ts` (test renamed, stage and room-count cases dropped). `RunningAdmin.tsx` now orders Settings, **Correct current round · <round name>** (its own `SectionPanel`, the caution as its header hint, three sections at 32 px controls: line-up with the rooms side by side, advancement fields on one wrapping line, Match format as a wrapping grid of small selects), **Custom bracket graph** (its own `SectionPanel`, `RunningWaterfallPanel.tsx`), Info for visitors, Back to draft. Render tests: the rooms-table test in `AppShell.phone-and-settings.render.test.tsx` replaced by one for the new panel (no "Tournament progress" region; the "Correct current round · …" region holds the caution); stage 1 also added a render test, 'Admin tab of a Finished tournament', which guards the read-only rule (the corrections and the graph panel stay hidden; commit `d7fd11f1`).
+- Stage 2: `RoundNotesField.tsx` (shared by Setup's and the running Admin's Info for visitors): one card per round in a `repeat(auto-fill, minmax(min(280px,100%),1fr))` grid, the round's label on top, its box and picture under it, and a round of several games listing its game rows inside its card (game label left of its box). The note textarea's minimum width went from 192 to 128 px (`min-w-32`): at a card's 280 px a game row (label plus box plus picture) would not hold the picture on the box's line otherwise (found on the first deploy: the Final's card was 327 px tall; 201 px after). `RunningAdminStatus.tsx` (Settings recap): item rows `py-2.25` → `py-1.25`, group `pt-3.5` → `pt-2.5`, heading `mb-1.5` → `mb-1`, grid `pb-5` → `pb-4`; same content and groups.
+- Docs: `docs/views.md` (item 4's sections, Setup's and the Admin's Round settings), `docs/rules.md` ("Ranking rooms": the round name in the corrections panel's title, from `current-round-name.ts`, replaces the old in-play line of `progress-summary.ts`), `HANDOFF.md` code map, `docs/backlog.md` (I3a deleted, the queue renumbered).
+
+**Heights** (test site, "1C live check (throwaway)", 1024 px wide, 13 rounds, before → after):
+
+| Part | Before | After |
+|---|---|---|
+| Settings recap | 552 px | 466 px |
+| Tournament progress (stage list ~520, corrections 427, graph 934) | 1,883 px | gone |
+| Correct current round | 427 px (inside the progress panel) | 289 px |
+| Custom bracket graph (now its own panel) | 934 px | 961 px |
+| Info for visitors | 999 px | 960 px |
+| of it, Round settings | 613 px | 574 px |
+
+At 1280 px the Settings recap is 411 px and the cards go three a row (373 px each). At 390 px: one card a row (325 px wide), the note box and its picture on one line, no sideways scroll; Settings 1,090 px, Correct current round 345 px, Info for visitors 1,967 px. The Round settings saving is small on this tournament because the Final has three game rows and fills a card of its own (201 px) in a row of one; a tournament with more single-game rounds gains more.
+
+**Testing performed.** Stage checks per stage (eslint, prettier, typecheck of `src/features/admin` and `src/features/shell`, `vitest related`): stage 2 related run, 46 files and 735 tests passed. Live checks on the test site: Match format and the graph panel on "1C live check (throwaway)", the line-up on a throwaway "I3a line-up (throwaway)" run (FFA, 37 players, Round 1 rooms 8/8/7/7/7, no scores, so columns of uneven length line up at the top and wrap), the Round settings cards and the Settings recap at 1280 and 390 px, and Setup's Info for visitors on a draft test run (the same cards, one a row in its narrower column at 1024 px). No awkward-count arithmetic is involved (layout only; jsdom does not measure it). Full suite: not run (no shared code).
+
+**Out of scope.** The Custom bracket graph's own layout (editor and read-only view); the Setup form panels, Setup's ROSTER panel and anything else of I3b; the Info tab and the Bracket's round settings band (viewer side); the "Ready to generate." wording of the running Admin's read-only graph (parked in the backlog, G2). Parked in the backlog: folding or compacting the graph panel by default, under I3b. `docs/texts-inventory.md` still lists the deleted `ProgressSection.tsx`, `RoomsOverview.tsx` and `progress-summary.ts` texts: it is a snapshot of 2026-10-15 that is not kept in step with the code (its own header), so it was left alone.
+
+---
+
 ## J3: tests for the server functions and the real provider; the unused earlier rules removed (2026-12-20)
 
 **Context.** The backlog's J3 said the automated tests leave gaps (`docs/platform.md`, "Tests", "Not covered"). That list was partly stale: 46 render tests already click and type. The organiser's rule for the build: no test for testing's sake; each test must guard something no existing test reaches, where a fault would show only late (on a tournament day) or as lost data. Almost every real bug in this log was in the rules engine, which thousands of tests already cover at 31, 37, 43 and 53, so J3 stayed out of the engine and the screens' flow and covered the two places the engine tests cannot reach: the server functions (`*.server-fns.ts`: the order of their steps) and the real `TournamentProvider` (what it sends out and takes in), plus one FFA score box test. The in-memory database built for the first is what H4 (export and import) will need.
