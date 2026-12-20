@@ -44,7 +44,7 @@ function NoteBox({
   return (
     <div className='min-w-0'>
       <div className='flex flex-wrap items-start gap-2'>
-        <NoteTextarea className='min-w-48 flex-1' id={id} note={note} onSave={onSave} />
+        <NoteTextarea className='min-w-32 flex-1' id={id} note={note} onSave={onSave} />
         <NotePictureControl
           caption={note ? <RoundNoteLines note={note} /> : undefined}
           imageId={picture}
