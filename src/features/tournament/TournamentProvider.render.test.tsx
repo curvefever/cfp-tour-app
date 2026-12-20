@@ -89,12 +89,26 @@ describe('Confirm & Start through the provider', () => {
     return view;
   }
 
-  it('sends the start and shows the tournament started', async () => {
+  it('sends the start alone when the draw is already stored, and shows the tournament started', async () => {
     vi.mocked(startTournament).mockResolvedValue(undefined);
     const view = await openSetup();
     expect(view.queryByRole('button', { name: 'Finish tournament' })).toBeNull();
 
-    // The draw is on the screen but not yet stored (its push is still waiting): the start carries it.
+    fireEvent.click(confirm(view));
+    await settle();
+
+    expect(startTournament).toHaveBeenCalledTimes(1);
+    expect(startTournament).toHaveBeenCalledWith({
+      data: { tournamentId: drawn.id, patch: { curRound: 0 } },
+    });
+    expect(view.queryAllByRole('button', { name: 'Confirm & Start' })).toHaveLength(0);
+    expect(view.getAllByRole('button', { name: 'Finish tournament' }).length).toBeGreaterThan(0);
+  });
+
+  it('carries a draw that is on the screen but not yet stored', async () => {
+    vi.mocked(startTournament).mockResolvedValue(undefined);
+    const view = await openSetup();
+    // The draw's push is still waiting: the database holds the tournament without its rounds.
     const { rounds: _rounds, ...withoutRounds } = storedState(drawn) as Record<string, unknown>;
     view.sync.pushRemote(withoutRounds);
 
@@ -107,8 +121,6 @@ describe('Confirm & Start through the provider', () => {
     };
     expect(data.tournamentId).toBe(drawn.id);
     expect(data.patch.rounds).toHaveLength(loadedState(drawn).rounds.length);
-    expect(view.queryAllByRole('button', { name: 'Confirm & Start' })).toHaveLength(0);
-    expect(view.getAllByRole('button', { name: 'Finish tournament' }).length).toBeGreaterThan(0);
   });
 
   it('shows the server refusal under the button and stays unstarted', async () => {
