@@ -7,7 +7,6 @@ import {
 } from '../advancement';
 import { compareStandings, sameStanding, sameTableStanding } from '../standing-compare';
 import { type GroupMatchPoints, groupSeats, withHeadToHead } from '../group-standings';
-import { earlierGroupStandings } from '../legacy/earlier-rules';
 import { removeRosterUnit } from '../unit-removal';
 import { addWalkUpIndividual } from '../reserves';
 import { returnUnit } from '../unit-return';
@@ -387,21 +386,6 @@ describe('per-match group standings', () => {
       }
     });
   });
-
-  describe('the earlier rule (legacy/earlier-rules.ts)', () => {
-    it('lets the present unit take a walkover win, and writes no matches or averages', () => {
-      const standings = earlierGroupStandings(
-        groupState(ORGANISER_ROUNDS, { ...ORGANISER_GROUP, averaged: false }),
-      ).A;
-      const t3 = standings.find((entry) => entry.name === 'T3');
-      // A walkover win (2) against the absent Team 5, then L, L, W.
-      expect(t3?.totalFP).toBe(2 + 1 + 1 + 2);
-      for (const entry of standings) {
-        expect(entry).not.toHaveProperty('matches');
-        expect(entry).not.toHaveProperty('averagePoints');
-      }
-    });
-  });
 });
 
 describe('a room that loses a unit to a removal in play', () => {
@@ -630,11 +614,6 @@ describe('the head-to-head tie-break inside a group', () => {
     const second = { name: 'X', ...level, headToHead: 4 };
     expect(sameStanding(first, second)).toBe(true);
     expect(compareStandings(first, second)).toBe(0);
-  });
-
-  it('the earlier group rule has no head-to-head step', () => {
-    const state = groupState(CYCLE, { members, averaged: false });
-    for (const entry of earlierGroupStandings(state).A) expect(entry).not.toHaveProperty('headToHead');
   });
 });
 

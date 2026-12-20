@@ -14,9 +14,8 @@
  * To add a rule: raise `RulesVersion` (`types.ts`) and `CURRENT_RULES_VERSION` to N, and read the new rule as
  * `hasRule(state, N, () => false)`: a tournament stored before the rules version never has a later rule.
  *
- * Nothing outside this file, `generation-plan-bracket.ts`, `legacy/earlier-rules.ts` and `types.ts` reads or names the
- * stored fields. Two stamps are not read: `cutVersion` and `groupAverageVersion` (their earlier rules, and the switches
- * that told them apart, are in `legacy/earlier-rules.ts`). The format marks (`upperLowerVersion`, `entryRoundVersion`,
+ * Nothing outside this file, `generation-plan-bracket.ts` and `types.ts` reads or names the stored fields. Two stamps
+ * are not read: `cutVersion` and `groupAverageVersion`. The format marks (`upperLowerVersion`, `entryRoundVersion`,
  * `layeredVersion`, `ladderVersion`) say which bracket the app wrote, not which rules apply; they are read as they are.
  */
 import { matchResultsAllowed } from './match-results';
@@ -44,11 +43,6 @@ const RULE_STAMPS_OF_VERSION_1 = {
   roomSizeCutVersion: 1,
   bestPickSeedVersion: 1,
 } as const satisfies Partial<GamemodeConfig>;
-
-/** Whether the tournament plays by a rules version (`gamemodeConfig.rulesVersion`), and so reads no stamp. */
-export function hasRulesVersion(state: WithOptionalConfig): boolean {
-  return state.gamemodeConfig?.rulesVersion !== undefined;
-}
 
 /**
  * The config as a tournament stored before the rules version would hold it, with the same rules: `rulesVersion` taken

@@ -2,7 +2,6 @@ import { forfeitWinIsTieWin, storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../absence-answers';
 import { computeQualificationStandings } from '../advancement';
-import { earlierGroupStandings } from '../legacy/earlier-rules';
 import { scoreKeysForPosition } from '../scoring';
 import { removeRosterUnit } from '../unit-removal';
 import { createDefaultSetup } from '../state-defaults';
@@ -223,22 +222,5 @@ describe('a qualification table of 31, 2 games a round, after 2 rounds (pointsVe
     const outcomes = roundOutcomes(twoRounds(true));
     expect(outcomes.every((outcome) => outcome.results?.length === 2)).toBe(true);
     expect(outcomes.some((outcome) => outcome.points === 4.5)).toBe(true);
-  });
-});
-
-describe('the earlier group rule (legacy/earlier-rules.ts) keeps a bye as a Win', () => {
-  it('31 units: the bye of a group of 3 earns a Win', () => {
-    const state = matchResultsState(31, {
-      poolingPhase: 'group-stage',
-      groupSize: '4',
-      qualifiersPerGroup: '2',
-      qualAdv: '8',
-    });
-    const scored = scoreCurrentRound(state, 0);
-    const [name] = scored.rounds[0].groupByes ?? [];
-    const outcome = Object.values(earlierGroupStandings(scored))
-      .flat()
-      .find((entry) => entry.name === name)?.rounds?.[0];
-    expect(outcome).toMatchObject({ bye: true, points: 3, results: ['W'] });
   });
 });

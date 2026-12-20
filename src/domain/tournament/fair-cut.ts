@@ -217,8 +217,7 @@ export function roundFairCutShape(state: TournamentState, roundIndex: number): F
 /**
  * The one switch for the fair cut: the round is one that cuts by "so many per room plus lucky losers" (single
  * elimination, Semis, a double elimination winners or losers round), not a standings cut-off, the Final, the grand
- * final, Kings Valley or a waterfall. Every tournament is read this way; the earlier rule's switch is in
- * `legacy/earlier-rules.ts`.
+ * final, Kings Valley or a waterfall. Every tournament is read this way.
  */
 export function usesFairCut(state: TournamentState, roundIndex: number): boolean {
   const round = state.rounds[roundIndex];

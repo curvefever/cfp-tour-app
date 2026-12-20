@@ -38,7 +38,7 @@ export function withEarlierPointsRule(state: TournamentState): TournamentState {
   return { ...state, gamemodeConfig };
 }
 
-/** The state as a tournament stored before the fair cut (no `cutVersion`): the app reads it as the stamped one, which the tests that use this check (`legacy/earlier-rules.ts`). */
+/** The state as a tournament stored before the fair cut (no `cutVersion`): the app reads it as the stamped one, which the tests that use this check. */
 export function withEarlierCutRule(state: TournamentState): TournamentState {
   const { cutVersion: _cutVersion, ...gamemodeConfig } = storedBeforeRulesVersion(state.gamemodeConfig);
   return { ...state, gamemodeConfig };
