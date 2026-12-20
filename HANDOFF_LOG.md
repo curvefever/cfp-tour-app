@@ -53,7 +53,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 The slowest new file alone: `TournamentProvider.render.test.tsx`, 7.2 s (the FFA score box file 6.1 s, the server-function files under 2.5 s).
 
-Full suite: (the final review records it)
+Full suite: passed on `efc1cb11` (430 files, 10,400 tests; the slowest new file, `TournamentProvider.render.test.tsx`, took 5.8 s in that run).
 
 ---
 
