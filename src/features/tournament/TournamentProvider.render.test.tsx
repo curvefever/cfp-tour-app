@@ -108,18 +108,19 @@ describe('Confirm & Start through the provider', () => {
   it('carries a draw that is on the screen but not yet stored', async () => {
     vi.mocked(startTournament).mockResolvedValue(undefined);
     const view = await openSetup();
-    // The draw's push is still waiting: the database holds the tournament without its rounds.
+    // The draw's push is still waiting: the database holds the tournament without its rounds, and not at round 0.
     const { rounds: _rounds, ...withoutRounds } = storedState(drawn) as Record<string, unknown>;
-    view.sync.pushRemote(withoutRounds);
+    view.sync.pushRemote({ ...withoutRounds, curRound: 3 });
 
     fireEvent.click(confirm(view));
     await settle();
 
     expect(startTournament).toHaveBeenCalledTimes(1);
     const { data } = vi.mocked(startTournament).mock.calls[0][0] as {
-      data: { tournamentId: string; patch: { rounds?: unknown[] } };
+      data: { tournamentId: string; patch: { rounds?: unknown[]; curRound?: number } };
     };
     expect(data.tournamentId).toBe(drawn.id);
+    expect(data.patch.curRound).toBe(0);
     expect(data.patch.rounds).toHaveLength(loadedState(drawn).rounds.length);
   });
 
