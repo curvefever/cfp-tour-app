@@ -1,0 +1,174 @@
+// @vitest-environment jsdom
+import { fireEvent, within, type RenderResult } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { readExited, readLastView } from '../../lib/persistence/storage';
+import { afterSyncDelay, renderProviderApp } from '../../test-support/provider-app';
+import { settle } from '../../test-support/test-app';
+import { fixtureTournaments, storedState, type FixtureTournament } from '../../../e2e/screens/fixtures';
+import { startTournament } from '../tournaments/tournament-lifecycle.server-fns';
+
+// Each test renders the whole app: more than the default five seconds when the suite runs in parallel.
+vi.setConfig({ testTimeout: 30_000 });
+
+function fixtureOf(id: string): FixtureTournament {
+  return fixtureTournaments().find((fixture) => fixture.id === id) as FixtureTournament;
+}
+
+const pooling = fixtureOf('ffa37-pooling');
+const quarters = fixtureOf('ffa37-quarters');
+const drawn = fixtureOf('drawn-ffa-31');
+
+/** A tab button of the header. */
+const tabButton = (view: RenderResult, name: string) =>
+  within(view.getByRole('navigation', { name: 'Tournament sections' })).getByRole('button', { name });
+
+/** The page's heading with this title, if the page has one. */
+const headingOf = (view: RenderResult, title: string) => view.queryAllByRole('heading', { name: title });
+
+/** An empty score box of the round in play. */
+function emptyScoreBox(view: RenderResult): HTMLInputElement {
+  return [...view.container.querySelectorAll<HTMLInputElement>('input[data-key]')].find(
+    (input) => input.value === '' && !input.disabled,
+  ) as HTMLInputElement;
+}
+
+describe('data in and out', () => {
+  it("an admin's typed score goes out as a patch holding that score", async () => {
+    const view = renderProviderApp({ fixtures: [pooling], role: 'admin', address: `?t=${pooling.id}` });
+    await settle();
+    const box = emptyScoreBox(view);
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '7' } });
+    fireEvent.blur(box);
+    expect(view.sync.update).not.toHaveBeenCalled();
+
+    await afterSyncDelay();
+
+    expect(view.sync.update).toHaveBeenCalledTimes(1);
+    expect(view.sync.update).toHaveBeenCalledWith(pooling.id, { [`scores/${box.dataset.key}`]: 7 });
+  });
+
+  it('a viewer sends nothing', async () => {
+    const view = renderProviderApp({ fixtures: [pooling], role: 'viewer', address: `?t=${pooling.id}` });
+    await settle();
+    expect(view.container.querySelector('input[data-key]')).toBeNull();
+    fireEvent.click(tabButton(view, 'Rankings'));
+
+    await afterSyncDelay();
+
+    expect(view.sync.update).not.toHaveBeenCalled();
+  });
+
+  it('a change from elsewhere shows', async () => {
+    const view = renderProviderApp({ fixtures: [pooling], role: 'admin', address: `?t=${pooling.id}` });
+    await settle();
+    expect(headingOf(view, 'Ffa37 Pooling').length).toBeGreaterThan(0);
+
+    view.sync.pushRemote({ ...(storedState(pooling) as object), title: 'Renamed Elsewhere Cup' });
+
+    expect(headingOf(view, 'Renamed Elsewhere Cup').length).toBeGreaterThan(0);
+    expect(headingOf(view, 'Ffa37 Pooling')).toHaveLength(0);
+  });
+});
+
+describe('Confirm & Start through the provider', () => {
+  const confirm = (view: RenderResult) => view.getAllByRole('button', { name: 'Confirm & Start' })[0];
+
+  async function openSetup() {
+    const view = renderProviderApp({ fixtures: [drawn], role: 'admin', address: `?t=${drawn.id}` });
+    await settle();
+    fireEvent.click(tabButton(view, 'Admin'));
+    return view;
+  }
+
+  it('sends the start and shows the tournament started', async () => {
+    vi.mocked(startTournament).mockResolvedValue(undefined);
+    const view = await openSetup();
+    expect(view.queryByRole('button', { name: 'Finish tournament' })).toBeNull();
+
+    fireEvent.click(confirm(view));
+    await settle();
+
+    // The draw is already in the database, so the patch is the start alone.
+    expect(startTournament).toHaveBeenCalledTimes(1);
+    expect(startTournament).toHaveBeenCalledWith({
+      data: { tournamentId: drawn.id, patch: { curRound: 0 } },
+    });
+    expect(view.queryAllByRole('button', { name: 'Confirm & Start' })).toHaveLength(0);
+    expect(view.getAllByRole('button', { name: 'Finish tournament' }).length).toBeGreaterThan(0);
+  });
+
+  it('shows the server refusal under the button and stays unstarted', async () => {
+    vi.mocked(startTournament).mockRejectedValue(new Error('This tournament has already started.'));
+    const view = await openSetup();
+
+    fireEvent.click(confirm(view));
+    await settle();
+
+    expect(view.getAllByText('This tournament has already started.').length).toBeGreaterThan(0);
+    expect(confirm(view)).toBeTruthy();
+  });
+});
+
+describe('which tournament is loaded', () => {
+  it('a link opens its tournament', async () => {
+    const view = renderProviderApp({
+      fixtures: [pooling, quarters],
+      role: 'admin',
+      address: `?t=${quarters.id}`,
+    });
+    await settle();
+
+    expect(headingOf(view, 'Ffa37 Quarters').length).toBeGreaterThan(0);
+    expect(tabButton(view, 'Bracket').getAttribute('aria-current')).toBe('page');
+    expect(window.location.search).toBe(`?t=${quarters.id}`);
+  });
+
+  it('opening from the Tournaments list loads it on its phase tab and puts it in the address', async () => {
+    const view = renderProviderApp({ fixtures: [pooling, quarters], role: 'admin' });
+    await settle();
+    expect(tabButton(view, 'Tournaments').getAttribute('aria-current')).toBe('page');
+    expect(window.location.search).toBe('');
+
+    fireEvent.click(view.getByRole('button', { name: /Ffa37 Quarters/ }));
+    await settle();
+
+    expect(headingOf(view, 'Ffa37 Quarters').length).toBeGreaterThan(0);
+    expect(tabButton(view, 'Bracket').getAttribute('aria-current')).toBe('page');
+    expect(window.location.search).toBe(`?t=${quarters.id}`);
+    expect(readLastView(window.localStorage)).toEqual({ tournamentId: quarters.id, tab: 'bracket' });
+  });
+
+  it('a tab change is remembered and adds no history entry', async () => {
+    const view = renderProviderApp({ fixtures: [pooling], role: 'admin', address: `?t=${pooling.id}` });
+    await settle();
+    const entries = window.history.length;
+
+    fireEvent.click(tabButton(view, 'Info'));
+    await settle();
+
+    expect(readLastView(window.localStorage)).toEqual({ tournamentId: pooling.id, tab: 'info' });
+    // Today a tab change replaces the address; it adds no history entry.
+    expect(window.history.length).toBe(entries);
+    expect(window.location.search).toBe(`?t=${pooling.id}`);
+  });
+
+  it('Exit leaves the tournament, and a later visit without a link does not load it again', async () => {
+    const view = renderProviderApp({ fixtures: [pooling], role: 'admin', address: `?t=${pooling.id}` });
+    await settle();
+
+    fireEvent.click(tabButton(view, 'Info'));
+    fireEvent.click(view.getAllByRole('button', { name: 'Exit tournament view' })[0]);
+    await settle();
+
+    expect(tabButton(view, 'Tournaments').getAttribute('aria-current')).toBe('page');
+    expect(window.location.search).toBe('');
+    expect(readExited(window.localStorage)?.tournamentId).toBe(pooling.id);
+
+    view.unmount();
+    const later = renderProviderApp({ fixtures: [pooling], role: 'admin', keepBrowserMemory: true });
+    await settle();
+    expect(tabButton(later, 'Tournaments').getAttribute('aria-current')).toBe('page');
+    expect(later.queryByRole('button', { name: 'Exit tournament view' })).toBeNull();
+  });
+});

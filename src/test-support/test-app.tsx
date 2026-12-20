@@ -33,7 +33,7 @@ const ADMIN_AUTH: AuthSnapshot = {
   username: 'Test Host',
 };
 
-function authOf(role: AppRole): AuthSnapshot {
+export function authOf(role: AppRole): AuthSnapshot {
   return role === 'admin' ? ADMIN_AUTH : getAnonymousAuthSnapshot();
 }
 

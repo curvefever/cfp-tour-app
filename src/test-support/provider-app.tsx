@@ -1,0 +1,180 @@
+import { act, cleanup, render } from '@testing-library/react';
+import { afterEach, beforeEach, expect, vi, type MockInstance } from 'vitest';
+import { AuthProvider } from '../features/auth/AuthProvider';
+import { checkSession } from '../features/auth/server/session-check.server-fns';
+import { AppShell } from '../features/shell/AppShell';
+import { setSetupPresence } from '../features/presence/presence.server-fns';
+import type { SyncTransport } from '../features/sync/live-sync';
+import type { SetupTransport } from '../features/sync/setup-sync';
+import { TournamentProvider } from '../features/tournament/TournamentProvider';
+import { TOUR_BUILD_ID } from '../features/version/build-id';
+import { getLiveBuild } from '../features/version/build-id.server-fns';
+import { fixtureIndexEntry, setupOf, storedState, type FixtureTournament } from '../../e2e/screens/fixtures';
+import { authOf, type AppRole } from './test-app';
+
+/**
+ * Test helpers: render the real `TournamentProvider` and `AppShell`, with the database replaced by two recording
+ * fakes (the live tournament and the Setup form) and a tournament list built from fixtures. A test file that imports
+ * this one must import it before any module that reaches the sync code, so that the mocks below are in place.
+ */
+
+/** The state of the two fakes, which the mocked `firebase-client` hands to the provider. */
+const hooks = vi.hoisted(() => ({
+  setupTransport: null as import('../features/sync/setup-sync').SetupTransport | null,
+}));
+
+vi.mock('../features/sync/firebase-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../features/sync/firebase-client')>()),
+  getFirebaseSetupTransport: () => hooks.setupTransport,
+  subscribePresence: () => () => {},
+  subscribeServerClockOffset: () => () => {},
+  fetchTournamentOnce: () => Promise.reject(new Error('The test has no database to read.')),
+  fetchSetupOnce: () => Promise.reject(new Error('The test has no database to read.')),
+  fetchScreenshotOnce: () => Promise.reject(new Error('The test has no database to read.')),
+}));
+vi.mock('../features/tournaments/tournament-lifecycle.server-fns', () => ({
+  createTournament: vi.fn(),
+  publishTournament: vi.fn(),
+  unpublishTournament: vi.fn(),
+  finishTournament: vi.fn(),
+  reopenTournament: vi.fn(),
+  returnTournamentToDraft: vi.fn(),
+  deleteTournament: vi.fn(),
+  startTournament: vi.fn(),
+}));
+vi.mock('../features/tournaments/screenshots.server-fns', () => ({
+  uploadScreenshot: vi.fn(),
+  deleteScreenshot: vi.fn(),
+  copyScreenshots: vi.fn(),
+}));
+vi.mock('../features/tournaments/note-pictures.server-fns', () => ({
+  uploadNotePicture: vi.fn(),
+  deleteNotePicture: vi.fn(),
+  renameNotePictureRounds: vi.fn(),
+  copyNotePictures: vi.fn(),
+}));
+vi.mock('../features/sync/tournament-write.server-fns', () => ({
+  writeTournamentPatch: vi.fn(),
+  writeSetupPatch: vi.fn(),
+}));
+vi.mock('../features/presence/presence.server-fns', () => ({ setSetupPresence: vi.fn() }));
+vi.mock('../features/auth/server/session-check.server-fns', () => ({ checkSession: vi.fn() }));
+vi.mock('../features/version/build-id.server-fns', () => ({ getLiveBuild: vi.fn() }));
+
+window.matchMedia ??= (query) =>
+  ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }) as unknown as MediaQueryList;
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
+/** How long the sync coordinator waits after a change before it sends the patch (`delayMs` in `live-sync.ts`). */
+const SYNC_DELAY_MS = 400;
+
+type SyncUpdate = Parameters<SyncTransport['update']>;
+
+/** The live tournament as the provider sees the database: serves the fixtures, records every patch sent. */
+export interface FakeSyncTransport extends SyncTransport {
+  update: ReturnType<typeof vi.fn<(...args: SyncUpdate) => Promise<void>>>;
+  /** Sends the loaded tournament's subscription a new stored value, as another admin's change would. */
+  pushRemote(payload: unknown): void;
+}
+
+function fakeSyncTransport(fixtures: FixtureTournament[]): FakeSyncTransport {
+  let onValue: ((payload: unknown) => void) | null = null;
+  return {
+    update: vi.fn((..._args: SyncUpdate) => Promise.resolve()),
+    subscribe(tournamentId, receive) {
+      onValue = receive;
+      const known = fixtures.find((fixture) => fixture.id === tournamentId);
+      if (known) receive(storedState(known));
+      return () => {
+        if (onValue === receive) onValue = null;
+      };
+    },
+    pushRemote(payload) {
+      if (!onValue) throw new Error('No tournament is subscribed.');
+      const receive = onValue;
+      act(() => receive(payload));
+    },
+  };
+}
+
+/** The Setup form as the provider sees the database: serves each fixture's Setup, records every patch sent. */
+function fakeSetupTransport(fixtures: FixtureTournament[]): SetupTransport {
+  return {
+    update: vi.fn(() => Promise.resolve()),
+    subscribe(tournamentId, receive) {
+      const known = fixtures.find((fixture) => fixture.id === tournamentId);
+      if (known) receive(setupOf(known));
+      return () => {};
+    },
+  };
+}
+
+export interface ProviderAppOptions {
+  /** The tournaments the list holds, and the ones the fakes can serve. */
+  fixtures: FixtureTournament[];
+  role: AppRole;
+  /** The address the visit starts from: `'?t=<id>'`, or none. */
+  address?: string;
+  /** A visit later in the same browser: what the earlier ones remembered (last view, exited tournament) stays. */
+  keepBrowserMemory?: boolean;
+}
+
+/** Renders the real provider and app shell for a visit; returns the testing-library result and the two fakes. */
+export function renderProviderApp({ fixtures, role, address = '', keepBrowserMemory }: ProviderAppOptions) {
+  if (!keepBrowserMemory) localStorage.clear();
+  window.history.replaceState(null, '', `/${address}`);
+  window.__CURVE_TOUR_INDEX__ = Object.fromEntries(
+    fixtures.map((fixture) => [fixture.id, fixtureIndexEntry(fixture)]),
+  );
+  const sync = fakeSyncTransport(fixtures);
+  const setup = fakeSetupTransport(fixtures);
+  window.__CURVE_TOUR_SYNC_TRANSPORT__ = sync;
+  hooks.setupTransport = setup;
+  const view = render(
+    <AuthProvider initialAuth={authOf(role)}>
+      <TournamentProvider>
+        <AppShell />
+      </TournamentProvider>
+    </AuthProvider>,
+  );
+  return { ...view, sync, setup };
+}
+
+/** Lets the sync coordinator's delay pass, so what a change queued has been sent. */
+export async function afterSyncDelay(): Promise<void> {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY_MS + 100);
+  });
+}
+
+let consoleError: MockInstance<typeof console.error>;
+
+beforeEach(() => {
+  // Real time keeps running, so `await`s settle; the coordinator's delay is passed with `afterSyncDelay`.
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.mocked(setSetupPresence).mockResolvedValue(undefined);
+  vi.mocked(checkSession).mockResolvedValue('valid');
+  vi.mocked(getLiveBuild).mockResolvedValue(TOUR_BUILD_ID);
+});
+
+afterEach(() => {
+  // As in the render sweep: a page that logs an error fails its test.
+  expect(consoleError).not.toHaveBeenCalled();
+  cleanup();
+  vi.useRealTimers();
+  vi.resetAllMocks();
+  vi.restoreAllMocks();
+  delete window.__CURVE_TOUR_INDEX__;
+  delete window.__CURVE_TOUR_SYNC_TRANSPORT__;
+  hooks.setupTransport = null;
+});
