@@ -72,8 +72,8 @@ function GameNoteRowFields({ game, id, row }: { game: GameNoteRow; id: string; r
     }));
   }
   return (
-    <>
-      <label className='pt-1.25 text-right text-[13px] leading-5 text-muted wrap-break-word' htmlFor={id}>
+    <div className='grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2'>
+      <label className='pt-1.25 text-[13px] leading-5 text-muted wrap-break-word' htmlFor={id}>
         {gameNoteRowLabel(game)}
       </label>
       <NoteBox
@@ -85,11 +85,11 @@ function GameNoteRowFields({ game, id, row }: { game: GameNoteRow; id: string; r
         slot={game.key}
         title={`${row.shown ?? row.name} · ${game.label}`}
       />
-    </>
+    </div>
   );
 }
 
-/** One round's note and picture, then a box per game of a round that plays several. */
+/** One round's card: its note and picture, then a box per game of a round that plays several. */
 function RoundNoteRowFields({ row, id }: { row: RoundNoteRow; id: string }) {
   const { updateState } = useTournamentApp();
   function save(text: string) {
@@ -99,8 +99,8 @@ function RoundNoteRowFields({ row, id }: { row: RoundNoteRow; id: string }) {
     }));
   }
   return (
-    <>
-      <label className='pt-1.25 text-sm leading-5 font-bold wrap-break-word' htmlFor={id}>
+    <div className='flex min-w-0 flex-col gap-1.5 rounded border border-surface-hover bg-surface-low p-2.5'>
+      <label className='text-sm leading-5 font-bold wrap-break-word' htmlFor={id}>
         {roundNoteRowLabel(row)}
       </label>
       <NoteBox
@@ -115,7 +115,7 @@ function RoundNoteRowFields({ row, id }: { row: RoundNoteRow; id: string }) {
       {row.games.map((game) => (
         <GameNoteRowFields game={game} id={`${id}-${game.key}`} key={game.key} row={row} />
       ))}
-    </>
+    </div>
   );
 }
 
@@ -124,7 +124,7 @@ function picturesUsed(info: TournamentInfo | undefined): number {
 }
 
 /**
- * The settings of every round of the generated schedule, one compact row each, with a row per game under a round of
+ * The settings of every round of the generated schedule, one card each, with a row per game inside the card of a round of
  * several games; who else is in any of them shows on the group's title.
  */
 export function RoundNotesField() {
@@ -141,7 +141,7 @@ export function RoundNotesField() {
       </div>
       {rows.length > 0 ? (
         <>
-          <div className='grid grid-cols-[110px_minmax(0,1fr)] items-start gap-x-2.5 gap-y-1.5'>
+          <div className='grid grid-cols-[repeat(auto-fill,minmax(min(280px,100%),1fr))] items-start gap-2.5'>
             {rows.map((row, index) => (
               <RoundNoteRowFields id={`${ROUND_NOTE_CONTROL_PREFIX}${index}`} key={row.name} row={row} />
             ))}
