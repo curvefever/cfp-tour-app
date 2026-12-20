@@ -6,7 +6,7 @@ The stage reviews follow "Reviewing a stage" and "Reporting findings" below, but
 
 ## Handing off
 
-Once the plan is approved, start a new session with `start_session` (`initiation` "user_asked", `context` "fresh", title "Coordinator: <build>"), whose brief is: "You are the coordinator for `plans/<file>.md`. Read `.agents/roles/coordinator.md`." Add any check-in the organiser asked for (for example "check in with me after each stage"). Then tell the organiser this session can be archived.
+Once the plan is approved, start a new session with `start_session` (`initiation` "user_asked", `context` "fresh", title "Coordinator: <build>"), whose brief is: "You are the coordinator for `plans/<file>.md`. Read `.agents/roles/coordinator.md`." Add any check-in the organiser asked for (for example "check in with me after each stage"). Then tell the organiser this session can be archived now: while it stays open, every coordinator report wakes it and re-reads its whole context, and the coordinator's own session already shows those reports.
 
 ## Writing the plan
 
