@@ -45,7 +45,7 @@ function NoteBox({
     <div className='min-w-0 flex-1'>
       <div className='flex flex-wrap items-start gap-1.5'>
         <NoteTextarea
-          className='min-w-24 flex-1 px-2 py-1.5 placeholder:text-xs'
+          className='min-w-30 flex-1 px-2 py-1.5 placeholder:text-xs placeholder:leading-[22px]'
           id={id}
           note={note}
           onSave={onSave}
@@ -148,7 +148,7 @@ export function RoundNotesField() {
       </div>
       {rows.length > 0 ? (
         <>
-          <div className='grid grid-cols-[repeat(auto-fill,minmax(min(304px,100%),1fr))] items-start gap-2.5'>
+          <div className='grid grid-cols-[repeat(auto-fill,minmax(min(328px,100%),1fr))] items-start gap-2.5'>
             {rows.map((row, index) => (
               <RoundNoteRowFields id={`${ROUND_NOTE_CONTROL_PREFIX}${index}`} key={row.name} row={row} />
             ))}
