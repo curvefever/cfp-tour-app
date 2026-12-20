@@ -25,15 +25,13 @@ interface GroupOptions {
   members: string[];
   absences?: Record<string, 'absent'>;
   withdrawn?: WithdrawnUnit[];
-  /** False builds the tournament as it was stored before per-match standings. */
-  averaged?: boolean;
   /** The matches units that joined late missed, by name (`missedGroupMatches`). */
   missed?: Record<string, number>;
 }
 
 /** One group A of `members`, a head-to-head round per entry of `rounds`, the last one in play. Standard points: a win 2, a loss 1. */
 function groupState(rounds: Match[][], options: GroupOptions): TournamentState {
-  const { members, absences = {}, withdrawn = [], averaged = true, missed } = options;
+  const { members, absences = {}, withdrawn = [], missed } = options;
   return createDefaultTournamentState({
     gameFormat: 'individual-1v1',
     started: true,
@@ -43,7 +41,7 @@ function groupState(rounds: Match[][], options: GroupOptions): TournamentState {
       roomSize: { min: 2, max: 2, ideal: 2 },
       pointsVersion: 2,
       absenceVersion: 1,
-      ...(averaged ? { groupAverageVersion: 2 } : {}),
+      groupAverageVersion: 2,
     },
     rounds: rounds.map((matches, index) =>
       buildRound({
