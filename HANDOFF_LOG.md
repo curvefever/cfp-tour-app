@@ -25,10 +25,12 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 **Tests added.**
 - `rule-versions.test.ts`, "the rules version": version 1 reads as today's rules (`{ rulesVersion: 1 }` answers every rule switch as the current rules do, with a Swiss state for the two head-to-head switches); the rules version wins over stamps (`{ rulesVersion: 1, pointsVersion: 2, absenceVersion: 1, dependencyPlayVersion: 1 }` still reads the current rules); equivalence (every exported rule switch answers the same on `{ ...config, rulesVersion: 1 }` stripped of the eight stamps as on `storedBeforeRulesVersion` of it) for generated tournaments of awkward sizes: FFA 37, a Swiss 1v1 with match-result scoring 31, a group stage 53, an upper and lower bracket 43; `storedBeforeRulesVersion` itself; the format marks answering the same with and without `rulesVersion`.
-- `legacy-earlier-rules.test.ts`: both earlier switches are true for `{ rulesVersion: 1 }` with no stamps.
+- `legacy-earlier-rules.test.ts`: both earlier switches are true for `{ rulesVersion: 1 }` with no stamps, and for a generated tournament through its rules version (the old "generation still writes both stamps" case became this).
 - `generation.test.ts`: generation writes the current rules version and none of the eight stamps, with or without pooling.
 - `waterfall-version.test.ts`: generation's dependency play asserted through `hasDependencyPlayVersion` and `columnHoldsRound`.
-- `settings-recap.test.ts`: a generated tournament shows today's Standard label; a state put through `storedBeforeRulesVersion` shows the earlier label with and without `pointsVersion`.
+- Tests that asserted a stamp generation wrote now assert the rule switch (or `rulesVersion`) instead: `best-pick-seed` (`seedsBestLosersLast`), `qual-head-to-head` (`ranksHeadToHeadFirst`; `rulesVersion` equals `CURRENT_RULES_VERSION`), `one-score-zeros` and `waterfall-absentee-routing` (`asksOneScorePerTeamZeros`), `waterfall-column-hold` (`hasDependencyPlayVersion`, `columnHoldsRound`), `large-room-points` (`scalesLargerRooms`), `standings-text` (`rulesVersion` equals `CURRENT_RULES_VERSION`).
+- `settings-recap.test.ts`: a generated tournament, and the same put through `storedBeforeRulesVersion`, show the scaled Standard label; with `pointsVersion` taken off, the earlier one.
+- `scoring.test.ts`: `scoringSystemLabel` takes a boolean (`scaledPoints`) instead of a `pointsVersion`; the cases cover true and false for Standard and for a Custom table.
 - `live-state.test.ts`: the Firebase round trip of `rulesVersion: 1`.
 - The existing `rule-versions.test.ts` and `old-tournaments.test.ts` cases (real stored tournaments, including `old-tournaments/1793555835749.json`) pass unchanged.
 
