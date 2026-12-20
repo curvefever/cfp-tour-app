@@ -46,7 +46,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 - Showing the rules version anywhere in the app.
 - Left open from the stage 2 review: two reworded comments in `__tests__/qual-waterfall.ts` (lines ~52, 64-65) are long, unwrapped lines.
 
-Full suite: (the final review records it)
+Full suite: passed on `e044044c`
 
 ---
 
