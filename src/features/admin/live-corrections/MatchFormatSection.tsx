@@ -8,7 +8,7 @@ import {
 import type { MatchFormat } from '../../../domain/tournament/match-format';
 import type { RoundStage } from '../../../domain/tournament/round-match-formats';
 import type { TournamentState } from '../../../domain/tournament/types';
-import { Alert, Button, ButtonRow, Field } from '../../../components/ui';
+import { Alert, Button, ButtonRow, Field, cn } from '../../../components/ui';
 import { matchFromSelectValue, matchLabelOf, matchSelectValue } from '../setup/format-fields';
 import { MatchSelect } from '../setup/MatchSelect';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
@@ -16,6 +16,9 @@ import { useTournamentApp } from '../../tournament/TournamentProvider';
 type StagePicks = Partial<Record<RoundStage, string>>;
 /** A round's pick by its name: a select value, '' for its stage's format. */
 type RoundPicks = Record<string, string>;
+
+/** The stage and round selects sit side by side and wrap. */
+const SELECT_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-4 gap-y-2';
 
 const stagePickOf = (entry: StageMatchEntry) =>
   matchSelectValue(String(entry.games), entry.bestOf?.toString() ?? '');
@@ -52,9 +55,10 @@ function StageSelect({
 }) {
   const { games, bestOf } = matchFromSelectValue(pick);
   return (
-    <Field htmlFor={`live-match-${entry.stage}`} label={`${entry.label} format`}>
+    <Field className='mb-0' htmlFor={`live-match-${entry.stage}`} label={`${entry.label} format`}>
       <MatchSelect
         bestOf={bestOf}
+        className='h-8 py-0 text-sm'
         disabled={entry.locked}
         games={String(games ?? entry.games)}
         id={`live-match-${entry.stage}`}
@@ -79,18 +83,16 @@ function RoundSelect({
   const { games, bestOf } = matchFromSelectValue(pick);
   const id = `live-match-round-${entry.index}`;
   return (
-    <>
-      <label className='pt-2 text-sm leading-5 font-bold wrap-break-word' htmlFor={id}>
-        {entry.shown ?? entry.name}
-      </label>
+    <Field className='mb-0 min-w-0' htmlFor={id} label={entry.shown ?? entry.name}>
       <MatchSelect
         bestOf={bestOf}
+        className='h-8 py-0 text-sm'
         games={games ?? ''}
         id={id}
         inheritLabel={`Stage format (${stageFormat})`}
         onChange={onPick}
       />
-    </>
+    </Field>
   );
 }
 
@@ -131,16 +133,18 @@ function MatchFormatFields({ stages, rounds }: { stages: StageMatchEntry[]; roun
 
   return (
     <div>
-      {stages.map((entry) => (
-        <StageSelect
-          entry={entry}
-          key={entry.stage}
-          pick={stagePicks[entry.stage] ?? stagePickOf(entry)}
-          onPick={(value) => setStagePicks({ ...stagePicks, [entry.stage]: value })}
-        />
-      ))}
+      <div className={SELECT_GRID}>
+        {stages.map((entry) => (
+          <StageSelect
+            entry={entry}
+            key={entry.stage}
+            pick={stagePicks[entry.stage] ?? stagePickOf(entry)}
+            onPick={(value) => setStagePicks({ ...stagePicks, [entry.stage]: value })}
+          />
+        ))}
+      </div>
       {rounds.length > 0 ? (
-        <div className='mt-3 grid grid-cols-[110px_minmax(0,1fr)] items-start gap-x-2.5 gap-y-1.5'>
+        <div className={cn(SELECT_GRID, stages.length > 0 && 'mt-2')}>
           {rounds.map((entry) => (
             <RoundSelect
               entry={entry}
@@ -157,7 +161,7 @@ function MatchFormatFields({ stages, rounds }: { stages: StageMatchEntry[]; roun
           {error}
         </Alert>
       ) : null}
-      <ButtonRow className='mt-3'>
+      <ButtonRow className='mt-2.5'>
         <Button disabled={changedStages.length + changedRounds.length === 0} variant='primary' onClick={save}>
           Save match format
         </Button>
@@ -176,8 +180,8 @@ export function MatchFormatSection({ state }: { state: TournamentState }) {
     ...scope.rounds.map((entry) => `${entry.name}:${roundPickOf(entry)}`),
   ].join('|');
   return (
-    <div className='rounded bg-surface-low p-3.5'>
-      <h4 className='mb-2.5 text-sm font-bold'>Match format</h4>
+    <div className='rounded bg-surface-low p-3'>
+      <h4 className='mb-2 text-sm font-bold'>Match format</h4>
       <MatchFormatFields key={key} rounds={scope.rounds} stages={scope.stages} />
     </div>
   );

@@ -12,6 +12,9 @@ import { useTournamentApp } from '../../tournament/TournamentProvider';
 type PoolingScope = Extract<AdvancementScope, { kind: 'pooling' }>;
 type BracketScope = Extract<AdvancementScope, { kind: 'bracket' }>;
 
+/** The advancement fields sit side by side and wrap. */
+const FIELD_LINE = 'flex flex-wrap items-end gap-x-4 gap-y-2';
+
 function SaveRow({ onSave, error }: { onSave: () => void; error: string }) {
   return (
     <>
@@ -20,7 +23,7 @@ function SaveRow({ onSave, error }: { onSave: () => void; error: string }) {
           {error}
         </Alert>
       ) : null}
-      <ButtonRow className='mt-3'>
+      <ButtonRow className='mt-2.5'>
         <Button variant='primary' onClick={onSave}>
           Save advancement
         </Button>
@@ -51,14 +54,30 @@ function PoolingFields({ scope }: { scope: PoolingScope }) {
   const { error, save } = useAdvancementSave();
   return (
     <div>
-      {scope.qualAdvEditable ? (
-        <Field htmlFor='live-qual-adv' label={`Advance to bracket (${scope.minQualAdv}–${scope.maxQualAdv})`}>
-          <Input id='live-qual-adv' value={qualAdv} onChange={(event) => setQualAdv(event.target.value)} />
+      <div className={FIELD_LINE}>
+        {scope.qualAdvEditable ? (
+          <Field
+            className='mb-0'
+            htmlFor='live-qual-adv'
+            label={`Advance to bracket (${scope.minQualAdv}–${scope.maxQualAdv})`}
+          >
+            <Input
+              className='h-8 w-24'
+              id='live-qual-adv'
+              value={qualAdv}
+              onChange={(event) => setQualAdv(event.target.value)}
+            />
+          </Field>
+        ) : null}
+        <Field className='mb-0' htmlFor='live-targets' label='Advancement targets (blank = automatic)'>
+          <Input
+            className='h-8 w-72 max-w-full'
+            id='live-targets'
+            value={targets}
+            onChange={(event) => setTargets(event.target.value)}
+          />
         </Field>
-      ) : null}
-      <Field htmlFor='live-targets' label='Advancement targets (blank = automatic)'>
-        <Input id='live-targets' value={targets} onChange={(event) => setTargets(event.target.value)} />
-      </Field>
+      </div>
       <SaveRow error={error} onSave={() => save({ kind: 'pooling', qualAdv, targetsText: targets })} />
     </div>
   );
@@ -69,23 +88,27 @@ function BracketFields({ scope }: { scope: BracketScope }) {
   const { error, save } = useAdvancementSave();
   return (
     <div>
-      {scope.rounds.map((round, index) => (
-        <Field
-          htmlFor={`live-adv-${round.index}`}
-          key={round.index}
-          label={`${round.label} — ${round.players} enter, advance`}
-        >
-          <Input
-            id={`live-adv-${round.index}`}
-            inputMode='numeric'
-            value={values[index]}
-            onChange={(event) =>
-              setValues(values.map((value, at) => (at === index ? event.target.value : value)))
-            }
-          />
-        </Field>
-      ))}
-      <p className='text-sm text-muted'>
+      <div className={FIELD_LINE}>
+        {scope.rounds.map((round, index) => (
+          <Field
+            className='mb-0'
+            htmlFor={`live-adv-${round.index}`}
+            key={round.index}
+            label={`${round.label} — ${round.players} enter, advance`}
+          >
+            <Input
+              className='h-8 w-20'
+              id={`live-adv-${round.index}`}
+              inputMode='numeric'
+              value={values[index]}
+              onChange={(event) =>
+                setValues(values.map((value, at) => (at === index ? event.target.value : value)))
+              }
+            />
+          </Field>
+        ))}
+      </div>
+      <p className='mt-2 text-sm text-muted'>
         Then Semis with {values.at(-1)} (minimum {scope.semisSize}).
       </p>
       <SaveRow error={error} onSave={() => save({ kind: 'bracket', targets: values.map(Number) })} />
@@ -103,8 +126,8 @@ export function AdvancementSection({ state }: { state: TournamentState }) {
       ? `pooling:${scope.qualAdv}:${scope.targetsText}`
       : scope.rounds.map((round) => `${round.index}:${round.advTotal}`).join('|');
   return (
-    <div className='rounded bg-surface-low p-3.5'>
-      <h4 className='mb-2.5 text-sm font-bold'>Advancement targets</h4>
+    <div className='rounded bg-surface-low p-3'>
+      <h4 className='mb-2 text-sm font-bold'>Advancement targets</h4>
       {scope.kind === 'pooling' ? (
         <PoolingFields key={key} scope={scope} />
       ) : (

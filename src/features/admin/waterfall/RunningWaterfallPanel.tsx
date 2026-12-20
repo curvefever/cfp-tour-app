@@ -13,9 +13,8 @@ import {
   applyHandGraphEdit,
   type WaterfallGraphEditResult,
 } from '../../../domain/tournament/waterfall-live-edit';
-import { Alert, Button, ButtonRow } from '../../../components/ui';
+import { Alert, Button, ButtonRow, SectionPanel } from '../../../components/ui';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
-import { ProgressSubsection } from '../ProgressSubsection';
 import { LadderPlanCard } from './LadderPlanCard';
 import { LayeredPlanCard } from './LayeredPlanCard';
 import { UpperLowerLiveFields } from './UpperLowerLiveFields';
@@ -164,7 +163,7 @@ export function RunningWaterfallPanel({ state }: { state: TournamentState }) {
 
   if (!editing) {
     return (
-      <ProgressSubsection title='CUSTOM BRACKET GRAPH'>
+      <SectionPanel large title='Custom bracket graph'>
         <UpperLowerLiveFields state={state} />
         <LayeredPlanCard state={state} />
         <LadderPlanCard state={state} />
@@ -192,12 +191,12 @@ export function RunningWaterfallPanel({ state }: { state: TournamentState }) {
         <ButtonRow className='mt-3'>
           <Button onClick={startEdit}>Edit graph</Button>
         </ButtonRow>
-      </ProgressSubsection>
+      </SectionPanel>
     );
   }
 
   return (
-    <ProgressSubsection title='CUSTOM BRACKET GRAPH'>
+    <SectionPanel large title='Custom bracket graph'>
       <Alert className='mb-3' tone='info'>
         {CAUTION_MESSAGE}
       </Alert>
@@ -250,6 +249,6 @@ export function RunningWaterfallPanel({ state }: { state: TournamentState }) {
           <Button onClick={cancelEdit}>Cancel</Button>
         </ButtonRow>
       )}
-    </ProgressSubsection>
+    </SectionPanel>
   );
 }

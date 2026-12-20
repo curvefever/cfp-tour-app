@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Alert, Button } from '../../components/ui';
 import { useTournamentApp } from '../tournament/TournamentProvider';
 import { TournamentSettingsRecap } from './RunningAdminStatus';
-import { ProgressSection } from './ProgressSection';
+import { CorrectCurrentRoundPanel } from './live-corrections/CorrectCurrentRoundPanel';
 import { RunningInfoPanel } from './RunningInfoPanel';
+import { RunningWaterfallPanel } from './waterfall/RunningWaterfallPanel';
 
 export function RunningAdmin() {
   const app = useTournamentApp();
@@ -23,7 +24,10 @@ export function RunningAdmin() {
   return (
     <div className='flex flex-col gap-5' id='panel-running'>
       <TournamentSettingsRecap state={state} />
-      <ProgressSection state={state} />
+      {app.readOnly ? null : <CorrectCurrentRoundPanel state={state} />}
+      {app.readOnly || !state.rounds.some((entry) => entry.isWaterfall) ? null : (
+        <RunningWaterfallPanel state={state} />
+      )}
       <RunningInfoPanel />
       {resetError ? <Alert tone='danger'>{resetError}</Alert> : null}
       {app.readOnly ? null : (

@@ -305,20 +305,12 @@ describe('Admin tab on a phone', () => {
     );
   });
 
-  it('lists each room once with its status word and scores in, the same cells for a table and a card', () => {
+  it('has no Tournament progress panel and holds the corrections in their own panel, with the caution as its hint', () => {
     const view = renderApp(quarters(), { role: 'admin', tab: 'admin' });
-    const rooms = view.getByRole('region', { name: 'Tournament progress' });
 
-    for (const [room, status, scores] of [
-      ['Room A', 'Scored', '8/8'],
-      ['Room B', 'Scored', '8/8'],
-      ['Room C', 'Not started', '0/8'],
-    ]) {
-      const row = within(rooms).getByText(room, { exact: true }).parentElement;
-      expect(row?.textContent).toContain(status);
-      expect(row?.textContent).toContain(scores);
-    }
-    expect(within(rooms).getAllByText('Room A', { exact: true })).toHaveLength(1);
+    expect(view.queryByRole('region', { name: 'Tournament progress' })).toBeNull();
+    const corrections = view.getByRole('region', { name: /^Correct current round · / });
+    expect(within(corrections).getByText('Changes apply immediately for everyone watching.')).toBeTruthy();
   });
 });
 

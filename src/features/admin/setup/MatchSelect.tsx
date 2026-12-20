@@ -11,6 +11,7 @@ export function MatchSelect({
   id,
   games,
   bestOf,
+  className,
   disabled,
   inheritLabel,
   maxBestOf,
@@ -20,6 +21,7 @@ export function MatchSelect({
   id: string;
   games: string;
   bestOf: string;
+  className?: string;
   disabled?: boolean;
   inheritLabel?: string;
   /** The largest Best of N on offer: a larger one is listed but cannot be picked. */
@@ -30,6 +32,7 @@ export function MatchSelect({
 }) {
   return (
     <Select
+      className={className}
       disabled={disabled}
       id={id}
       value={unevenWins?.chosen ? UNEVEN_WINS_VALUE : matchSelectValue(games, bestOf)}

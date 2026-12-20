@@ -40,8 +40,8 @@ function UnitRow({
 }) {
   const label = unitDisplay(state, entry.name).label;
   return (
-    <div className={cn('flex items-center gap-2 py-1', changed && 'text-primary')}>
-      <span className='min-w-0 flex-1 truncate' title={label}>
+    <div className={cn('flex items-center gap-2 py-0.5', changed && 'text-primary')}>
+      <span className='min-w-0 truncate' title={label}>
         {label}
       </span>
       {entry.room === null ? (
@@ -49,7 +49,7 @@ function UnitRow({
       ) : (
         <Select
           aria-label={`Room for ${label}`}
-          className='w-auto'
+          className='h-8 w-auto py-0 text-sm'
           value={entry.room}
           onChange={(event) => onMove(Number(event.target.value))}
         >
@@ -85,7 +85,7 @@ function ReinstateRow({
       <span className='text-sm text-muted'>Reinstate (eliminated in the previous round):</span>
       <Select
         aria-label='Unit to reinstate'
-        className='w-auto'
+        className='h-8 w-auto py-0 text-sm'
         value={selected}
         onChange={(event) => setName(event.target.value)}
       >
@@ -98,7 +98,7 @@ function ReinstateRow({
       <span className='text-sm text-muted'>into</span>
       <Select
         aria-label='Room to reinstate into'
-        className='w-auto'
+        className='h-8 w-auto py-0 text-sm'
         value={room}
         onChange={(event) => setRoom(Number(event.target.value))}
       >
@@ -140,48 +140,57 @@ function LineupEditor({ scope }: { scope: Scope }) {
 
   return (
     <div>
-      {scope.rooms.map(({ room }) => (
-        <div className='mb-2' key={room}>
-          <div className='text-xs font-semibold tracking-[0.08em] text-muted uppercase'>
-            Room {roomLetter(room)}
+      <div
+        className={cn(
+          'grid items-start gap-x-4 gap-y-3',
+          scope.canEliminate
+            ? 'grid-cols-[repeat(auto-fill,minmax(260px,1fr))]'
+            : 'grid-cols-[repeat(auto-fill,minmax(190px,1fr))]',
+        )}
+      >
+        {scope.rooms.map(({ room }) => (
+          <div key={room}>
+            <div className='mb-1 text-xs font-semibold tracking-[0.08em] text-muted uppercase'>
+              Room {roomLetter(room)}
+            </div>
+            {draft
+              .filter((entry) => entry.room === room)
+              .map((entry) => (
+                <UnitRow
+                  key={entry.name}
+                  state={state}
+                  entry={entry}
+                  roomCount={roomCount}
+                  changed={changed.has(entry.name)}
+                  canEliminate={scope.canEliminate}
+                  onMove={(next) => setDraft(moveUnit(draft, entry.name, next))}
+                  onEliminate={() => setDraft(eliminateUnit(draft, entry.name))}
+                />
+              ))}
           </div>
-          {draft
-            .filter((entry) => entry.room === room)
-            .map((entry) => (
-              <UnitRow
-                key={entry.name}
-                state={state}
-                entry={entry}
-                roomCount={roomCount}
-                changed={changed.has(entry.name)}
-                canEliminate={scope.canEliminate}
-                onMove={(next) => setDraft(moveUnit(draft, entry.name, next))}
-                onEliminate={() => setDraft(eliminateUnit(draft, entry.name))}
-              />
-            ))}
-        </div>
-      ))}
-      {draft.some((entry) => entry.room === null) ? (
-        <div className='mb-2'>
-          <div className='text-xs font-semibold tracking-[0.08em] text-muted uppercase'>Byes</div>
-          {draft
-            .filter((entry) => entry.room === null)
-            .map((entry) => (
-              <UnitRow
-                key={entry.name}
-                state={state}
-                entry={entry}
-                roomCount={roomCount}
-                changed={changed.has(entry.name)}
-                canEliminate={scope.canEliminate}
-                onMove={() => {}}
-                onEliminate={() => setDraft(eliminateUnit(draft, entry.name))}
-              />
-            ))}
-        </div>
-      ) : null}
+        ))}
+        {draft.some((entry) => entry.room === null) ? (
+          <div>
+            <div className='mb-1 text-xs font-semibold tracking-[0.08em] text-muted uppercase'>Byes</div>
+            {draft
+              .filter((entry) => entry.room === null)
+              .map((entry) => (
+                <UnitRow
+                  key={entry.name}
+                  state={state}
+                  entry={entry}
+                  roomCount={roomCount}
+                  changed={changed.has(entry.name)}
+                  canEliminate={scope.canEliminate}
+                  onMove={() => {}}
+                  onEliminate={() => setDraft(eliminateUnit(draft, entry.name))}
+                />
+              ))}
+          </div>
+        ) : null}
+      </div>
       {eliminated.length > 0 ? (
-        <p className='mb-2 text-sm text-danger'>
+        <p className='mt-3 text-sm text-danger'>
           Eliminated: {eliminated.map((name) => unitDisplay(state, name).label).join(', ')}
         </p>
       ) : null}
@@ -220,8 +229,8 @@ export function LineupSection({ state }: { state: TournamentState }) {
     .map((entry) => `${entry.name}@${entry.room}`)
     .join('|');
   return (
-    <div className='rounded bg-surface-low p-3.5'>
-      <h4 className='mb-2.5 text-sm font-bold'>Correct line-up — Round {round.roundNum} (no scores yet)</h4>
+    <div className='rounded bg-surface-low p-3'>
+      <h4 className='mb-2 text-sm font-bold'>Correct line-up — Round {round.roundNum} (no scores yet)</h4>
       <LineupEditor key={`${scope.roundIndex}:${signature}`} scope={scope} />
     </div>
   );
