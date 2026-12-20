@@ -314,6 +314,26 @@ describe('Admin tab on a phone', () => {
   });
 });
 
+describe('Admin tab of a Finished tournament', () => {
+  const waterfall = (status: 'published' | 'finished') => {
+    const fixture = fixtureTournaments().find((entry) => entry.id === 'waterfall-column-19');
+    if (!fixture) throw new Error('the waterfall-column-19 fixture is missing');
+    return { ...fixture, status };
+  };
+
+  it('shows the corrections and the graph panel while play is open, and hides both once Finished', () => {
+    const running = renderApp(waterfall('published'), { role: 'admin', tab: 'admin' });
+    expect(running.getByRole('region', { name: /^Correct current round/ })).toBeTruthy();
+    expect(running.getByRole('region', { name: 'Custom bracket graph' })).toBeTruthy();
+    cleanup();
+
+    const finished = renderApp(waterfall('finished'), { role: 'admin', tab: 'admin' });
+    expect(finished.getByRole('region', { name: 'Settings' })).toBeTruthy();
+    expect(finished.queryByRole('region', { name: /^Correct current round/ })).toBeNull();
+    expect(finished.queryByRole('region', { name: 'Custom bracket graph' })).toBeNull();
+  });
+});
+
 describe('Bracket tab, the round settings notes', () => {
   const withNotes = () => {
     const fixture = fixtureTournaments().find((entry) => entry.id === 'waterfall-column-19');
