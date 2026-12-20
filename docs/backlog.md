@@ -7,7 +7,7 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **J5**, then **J3** (scoped when planned: concrete items from `docs/platform.md`, "Tests", "Not covered", those the next builds touch first).
+1. **J3** (scoped when planned: concrete items from `docs/platform.md`, "Tests", "Not covered", those the next builds touch first).
 2. **I3a**, the quick Setup pass.
 3. **I2**, then **I1** (several plans, the schedule picture's entries first).
 4. **G10**, **G2**, then **G4**'s small ones.
@@ -114,7 +114,6 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 ### J. Tests and code health
 - **J3. Gap — Partial automated test coverage**: see `docs/platform.md`, "Tests", "Not covered". Not live-tested: refusing a screenshot upload or delete on a finished tournament.
 - **J4. To do if wanted — A pass on long screen components**, after I3b: `DraftEditor`, `BracketRounds`, `BracketView`, `WaterfallGraphEditor`, `RunningWaterfallPanel`, `ManageRoster`, `AppShell`, `RoomRow`, `waterfall-draft.ts` and `layered-search.ts`'s `createBracketSearch`.
-- **J5. To do — One rules version instead of a field per rule change**: one number stamped on every new tournament, raised by one per rule change, each helper in `rule-versions.ts` reading "at least N"; a stored tournament without it keeps reading its own fields (`pointsVersion`, `absenceVersion`, `vacantSlotVersion`, `dependencyPlayVersion`, `upperLowerVersion`, `roomSizeCutVersion`, the unread `cutVersion` and `groupAverageVersion`). No visible change; a cleanup pass of its own.
 
 ## Parked
 Not built unless the organiser brings it back.

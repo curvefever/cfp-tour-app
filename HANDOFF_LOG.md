@@ -6,6 +6,48 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## J5: one rules version instead of a stamp per rule change (2026-12-19)
+
+**Context.** Every rule that changed after tournaments had been stored had its own stamp in `gamemodeConfig`, and generation wrote eight of them on every new tournament (`pointsVersion` 7, `absenceVersion` 6, `vacantSlotVersion` 1, `dependencyPlayVersion` 2, `roomSizeCutVersion` 1, `bestPickSeedVersion` 1, `cutVersion` 2, `groupAverageVersion` 2). J5 replaces them with one `gamemodeConfig.rulesVersion` (1 today, the same rules as the eight stamps). Each rule helper of `rule-versions.ts` reads "rules version at least N" through the private `hasRule(state, since, stored)`; a tournament stored before the rules version has none and keeps reading its own stamps exactly as before. The next rule change raises the number to 2 and adds no field. Nothing visible changes: every tournament, stored or new, plays as it did.
+
+**Decisions** (the organiser's backlog entry, and planner calls open to correction):
+1. The field is `rulesVersion`, type `RulesVersion = 1` (`types.ts`); `CURRENT_RULES_VERSION` lives in `rule-versions.ts`. Version 1 means today's rules, exactly the eight stamps above.
+2. The rules version wins: with `rulesVersion` present, no helper reads the old stamps, even if they are there. Without it, the helpers read the stamps as before.
+3. The four format marks stay as they are: `upperLowerVersion` (still written as 2), `entryRoundVersion`, `layeredVersion`, `ladderVersion`. They say which bracket the app wrote (the 2 of `upperLowerVersion` goes with the plan numbers stored beside it), not a rule change; `asksBeforeUpperLowerReplan` keeps reading `upperLowerVersion === 2`. A future rule change inside those brackets raises the rules version. This is the one deviation from the backlog entry, which listed `upperLowerVersion` among the stamps to replace.
+4. `storedBeforeRulesVersion(config)` is production code in `rule-versions.ts`: it takes `rulesVersion` off and writes version 1's eight stamps (a config without `rulesVersion` comes back as the same object). It is the written definition of version 1, and tests, the screenshot fixtures and one simulation script use it to model an older tournament from a newly generated one.
+5. No comment sweep: comments and docs that say "from `pointsVersion` 5" or "`absenceVersion` 4" stay; the `rule-versions.ts` header and `docs/rules.md` ("The rules version") say that a tournament with a rules version has every one of those rules.
+6. `cutVersion` and `groupAverageVersion` (written but unread) are no longer written either. The two switches of `legacy/earlier-rules.ts` (`earlierFairCutSwitch`, `earlierGroupAverageSwitch`) also answer true for a config with a rules version (`hasRulesVersion`), so the file stays correct should those rules ever be wired back.
+
+**Stages.**
+- Stage 1, `6da992a` (review passed, 7 mutation checks caught): `RulesVersion` and the field with its docs in `types.ts`; `CURRENT_RULES_VERSION`, `hasRule`, every rule helper rewritten through it, `RULE_STAMPS_OF_VERSION_1` (private), `storedBeforeRulesVersion`, `hasRulesVersion`, the new header in `rule-versions.ts`; the two switches of `legacy/earlier-rules.ts`. Generation unchanged, so every existing test kept passing.
+- Stage 2, `97465e7` + review fix `456382b`: `generation-plan-bracket.ts` writes `rulesVersion: CURRENT_RULES_VERSION` in place of the eight stamps; the stamp docs in `types.ts` say generation no longer writes them. The Admin recap no longer reads `pointsVersion`: `scoringSystemLabel(system, scaledPoints)` takes `usesScaledPoints(state)`, so the label is unchanged for every stored tournament. Every test helper, fixture and script that sets or strips a stamp on a generated state now goes through `storedBeforeRulesVersion` first (`e2e/screens/fixtures.ts` and `scripts/seeding-simulation/pooling-run.ts` too); six `src/features/` tests got the wrapper as well; `group-exit.test.ts:93` stayed as it was (its config is `{}`). The review fix made the recap test cover a stored tournament with `pointsVersion` and no `rulesVersion`, sharpened three assertions and corrected two comments in `qual-waterfall.ts`.
+- Stage 3: this entry, `docs/rules.md` ("The rules version" before "Game formats"; the start of "Absentees"), `docs/seeding.md` ("Best losers are seeded last"), the `rule-versions.ts` entry of `HANDOFF.md`, and `docs/backlog.md` (the J5 entry deleted; work queue item 1 is J3 alone).
+
+**Tests added.**
+- `rule-versions.test.ts`, "the rules version": version 1 reads as today's rules (`{ rulesVersion: 1 }` answers every rule switch as the current rules do, with a Swiss state for the two head-to-head switches); the rules version wins over stamps (`{ rulesVersion: 1, pointsVersion: 2, absenceVersion: 1, dependencyPlayVersion: 1 }` still reads the current rules); equivalence (every exported rule switch answers the same on `{ ...config, rulesVersion: 1 }` stripped of the eight stamps as on `storedBeforeRulesVersion` of it) for generated tournaments of awkward sizes: FFA 37, a Swiss 1v1 with match-result scoring 31, a group stage 53, an upper and lower bracket 43; `storedBeforeRulesVersion` itself; the format marks answering the same with and without `rulesVersion`.
+- `legacy-earlier-rules.test.ts`: both earlier switches are true for `{ rulesVersion: 1 }` with no stamps.
+- `generation.test.ts`: generation writes the current rules version and none of the eight stamps, with or without pooling.
+- `waterfall-version.test.ts`: generation's dependency play asserted through `hasDependencyPlayVersion` and `columnHoldsRound`.
+- `settings-recap.test.ts`: a generated tournament shows today's Standard label; a state put through `storedBeforeRulesVersion` shows the earlier label with and without `pointsVersion`.
+- `live-state.test.ts`: the Firebase round trip of `rulesVersion: 1`.
+- The existing `rule-versions.test.ts` and `old-tournaments.test.ts` cases (real stored tournaments, including `old-tournaments/1793555835749.json`) pass unchanged.
+
+**Awkward counts.** 31, 37, 43, 53 in the equivalence test (above).
+
+**Out of scope.**
+- Any rule change: version 1 is exactly today's rules.
+- The format marks and their values, including `upperLowerVersion` 2.
+- Rewriting comments that name a stamp ("from `pointsVersion` 5") beyond the docs lines listed.
+- `poolingDefaultsVersion` (a Setup settings switch in `tournament-settings`, not a `gamemodeConfig` rule).
+- Removing the old stamp fields from `types.ts`: stored tournaments still have them.
+- Migrating stored tournaments in Firebase.
+- Showing the rules version anywhere in the app.
+- Left open from the stage 2 review: two reworded comments in `__tests__/qual-waterfall.ts` (lines ~52, 64-65) are long, unwrapped lines.
+
+Full suite: (the final review records it)
+
+---
+
 ## D3 narrowed, D8 decided, the work queue reordered (decided — 2026-12-19, docs only)
 
 The organiser's decisions, recorded in `docs/rules.md` and `docs/backlog.md`:
