@@ -88,21 +88,25 @@ export function SetupView() {
 
   return (
     <WaterfallNumberingContext.Provider value={numbering}>
-      <div className='flex flex-wrap items-start gap-5' id='panel-setup'>
-        <div className='flex min-w-0 flex-[999_1_560px] flex-col gap-4.5 [&>*]:mb-0'>
-          <TournamentPanel onApplyCopiedSettings={applyCopiedSettings} />
-          <FormatPanel appPlan={appPlan} error={error} onGenerate={generate} />
-          <BracketVersionsPanel appPlan={appPlan} />
-          <WaterfallPanel />
-          <UpperLowerPanel appPlan={appPlan} />
-          <LayeredPanel appPlan={appPlan} />
-          <LadderPanel appPlan={appPlan} />
+      <div className='flex flex-col gap-4.5' id='panel-setup'>
+        <div className='flex flex-wrap items-start gap-5'>
+          <div className='flex min-w-0 flex-[999_1_560px] flex-col gap-4.5 [&>*]:mb-0'>
+            <TournamentPanel onApplyCopiedSettings={applyCopiedSettings} />
+            <FormatPanel appPlan={appPlan} error={error} onGenerate={generate} />
+            <BracketVersionsPanel appPlan={appPlan} />
+            <WaterfallPanel />
+            <UpperLowerPanel appPlan={appPlan} />
+            <LayeredPanel appPlan={appPlan} />
+            <LadderPanel appPlan={appPlan} />
+          </div>
+          <aside className='flex min-w-0 flex-[1_1_340px] flex-col gap-3.5 [&>*]:mb-0'>
+            <AppPlanPanel onTypedChange={setTypedCount} plan={appPlan} typed={typedCount} />
+          </aside>
+        </div>
+        <div className='flex min-w-0 flex-col gap-4.5 [&>*]:mb-0'>
           <InfoContentPanel />
           <RosterPanel onLoaded={() => setError('')} />
         </div>
-        <aside className='flex min-w-0 flex-[1_1_340px] flex-col gap-3.5 [&>*]:mb-0'>
-          <AppPlanPanel onTypedChange={setTypedCount} plan={appPlan} typed={typedCount} />
-        </aside>
         <ConfirmStartBar pinned />
       </div>
     </WaterfallNumberingContext.Provider>
