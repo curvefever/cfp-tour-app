@@ -42,9 +42,9 @@ function NoteBox({
 }) {
   const [error, setError] = useState('');
   return (
-    <div className='min-w-0'>
+    <div className='min-w-0 flex-1'>
       <div className='flex flex-wrap items-start gap-2'>
-        <NoteTextarea className='min-w-32 flex-1' id={id} note={note} onSave={onSave} />
+        <NoteTextarea className='min-w-24 flex-1' id={id} note={note} onSave={onSave} />
         <NotePictureControl
           caption={note ? <RoundNoteLines note={note} /> : undefined}
           imageId={picture}
@@ -72,8 +72,8 @@ function GameNoteRowFields({ game, id, row }: { game: GameNoteRow; id: string; r
     }));
   }
   return (
-    <div className='grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2'>
-      <label className='pt-1.25 text-[13px] leading-5 text-muted wrap-break-word' htmlFor={id}>
+    <div className='flex items-start gap-2'>
+      <label className='w-16 shrink-0 pt-1.25 text-[13px] leading-5 text-muted wrap-break-word' htmlFor={id}>
         {gameNoteRowLabel(game)}
       </label>
       <NoteBox
@@ -89,7 +89,7 @@ function GameNoteRowFields({ game, id, row }: { game: GameNoteRow; id: string; r
   );
 }
 
-/** One round's card: its note and picture, then a box per game of a round that plays several. */
+/** One round's card: its line (label, note box, picture), then a line per game of a round that plays several. */
 function RoundNoteRowFields({ row, id }: { row: RoundNoteRow; id: string }) {
   const { updateState } = useTournamentApp();
   function save(text: string) {
@@ -99,19 +99,21 @@ function RoundNoteRowFields({ row, id }: { row: RoundNoteRow; id: string }) {
     }));
   }
   return (
-    <div className='flex min-w-0 flex-col gap-1.5 rounded border border-surface-hover bg-surface-low p-2.5'>
-      <label className='text-sm leading-5 font-bold wrap-break-word' htmlFor={id}>
-        {roundNoteRowLabel(row)}
-      </label>
-      <NoteBox
-        id={id}
-        note={row.note}
-        onSave={save}
-        picture={row.picture}
-        roundName={row.name}
-        slot='round'
-        title={row.shown ?? row.name}
-      />
+    <div className='flex min-w-0 flex-col gap-1.5 rounded border border-surface-hover bg-surface-low p-2'>
+      <div className='flex items-start gap-2'>
+        <label className='w-16 shrink-0 pt-1.25 text-sm leading-5 font-bold wrap-break-word' htmlFor={id}>
+          {roundNoteRowLabel(row)}
+        </label>
+        <NoteBox
+          id={id}
+          note={row.note}
+          onSave={save}
+          picture={row.picture}
+          roundName={row.name}
+          slot='round'
+          title={row.shown ?? row.name}
+        />
+      </div>
       {row.games.map((game) => (
         <GameNoteRowFields game={game} id={`${id}-${game.key}`} key={game.key} row={row} />
       ))}
@@ -124,7 +126,7 @@ function picturesUsed(info: TournamentInfo | undefined): number {
 }
 
 /**
- * The settings of every round of the generated schedule, one card each, with a row per game inside the card of a round of
+ * The settings of every round of the generated schedule, one compact one-line card each, with a line per game inside the card of a round of
  * several games; who else is in any of them shows on the group's title.
  */
 export function RoundNotesField() {
@@ -141,7 +143,7 @@ export function RoundNotesField() {
       </div>
       {rows.length > 0 ? (
         <>
-          <div className='grid grid-cols-[repeat(auto-fill,minmax(min(280px,100%),1fr))] items-start gap-2.5'>
+          <div className='grid grid-cols-[repeat(auto-fill,minmax(min(250px,100%),1fr))] items-start gap-2.5'>
             {rows.map((row, index) => (
               <RoundNoteRowFields id={`${ROUND_NOTE_CONTROL_PREFIX}${index}`} key={row.name} row={row} />
             ))}
