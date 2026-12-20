@@ -470,6 +470,11 @@ describe('Round settings editor', () => {
     expect(gameBoxes.map((box) => box.id)).toEqual(expected.map((suffix) => `info-round-note-${suffix}`));
     expect(gameBoxes.every((box) => box.rows === 1 && box.maxLength === 160)).toBe(true);
     expect(view.getAllByText('Game 1').length).toBeGreaterThan(0);
+    expect(
+      gameBoxes.map((box) =>
+        view.container.querySelector(`label[for="${box.id}"]`)?.textContent?.slice(0, 6),
+      ),
+    ).toEqual(gameBoxes.map((box) => `Game ${box.id.slice(-1)}`));
     expect(view.getAllByLabelText(/^Add a picture to /)).toHaveLength(names.length + expected.length);
     expect(view.getByText('0 of 24 settings pictures used')).toBeTruthy();
   });
