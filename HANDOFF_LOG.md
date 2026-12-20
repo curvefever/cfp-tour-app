@@ -6,6 +6,57 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## J3: tests for the server functions and the real provider; the unused earlier rules removed (2026-12-20)
+
+**Context.** The backlog's J3 said the automated tests leave gaps (`docs/platform.md`, "Tests", "Not covered"). That list was partly stale: 46 render tests already click and type. The organiser's rule for the build: no test for testing's sake; each test must guard something no existing test reaches, where a fault would show only late (on a tournament day) or as lost data. Almost every real bug in this log was in the rules engine, which thousands of tests already cover at 31, 37, 43 and 53, so J3 stayed out of the engine and the screens' flow and covered the two places the engine tests cannot reach: the server functions (`*.server-fns.ts`: the order of their steps) and the real `TournamentProvider` (what it sends out and takes in), plus one FFA score box test. The in-memory database built for the first is what H4 (export and import) will need.
+
+**The audit of the existing tests.** No skipped, forgotten or orphaned test. Small overlaps are spread thin in the early catch-all files (`mutations.test.ts`, `advancement.test.ts`, `generation.test.ts`) and the later per-feature ones; merging them needs per-test evidence (coverage, then a mutation check per candidate), so it is left until the suite gets slow or costly to keep. One module was kept alive only by its tests: `legacy/earlier-rules.ts`.
+
+**The removal of `legacy/earlier-rules.ts`** (approved by the organiser, 2026-12-20). It held `earlierFairCutSwitch`, `earlierGroupAverageSwitch` and `earlierGroupStandings`: the cut and the group-stage ranking that tournaments followed before the `cutVersion` and `groupAverageVersion` stamps. No production file imported it; the app reads every tournament, stored or new, by today's rules. Gone with it: `legacy-earlier-rules.test.ts`, the tests that exercised only `earlierGroupStandings` (`advancement.test.ts`, `bye-tie-win.test.ts`, `group-standings.test.ts`), `hasRulesVersion` (its only caller was that file) and the comments that named the file. Kept: `withEarlierCutRule` (`play-through.ts`) and its users, which check that a tournament stored without `cutVersion` reads as one with it, and the two stamp fields in `types.ts`. To read the module again: `git show 81dac96c:src/domain/tournament/legacy/earlier-rules.ts`.
+
+**Decisions** (planner calls, open to correction):
+1. Each test guards one thing no existing test guards; a case a planner's or the engine's own test already covers was left out.
+2. Tests pin today's behaviour, including what a later build will change (a tab change replaces the address and adds no history entry; I1 updates that test).
+3. A bug found by a test is not fixed in J3 (`it.fails` plus a Gap in the backlog). None was found.
+4. jsdom, not Playwright; the e2e smoke already covers a viewer's visit.
+5. No new test file runs for more than about 30 s alone.
+6. Stages 1 and 2 add tests and test helpers only; stage 3 only deletes dead code and changes comments.
+
+**Stages and commits.**
+- Stage 1 (`be04e60a`): the server functions on an in-memory database. `src/test-support/fake-firebase.ts` (the four `firebase-admin.server` functions on a path map, the server timestamp fixed as `FAKE_SERVER_NOW`, `resetFakeFirebase`, `fakeFirebaseValue`, `fakeFirebaseWrites`), `server-fn.ts` (the `createServerFn` stand-in: validator, then handler) and `server-test-data.ts` (the test host, its paths, a lifecycle and an image; not in the plan, it avoids repeating the setup in four files). The screenshot, note-picture and write tests seed a minimal tournament; the lifecycle tests use real fixtures. Review: no findings, 17 mutations each caught.
+- Stage 2 (`5c07ccc4`, review fixes `6e0909b5`, `329dd04c`, `27ae858e`): `src/test-support/provider-app.tsx` (with a `keepBrowserMemory` option added for the visit tests), the `TournamentProvider` tests and the FFA score box tests. The reviews made Confirm & Start two tests (draw already stored: the start carries exactly `{ curRound: 0 }`, which the server's `validateStartInput` needs non-empty; draw on screen but not stored, with a stored `curRound: 3`: the patch carries the rounds and `curRound: 0`), made the viewer test able to fail (a pushed value without `scores`), and moved the `console.error` check after the cleanup.
+- Stage 3 (`4933682f`, nit fix `f3da8b93`): the removal above, plus the unused `averaged` option of `groupState` in `group-standings.test.ts`. The stamp-less group-stage reading stays guarded by 18 tests in 6 files, and the cut's by the `withEarlierCutRule` tests. `layered-plan.test.ts` timed out once under the related-tests load and passes alone.
+- Stage 4: docs, backlog and this entry.
+
+**Tests added.**
+- `screenshots.server-fns.test.ts` (3): upload and delete on a finished tournament are refused and write nothing; a full list leaves no orphan image under `media`; a refused admin permission writes nothing.
+- `note-pictures.server-fns.test.ts` (4): a replaced picture's image is deleted; a full list leaves no orphan; a copy keeps only as many pictures as the target has room for and lists every copy it stores; a copy deletes the images it could not list when another admin fills a box meanwhile. The plan's "target with less room" case never reaches the delete of unused copies (`copyableNotePictures` trims to the room), so the race test covers that branch.
+- `tournament-lifecycle.server-fns.test.ts` (5): a tournament starts once; of two simultaneous starts the second is refused at the claim (beyond the plan); a draw that no longer fits the roster leaves no `started` flag; `finishTournament` stores the winners of the stored tournament though the call carries none; the test site stores a test run even when the call says it is not one.
+- `tournament-write.server-fns.test.ts` (1): a stale admin tab's patch is refused once the tournament is finished, and nothing is written.
+- `TournamentProvider.render.test.tsx` (10): an admin's typed score goes out as a patch; a viewer sends none; a change from elsewhere shows; Confirm & Start with the draw stored, with a draw not yet stored, and refused by the server; a link opens its tournament; opening from the list; a tab change adds no history entry; Exit and a later visit without a link.
+- `FfaScoreBox.render.test.tsx` (2): a typed score is stored under its box's key and no other score changes; a box left unchanged stores nothing.
+
+**Awkward counts.** Not needed: the new tests check the order of steps and the data flow, not counts. The stage 3 removal changed no behaviour, and the counted rules stay tested by the engine's own tests (31, 37, 43, 53).
+
+**Bugs found.** None.
+
+**Out of scope.**
+- Any production change beyond stage 3's deletion.
+- Removing other existing tests, and merging the overlaps between the early catch-all files and the later per-feature ones.
+- The `cutVersion` and `groupAverageVersion` type fields, and `withEarlierCutRule`.
+- Driving Setup's Generate, Confirm & Start on its own, or Next Round through the screens (I3a and I1 test their own screen changes).
+- A shared stateful render harness, and moving the existing home-grown state wrappers to one.
+- Playwright tests and the screens spec.
+- `auth.server-fns.ts`, `presence.server-fns.ts`, `build-id.server-fns.ts`, the middleware, `renameNotePictureRounds` (G2 changes it and will test it), publish, reopen, delete and the Setup save.
+- ABSENT's ⇄ box and touch drag, `CopyViewerLink`'s prompt.
+- A live check of the finished-tournament refusals.
+
+The slowest new file alone: `TournamentProvider.render.test.tsx`, 7.2 s (the FFA score box file 6.1 s, the server-function files under 2.5 s).
+
+Full suite: (the final review records it)
+
+---
+
 ## J5: one rules version instead of a stamp per rule change (2026-12-19)
 
 **Context.** Every rule that changed after tournaments had been stored had its own stamp in `gamemodeConfig`, and generation wrote eight of them on every new tournament (`pointsVersion` 7, `absenceVersion` 6, `vacantSlotVersion` 1, `dependencyPlayVersion` 2, `roomSizeCutVersion` 1, `bestPickSeedVersion` 1, `cutVersion` 2, `groupAverageVersion` 2). J5 replaces them with one `gamemodeConfig.rulesVersion` (1 today, the same rules as the eight stamps). Each rule helper of `rule-versions.ts` reads "rules version at least N" through the private `hasRule(state, since, stored)`; a tournament stored before the rules version has none and keeps reading its own stamps exactly as before. The next rule change raises the number to 2 and adds no field. Nothing visible changes: every tournament, stored or new, plays as it did.

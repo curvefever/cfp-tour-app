@@ -7,17 +7,16 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **J3** (scoped when planned: concrete items from `docs/platform.md`, "Tests", "Not covered", those the next builds touch first).
-2. **I3a**, the quick Setup pass.
-3. **I2**, then **I1** (several plans, the schedule picture's entries first).
-4. **G10**, **G2**, then **G4**'s small ones.
-5. **H4**, then **H1**.
-6. **E6**, then **E4**.
-7. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
-8. **A2**, once bundle B is done.
-9. **I3b**, the full Setup rework, then **I5**.
-10. **J4**.
-11. **G3**, then **G1**.
+1. **I3a**, the quick Setup pass.
+2. **I2**, then **I1** (several plans, the schedule picture's entries first).
+3. **G10**, **G2**, then **G4**'s small ones.
+4. **H4**, then **H1**.
+5. **E6**, then **E4**.
+6. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
+7. **A2**, once bundle B is done.
+8. **I3b**, the full Setup rework, then **I5**.
+9. **J4**.
+10. **G3**, then **G1**.
 12. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
 13. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
@@ -105,14 +104,13 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
   - **Idea — The header band**, no direction yet; looked at with the header's narrow layout above.
   - **Gap — Phone layout gaps**: the "Delete screenshot" ✕ on a lobby thumbnail is 26 px, not 44 (a row under the picture is not designed); at 360 px the admin's five tabs scroll sideways (they fit from 375 px); links inside a sentence aren't 44 px targets.
 - **I3. The Setup screen, in three passes** (each a plan of its own):
-  - **I3a. To do — A quick pass on the biggest annoyances**, right after J3. The organiser lists them when it is planned; the layered bracket's small Setup changes are candidates.
+  - **I3a. To do — A quick pass on the biggest annoyances**. The organiser lists them when it is planned; the layered bracket's small Setup changes are candidates.
   - **I3b. To do — The full rework**, after B and A2 have added to Setup. With it: moving the roster's loading (Setup's ROSTER panel) into the Players tab; as a starting point, the redesign leftovers (the exit icon's glyph, the emoji marks ✋ ⚖ ⚠, the Q17 board's Setup controls: toggles, steppers, a roster list; the folded-round ideas "your place, big" and "standings after the round").
   - **I3c. To do — A last pass on the small Setup additions** of the bundles built after I3b (G1, G3, D2's target score, D3, D4's match format), once the last of them is built.
 - **I4. To do — Review the texts on the whole website**, last. Already found: `waterfall-best.ts` ("room(s)" and "--"), `roster.ts` ("team(s)"), the head-count check's "players are registered --" in a team format, the other "--" in the Custom bracket checks, a built-in Final or Semis that messages through `plainRoundName` as "Round N", and `waterfall-graph-check.ts`'s "The Qual line sends no qualification rank on" under an entry round, where the editor says "Entry round".
 - **I5. Ideas, not requested, for the Final, Rankings and the Bracket's rows**: the Final as a live leaderboard (reordering after each game, likely with a "next game" step); a tie for 3rd on the Rankings podium (a fourth or a shared card); game scores outside the Bracket (Rankings, the export image, which game each unit won); gold, silver and bronze on the Final's rows; "ABS?" on the admin's EXPECTED rows and team member lines, with a legend row.
 
 ### J. Tests and code health
-- **J3. Gap — Partial automated test coverage**: see `docs/platform.md`, "Tests", "Not covered". Not live-tested: refusing a screenshot upload or delete on a finished tournament.
 - **J4. To do if wanted — A pass on long screen components**, after I3b: `DraftEditor`, `BracketRounds`, `BracketView`, `WaterfallGraphEditor`, `RunningWaterfallPanel`, `ManageRoster`, `AppShell`, `RoomRow`, `waterfall-draft.ts` and `layered-search.ts`'s `createBracketSearch`.
 
 ## Parked
