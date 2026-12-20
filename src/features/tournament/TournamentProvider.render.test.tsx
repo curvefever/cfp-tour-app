@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { readExited, readLastView } from '../../lib/persistence/storage';
 import { afterSyncDelay, renderProviderApp } from '../../test-support/provider-app';
 import { settle } from '../../test-support/test-app';
-import { fixtureTournaments, storedState, type FixtureTournament } from '../../../e2e/screens/fixtures';
+import {
+  fixtureTournaments,
+  loadedState,
+  storedState,
+  type FixtureTournament,
+} from '../../../e2e/screens/fixtures';
 import { startTournament } from '../tournaments/tournament-lifecycle.server-fns';
 
 // Each test renders the whole app: more than the default five seconds when the suite runs in parallel.
@@ -52,6 +57,9 @@ describe('data in and out', () => {
     const view = renderProviderApp({ fixtures: [pooling], role: 'viewer', address: `?t=${pooling.id}` });
     await settle();
     expect(view.container.querySelector('input[data-key]')).toBeNull();
+    // The stored tournament differs from what the viewer holds: a writer would send the difference back.
+    const { scores: _scores, ...withoutScores } = storedState(pooling) as Record<string, unknown>;
+    view.sync.pushRemote(withoutScores);
     fireEvent.click(tabButton(view, 'Rankings'));
 
     await afterSyncDelay();
@@ -86,14 +94,19 @@ describe('Confirm & Start through the provider', () => {
     const view = await openSetup();
     expect(view.queryByRole('button', { name: 'Finish tournament' })).toBeNull();
 
+    // The draw is on the screen but not yet stored (its push is still waiting): the start carries it.
+    const { rounds: _rounds, ...withoutRounds } = storedState(drawn) as Record<string, unknown>;
+    view.sync.pushRemote(withoutRounds);
+
     fireEvent.click(confirm(view));
     await settle();
 
-    // The draw is already in the database, so the patch is the start alone.
     expect(startTournament).toHaveBeenCalledTimes(1);
-    expect(startTournament).toHaveBeenCalledWith({
-      data: { tournamentId: drawn.id, patch: { curRound: 0 } },
-    });
+    const { data } = vi.mocked(startTournament).mock.calls[0][0] as {
+      data: { tournamentId: string; patch: { rounds?: unknown[] } };
+    };
+    expect(data.tournamentId).toBe(drawn.id);
+    expect(data.patch.rounds).toHaveLength(loadedState(drawn).rounds.length);
     expect(view.queryAllByRole('button', { name: 'Confirm & Start' })).toHaveLength(0);
     expect(view.getAllByRole('button', { name: 'Finish tournament' }).length).toBeGreaterThan(0);
   });

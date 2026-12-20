@@ -37,10 +37,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // As in the render sweep: a page that logs an error fails its test.
-  expect(consoleError).not.toHaveBeenCalled();
+  const logged = [...consoleError.mock.calls];
   consoleError.mockRestore();
   cleanup();
+  // As in the render sweep: a page that logs an error fails its test. Last, so the cleanup always runs.
+  expect(logged).toEqual([]);
 });
 
 const fixture = fixtureTournaments().find((entry) => entry.id === 'ffa37-pooling')!;
