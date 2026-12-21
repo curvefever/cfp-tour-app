@@ -7,7 +7,7 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **I2**, then **I1** (several plans, the schedule picture's entries first).
+1. **I1** (several plans, the schedule picture's entries first).
 2. **G10**, **G2**, then **G4**'s small ones.
 3. **H4**, then **H1**.
 4. **E6**, then **E4**.
@@ -98,11 +98,8 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
   - **Gap — The Next Round bar names every round it sends on**: a head-to-head ladder column of 13 matches fills a quarter of a phone screen; a count or the column's name instead.
   - **Decision pending — Two levels of "where do I stand"**: the Bracket's standings column and Rankings both say where a unit stands; are both needed?
   - **Decision pending — Waterfall depth in Rankings**: units out of a waterfall are ordered like any round (play order, place, relative share, pooling standings), not by graph depth; no single depth order fits every graph.
-- **I2. Phone and narrow windows:**
-  - **To do — The phone design looks very dark** (a player's screenshot of the Bracket, near-black background): compare with the same page on a desktop, possibly the phone's own dark mode.
-  - **To do — The header in a narrow window** (two windows side by side on a 13-inch laptop): drop "Signed in · <role>" for a circle with the account's initial that opens the account menu; when only a few tabs fit, a drop-down of the tabs instead of the sideways scroll.
-  - **Idea — The header band**, no direction yet; looked at with the header's narrow layout above.
-  - **Gap — Phone layout gaps**: the "Delete screenshot" ✕ on a lobby thumbnail is 26 px, not 44 (a row under the picture is not designed); at 360 px the admin's five tabs scroll sideways (they fit from 375 px); links inside a sentence aren't 44 px targets.
+- **Gap — A window exactly 700 px wide matches neither layout**: Tailwind 4's `max-[700px]` means below 700 and `min-[701px]` means 701 and up, so 700 px gets the desktop classes without the phone's (`AppHeader.tsx` and every `max-[700px]:` / `min-[701px]:` pair). Fix with one boundary (`max-[701px]`) across the app.
+- **Gap, to confirm — The very dark phone page**: the `color-scheme` tag is in; ask the player to look again, and which phone and browser it was. If it is still dark after that, it is their browser's setting.
 - **I3. The Setup screen, in three passes** (each a plan of its own):
   - **I3b. To do — The full rework**, after B and A2 have added to Setup. With it: moving the roster's loading (Setup's ROSTER panel) into the Players tab; as a starting point, the redesign leftovers (the exit icon's glyph, the emoji marks ✋ ⚖ ⚠, the Q17 board's Setup controls: toggles, steppers, a roster list; the folded-round ideas "your place, big" and "standings after the round"; the Custom bracket graph panel of the running Admin, about 930 px for a 9-round graph at 1024 px: fold it by default or compact its read-only view).
   - **I3c. To do — A last pass on the small Setup additions** of the bundles built after I3b (G1, G3, D2's target score, D3, D4's match format), once the last of them is built.

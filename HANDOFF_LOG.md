@@ -6,6 +6,49 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## I2: the header in narrow windows, and the last phone gaps (2026-12-21)
+
+**Context.** Two windows side by side on a 13-inch laptop (701 to 939 px) made the admin's six tabs scroll sideways (all on one line needs about 995 px), "Signed in · <role>" took 131 px, a player's phone screenshot looked very dark, and three phone gaps were open (the lobby screenshot's ✕ at 26 px, the admin's five tabs at 360 px, no `color-scheme` tag). Layout only: nothing in `src/domain/` changed, no rule, no stored field, `shell/tabs.ts` untouched. Plan: `plans/2026-12-21-i2-phone-and-narrow-windows.md`, one stage.
+
+**Decisions (the organiser, 2026-12-21).**
+- **Narrow window: one line.** The organiser had first asked for a drop-down of the tabs; all six admin tabs were measured to fit at 720 px once the app's name is hidden, so: the logo without the name, every tab visible, the circle. Rejected: the drop-down (two clicks to change tab) and the phone's two lines on wider windows (about 45 px less page).
+- **The account circle at every width**, in place of "Signed in · <role>"; its panel shows the name and the role.
+- **The very dark phone screenshot**: the `color-scheme` tag, no colour changed.
+- **The header band** (the lighter strip behind the loaded tournament's tabs) stays as it is.
+
+**What changed.**
+- `AppHeader.tsx`: from 701 to 939 px (`min-[701px]:max-[940px]:`), with a tournament loaded, the name "CFP Tournament Hub" is hidden and the logo shows alone; its button gets 8 px of side padding with a matching negative margin (a 42 px tap target, same layout); the column gap is 12 px (24) and the "This tournament" group's left margin 8 px (22). With no tournament loaded (two tabs at most) the name stays. Below 375 px the tabs have 6 px side padding (`max-[374px]:px-1.5`). The nav keeps `overflow-x-auto` as the fallback for larger fonts.
+- `AccountMenu.tsx`: the 30 px circle inside a 44 px button at every width, `aria-label` "Signed in as <name> · <role>", the initial `aria-hidden`. The panel (at most 256 px wide) starts with the name in bold and the role under it (none without a role), a thin line, then a `role='menu'` holding only "View as spectator" (absent while spectating) and "Sign out" (was "Sign out (<name>)"). Focus on open, Escape and a click outside are as before.
+- `routes/__root.tsx`: `<meta name="color-scheme" content="dark">`.
+- `InfoContentPanel.tsx` (`ScreenshotsControl`): on a phone the ✕ is a 44 px button in the thumbnail's corner around the unchanged 26 px mark (4 px from the corner), as `PanelCloseButton` does; a desktop looks and measures as before.
+- `docs/views.md` ("Tabs", "Phone layouts"), `docs/backlog.md` (I2 deleted, queue item 1 is I1, new entry "The very dark phone page").
+
+**Boundary note.** Tailwind 4 compiles `max-[N px]` to `width < N` (`not all and (width>=Npx)`), not `<=`. The plan's `max-[939px]` would have ended at 938, so the class is `max-[940px]` (hidden through 939, name back from 940; at 940 the row has 25 px to spare with the name). The same rule means a window of exactly 700 px matches neither `max-[700px]` nor `min-[701px]` (an old gap, not touched here; see `docs/backlog.md`).
+
+**Measured on the test site** (admin "Lead Mod", tabs Info · Admin · Bracket · Qualification · Players, the throwaway "1C live check"; the page's scrollbar was 15 px at 768 and up, 0 at 720 and 701). Before (from the plan): the tabs scrolled sideways from 701 to about 995 px; at 720, 270 of 543 px showed. After:
+
+| Width | Name | Nav scroll = client | Last tab ends before the nav's end by | Page sideways scroll |
+|---|---|---|---|---|
+| 1280 | shown | 901 = 901 | 365 px | none |
+| 940 | shown | 561 = 561 | 25 px | none |
+| 939 | hidden | 782 = 782 | 260 px | none |
+| 768 | hidden | 611 = 611 | 88 px | none |
+| 720 | hidden | 578 = 578 | 56 px | none |
+| 701 | hidden | 559 = 559 | 37 px | none |
+| 390 | "CFP Tour Hub" | 362 = 362 | 3 px | none |
+| 375 | "CFP Tour Hub" | 347 = 347 | 1 px | none |
+| 360 | "CFP Tour Hub" | 332 = 332 | 1 px | none |
+
+The account button measures 44 × 44 at every width, the logo button 42 × 28 in the range. The tabs' side padding is 8 px at 390 and 375 and 6 px at 360 (the smaller width wins); "Info" stays 44 px wide on a phone. As spectator at 720 the five tabs fit with 114 px to spare; after Exit at 720 the name shows (224 px). The menu opens inside the screen at 1280 (right edge 1241) and 390 px (376), focuses "View as spectator", closes on Escape and on a click outside; `meta[name=color-scheme]` reads `dark`. The ✕ was not seen on a real thumbnail (no throwaway tournament has a lobby screenshot): the same classes on a stand-in element in the live page measured 44 × 44 button, 26 × 26 mark, 4 px from the corner at 390 px, and 26 × 26 at 1280.
+
+**Testing.** `AppHeader.test.tsx`: the account button's name with and without a role and its initial; the panel's name and role above a menu of exactly "View as spectator" and "Sign out" (and "Sign out" alone without the switch, no role line without a role), "Sign out" calls `onSignOut`; the long name carries the class that hides it in the range only while a tournament is loaded. eslint, prettier, types and `vitest related` clean. jsdom has no layout: widths are the live check's. No awkward counts apply (no room or advancement arithmetic).
+
+**Full suite:** left to the final review (`src/features/shell/` and `src/routes/` are shared code).
+
+**Out of scope.** A drop-down of the tabs; the header band; any colour; the page's width per tab, the Back button and a tab opening at its top (I1); phones under 360 px (the row scrolls); links inside a sentence; `docs/texts-inventory.md` (rewritten with I4); the size of the picture controls in Round settings.
+
+---
+
 ## I3a: a quick pass on the running Admin's wasted space (2026-12-20)
 
 **Context.** The running Admin spent most of its length on things the organiser does not use: a "Tournament progress" panel (a stage list, a bar, the current round's rooms table) that the Bracket already shows, a yellow caution box, correction controls of 40 px with a whole row each, and a Round settings editor that took one wide row per round. A cheap layout pass, in two stages; nothing in `src/domain/` changed, no rule, no stored field. The full Setup/Admin rework stays I3b. Plan: `plans/2026-12-20-i3a-quick-admin-pass.md`.
