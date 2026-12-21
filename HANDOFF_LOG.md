@@ -17,7 +17,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 - **A small shrink is allowed whenever it saves a line** (decided during stage 1, replacing the first call "shrink only to stay on one line"): the picture is shown at no less than 85% to come out on fewer lines. Kings Valley 31 needs 1197 px for two lines and the 1v1 ladder 31 needs 1169, where 1154 fit; without the rule both took three. Rejected: full text size on three lines.
 - **The Bracket tab before the start keeps every round as today, pooling rounds included, and gains the qualification block**, in the standings column's place: between the last pooling round and the bracket. The standings take its place once the first scores are in. Rejected: the picture instead of the columns, the block replacing the pooling rounds, the block before Round 1.
 - **Admins get the same view as visitors, plus the names** in the drawn rooms, as today.
-- **Planner's calls** (open to correction): rounds of different formats give one line per run ("Rounds 1–2 · 1 game each", "Round 3 · best of 3"); an "out" band that starts past the number registered is left out; the block replaces the column's "Standings start after Round N.", its exit icon, fold control and "Full table" link until the first score is entered (a bye is not a score, see below); warm-ups have no standings, so their block shows only before the start (titled "Warm-up").
+- **Planner's calls** (open to correction): rounds of different formats give one line per run ("Rounds 1–2 · 1 game each", "Round 3 · best of 3"); an "out" band that starts past the number registered is left out; the block replaces the column's "Standings start after Round N.", its exit icon, fold control and "Full table" link until the first counted score (a bye is not a score, see "Accepted"); warm-ups have no standings, so their block shows only before the start (titled "Warm-up").
 
 **What changed.**
 - Stage 1 (`1221ad6b`, `1d7b25ac`): `schedule-picture-pooling.ts` (plain lines, no notes), `-types.ts`, `-model.ts`, `-layout.ts` (`schedulePictureLayout(model, measure, available)`, each column as wide as its own widest text, at least 120, gap 20, header on the left), the new `schedule-picture-lines.ts` (the fewest lines whose width is at most `available / 0.85`, the split with the narrowest widest line), `-draw.ts`, `SchedulePicture.tsx` (takes `available`, `max-width: 100%`), `SchedulePreviewWindow.tsx` and `useSchedulePictureWidth.ts` (the window as wide as its content, at most 95% of the page; 12 px padding on a phone; follows a resize after 150 ms).
@@ -32,7 +32,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 **Out of scope.** The rest of I1 (score rows, the race box, settings pictures, page width, Back button, tab opening at its top, averages, the Next Round bar, the two open decisions); seat labels, room cards and the round columns of the Bracket; the follow box or a Standings tab for viewers before the start; the wording of chance places ("the best 0–1"); a double elimination's column per round; copy or download buttons; zooming; the Bracket's own sideways scroll.
 
-Full suite: to be recorded at the final review.
+Full suite: not run (no shared code). Final review: eslint, prettier and types clean on the 23 changed files, 1064 related tests passed.
 
 ## I2: the header in narrow windows, and the last phone gaps (2026-12-21)
 
