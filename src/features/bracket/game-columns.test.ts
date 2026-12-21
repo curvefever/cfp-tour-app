@@ -90,6 +90,13 @@ describe('roundColumnWidth', () => {
     expect(widthOf(bestOfRoom([]), true)).toBe(560);
   });
 
+  it("keeps the viewers' width for a round that is not in play, whatever the admin may edit", () => {
+    const past = { ...bestOfRoom([wonBy(0)]), curRound: 1 };
+    expect(widthOf(past, true)).toBe(widthOf(past, false));
+    expect(widthOf(past, true)).toBe(260 + 2 * 46);
+    expect(widthOf({ ...past, curRound: 0 }, true)).toBe(560);
+  });
+
   it('adds the points column to the boxes of a pooling round the admin edits', () => {
     const pooling = generated(37, { qualAdv: '30', poolingGames: '2' });
     expect(roundColumnWidth(pooling, [0], true)).toBe(260 + 44 + 2 * 60);

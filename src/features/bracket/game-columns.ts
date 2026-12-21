@@ -121,6 +121,8 @@ export interface RowLayoutClasses {
   offGrid: string;
   /** A score box among the cells. */
   box: string;
+  /** What a member's line adds to a line: room above it, more than between its name and its boxes. */
+  member: string;
   /** The header line, and a game's label in it. */
   header: string;
   label: string;
@@ -135,6 +137,7 @@ const VIEWER_CLASSES: RowLayoutClasses = {
   end: stickyEndClass,
   offGrid: '',
   box: '',
+  member: '',
   header:
     'flex h-6 items-center gap-2 bg-surface px-3 text-[11px] font-extrabold tracking-[0.08em] text-cfp-text-dim',
   label: 'w-9.5 shrink-0 text-right whitespace-nowrap',
@@ -152,6 +155,7 @@ const EDIT_CLASSES: RowLayoutClasses = {
   end: 'shrink-0 min-[700px]:sticky min-[700px]:self-stretch min-[700px]:right-0 min-[700px]:z-1 min-[700px]:-mr-3 min-[700px]:bg-inherit min-[700px]:pr-3 max-[700px]:order-2',
   offGrid: 'max-[700px]:hidden',
   box: `h-8 w-13 shrink-0 ${BOX} max-[700px]:h-11 max-[700px]:w-full max-[700px]:min-w-0`,
+  member: 'mt-1.5 max-[700px]:mt-3 max-[700px]:gap-y-1',
   header:
     'flex min-h-6 items-center gap-2 bg-surface px-3 text-[11px] font-extrabold tracking-[0.08em] text-cfp-text-dim max-[700px]:py-1',
   label: 'w-13 shrink-0 pr-1.5 text-right whitespace-nowrap max-[700px]:w-auto',
@@ -166,6 +170,7 @@ const STACKED_CLASSES: RowLayoutClasses = {
   end: 'order-2 shrink-0',
   offGrid: 'hidden',
   box: `h-11 w-full min-w-0 ${BOX}`,
+  member: 'mt-3 gap-y-1',
   header: 'px-3 py-1 text-[11px] font-extrabold tracking-[0.08em] text-cfp-text-dim',
   label: 'pr-1.5 text-right whitespace-nowrap',
 };

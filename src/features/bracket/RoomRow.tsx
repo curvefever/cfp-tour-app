@@ -48,6 +48,7 @@ function RowLine({
   end,
   classes = rowLayoutClasses('viewer'),
   endOffGrid = false,
+  member = false,
 }: {
   children: ReactNode;
   place: string | null;
@@ -60,6 +61,8 @@ function RowLine({
   classes?: RowLayoutClasses;
   /** The end holds nothing but the room a result takes (a member's line): a phone's grid leaves it out. */
   endOffGrid?: boolean;
+  /** A member's line under a team's: it keeps its distance from the line above. */
+  member?: boolean;
 }) {
   const lead = (
     <>
@@ -75,7 +78,7 @@ function RowLine({
   );
   if (cells === undefined) return <div className='flex items-center gap-2'>{lead}</div>;
   return (
-    <div className={classes.line}>
+    <div className={cn(classes.line, member && classes.member)}>
       <div className={cn('flex min-w-0 items-center gap-2', classes.lead)}>{lead}</div>
       {cells}
       <span className={cn('flex items-center gap-2', classes.end, endOffGrid && classes.offGrid)}>{end}</span>
@@ -330,6 +333,7 @@ function MemberLines({
         end={spacer}
         endOffGrid
         key={memberIndex}
+        member
         place={null}
         result=''
       >

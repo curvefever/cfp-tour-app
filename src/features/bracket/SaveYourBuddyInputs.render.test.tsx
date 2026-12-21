@@ -96,6 +96,18 @@ function inTheFinal(rule: TeamScoringRuleKey): FixtureTournament {
   };
 }
 
+/** The fixture with the team seated first in Room 1 left with its first `keep` members: the slots after them are vacant. */
+function withFirstTeamMembers(fixture: FixtureTournament, keep: number): FixtureTournament {
+  const { state } = fixture;
+  const first = (state.assignments[state.curRound] ?? []).find((entry) => entry.room === 1)?.name;
+  const players = (state.players as unknown as TournamentTeam[]).map((team) =>
+    team.teamId === first || team.teamName === first
+      ? { ...team, members: team.members?.slice(0, keep) }
+      : team,
+  );
+  return { ...fixture, state: { ...state, players } };
+}
+
 function boxesOfSeat(container: HTMLElement, seat: string): string[] {
   return Array.from(container.querySelectorAll<HTMLInputElement>(`input[data-key^="${seat}-"]`)).map(
     (input) => input.dataset.key ?? '',
@@ -224,23 +236,7 @@ describe('one box on the row of a team, and a box for every member', () => {
   );
 
   it('lines the five members of a 5v5 team up in two columns, with the vacant slot a disabled box in its cell', () => {
-    const fixture = threeVThree('sum-members', 1, 4, 'team-5v5');
-    const round = fixture.state.curRound;
-    // The first team of the round has only four members left: its fifth slot is vacant.
-    const unit = (fixture.state.assignments[round] ?? []).find((entry) => entry.room === 1)?.name;
-    const teams5 = fixture.state.players as unknown as TournamentTeam[];
-    const shortTeam = teams5.find((team) => team.teamId === unit || team.teamName === unit);
-    if (!shortTeam?.members) throw new Error('no team');
-    const shortened = {
-      ...fixture,
-      state: {
-        ...fixture.state,
-        players: teams5.map((team) =>
-          team === shortTeam ? { ...team, members: team.members?.slice(0, 4) } : team,
-        ),
-      },
-    };
-    const { view } = renderAdmin(shortened);
+    const { view } = renderAdmin(withFirstTeamMembers(threeVThree('sum-members', 1, 4, 'team-5v5'), 4));
     const grid = view.container
       .querySelector('input[data-key="r0-rm1-p0-m0"]')
       ?.closest('label')?.parentElement;
@@ -250,6 +246,41 @@ describe('one box on the row of a team, and a box for every member', () => {
     expect(fifth?.disabled).toBe(true);
     expect(fifth?.dataset.key).toBeUndefined();
     expect(grid?.querySelectorAll('input:not([disabled])')).toHaveLength(4);
+  });
+
+  it.each([1, 2])(
+    'keeps a vacant defender slot as disabled boxes without a key, in a room of %i game(s)',
+    (games) => {
+      const { view } = renderAdmin(withFirstTeamMembers(threeVThree('designated-player', games), 0));
+      // The defender's key is never offered for the empty slot; the other team of the room still has its box.
+      expect(boxesOfSeat(view.container, 'r0-rm1-p0')).toEqual([]);
+      expect(boxesOfSeat(view.container, 'r0-rm1-p1')).toHaveLength(games);
+      const row = rowOf(view.container.querySelector('input[data-key^="r0-rm1-p1-"]'));
+      const vacant = row.parentElement?.querySelector('input[disabled]');
+      expect(vacant).not.toBeNull();
+      const boxes = Array.from(rowOf(vacant).querySelectorAll<HTMLInputElement>('input'));
+      expect(boxes).toHaveLength(games);
+      for (const box of boxes) {
+        expect(box.disabled).toBe(true);
+        expect(box.dataset.key).toBeUndefined();
+      }
+    },
+  );
+
+  it('keeps a vacant member of a two-game Sum of members room as disabled boxes without a key', () => {
+    const { view } = renderAdmin(withFirstTeamMembers(threeVThree('sum-members', 2), 2));
+    for (const game of ['g1', 'g2']) {
+      expect(view.container.querySelector(`input[data-key="r0-rm1-p0-${game}-m2"]`)).toBeNull();
+      expect(view.container.querySelector(`input[data-key="r0-rm1-p0-${game}-m1"]`)).not.toBeNull();
+    }
+    const team = rowOf(view.container.querySelector('input[data-key="r0-rm1-p0-g1-m0"]'));
+    const disabled = Array.from(team.querySelectorAll<HTMLInputElement>('input[disabled]'));
+    expect(disabled).toHaveLength(2);
+    expect(disabled.every((box) => box.dataset.key === undefined)).toBe(true);
+    expect(disabled.map((box) => box.getAttribute('aria-label'))).toEqual([
+      expect.stringMatching(/, member 3, G1$/),
+      expect.stringMatching(/, member 3, G2$/),
+    ]);
   });
 
   it('gives a two-game Sum of members room a line per member in the game columns, under the team line', () => {
