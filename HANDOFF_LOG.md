@@ -43,7 +43,7 @@ The account button measures 44 × 44 at every width, the logo button 42 × 28 in
 
 **Testing.** `AppHeader.test.tsx`: the account button's name with and without a role and its initial; the panel's name and role above a menu of exactly "View as spectator" and "Sign out" (and "Sign out" alone without the switch, no role line without a role), "Sign out" calls `onSignOut`; the long name carries the class that hides it in the range only while a tournament is loaded. eslint, prettier, types and `vitest related` clean. jsdom has no layout: widths are the live check's. No awkward counts apply (no room or advancement arithmetic).
 
-**Full suite:** left to the final review (`src/features/shell/` and `src/routes/` are shared code).
+**Full suite:** passed on `f33e6d7d` (430 files, 10,398 tests). Smoke e2e: 7 passed on the same commit. Final review: eslint, prettier and types clean on the changed code files; the mutation checks (name hidden with no tournament loaded, role line without a role, the switch offered while spectating) each caught by a test.
 
 **Out of scope.** A drop-down of the tabs; the header band; any colour; the page's width per tab, the Back button and a tab opening at its top (I1); phones under 360 px (the row scrolls); links inside a sentence; `docs/texts-inventory.md` (rewritten with I4); the size of the picture controls in Round settings.
 
