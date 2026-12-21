@@ -47,7 +47,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 **Out of scope.** The rest of I1: one page width for every tab, the browser's Back button, a tab opening at its top (the next plan); settings pictures; per-match averages; "Two levels of where do I stand"; waterfall depth in Rankings (their entries stay in the backlog). The Final's rows and its game tabs, the anonymous Final. Viewers' game columns (4 in view, the shared column of games not played). How Tab moves, typing the scores of a whole game at once. The race's rules (who advances, the shares, the tie cards) and a certainty that counts possible absences.
 
-Full suite: not run yet; the final review fills this line.
+Full suite: passed on `6cc8db88` (435 files, 10,695 tests), run with `--exclude "plans/**"`: the git-ignored scratch tools there are not repo code, and one of them (`plans/scratch/i1b/dump.test.tsx`, a file with no tests) made a first run exit 1 with every repo test passing.
 
 ## I1a: the schedule picture fits its window, and the Bracket shows the qualification before the start (2026-12-21)
 
