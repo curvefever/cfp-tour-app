@@ -10,6 +10,7 @@ Each session builds **one stage**, the one your brief names, started fresh by th
 2. Run the stage checks: lint, format, types and related tests on the stage's files (`AGENTS.md`, "Checks and tests"), plus whatever the stage's **Checks** line lists. Never run the full `pnpm test`: the reviewer runs it when `AGENTS.md`, "When the full suite runs" calls for it.
 3. Commit on `test` and end with the report (below). Never start another stage: the next one gets its own session.
 
+- Group your tool calls: every step re-reads the whole session, so its number of steps is the main cost of a build. Do the reads and searches you can already name in one step, make the edits of a file together, and run lint, format, types and related tests in one step. Take a separate step only when it depends on the last one's result.
 - Keep commits local. Push to `test` only when a live check needs the deployed build, and once the work is finished and reviewed: the reviewer reads commits on the same machine, and every push redeploys the test site, which may be in use for another agent's live check.
 - Don't review your own work (`/code-review`, review subagents). If the plan asks for it anyway, skip it and say so.
 - A design question the plan doesn't answer: don't decide it, and don't ask the organiser. Put it in your report and stop; the coordinator brings back the organiser's decision.
