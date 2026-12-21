@@ -4,6 +4,7 @@ import { buildQualWaterfall } from '../../domain/tournament/__tests__/qual-water
 import { generated } from '../../domain/tournament/__tests__/test-fixtures';
 import type { Setup } from '../../domain/tournament/__tests__/test-fixtures';
 import type { TournamentState } from '../../domain/tournament/types';
+import { poolingBlockOf } from './schedule-picture-pooling';
 import { MOCKUP_GRAPH, modelOf } from './schedule-picture-test-support';
 
 const afterLast = (state: TournamentState) =>
@@ -154,5 +155,32 @@ describe('the pooling block of the other phases', () => {
     const pooling = modelOf(started(37, NO_QUAL_LINE_GRAPH)).pooling;
     expect(pooling?.title).toBe('Warm-up and entry round');
     expect(pooling?.lines).toEqual(['Rounds 1–2 · 1 game each', 'Round 1 not counted']);
+  });
+});
+
+describe('poolingBlockOf, the block the Bracket shows', () => {
+  it("is the picture model's block, with the index of the last pooling round", () => {
+    const state = generated(37, { poolingPhase: 'qual-table', qualAdv: '24' });
+    const found = poolingBlockOf(state);
+
+    expect(found?.block).toEqual(modelOf(state).pooling);
+    expect(found?.lastRoundIndex).toBe(2);
+  });
+
+  it('reads the declared schedule, not a name: a state without its draw gives the same block', () => {
+    const state = generated(13, { ...GROUPS, qualAdv: '6', groupExit: 'fair-cut' });
+    const undrawn = { ...state, assignments: state.assignments.map(() => []) };
+
+    expect(poolingBlockOf(undrawn)).toEqual(poolingBlockOf(state));
+  });
+
+  it('is null without pooling rounds', () => {
+    const state = generated(16, {
+      gameFormat: 'ffa-individual',
+      poolingPhase: 'none',
+      scheduleLogic: 'single-elimination',
+    });
+
+    expect(poolingBlockOf({ ...state, rounds: state.rounds.slice(2) })).toBeNull();
   });
 });

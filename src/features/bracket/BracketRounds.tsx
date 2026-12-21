@@ -16,6 +16,8 @@ import { isFinalComplete } from '../../domain/tournament/rankings';
 import { type RoundSettings, roundSettingsByRound } from '../../domain/tournament/round-notes';
 import type { TournamentState } from '../../domain/tournament/types';
 import { cn } from '../../components/ui';
+import { PoolingColumn } from './PoolingColumn';
+import { sideColumnOf } from './side-column';
 import { StandingsColumn } from './StandingsColumn';
 import { phoneFullWidthClass, phoneHiddenClass } from './phone-box';
 import { RoundStrip } from './RoundStrip';
@@ -157,7 +159,7 @@ function waveRoundTitle(
  * What a phone shows (`RoundStrip`): the visitor's pick, or the default (the box in play) until they pick, and again
  * whenever the column in play changes. A pick that no longer exists falls back to the default.
  */
-function useStripPick(state: TournamentState, hasStandings: boolean) {
+function useStripPick(state: TournamentState, hasSideColumn: boolean) {
   // `curRound` is the first round in play: a press moves it only when that round changes.
   const start = state.curRound;
   const [chosen, setChosen] = useState<StripPick | null>(null);
@@ -167,7 +169,7 @@ function useStripPick(state: TournamentState, hasStandings: boolean) {
     setChosen(null);
   }
   const boxCount = bracketBoxes(state).length;
-  const valid = chosen !== null && (chosen.kind === 'standings' ? hasStandings : chosen.index < boxCount);
+  const valid = chosen !== null && (chosen.kind === 'standings' ? hasSideColumn : chosen.index < boxCount);
   const pick: StripPick = valid ? chosen : { kind: 'box', index: defaultStripSelection(state) };
   return { pick, selectPick: setChosen };
 }
@@ -214,13 +216,13 @@ export function BracketRounds({
   onOpenFullTable?: () => void;
   /** Whether the round settings bands show; off, a round with a note has a button on its title bar instead. */
   showSettings?: boolean;
-  /** The draw-free preview before the start: `state` names no unit in a round, and the standings column is left out. */
+  /** The draw-free preview before the start: `state` names no unit in a round. */
   preview?: boolean;
 }) {
   const boxes = bracketBoxes(state);
-  const standings = useMemo(() => (preview ? null : describeStandings(state)), [preview, state]);
-  const { pick, selectPick } = useStripPick(state, standings !== null);
-  const stripItems = roundStrip(state, standings);
+  const sideColumn = useMemo(() => sideColumnOf(state, describeStandings(state)), [state]);
+  const { pick, selectPick } = useStripPick(state, sideColumn !== null);
+  const stripItems = roundStrip(state, sideColumn);
   const boxShown = (boxIndex: number) => pick.kind === 'box' && pick.index === boxIndex;
   const finalRoundIndex = useMemo(() => state.rounds.findIndex((round) => round.isFinal), [state.rounds]);
   const finalRound = finalRoundIndex >= 0 ? state.rounds[finalRoundIndex] : null;
@@ -420,22 +422,31 @@ export function BracketRounds({
             const shown = boxShown(boxIndex);
             if (box.kind === 'column') return renderColumn(box, shown);
             if (box.kind === 'wave') return renderWave(box, shown);
-            if (!standings || box.roundIndex !== standings.lastStandingsRoundIndex)
+            if (!sideColumn || box.roundIndex !== sideColumn.afterRound)
               return renderSingle(box.roundIndex, shown);
             return (
               <Fragment key={box.roundIndex}>
                 {renderSingle(box.roundIndex, shown)}
-                <StandingsColumn
-                  display={standings}
-                  phoneShown={pick.kind === 'standings'}
-                  banded={banded}
-                  state={state}
-                  labels={labels}
-                  followKey={followKey}
-                  collapsed={standingsCollapsed}
-                  onToggle={onToggleStandings}
-                  onOpenFullTable={onOpenFullTable}
-                />
+                {sideColumn.kind === 'pooling' ? (
+                  <PoolingColumn
+                    banded={banded}
+                    block={sideColumn.block}
+                    phoneShown={pick.kind === 'standings'}
+                    title={sideColumn.title}
+                  />
+                ) : (
+                  <StandingsColumn
+                    display={sideColumn.display}
+                    phoneShown={pick.kind === 'standings'}
+                    banded={banded}
+                    state={state}
+                    labels={labels}
+                    followKey={followKey}
+                    collapsed={standingsCollapsed}
+                    onToggle={onToggleStandings}
+                    onOpenFullTable={onOpenFullTable}
+                  />
+                )}
               </Fragment>
             );
           })}

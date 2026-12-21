@@ -7,7 +7,7 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **I1** (several plans, the schedule picture's entries first).
+1. **I1** (several plans).
 2. **G10**, **G2**, then **G4**'s small ones.
 3. **H4**, then **H1**.
 4. **E6**, then **E4**.
@@ -84,10 +84,7 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 - **H4. To do — Export and import a tournament**, for safety. To decide: what an import does to an existing id (a copy under a new id is safest), who may import (admins, server-validated), and whether an editable text view of a Custom bracket graph comes back with it.
 
 ### I. Screens and texts
-- **I1. Bracket, Standings and Rankings** (the schedule picture's two entries first):
-  - **To do — The schedule picture**: the pooling block shows only rounds and games ("Round 1–4, 2 games each"), which rounds count and a group stage's number of groups (no notes, no matches per round); the title and format line move to the left, since they are hidden when the bracket extends right; explore fitting the whole picture in its window with no sideways scroll.
-  - **To do — One schedule preview for Info and the Bracket**, reused rather than built per place. Which Bracket view is meant (the viewer's draw-free preview, `draw-preview.ts`, or the admin's drawn rounds) is asked when planned.
-  - **Gap — The viewer's Bracket preview doesn't show the qualification phase**: wanted, its kind (Swiss, table, groups, warm-ups), its rounds and which places go on. Meets the previous entry.
+- **I1. Bracket, Standings and Rankings**:
   - **To do — Score tables with too much space**: the admin's room row puts the score input on a line of its own, doubling each row; a more compact row (the input in the score's place, or beside it).
   - **To do — The lucky-loser race box doesn't say who makes it**: each candidate marked Through, Undecided or Out, in the Bracket's colours.
   - **To do — Settings pictures: reuse and limits**: one stored picture shared by several boxes (each box stores its own today, each counting towards the 24). Also open: a viewer's picture cache is never trimmed; no pictures in the Rankings export image or the Info rules text; no per-room settings.

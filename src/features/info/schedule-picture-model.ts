@@ -1,14 +1,12 @@
 import { bracketRoundLabels } from '../../domain/tournament/bracket';
-import { declaredSchedule } from '../../domain/tournament/declared-schedule';
 import { getGameFormat } from '../../domain/tournament/formats';
-import { roundExitRule, type RoundExitRule } from '../../domain/tournament/room-exits';
 import { isHeadToHeadRoom } from '../../domain/tournament/upper-lower-wins';
 import { roundColumn } from '../../domain/tournament/round-columns';
 import type { TournamentState } from '../../domain/tournament/types';
 import { unitCountLabel } from '../tournaments/tournaments-list';
 import { headerTone, type Feed } from './schedule-picture-header-tone';
 import { cardGroups, mergeKey, mergedName, roomCount, subLine } from './schedule-picture-merge';
-import { isPoolingRule, poolingPicture } from './schedule-picture-pooling';
+import { poolingOfSplit, splitDeclared } from './schedule-picture-pooling';
 import { roundPicture, type RoundPicture } from './schedule-picture-round';
 import { assignRows, type RowEntity, type RowFeed } from './schedule-picture-rows';
 import type { Route } from './schedule-picture-routes';
@@ -105,23 +103,14 @@ export function schedulePictureModel(
   header: PictureHeader,
 ): SchedulePictureModel | null {
   if (state.rounds.length === 0) return null;
-  const declared = declaredSchedule(state);
+  const split = splitDeclared(state);
+  const { declared, rules, bracket } = split;
   const labels = bracketRoundLabels(declared);
   const units: PictureUnits = {
     team: getGameFormat(state.gameFormat)?.unitLabelPlural === 'Teams',
     headToHead: state.gamemodeConfig.roomSize ? isHeadToHeadRoom(state.gamemodeConfig.roomSize) : false,
   };
-  const rules: RoundExitRule[] = state.rounds.map((_, index) => roundExitRule(declared, index));
-  const indices = rules.map((_, index) => index);
-  const pooling = indices.filter((index) => isPoolingRule(rules[index]));
-  const bracket = indices.filter((index) => !isPoolingRule(rules[index]));
-
-  const poolingBlock = poolingPicture(
-    state,
-    declared,
-    pooling,
-    pooling.map((index) => rules[index]),
-  );
+  const poolingBlock = poolingOfSplit(state, split);
   const columns = columnsOf(declared, bracket);
   const rounds = bracket.map((index) =>
     roundPicture(declared, index, rules[index], labels[index].label, labels),

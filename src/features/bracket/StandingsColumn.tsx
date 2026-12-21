@@ -98,7 +98,7 @@ function StandingsRows({
 /**
  * The compact standings block between the last pooling round and the first bracket round: rank, name, points,
  * where each run of standings goes, and a title bar like a round's (TEMPORARY or FINAL, the exit icon, a fold
- * chevron). Deliberately not a round. Folded, it is the same small box as a folded round.
+ * chevron). Shown from the first scores on; before them `PoolingColumn` stands in its place. Deliberately not a round. Folded, it is the same small box as a folded round.
  */
 export function StandingsColumn({
   banded = false,
@@ -136,7 +136,6 @@ export function StandingsColumn({
       Full table →
     </button>
   ) : null;
-  const groupBoxes = display.perGroup && display.phase !== 'upcoming';
   const open = (
     <div
       className={cn(
@@ -160,7 +159,7 @@ export function StandingsColumn({
         title={names.title}
       />
       {banded ? <RoundSettingsBand empty settings={null} /> : null}
-      {groupBoxes ? (
+      {display.perGroup ? (
         <div className='mt-4.5 flex flex-col gap-3'>
           {display.tables.map((table) => (
             <RoomFrame key={table.key} title={table.label}>
@@ -171,21 +170,15 @@ export function StandingsColumn({
         </div>
       ) : (
         <div className={cn('mt-4.5', COLUMN_BOX)}>
-          {display.phase !== 'upcoming' ? (
-            display.tables.map((table) => (
-              <StandingsRows
-                display={display}
-                followKey={followKey}
-                key={table.key}
-                state={state}
-                table={table}
-              />
-            ))
-          ) : (
-            <p className='px-3 py-2.5 text-sm text-muted'>
-              Standings start after Round {display.firstCountedRoundNum}.
-            </p>
-          )}
+          {display.tables.map((table) => (
+            <StandingsRows
+              display={display}
+              followKey={followKey}
+              key={table.key}
+              state={state}
+              table={table}
+            />
+          ))}
           {fullTableLink}
         </div>
       )}

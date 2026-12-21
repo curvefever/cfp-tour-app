@@ -19,6 +19,7 @@ import {
   roundStrip,
   roundStripBoxLabels,
 } from './round-strip';
+import { sideColumnOf } from './side-column';
 
 /** A fixture tournament as the app holds it, with the round in play moved to `curRound` when given. */
 function fixtureAt(id: string, curRound?: number): TournamentState {
@@ -30,7 +31,7 @@ function fixtureAt(id: string, curRound?: number): TournamentState {
 
 /** The strip as text: each label, then ✓ when done and ● when in play. */
 function strip(state: TournamentState): string[] {
-  return roundStrip(state, describeStandings(state)).map(
+  return roundStrip(state, sideColumnOf(state, describeStandings(state))).map(
     (item) => `${item.label}${item.done ? ' ✓' : ''}${item.now ? ' ●' : ''}`,
   );
 }
@@ -190,7 +191,7 @@ describe('roundStrip, dependency play', () => {
   it('puts NOW on every box that holds a round in play, and a tick on a box only once every round of it is done', () => {
     // SemiA, R6R and R6L are in play: the boxes [SemiA, R5L, R5R] and [R6L, R6R] both hold one (a ranking room is listed last); R4U and R4L are done.
     const state = fixtureAt('dependency-play-in-play');
-    const items = roundStrip(state, describeStandings(state));
+    const items = roundStrip(state, sideColumnOf(state, describeStandings(state)));
     const named = (label: string) => items.find((item) => item.label === label);
     expect(named('SemiA')?.now).toBe(true);
     expect(named('SemiA')?.done).toBe(false);
@@ -200,7 +201,9 @@ describe('roundStrip, dependency play', () => {
 
   it('groups only the finished boxes before the first one that is not finished', () => {
     const state = fixtureAt('dependency-play-in-play');
-    const group = roundStrip(state, describeStandings(state)).find((item) => item.kind === 'group');
+    const group = roundStrip(state, sideColumnOf(state, describeStandings(state))).find(
+      (item) => item.kind === 'group',
+    );
     // The pooling rounds and the first column are done; the boxes after the column in play are not grouped.
     expect(group?.done).toBe(true);
     const boxes = group?.boxes ?? [];
@@ -223,7 +226,7 @@ describe('roundStrip, dependency play', () => {
     const t3Box = boxes.findIndex((box) => box.kind === 'single' && box.roundIndex === t3);
     const firstUnfinished = boxes.findIndex((box) => box.kind === 'column' && box.roundIndices.includes(z2));
     expect(firstUnfinished).toBeLessThan(t3Box);
-    const items = roundStrip(state, describeStandings(state));
+    const items = roundStrip(state, sideColumnOf(state, describeStandings(state)));
     const group = items.find((item) => item.kind === 'group');
     // The leading finished boxes only: not the finished T3 box after the unfinished one.
     expect(group?.boxes).toEqual(Array.from({ length: firstUnfinished }, (_, index) => index));
@@ -243,7 +246,7 @@ describe('roundStrip, dependency play', () => {
 describe('roundStrip items', () => {
   it('say which boxes they stand for, and the table none', () => {
     const state = fixtureAt('ffa37-quarters');
-    const items = roundStrip(state, describeStandings(state));
+    const items = roundStrip(state, sideColumnOf(state, describeStandings(state)));
 
     expect(items.map((item) => [item.kind, item.boxes])).toEqual([
       ['group', [0, 1, 2]],
@@ -289,7 +292,7 @@ describe('defaultStripSelection', () => {
 
 describe('pickedItemKey and roundStripBoxLabels', () => {
   const state = fixtureAt('ffa37-quarters');
-  const items = roundStrip(state, describeStandings(state));
+  const items = roundStrip(state, sideColumnOf(state, describeStandings(state)));
 
   it('maps a pick to the item that stands for it: a group for its boxes, the standings for itself', () => {
     expect(pickedItemKey(items, { kind: 'box', index: 1 })).toBe('group');

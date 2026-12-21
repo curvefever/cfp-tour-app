@@ -6,22 +6,21 @@ import {
 } from '../../domain/tournament/bracket';
 import { isFinalComplete } from '../../domain/tournament/rankings';
 import { isRoundDone } from '../../domain/tournament/round-columns';
-import type { StandingsDisplay } from '../../domain/tournament/standings-display';
 import type { TournamentState } from '../../domain/tournament/types';
-import { standingsNames } from '../tournament/components/standings-names';
+import type { SideColumn } from './side-column';
 import { showsNowPill } from './title-bar-marks';
 
 /**
  * One item of the Bracket's round strip on a phone. A `box` stands for one `bracketBoxes` entry, a `group` for
- * the finished boxes before the column in play, and `standings` for the standings column.
+ * the finished boxes before the column in play, and `standings` for the column after the last pooling round (the standings, or the qualification block before the first scores).
  */
 export interface RoundStripItem {
   kind: 'box' | 'group' | 'standings';
   key: string;
   label: string;
-  /** The indices (into `bracketBoxes(state)`) of the boxes this item stands for; none for the standings column. */
+  /** The indices (into `bracketBoxes(state)`) of the boxes this item stands for; none for the column after the pooling rounds. */
   boxes: number[];
-  /** Every round it stands for is finished (always false for the standings column). */
+  /** Every round it stands for is finished (always false for that column). */
   done: boolean;
   /** One of its rounds is the one in play and the Final is not complete. */
   now: boolean;
@@ -85,10 +84,10 @@ function groupLabel(state: TournamentState, grouped: BracketBox[]): string {
 
 /**
  * The items of the phone round strip, in order. Two or more finished boxes fold into one group item; the
- * standings column, named after the pooling phase, follows the box holding the last standings round (or the
- * group, when that box is folded into it).
+ * column after the pooling rounds (`sideColumnOf`: named after the pooling phase) follows the box holding the round it
+ * follows (or the group, when that box is folded into it).
  */
-export function roundStrip(state: TournamentState, standings: StandingsDisplay | null): RoundStripItem[] {
+export function roundStrip(state: TournamentState, column: SideColumn | null): RoundStripItem[] {
   const boxes = bracketBoxes(state);
   const labels = bracketRoundLabels(state);
   const finalComplete = isFinalComplete(state);
@@ -96,12 +95,12 @@ export function roundStrip(state: TournamentState, standings: StandingsDisplay |
   const doneCount = boxes.findIndex((box) => !isBoxDone(state, box));
   const leadingDone = doneCount === -1 ? boxes.length : doneCount;
   const groupSize = leadingDone >= MIN_GROUPED_BOXES ? leadingDone : 0;
-  const standingsBox = standings ? boxHoldingRound(boxes, standings.lastStandingsRoundIndex) : -1;
-  const standingsItem: RoundStripItem | null = standings
+  const standingsBox = column ? boxHoldingRound(boxes, column.afterRound) : -1;
+  const standingsItem: RoundStripItem | null = column
     ? {
         kind: 'standings',
         key: 'standings',
-        label: standingsNames(standings.kind).title,
+        label: column.title,
         boxes: [],
         done: false,
         now: false,
@@ -139,10 +138,10 @@ export function defaultStripSelection(state: TournamentState): number {
   return holding >= 0 ? holding : Math.max(0, boxes.length - 1);
 }
 
-/** What the phone shows: one box of the Bracket, or the standings column. */
+/** What the phone shows: one box of the Bracket, or the column after the pooling rounds. */
 export type StripPick = { kind: 'box'; index: number } | { kind: 'standings' };
 
-/** The key of the strip item that stands for `pick`: its own box, the group holding it, or the standings. */
+/** The key of the strip item that stands for `pick`: its own box, the group holding it, or the column after the pooling rounds. */
 export function pickedItemKey(items: readonly RoundStripItem[], pick: StripPick): string | undefined {
   return items.find((item) =>
     pick.kind === 'standings' ? item.kind === 'standings' : item.boxes.includes(pick.index),

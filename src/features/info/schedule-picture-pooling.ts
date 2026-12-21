@@ -1,9 +1,10 @@
 import { bracketRoundLabels, roundGameCount } from '../../domain/tournament/bracket';
+import { declaredSchedule } from '../../domain/tournament/declared-schedule';
 import { roundExitGroups } from '../../domain/tournament/exit-groups';
 import { POOLING_PHASE_WORDS } from '../../domain/tournament/formats';
 import { groupExitIsTotal, groupExitShapeOf } from '../../domain/tournament/group-exit';
 import { hasEntryRound } from '../../domain/tournament/rule-versions';
-import type { RoundExitRule } from '../../domain/tournament/room-exits';
+import { roundExitRule, type RoundExitRule } from '../../domain/tournament/room-exits';
 import { destinationGroupResult } from '../../domain/tournament/room-row-result';
 import type { TournamentState } from '../../domain/tournament/types';
 import { groupExitLines } from '../tournament/components/exit-lines';
@@ -214,4 +215,48 @@ export function poolingPicture(
     },
     routes: cut.routes,
   };
+}
+
+/** The schedule as declared, split into the pooling rounds and the bracket's, each with its exit rule. */
+export interface DeclaredSplit {
+  declared: TournamentState;
+  /** The rule of every round of `state.rounds`, by index. */
+  rules: RoundExitRule[];
+  pooling: number[];
+  bracket: number[];
+}
+
+/** Reads the schedule as declared (never a drawn line-up) and tells the pooling rounds from the bracket's. */
+export function splitDeclared(state: TournamentState): DeclaredSplit {
+  const declared = declaredSchedule(state);
+  const rules = state.rounds.map((_, index) => roundExitRule(declared, index));
+  const indices = rules.map((_, index) => index);
+  return {
+    declared,
+    rules,
+    pooling: indices.filter((index) => isPoolingRule(rules[index])),
+    bracket: indices.filter((index) => !isPoolingRule(rules[index])),
+  };
+}
+
+/** The picture's pooling block of a split schedule; null without pooling rounds. */
+export function poolingOfSplit(state: TournamentState, split: DeclaredSplit): PoolingPicture | null {
+  return poolingPicture(
+    state,
+    split.declared,
+    split.pooling,
+    split.pooling.map((index) => split.rules[index]),
+  );
+}
+
+/**
+ * The block of the rounds before the bracket as the Bracket shows it before the first scores, with the index of the
+ * last pooling round; null without pooling rounds. Read from the declared schedule, as the picture is.
+ */
+export function poolingBlockOf(
+  state: TournamentState,
+): { block: PicturePooling; lastRoundIndex: number } | null {
+  const split = splitDeclared(state);
+  const picture = poolingOfSplit(state, split);
+  return picture ? { block: picture.block, lastRoundIndex: split.pooling[split.pooling.length - 1] } : null;
 }
