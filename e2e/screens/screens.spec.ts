@@ -196,12 +196,21 @@ async function expectPhoneInfo(page: Page, fixture: FixtureTournament): Promise<
   }
 }
 
-/** The FORMAT card of Info opens the schedule picture in a window: saved with the picture drawn, closed by Close. */
+/** The FORMAT card of Info opens the schedule picture in a window: saved with the picture drawn and nothing to scroll sideways, closed by Close. */
 async function captureSchedulePreview(page: Page, fixtureId: string, width: number): Promise<void> {
   await page.getByRole('button', { name: /Preview the whole schedule/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Schedule' });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('img', { name: /^The schedule of/ })).toBeVisible();
+  const picture = dialog.getByRole('img', { name: /^The schedule of/ });
+  await expect(picture).toBeVisible();
+  // The picture is drawn to the window's width: its frame scrolls down only.
+  const frame = await picture.evaluate((image) => {
+    const { scrollWidth, clientWidth } = image.parentElement!;
+    return { scrollWidth, clientWidth };
+  });
+  expect(frame.scrollWidth, 'the frame has nothing to scroll sideways').toBeLessThanOrEqual(
+    frame.clientWidth,
+  );
   if (width < 701) await expectTapTarget(dialog.getByRole('button', { name: 'Close' }));
   await page.screenshot({ path: `${OUTPUT_DIR}/${fixtureId}/schedule-window-${width}.png` });
   await dialog.getByRole('button', { name: 'Close' }).click();

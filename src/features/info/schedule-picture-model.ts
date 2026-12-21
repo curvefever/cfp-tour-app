@@ -121,7 +121,6 @@ export function schedulePictureModel(
     declared,
     pooling,
     pooling.map((index) => rules[index]),
-    units,
   );
   const columns = columnsOf(declared, bracket);
   const rounds = bracket.map((index) =>

@@ -5,16 +5,14 @@ import { groupExitIsTotal, groupExitShapeOf } from '../../domain/tournament/grou
 import { hasEntryRound } from '../../domain/tournament/rule-versions';
 import type { RoundExitRule } from '../../domain/tournament/room-exits';
 import { destinationGroupResult } from '../../domain/tournament/room-row-result';
-import { roundSettingsByRound } from '../../domain/tournament/round-notes';
 import type { TournamentState } from '../../domain/tournament/types';
 import { groupExitLines } from '../tournament/components/exit-lines';
 import { destinationLabel } from '../tournament/components/exit-text';
-import { groupSizesText } from '../tournament/components/group-exit-text';
 import { roundGamesText } from '../tournament/components/round-games-text';
 import { toneOfResult } from './schedule-picture-bands';
 import type { Route } from './schedule-picture-routes';
-import { matchesText, placesText, sizesText } from './schedule-picture-text';
-import type { PictureBlock, PicturePooling, PictureTone, PictureUnits } from './schedule-picture-types';
+import { placesText } from './schedule-picture-text';
+import type { PictureBlock, PicturePooling, PictureTone } from './schedule-picture-types';
 
 type Labels = ReturnType<typeof bracketRoundLabels>;
 type CutoffRule = Extract<RoundExitRule, { kind: 'standings-cutoff' }>;
@@ -50,32 +48,9 @@ function gamesOf(state: TournamentState, index: number): string {
   return games ? roundGamesText(games) : '1 game';
 }
 
-/** A round note as one line: no **bold** marks, no line breaks. */
-function noteLine(note: string): string {
-  return note
-    .replaceAll('**', '')
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join(' ');
-}
-
 function isCounted(state: TournamentState, index: number, rule: RoundExitRule): boolean {
   if (rule.kind === 'standings') return rule.counted;
   return rule.kind === 'standings-cutoff' && !state.rounds[index].excludeFromStandings;
-}
-
-/** "4 rooms · 8p and 7p", "Groups of 5, 4, 4 · 6 matches a round": how the first pooling round is laid out. */
-function layoutLine(state: TournamentState, index: number, units: PictureUnits): string {
-  const round = state.rounds[index];
-  const matches = round.matches?.length ? `${matchesText(round.matches.length)} a round` : null;
-  if (round.isGroupStage && state.groups.length) {
-    const text = groupSizesText(state.groups.map((group) => group.members.length));
-    return [text.charAt(0).toUpperCase() + text.slice(1), matches].filter(Boolean).join(' · ');
-  }
-  if (matches) return matches;
-  if (units.headToHead) return `${matchesText(round.rooms.length)} a round`;
-  return `${round.rooms.length} ${round.rooms.length === 1 ? 'room' : 'rooms'} · ${sizesText(round.rooms, units.team)}`;
 }
 
 /** "Every round counts", "Round 1 not counted", "Not counted" (a warm-up). */
@@ -91,29 +66,44 @@ function countedLine(
   return `${roundsText(skipped.map((index) => labels[index].roundNumber))} not counted`;
 }
 
-/** The lines of the block under its title: the rounds and their games, the layout, which rounds count; and the round notes apart. */
+/** "Rounds 1–4 · 2 games each", "Round 3 · best of 3": a run of pooling rounds that are played the same way. */
+function gamesLine(numbers: readonly number[], games: string): string {
+  return `${roundsText(numbers)} · ${games}${numbers.length > 1 ? ' each' : ''}`;
+}
+
+/** One line per run of pooling rounds with the same games, in order. */
+function gamesLines(declared: TournamentState, indices: number[], labels: Labels): string[] {
+  const runs: { games: string; numbers: number[] }[] = [];
+  for (const index of indices) {
+    const games = gamesOf(declared, index);
+    const number = labels[index].roundNumber;
+    const last = runs.at(-1);
+    if (last?.games === games) last.numbers.push(number);
+    else runs.push({ games, numbers: [number] });
+  }
+  return runs.map((run) => gamesLine(run.numbers, run.games));
+}
+
+/** "3 groups" for a group stage whose groups exist; nothing before they are drawn. */
+function groupsLines(state: TournamentState, first: number): string[] {
+  const count = state.groups.length;
+  if (!state.rounds[first].isGroupStage || count === 0) return [];
+  return [`${count} ${count === 1 ? 'group' : 'groups'}`];
+}
+
+/** The lines of the block under its title: the rounds and their games, the groups, which rounds count. */
 function plainLines(
   state: TournamentState,
   declared: TournamentState,
   indices: number[],
   rules: RoundExitRule[],
-  units: PictureUnits,
-): Pick<PicturePooling, 'lines' | 'notes'> {
+): string[] {
   const labels = bracketRoundLabels(state);
-  const games = indices.map((index) => gamesOf(declared, index));
-  const sameGames = games.every((text) => text === games[0]);
-  const rounds = roundsText(indices.map((index) => labels[index].roundNumber));
-  const first = sameGames ? `${rounds} · ${games[0]}${indices.length > 1 ? ' each' : ''}` : rounds;
-  const lines = [first, layoutLine(state, indices[0], units), countedLine(state, indices, rules, labels)];
-  const notes: string[] = [];
-  const settings = roundSettingsByRound(state);
-  indices.forEach((index, at) => {
-    const text = [sameGames ? '' : games[at], noteLine(settings[index]?.note ?? '')]
-      .filter(Boolean)
-      .join(' · ');
-    if (text) notes.push(`Round ${labels[index].roundNumber}: ${text}`);
-  });
-  return { lines, notes };
+  return [
+    ...gamesLines(declared, indices, labels),
+    ...groupsLines(state, indices[0]),
+    countedLine(state, indices, rules, labels),
+  ];
 }
 
 /** The tone of a standings destination: the Bracket's exit colour of its group in the table's routes. */
@@ -124,12 +114,19 @@ function destinationTone(declared: TournamentState, lastIndex: number, destinati
 }
 
 /** The runs of final standings of a Qual line, each with its destination. */
-function bandedCut(declared: TournamentState, lastIndex: number, rule: CutoffRule, labels: Labels): Cut {
+function bandedCut(
+  state: TournamentState,
+  declared: TournamentState,
+  lastIndex: number,
+  rule: CutoffRule,
+  labels: Labels,
+): Cut {
   const cut: Cut = { blocks: [], routes: [] };
   for (const band of rule.bands ?? []) {
     const places = placesText(band.from, band.to ?? 'last');
     if (band.destination === 'eliminated') {
-      cut.blocks.push(plain('red', `${places} out`));
+      // A band that starts past the last player says nothing ("38th–last out" with 37 players).
+      if (band.from <= state.players.length) cut.blocks.push(plain('red', `${places} out`));
       continue;
     }
     const tone = destinationTone(declared, lastIndex, band.destination);
@@ -191,7 +188,7 @@ function cutAfter(
     };
   }
   if (rule.kind !== 'standings-cutoff') return { blocks: [], routes: [] };
-  return rule.bands ? bandedCut(declared, lastIndex, rule, labels) : simpleCut(state, rule, labels);
+  return rule.bands ? bandedCut(state, declared, lastIndex, rule, labels) : simpleCut(state, rule, labels);
 }
 
 /**
@@ -203,7 +200,6 @@ export function poolingPicture(
   declared: TournamentState,
   indices: number[],
   rules: RoundExitRule[],
-  units: PictureUnits,
 ): PoolingPicture | null {
   if (indices.length === 0) return null;
   const last = indices.length - 1;
@@ -213,7 +209,7 @@ export function poolingPicture(
       title: hasEntryRound(state)
         ? 'Warm-up and entry round'
         : (POOLING_PHASE_WORDS[state.cfg.poolingPhase ?? 'none']?.list ?? 'Warm-up'),
-      ...plainLines(state, declared, indices, rules, units),
+      lines: plainLines(state, declared, indices, rules),
       afterLast: cut.blocks,
     },
     routes: cut.routes,

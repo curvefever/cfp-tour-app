@@ -221,7 +221,7 @@ describe('other formats', () => {
     );
     expect(model.header.count).toBe('13 teams');
     expect(cardNamed(model, 'Semis')).toMatchObject({ tag: '×2', sub: '4 teams each · 1 game' });
-    expect(model.pooling?.lines[1]).toBe('4 rooms · 4 and 3 teams');
+    expect(model.pooling?.lines[0]).toMatch(/^Rounds? \d/);
   });
 });
 

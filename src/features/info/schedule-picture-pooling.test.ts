@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { NO_QUAL_LINE_GRAPH, started } from '../../domain/tournament/__tests__/entry-round-fixtures';
+import { buildQualWaterfall } from '../../domain/tournament/__tests__/qual-waterfall';
 import { generated } from '../../domain/tournament/__tests__/test-fixtures';
 import type { Setup } from '../../domain/tournament/__tests__/test-fixtures';
 import type { TournamentState } from '../../domain/tournament/types';
-import { modelOf } from './schedule-picture-test-support';
+import { MOCKUP_GRAPH, modelOf } from './schedule-picture-test-support';
 
 const afterLast = (state: TournamentState) =>
   modelOf(state).pooling?.afterLast.map((block) => [block.tones[0], block.lines[0]]);
@@ -16,10 +18,10 @@ const GROUPS: Setup = {
 };
 
 describe('the pooling block of a qualification table', () => {
-  it('names the phase, the rounds and games, the rooms and which rounds count', () => {
+  it('names the phase, the rounds and games, and which rounds count', () => {
     const pooling = modelOf(generated(37, { scheduleLogic: 'single-elimination', qualAdv: '16' })).pooling;
     expect(pooling?.title).toBe('Qualification table');
-    expect(pooling?.lines).toEqual(['Rounds 1–3 · 1 game each', '5 rooms · 8p and 7p', 'Every round counts']);
+    expect(pooling?.lines).toEqual(['Rounds 1–3 · 1 game each', 'Every round counts']);
   });
 
   it('says which rounds do not count', () => {
@@ -28,7 +30,17 @@ describe('the pooling block of a qualification table', () => {
       qualAdv: '16',
       nonCountingRounds: '1',
     });
-    expect(modelOf(state).pooling?.lines[2]).toBe('Round 1 not counted');
+    expect(modelOf(state).pooling?.lines).toEqual(['Rounds 1–3 · 1 game each', 'Round 1 not counted']);
+  });
+
+  it('a table of 4 rounds with the first not counted', () => {
+    const state = generated(37, {
+      scheduleLogic: 'single-elimination',
+      qualAdv: '16',
+      qualRoundsOverride: '4',
+      nonCountingRounds: '1',
+    });
+    expect(modelOf(state).pooling?.lines).toEqual(['Rounds 1–4 · 1 game each', 'Round 1 not counted']);
   });
 
   it('writes the cut: the first so many go on, the rest are out', () => {
@@ -38,15 +50,34 @@ describe('the pooling block of a qualification table', () => {
     ]);
   });
 
-  it('one note line per round that has a note, apart from the fixed lines', () => {
+  it('never writes a round note, a room size or a match count', () => {
     const state = generated(37, { scheduleLogic: 'single-elimination', qualAdv: '16' });
     const noted = {
       ...state,
       info: { ...state.info!, roundNotes: { 'Round 2': 'Same lobby **settings**\nas round 1' } },
     };
     const pooling = modelOf(noted).pooling;
-    expect(pooling?.lines).toEqual(['Rounds 1–3 · 1 game each', '5 rooms · 8p and 7p', 'Every round counts']);
-    expect(pooling?.notes).toEqual(['Round 2: Same lobby settings as round 1']);
+    expect(pooling?.lines).toEqual(['Rounds 1–3 · 1 game each', 'Every round counts']);
+    expect(pooling).not.toHaveProperty('notes');
+  });
+
+  it('writes one line per run of rounds with the same games', () => {
+    const state = generated(37, { scheduleLogic: 'single-elimination', qualAdv: '16' });
+    const rounds = state.rounds.map((round, index) => (index === 2 ? { ...round, bestOf: 3 } : round));
+    expect(modelOf({ ...state, rounds }).pooling?.lines).toEqual([
+      'Rounds 1–2 · 1 game each',
+      'Round 3 · best of 3',
+      'Every round counts',
+    ]);
+  });
+
+  it('leaves out an out band that starts past the last player, and keeps one that goes somewhere', () => {
+    const outBands = (count: number) =>
+      modelOf(buildQualWaterfall(count, MOCKUP_GRAPH, { qualAdv: '37' }, { columns: true }))
+        .pooling?.afterLast.map((block) => block.lines[0])
+        .filter((line) => line.endsWith('out'));
+    expect(outBands(37)).toEqual([]);
+    expect(outBands(43)).toEqual(['38th–last out']);
   });
 });
 
@@ -56,26 +87,26 @@ describe('the pooling block of the other phases', () => {
       generated(20, { poolingPhase: 'none', scheduleLogic: 'single-elimination' }),
     ).pooling;
     expect(pooling?.title).toBe('Warm-up');
-    expect(pooling?.lines).toEqual(['Rounds 1–2 · 1 game each', '3 rooms · 7p and 6p', 'Not counted']);
+    expect(pooling?.lines).toEqual(['Rounds 1–2 · 1 game each', 'Not counted']);
     expect(pooling?.afterLast).toEqual([{ tones: ['green'], lines: ['Everyone → Round 3'] }]);
   });
 
-  it('a Swiss: its rooms of two', () => {
+  it('a Swiss', () => {
     const state = generated(11, { ...GROUPS, poolingPhase: 'swiss', qualAdv: '4' });
     const pooling = modelOf(state).pooling;
     expect(pooling?.title).toBe('Swiss');
-    expect(pooling?.lines).toEqual(['Rounds 1–4 · 1 game each', '5 matches a round', 'Every round counts']);
+    expect(pooling?.lines).toEqual(['Rounds 1–4 · 1 game each', 'Every round counts']);
     expect(afterLast(state)).toEqual([
       ['green', '1st–4th → Semis'],
       ['red', '5th–last out'],
     ]);
   });
 
-  it('a group stage that sends so many per group: the groups, then each group and the others', () => {
+  it('a group stage that sends so many per group: its groups, then each group and the others', () => {
     const state = generated(13, { ...GROUPS, qualAdv: '4', qualifiersPerGroup: '2', groupExit: 'per-group' });
     const pooling = modelOf(state).pooling;
     expect(pooling?.title).toBe('Group stage');
-    expect(pooling?.lines[1]).toBe('Groups of 5, 4, 4 · 6 matches a round');
+    expect(pooling?.lines).toEqual(['Rounds 1–5 · 1 game each', '3 groups', 'Every round counts']);
     expect(afterLast(state)).toEqual([
       ['green', '1st–2nd of each group → Round 6'],
       ['red', 'the others out'],
@@ -109,8 +140,18 @@ describe('the pooling block of the other phases', () => {
     expect(blocks?.map((block) => block.lines[0])).toEqual(['1–2 (each group) → Round 6', 'rest out']);
   });
 
-  it('a group stage with no groups yet reads its matches alone', () => {
+  it('a group stage with no groups yet has no groups line, and one group reads "1 group"', () => {
     const state = generated(13, { ...GROUPS, qualAdv: '4' });
-    expect(modelOf({ ...state, groups: [] }).pooling?.lines[1]).toBe('6 matches a round');
+    expect(modelOf({ ...state, groups: [] }).pooling?.lines).toEqual([
+      'Rounds 1–5 · 1 game each',
+      'Every round counts',
+    ]);
+    expect(modelOf({ ...state, groups: state.groups.slice(0, 1) }).pooling?.lines[1]).toBe('1 group');
+  });
+
+  it('an entry round: its title, the warm-up not counted', () => {
+    const pooling = modelOf(started(37, NO_QUAL_LINE_GRAPH)).pooling;
+    expect(pooling?.title).toBe('Warm-up and entry round');
+    expect(pooling?.lines).toEqual(['Rounds 1–2 · 1 game each', 'Round 1 not counted']);
   });
 });

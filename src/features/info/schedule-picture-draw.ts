@@ -80,10 +80,12 @@ async function loadFonts(): Promise<void> {
 
 /**
  * The picture as a PNG; null where there is nothing to draw on (no canvas, as in the render tests, or no font loading).
- * The layout is measured with the canvas itself, so the card width fits the real text.
+ * The layout is measured with the canvas itself, so the columns fit the real text; `available` is the width the picture
+ * may take (the bracket continues on a second line rather than pass it).
  */
 export async function buildSchedulePicture(
   model: SchedulePictureModel,
+  available: number,
 ): Promise<SchedulePictureImage | null> {
   if (typeof document === 'undefined' || !document.fonts) return null;
   await loadFonts();
@@ -91,7 +93,7 @@ export async function buildSchedulePicture(
   const context = canvas.getContext('2d');
   if (!context) return null;
   const measure = (text: string, font: PictureFont) => measurer(context, PICTURE_FONTS[font])(text);
-  const layout = schedulePictureLayout(model, measure);
+  const layout = schedulePictureLayout(model, measure, available);
   // Resizing the canvas resets its context, so it is scaled after that.
   canvas.width = layout.width * SCALE;
   canvas.height = layout.height * SCALE;
