@@ -6,9 +6,13 @@ import { useFlushAfterSignInAgain } from '../auth/useFlushAfterSignInAgain';
 import type { SyncStatus } from '../sync/live-sync';
 import type { TournamentSummary } from '../tournaments/tournament-summary';
 import { useTournamentIndex, type TournamentIndexState } from '../tournaments/useTournamentIndex';
-import { useAddressBar } from './useAddressBar';
 import { useAdminLock } from './useAdminLock';
+import { useBackAndForward } from './useBackAndForward';
 import { useBrowserSave } from './useBrowserSave';
+import { usePageHistory } from './usePageHistory';
+import { usePageScroll } from './usePageScroll';
+import { useRememberLastView } from './useRememberLastView';
+import { useShowPage } from './useShowPage';
 import { useStatusActions, type StatusAction } from './useStatusActions';
 import { useStoreUpdates } from './useStoreUpdates';
 import { useTournamentNavigation } from './useTournamentNavigation';
@@ -95,9 +99,10 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
     activeTabRef,
     isViewerRef,
   });
-  useAddressBar(hydrated, visitResolved, state, activeTab);
-  const { setActiveTab, updateState, updateSetup } = useStoreUpdates({
-    setActiveTabState,
+  useRememberLastView(hydrated, visitResolved, state.tournamentId, activeTab);
+  const { record } = usePageHistory();
+  const scrollToAfterChange = usePageScroll();
+  const { updateState, updateSetup } = useStoreUpdates({
     setState,
     setSetup,
     persist,
@@ -111,41 +116,64 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
   // Signing in again after an expired session sends what the tab kept meanwhile, without another keystroke.
   useFlushAfterSignInAgain(auth.sessionExpired, auth.canAdmin, () => void flushPending());
 
-  const { loadTournament, unloadTournament, openTournament, exitTournament, createTournamentRecord } =
-    useTournamentNavigation({
-      auth,
-      runtime,
-      hydrated,
-      visitResolved,
-      setVisitResolved,
-      setVisitNotice,
-      initialUrlId,
-      memory,
-      tournaments,
-      tournamentsRef,
-      flushPending,
-      persist,
-      stateRef,
-      setupRef,
-      activeTabRef,
-      setState,
-      setSetup,
-      setActiveTabState,
-      setupSync,
-    });
+  const { show, latestChange } = useShowPage({
+    canAdmin: auth.canAdmin,
+    runtime,
+    stateRef,
+    setupRef,
+    activeTabRef,
+    setupSync,
+    setState,
+    setSetup,
+    setActiveTabState,
+    persist,
+    record,
+    scrollToAfterChange,
+  });
+  const {
+    setActiveTab,
+    loadTournament,
+    unloadTournament,
+    unloadDeletedTournament,
+    leaveTournament,
+    openTournament,
+    exitTournament,
+    createTournamentRecord,
+  } = useTournamentNavigation({
+    auth,
+    runtime,
+    hydrated,
+    visitResolved,
+    setVisitResolved,
+    setVisitNotice,
+    initialUrlId,
+    memory,
+    tournaments,
+    tournamentsRef,
+    flushPending,
+    stateRef,
+    activeTabRef,
+    show,
+  });
+  useBackAndForward({
+    visitResolved,
+    canAdmin: auth.canAdmin,
+    tournamentsRef,
+    stateRef,
+    flushPending,
+    show,
+    latestChange,
+    setVisitNotice,
+  });
 
   const { startTournamentNow, backToDraft, changeStatus } = useStatusActions({
     stateRef,
     sync,
     updateState,
     flushPending,
-    unloadTournament,
+    unloadDeletedTournament,
   });
-  const { access, setSpectating, unlockAdmin, lockAdmin } = useAdminLock(
-    auth,
-    unloadTournament,
-    setActiveTabState,
-  );
+  const { access, setSpectating, unlockAdmin, lockAdmin } = useAdminLock(auth, leaveTournament, setActiveTab);
 
   const value = useMemo<TournamentAppContext>(
     () => ({

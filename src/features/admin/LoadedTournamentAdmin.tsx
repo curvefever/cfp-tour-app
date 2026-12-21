@@ -14,7 +14,7 @@ export function LoadedTournamentAdmin() {
   const kind = app.syncStatus.kind;
   const title = useTournamentTitle();
   return (
-    <div className='mx-auto flex max-w-295 flex-col gap-5'>
+    <div className='flex flex-col gap-5'>
       <button
         className='w-fit cursor-pointer text-[15px] font-bold text-cfp-sky hover:underline max-[700px]:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
         onClick={() => void app.unloadTournament()}

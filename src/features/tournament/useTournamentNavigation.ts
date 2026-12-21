@@ -1,28 +1,23 @@
 import { useCallback, useEffect, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { TournamentRuntime } from '../../domain/tournament/runtime';
-import {
-  createDefaultSetup,
-  createDefaultTournamentState,
-  newTournamentSetup,
-} from '../../domain/tournament/state-defaults';
-import type { ActiveTab, PersistedSetup, TournamentState } from '../../domain/tournament/types';
-import { loadLiveEnvelope, saveExited } from '../../lib/persistence/storage';
+import { createDefaultTournamentState, newTournamentSetup } from '../../domain/tournament/state-defaults';
+import type { ActiveTab, TournamentState } from '../../domain/tournament/types';
+import { saveExited } from '../../lib/persistence/storage';
 import type { useAuth } from '../auth/AuthProvider';
 import { loadedPhase } from '../shell/tabs';
 import { getTourEnvironment } from '../sync/firebase-paths';
-import type { SetupSync } from '../sync/setup-sync';
 import { createTournament } from '../tournaments/tournament-lifecycle.server-fns';
 import { tournamentPhase } from '../tournaments/tournament-lifecycle';
 import type { TournamentSummary } from '../tournaments/tournament-summary';
 import type { TournamentIndexState } from '../tournaments/useTournamentIndex';
 import { landingTab, resolveVisit } from '../tournaments/visit';
 import { errorText } from './error-text';
-import type { useBrowserSave } from './useBrowserSave';
+import type { HistoryWrite, PageView } from './usePageHistory';
 import type { useVisitMemory } from './useVisitMemory';
 
 /**
- * Which tournament is loaded: the first visit of the page, then loading, opening, leaving and creating one. Each way of
- * loading ends in `adoptTournament`.
+ * Which tournament is loaded and which tab shows: the first visit of the page, then the tabs, loading, opening,
+ * leaving and creating a tournament. Each one flushes what is unsent when a tournament is left, then ends in `show`.
  */
 export function useTournamentNavigation({
   auth,
@@ -36,14 +31,9 @@ export function useTournamentNavigation({
   tournaments,
   tournamentsRef,
   flushPending,
-  persist,
   stateRef,
-  setupRef,
   activeTabRef,
-  setState,
-  setSetup,
-  setActiveTabState,
-  setupSync,
+  show,
 }: {
   auth: ReturnType<typeof useAuth>;
   runtime: TournamentRuntime;
@@ -56,34 +46,10 @@ export function useTournamentNavigation({
   tournaments: TournamentIndexState;
   tournamentsRef: RefObject<TournamentIndexState>;
   flushPending: () => Promise<void>;
-  persist: ReturnType<typeof useBrowserSave>['persist'];
   stateRef: RefObject<TournamentState>;
-  setupRef: RefObject<PersistedSetup>;
   activeTabRef: RefObject<ActiveTab>;
-  setState: Dispatch<SetStateAction<TournamentState>>;
-  setSetup: Dispatch<SetStateAction<PersistedSetup>>;
-  setActiveTabState: Dispatch<SetStateAction<ActiveTab>>;
-  setupSync: RefObject<SetupSync | null>;
+  show: (view: PageView, how: HistoryWrite | null, scrollY?: number) => void;
 }) {
-  /** Makes `tournamentId` the loaded tournament; its state and Setup form follow from the database. */
-  const adoptTournament = useCallback(
-    (tournamentId: string) => {
-      // Already loaded: its subscription is live, and a blank state would never be filled again.
-      if (stateRef.current.tournamentId === tournamentId) return;
-      const cached = auth.canAdmin ? loadLiveEnvelope(window.localStorage, runtime.ids) : null;
-      const useCache = cached?.status === 'loaded' && cached.envelope.T.tournamentId === tournamentId;
-      const next = useCache ? cached.envelope.T : { ...createDefaultTournamentState(), tournamentId };
-      const nextSetup = useCache ? cached.envelope.setup : createDefaultSetup();
-      stateRef.current = next;
-      setupRef.current = nextSetup;
-      setupSync.current?.reset(nextSetup);
-      setState(next);
-      setSetup(nextSetup);
-      persist(next, nextSetup, activeTabRef.current);
-    },
-    [activeTabRef, auth.canAdmin, persist, runtime, setSetup, setState, setupRef, setupSync, stateRef],
-  );
-
   useEffect(() => {
     if (!hydrated || visitResolved) return;
     if (auth.status === 'checking' || tournaments.status === 'loading') return;
@@ -101,50 +67,64 @@ export function useTournamentNavigation({
         : // The list cannot be read: a link is opened as it is.
           { tournamentId: urlId, tab: urlId ? ('info' as const) : ('tournaments' as const) };
     if ('forgetExited' in result && result.forgetExited) saveExited(window.localStorage, null);
-    if (result.tournamentId) adoptTournament(result.tournamentId);
-    setActiveTabState(result.tab);
+    // The first page of a visit is the entry the browser opened with: Back from it leaves the site.
+    show({ tournamentId: result.tournamentId, tab: result.tab }, 'replace');
     setVisitNotice('notice' in result ? (result.notice ?? null) : null);
     setVisitResolved(true);
   }, [
-    adoptTournament,
     auth.canAdmin,
     auth.status,
     hydrated,
     initialUrlId,
     memory,
-    setActiveTabState,
     setVisitNotice,
     setVisitResolved,
+    show,
     tournaments,
     visitResolved,
   ]);
 
+  /** A tab of the loaded tournament (or of the list): one history entry, opened at its top. No flush: nothing is left. */
+  const setActiveTab = useCallback(
+    (tab: ActiveTab) => show({ tournamentId: stateRef.current.tournamentId, tab }, 'push'),
+    [show, stateRef],
+  );
+
+  /** Loads the tournament on the tab shown now (a list's "Open", or a tournament just created). */
   const loadTournament = useCallback(
     async (tournamentId: string) => {
       await flushPending();
-      adoptTournament(tournamentId);
+      show({ tournamentId, tab: activeTabRef.current }, 'push');
     },
-    [adoptTournament, flushPending],
+    [activeTabRef, flushPending, show],
   );
 
-  const unloadTournament = useCallback(async () => {
-    await flushPending();
-    const next = createDefaultTournamentState();
-    const nextSetup = createDefaultSetup();
-    stateRef.current = next;
-    setupRef.current = nextSetup;
-    setupSync.current?.reset(nextSetup);
-    setState(next);
-    setSetup(nextSetup);
-    persist(next, nextSetup, activeTabRef.current);
-  }, [activeTabRef, flushPending, persist, setSetup, setState, setupRef, setupSync, stateRef]);
+  /** Unloads the tournament, after sending what is still waiting; `how` is `replace` when its page is gone. */
+  const leaveTournament = useCallback(
+    async (tab: ActiveTab, how: HistoryWrite = 'push') => {
+      await flushPending();
+      show({ tournamentId: null, tab }, how);
+    },
+    [flushPending, show],
+  );
+
+  const unloadTournament = useCallback(
+    () => leaveTournament(activeTabRef.current),
+    [activeTabRef, leaveTournament],
+  );
+
+  /** For a tournament that was just deleted: nothing to go back to, so its entry is replaced, not left behind. */
+  const unloadDeletedTournament = useCallback(
+    () => leaveTournament(activeTabRef.current, 'replace'),
+    [activeTabRef, leaveTournament],
+  );
 
   const openTournament = useCallback(
     async (summary: TournamentSummary) => {
-      await loadTournament(summary.id);
-      setActiveTabState(landingTab(tournamentPhase(summary, Date.now())));
+      await flushPending();
+      show({ tournamentId: summary.id, tab: landingTab(tournamentPhase(summary, Date.now())) }, 'push');
     },
-    [loadTournament, setActiveTabState],
+    [flushPending, show],
   );
 
   const exitTournament = useCallback(async () => {
@@ -155,10 +135,9 @@ export function useTournamentNavigation({
       stateReceived: true,
       nowMs: Date.now(),
     });
-    await unloadTournament();
+    await leaveTournament('tournaments');
     if (tournamentId && phase) saveExited(window.localStorage, { tournamentId, phase });
-    setActiveTabState('tournaments');
-  }, [setActiveTabState, stateRef, tournamentsRef, unloadTournament]);
+  }, [leaveTournament, stateRef, tournamentsRef]);
 
   const createTournamentRecord = useCallback(
     async (testRun: boolean) => {
@@ -181,5 +160,14 @@ export function useTournamentNavigation({
     [loadTournament, runtime],
   );
 
-  return { loadTournament, unloadTournament, openTournament, exitTournament, createTournamentRecord };
+  return {
+    setActiveTab,
+    loadTournament,
+    unloadTournament,
+    unloadDeletedTournament,
+    leaveTournament,
+    openTournament,
+    exitTournament,
+    createTournamentRecord,
+  };
 }

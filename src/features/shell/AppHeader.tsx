@@ -1,6 +1,6 @@
 import type { ActiveTab } from '../../domain/tournament/types';
 import logoUrl from '../../assets/cfp-logo.svg';
-import { cn } from '../../components/ui';
+import { cn, PAGE_WIDTH } from '../../components/ui';
 import { AccountMenu } from './AccountMenu';
 
 interface HeaderTab {
@@ -79,7 +79,12 @@ export function AppHeader({
       className='sticky top-0 z-50 border-b border-cfp-mid-header-border bg-background px-6 max-[700px]:px-3.5'
       data-look='middle'
     >
-      <div className='mx-auto flex min-h-15 max-w-310 flex-wrap items-center gap-x-6 gap-y-2 min-[700px]:max-[940px]:gap-x-3 max-[700px]:gap-x-2'>
+      <div
+        className={cn(
+          PAGE_WIDTH,
+          'flex min-h-15 flex-wrap items-center gap-x-6 gap-y-2 min-[700px]:max-[940px]:gap-x-3 max-[700px]:gap-x-2',
+        )}
+      >
         <button
           className={cn(
             'flex cursor-pointer items-center gap-2.5 text-xl font-bold whitespace-nowrap text-foreground max-[700px]:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',

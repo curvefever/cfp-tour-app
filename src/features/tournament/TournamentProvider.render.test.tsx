@@ -2,7 +2,7 @@
 import { fireEvent, within, type RenderResult } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { readExited, readLastView } from '../../lib/persistence/storage';
-import { afterSyncDelay, renderProviderApp } from '../../test-support/provider-app';
+import { afterSyncDelay, renderProviderApp, traverseHistory } from '../../test-support/provider-app';
 import { settle } from '../../test-support/test-app';
 import {
   fixtureTournaments,
@@ -11,6 +11,8 @@ import {
   type FixtureTournament,
 } from '../../../e2e/screens/fixtures';
 import { startTournament } from '../tournaments/tournament-lifecycle.server-fns';
+import { UNAVAILABLE_NOTICE } from '../tournaments/visit';
+import { writePageEntry } from './page-entry';
 
 // Each test renders the whole app: more than the default five seconds when the suite runs in parallel.
 vi.setConfig({ testTimeout: 30_000 });
@@ -165,7 +167,7 @@ describe('which tournament is loaded', () => {
     expect(readLastView(window.localStorage)).toEqual({ tournamentId: quarters.id, tab: 'bracket' });
   });
 
-  it('a tab change is remembered and adds no history entry', async () => {
+  it('a tab change is remembered and adds one history entry, with the address unchanged', async () => {
     const view = renderProviderApp({ fixtures: [pooling], role: 'admin', address: `?t=${pooling.id}` });
     await settle();
     const entries = window.history.length;
@@ -174,9 +176,19 @@ describe('which tournament is loaded', () => {
     await settle();
 
     expect(readLastView(window.localStorage)).toEqual({ tournamentId: pooling.id, tab: 'info' });
-    // Today a tab change replaces the address; it adds no history entry.
-    expect(window.history.length).toBe(entries);
+    expect(window.history.length).toBe(entries + 1);
     expect(window.location.search).toBe(`?t=${pooling.id}`);
+
+    // The tab that is already open adds none.
+    fireEvent.click(tabButton(view, 'Info'));
+    await settle();
+    expect(window.history.length).toBe(entries + 1);
+  });
+
+  it('the first visit adds no history entry', async () => {
+    const view = renderProviderApp({ fixtures: [pooling], role: 'admin', address: `?t=${pooling.id}` });
+    await settle();
+    expect(window.history.length).toBe(view.entriesAtStart);
   });
 
   it('Exit leaves the tournament, and a later visit without a link does not load it again', async () => {
@@ -196,5 +208,252 @@ describe('which tournament is loaded', () => {
     await settle();
     expect(tabButton(later, 'Tournaments').getAttribute('aria-current')).toBe('page');
     expect(later.queryByRole('button', { name: 'Exit tournament view' })).toBeNull();
+  });
+});
+
+const isCurrent = (view: RenderResult, name: string) =>
+  tabButton(view, name).getAttribute('aria-current') === 'page';
+
+/** The list is on screen with nothing loaded: no tournament button, no `?t` in the address. */
+function expectListOnly(view: RenderResult) {
+  expect(isCurrent(view, 'Tournaments')).toBe(true);
+  expect(view.queryByRole('button', { name: 'Exit tournament view' })).toBeNull();
+  expect(window.location.search).toBe('');
+}
+
+describe('the Back and Forward buttons', () => {
+  it('go through the tabs: Bracket, Info, Admin, then Back, Back and Forward', async () => {
+    const view = renderProviderApp({ fixtures: [pooling], role: 'admin', address: `?t=${pooling.id}` });
+    await settle();
+    expect(isCurrent(view, 'Bracket')).toBe(true);
+    fireEvent.click(tabButton(view, 'Info'));
+    fireEvent.click(tabButton(view, 'Admin'));
+    await settle();
+    expect(isCurrent(view, 'Admin')).toBe(true);
+
+    await traverseHistory(-1);
+    expect(isCurrent(view, 'Info')).toBe(true);
+    await traverseHistory(-1);
+    expect(isCurrent(view, 'Bracket')).toBe(true);
+    await traverseHistory(1);
+    expect(isCurrent(view, 'Info')).toBe(true);
+    expect(window.location.search).toBe(`?t=${pooling.id}`);
+  });
+
+  it('opening from the list adds exactly one entry; Back shows the list with nothing loaded, Forward loads it again', async () => {
+    const view = renderProviderApp({ fixtures: [pooling, quarters], role: 'admin' });
+    await settle();
+    const entries = window.history.length;
+
+    fireEvent.click(view.getByRole('button', { name: /Ffa37 Quarters/ }));
+    await settle();
+    expect(window.history.length).toBe(entries + 1);
+    expect(headingOf(view, 'Ffa37 Quarters').length).toBeGreaterThan(0);
+
+    await traverseHistory(-1);
+    expectListOnly(view);
+    expect(headingOf(view, 'Ffa37 Quarters')).toHaveLength(0);
+
+    await traverseHistory(1);
+    expect(headingOf(view, 'Ffa37 Quarters').length).toBeGreaterThan(0);
+    expect(isCurrent(view, 'Bracket')).toBe(true);
+    expect(window.location.search).toBe(`?t=${quarters.id}`);
+  });
+
+  it('go back to the first tournament with its own title, after the list and a second tournament', async () => {
+    const view = renderProviderApp({
+      fixtures: [pooling, quarters],
+      role: 'admin',
+      address: `?t=${pooling.id}`,
+    });
+    await settle();
+    fireEvent.click(tabButton(view, 'Info'));
+    fireEvent.click(view.getAllByRole('button', { name: 'Exit tournament view' })[0]);
+    await settle();
+    fireEvent.click(view.getByRole('button', { name: /Ffa37 Quarters/ }));
+    await settle();
+    expect(headingOf(view, 'Ffa37 Quarters').length).toBeGreaterThan(0);
+
+    await traverseHistory(-1, 2);
+
+    expect(headingOf(view, 'Ffa37 Pooling').length).toBeGreaterThan(0);
+    expect(headingOf(view, 'Ffa37 Quarters')).toHaveLength(0);
+    expect(isCurrent(view, 'Info')).toBe(true);
+    expect(window.location.search).toBe(`?t=${pooling.id}`);
+  });
+
+  it('after Exit, bring the tournament back', async () => {
+    const view = renderProviderApp({ fixtures: [pooling], role: 'admin', address: `?t=${pooling.id}` });
+    await settle();
+    fireEvent.click(tabButton(view, 'Info'));
+    fireEvent.click(view.getAllByRole('button', { name: 'Exit tournament view' })[0]);
+    await settle();
+    expectListOnly(view);
+
+    await traverseHistory(-1);
+
+    expect(headingOf(view, 'Ffa37 Pooling').length).toBeGreaterThan(0);
+    expect(isCurrent(view, 'Info')).toBe(true);
+  });
+
+  it("send an admin's typed score before the tournament is left", async () => {
+    const view = renderProviderApp({ fixtures: [pooling, quarters], role: 'admin' });
+    await settle();
+    fireEvent.click(view.getByRole('button', { name: /Ffa37 Pooling/ }));
+    await settle();
+    const box = emptyScoreBox(view);
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '9' } });
+    fireEvent.blur(box);
+    expect(view.sync.update).not.toHaveBeenCalled();
+
+    await traverseHistory(-1);
+
+    expectListOnly(view);
+    expect(view.sync.update).toHaveBeenCalledWith(pooling.id, { [`scores/${box.dataset.key}`]: 9 });
+  });
+
+  it('to a tournament that is gone show the list with the notice, replacing the entry', async () => {
+    const view = renderProviderApp({ fixtures: [pooling], role: 'admin', address: `?t=${pooling.id}` });
+    await settle();
+    fireEvent.click(tabButton(view, 'Info'));
+    await settle();
+    window.history.pushState(
+      writePageEntry(window.history.state, { tournamentId: 'deleted-cup', tab: 'info', scrollY: 0 }),
+      '',
+      '?t=deleted-cup',
+    );
+    await traverseHistory(-1, 2);
+    const entries = window.history.length;
+
+    await traverseHistory(1, 2);
+
+    expectListOnly(view);
+    expect(view.getByText(UNAVAILABLE_NOTICE)).toBeTruthy();
+    expect(headingOf(view, 'Ffa37 Pooling')).toHaveLength(0);
+    expect(window.history.length).toBe(entries);
+  });
+
+  it('to a draft after signing out show the list with the notice', async () => {
+    const draftCup = { ...pooling, status: 'draft' } as unknown as FixtureTournament;
+    const view = renderProviderApp({ fixtures: [draftCup], role: 'admin', address: `?t=${pooling.id}` });
+    await settle();
+    expect(headingOf(view, 'Ffa37 Pooling').length).toBeGreaterThan(0);
+
+    fireEvent.click(view.getByRole('button', { name: /^Signed in as/ }));
+    fireEvent.click(view.getByRole('menuitem', { name: 'Sign out' }));
+    await settle();
+    expectListOnly(view);
+
+    await traverseHistory(-1);
+
+    expectListOnly(view);
+    expect(view.getByText(UNAVAILABLE_NOTICE)).toBeTruthy();
+  });
+
+  describe('while unsent edits are being flushed', () => {
+    /** The list, then a tournament with a typed score whose patch is held back until `release` is called. */
+    async function withHeldPatch() {
+      const view = renderProviderApp({
+        fixtures: [pooling, quarters],
+        role: 'admin',
+        address: `?t=${pooling.id}`,
+      });
+      await settle();
+      fireEvent.click(tabButton(view, 'Info'));
+      fireEvent.click(view.getAllByRole('button', { name: 'Exit tournament view' })[0]);
+      await settle();
+      fireEvent.click(view.getByRole('button', { name: /Ffa37 Quarters/ }));
+      await settle();
+      let release: () => void = () => {};
+      view.sync.update.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
+      const box = emptyScoreBox(view);
+      fireEvent.focus(box);
+      fireEvent.change(box, { target: { value: '5' } });
+      fireEvent.blur(box);
+      return { view, release: () => release() };
+    }
+
+    it('two Backs show only the last page', async () => {
+      const { view, release } = await withHeldPatch();
+
+      // The first Back waits for the held patch; the second finds the send already under way and shows its page.
+      await traverseHistory(-1, 2);
+      expect(headingOf(view, 'Ffa37 Pooling').length).toBeGreaterThan(0);
+      release();
+      await settle();
+
+      expect(headingOf(view, 'Ffa37 Pooling').length).toBeGreaterThan(0);
+      expect(headingOf(view, 'Ffa37 Quarters')).toHaveLength(0);
+      expect(isCurrent(view, 'Info')).toBe(true);
+    });
+
+    it('a click on a tab wins over a Back that is still waiting', async () => {
+      const { view, release } = await withHeldPatch();
+
+      await traverseHistory(-1);
+      fireEvent.click(tabButton(view, 'Info'));
+      release();
+      await settle();
+
+      expect(headingOf(view, 'Ffa37 Quarters').length).toBeGreaterThan(0);
+      expect(isCurrent(view, 'Info')).toBe(true);
+      expect(window.location.search).toBe(`?t=${quarters.id}`);
+    });
+  });
+});
+
+describe('the scroll position', () => {
+  let scrollY = 0;
+  const scrollTo = () => vi.mocked(window.scrollTo);
+
+  /** jsdom never scrolls: make `scrollY` something a test sets, and `scrollTo` move it. */
+  function simulateScrolling() {
+    scrollY = 0;
+    Object.defineProperty(window, 'scrollY', { configurable: true, get: () => scrollY });
+    scrollTo().mockImplementation((_x, y) => {
+      scrollY = Number(y);
+    });
+  }
+
+  it('opens a tab at its top, and Back returns to where the page was', async () => {
+    const view = renderProviderApp({ fixtures: [pooling], role: 'admin', address: `?t=${pooling.id}` });
+    await settle();
+    simulateScrolling();
+    scrollY = 640;
+
+    fireEvent.click(tabButton(view, 'Info'));
+    await settle();
+    expect(scrollTo()).toHaveBeenLastCalledWith(0, 0);
+
+    await traverseHistory(-1);
+    expect(isCurrent(view, 'Bracket')).toBe(true);
+    expect(scrollTo()).toHaveBeenLastCalledWith(0, 640);
+  });
+
+  it('goes to the top on a click on the tab that is already open, which adds no entry', async () => {
+    const view = renderProviderApp({ fixtures: [pooling], role: 'admin', address: `?t=${pooling.id}` });
+    await settle();
+    simulateScrolling();
+    scrollY = 300;
+    const entries = window.history.length;
+
+    fireEvent.click(tabButton(view, 'Bracket'));
+    await settle();
+
+    expect(scrollTo()).toHaveBeenLastCalledWith(0, 0);
+    expect(window.history.length).toBe(entries);
+  });
+
+  it('does not move for an update from the database', async () => {
+    const view = renderProviderApp({ fixtures: [pooling], role: 'admin', address: `?t=${pooling.id}` });
+    await settle();
+    simulateScrolling();
+    scrollY = 300;
+
+    view.sync.pushRemote({ ...(storedState(pooling) as object), title: 'Renamed Elsewhere Cup' });
+    await settle();
+
+    expect(scrollTo()).not.toHaveBeenCalled();
   });
 });

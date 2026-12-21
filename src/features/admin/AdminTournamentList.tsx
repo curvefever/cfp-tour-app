@@ -65,7 +65,7 @@ export function AdminTournamentList() {
   }
 
   return (
-    <div className='mx-auto flex max-w-270 flex-col gap-5.5'>
+    <div className='flex flex-col gap-5.5'>
       <PageHeading
         actions={
           <div className='flex flex-wrap items-center gap-3.5'>

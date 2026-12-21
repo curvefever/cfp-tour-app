@@ -3,6 +3,7 @@ export * from './Button';
 export * from './cn';
 export * from './Feedback';
 export * from './Form';
+export * from './page-width';
 export * from './PageHeading';
 export * from './SectionPanel';
 export * from './Surface';

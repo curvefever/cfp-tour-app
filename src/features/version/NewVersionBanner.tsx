@@ -1,10 +1,10 @@
-import { Alert, Button } from '../../components/ui';
+import { Alert, BANNER_WIDTH, Button, cn } from '../../components/ui';
 
 /** Shown to an admin whose tab was loaded before the live build: the server refuses its writes until it reloads. */
 export function NewVersionBanner() {
   return (
     <Alert
-      className='mx-auto mt-2.5 flex w-[min(1100px,calc(100%-24px))] flex-wrap items-center gap-x-3 gap-y-2'
+      className={cn('mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2', BANNER_WIDTH)}
       role='alert'
       tone='danger'
     >

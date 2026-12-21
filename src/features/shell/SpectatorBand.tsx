@@ -1,4 +1,4 @@
-import { Button } from '../../components/ui';
+import { Button, cn, PAGE_WIDTH } from '../../components/ui';
 
 /**
  * The band under the tab bar while an admin looks at the pages as a viewer sees them: it says why the admin tools are
@@ -11,7 +11,7 @@ export function SpectatorBand({ onBack }: { onBack: () => void }) {
       data-look='middle'
       role='status'
     >
-      <div className='mx-auto flex max-w-310 items-center justify-between gap-3 py-1.5'>
+      <div className={cn(PAGE_WIDTH, 'flex items-center justify-between gap-3 py-1.5')}>
         <span className='min-w-0 truncate text-[13px] font-semibold text-muted'>
           Spectator view: what viewers see.
         </span>

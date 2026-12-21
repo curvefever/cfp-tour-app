@@ -36,13 +36,13 @@ export function useStatusActions({
   sync,
   updateState,
   flushPending,
-  unloadTournament,
+  unloadDeletedTournament,
 }: {
   stateRef: RefObject<TournamentState>;
   sync: RefObject<SyncCoordinator | null>;
   updateState: (updater: TournamentState | ((current: TournamentState) => TournamentState)) => void;
   flushPending: () => Promise<void>;
-  unloadTournament: () => Promise<void>;
+  unloadDeletedTournament: () => Promise<void>;
 }) {
   /** What differs between what the database holds and `next`, as the patch a lifecycle call carries. */
   const patchTowards = useCallback(
@@ -95,10 +95,10 @@ export function useStatusActions({
       } catch (error) {
         return errorText(error);
       }
-      if (action === 'delete') await unloadTournament();
+      if (action === 'delete') await unloadDeletedTournament();
       return null;
     },
-    [flushPending, stateRef, unloadTournament],
+    [flushPending, stateRef, unloadDeletedTournament],
   );
 
   return { startTournamentNow, backToDraft, changeStatus };

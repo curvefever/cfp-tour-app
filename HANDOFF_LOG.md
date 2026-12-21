@@ -6,6 +6,42 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## I1c: the Back button, tabs that open at their top, one page width (2026-12-21)
+
+**Context.** The third plan of I1 (`plans/2026-12-21-i1c-navigation-and-width.md`). It settles three backlog entries: "One page width for every tab", "The browser's Back button leaves the site" and "A tab opens at its top". No stored field, no rule, nothing in `src/domain/`. Stage 1 is built (page width, history entries, scroll); stage 2 (Back closes an open window) is not.
+
+**The organiser's decisions (2026-12-21).**
+- **1232 px for every tab**, the Bracket's width today; the header lines up with it. Rejected: 1600 px everywhere (Info, Setup and the tables stretch and get emptier), 1600 for the Bracket alone (the page's edges move on a tab change).
+- **Back closes an open window first; the next Back goes to the previous tab.** With no window open, Back goes straight to the previous tab. Rejected: Back always changing tab.
+- **A click on a tab opens it at its top, the Bracket included; Back returns to where you were on that page.** Rejected: the Bracket, or every tab, reopening where it was left.
+
+**Planner's calls (open to correction).** The address stays `?t=<id>` without the tab (a shared link keeps opening the tournament's phase tab). What a visit opens by itself is its first page: Back from it leaves the site. Back past the opening of a tournament shows the list with nothing loaded (not remembered as an Exit). Back to another tournament's page opens it at its top. Back to a tournament that can't be opened any more shows Tournaments with "This tournament isn't available." The "windows" of stage 2 are the ones that cover the page (full-size picture, schedule, sign-in, delete question); the small pop-ups are not. Info's rules card stays 820 px.
+
+**Stage 1: what was built.**
+- *Width.* `src/components/ui/page-width.ts`: `PAGE_WIDTH` (`mx-auto max-w-308`, the header's and the spectator band's inner block), `PAGE_BOX` (`<main>`: `max-w-7xl` with the side margins, the same 1232 inside) and `BANNER_WIDTH` (the stale alert, `NewVersionBanner`, `SessionExpiredBanner`: at most 1232 with the page's margins, replacing `min(1100px, …)`). `InfoView`, `AdminTournamentList` and `LoadedTournamentAdmin` lost their own `max-w`. `html { scrollbar-gutter: stable }`.
+- *One way to change page.* `useShowPage.show(view, how, scrollY)` swaps the loaded tournament (the old `adoptTournament` / `unloadTournament` bodies), sets the tab, records the history entry and asks for the scroll, in one synchronous block; every path in `useTournamentNavigation` calls it after its flush (`setActiveTab` needs none: the tournament stays). `unlockAdmin` is `setActiveTab('admin')`, `lockAdmin` and `exitTournament` leave through `leaveTournament`, and a delete replaces its entry (`unloadDeletedTournament`). `useStoreUpdates` no longer owns `setActiveTab`.
+- *History.* `page-entry.ts` (pure: the entry `{ tournamentId, tab, scrollY }` under the key `tourPage` of `history.state`, beside the router's keys) and `usePageHistory.record(view, 'push' | 'replace')`: a push first writes `window.scrollY` into the entry it leaves, and the page that is already the entry pushes nothing. `useAddressBar` is gone; the saving of the last view is `useRememberLastView`. The first visit replaces the entry, so it adds none.
+- *Back and Forward.* `useBackAndForward`: within the loaded tournament the tab changes at once with the entry's scroll; another tournament (or none) is shown after `flushPending`, unless a later change (a second Back, a click on a tab or a card) has bumped `latestChange` meanwhile. A tournament that fails `canOpenByLink` (the rule that was `canSee` in `resolveVisit`, now exported from `visit.ts`) gives Tournaments, the notice, and a replace. While the list isn't ready the page opens as it is.
+- *Scroll.* `scrollRestoration: false` in `router.tsx`, `staleTime: Infinity` on the root route, `history.scrollRestoration = 'manual'` and `usePageScroll` (a counter and a layout effect calling `window.scrollTo(0, y)`, skipped when the page is already there): 0 for a click (also on the open tab), the entry's value for Back and Forward in the same tournament, 0 for another tournament.
+
+**Calls made while building (open to correction).**
+- `flush()` of the sync coordinator returns at once when a push is already in flight (`pushInFlight`), so a second Back during a slow write shows its page without waiting for it. The write itself was already sent, so nothing is lost; the first Back is dropped by the counter.
+- The history entry is spread from `history.state`, so two entries share the router's `key`/`__TSR_index`. The router's own scroll restoration (the only reader of the key) is off, and the router only reloads on each change.
+- A tab click while a Back is pending writes the scroll of the page on screen into the entry the Back has already moved to (the Back's target). Accepted: it needs a click inside the flush.
+- `show` persists the browser copy of the tournament when it swaps tournaments (as before) and on a tab change; a first visit with nothing to load persists nothing, so an admin's cached tournament is not overwritten.
+
+**Testing performed.**
+- `page-entry.test.ts` (round trip, malformed values, the router's keys kept), `visit.test.ts` (`canOpenByLink`: deleted, a draft for a viewer and an admin, published, finished), `AppHeader.test.tsx` (header and spectator band use `PAGE_WIDTH`; no tab has a width of its own).
+- `TournamentProvider.render.test.tsx` (real provider, jsdom history): a tab change adds one entry, the open tab none; the first visit adds none; Bracket → Info → Admin → Back, Back, Forward; opening from the list adds one entry, Back shows the list with nothing loaded, Forward loads it; T1 → Exit → T2 → Back twice shows T1 with its own title; Exit then Back loads the tournament again; a typed score is sent before Back leaves the tournament; Back to a deleted tournament and to a draft after signing out give the notice; two Backs while a patch is held show the last page only; a tab click wins over a pending Back; scroll (0 on a click and on the open tab, the saved value on Back, no scroll for a database update). The pinned "a tab change adds no history entry" test became the one-entry test.
+- `e2e/smoke.spec.ts`, **"Back goes through the tabs, not off the site, and a tab opens at its top"**: the only run with the real router. Open a tournament from the list, Info → Players, Back, Back to the list (no `?t`), Forward; scroll the 120-player page, click Info (at 0), Back (same position); no `/_serverFn` request after the first load (with `staleTime` removed it sees 7 instead of 3). Smoke run: 8 passed.
+- Geometry at 1440 px (Info, the Admin list, Setup, the running Admin): header 1232 px at x=97, content 1232 px at x=97. Info at 390 px unchanged in structure.
+- Awkward counts: nothing in this build depends on a head count.
+- Related tests passed (a few Setup render files timed out at 5 s while the whole related set ran together, and passed alone). Full suite: not run (to run at the final review: `src/features/tournament/`, `src/features/shell/`, `src/components/ui/` and `src/routes/` are shared code).
+
+**Out of scope** (as planned). The tab in the address, or links to a tab; Back for the small pop-ups, the round strip on a phone, folded rounds and the followed player; restoring the scroll after a reload or in another tournament; a wider Bracket on big screens; the layout inside Setup and Admin (I3b); the rest of I1: settings pictures (reuse, limits), per-match averages, "Two levels of where do I stand", waterfall depth in Rankings. Stage 2 (windows, docs, backlog) follows.
+
+---
+
 ## I1b: compact score rows, and the lucky-loser race says who makes it (2026-12-21)
 
 **Context.** The second plan of I1. It settles three backlog entries: "Score tables with too much space", "The lucky-loser race box doesn't say who makes it" and "The Next Round bar names every round it sends on". No stored field, no change to who advances, to a draw or to a score key. Two stages, each built by a fresh implementer and reviewed by a fresh reviewer (the plan lived in the git-ignored `plans/` folder, with the drawings in `plans/mockups/i1b-score-rows.html`).

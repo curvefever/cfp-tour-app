@@ -65,6 +65,14 @@ function isLater(phase: TournamentPhase, other: TournamentPhase): boolean {
   return TOURNAMENT_PHASES.indexOf(phase) > TOURNAMENT_PHASES.indexOf(other);
 }
 
+/** Whether a visitor may open this tournament by its link: an admin any, a viewer one that is open by link. */
+export function canOpenByLink(
+  summary: TournamentSummary | undefined,
+  isAdmin: boolean,
+): summary is TournamentSummary {
+  return summary !== undefined && (isAdmin || isOpenByLinkForViewers(summary));
+}
+
 const NOTHING_LOADED: VisitResult = { tournamentId: null, tab: 'tournaments' };
 
 /** Decides what a visit loads and which tab it opens on, from the address, the tournament list and the memory of this browser. */
@@ -72,8 +80,9 @@ export function resolveVisit(input: VisitInput): VisitResult {
   const { urlId, summaries, env, nowMs, memory, isAdmin } = input;
   if (urlId) {
     const linked = summaries.find((summary) => summary.id === urlId);
-    const canSee = linked && (isAdmin || isOpenByLinkForViewers(linked));
-    return canSee ? opens(linked, input) : { ...NOTHING_LOADED, notice: UNAVAILABLE_NOTICE };
+    return canOpenByLink(linked, isAdmin)
+      ? opens(linked, input)
+      : { ...NOTHING_LOADED, notice: UNAVAILABLE_NOTICE };
   }
 
   const visible = summaries.filter((summary) => isListedForViewers(summary, env));

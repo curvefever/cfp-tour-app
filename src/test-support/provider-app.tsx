@@ -10,7 +10,7 @@ import { TournamentProvider } from '../features/tournament/TournamentProvider';
 import { TOUR_BUILD_ID } from '../features/version/build-id';
 import { getLiveBuild } from '../features/version/build-id.server-fns';
 import { fixtureIndexEntry, setupOf, storedState, type FixtureTournament } from '../../e2e/screens/fixtures';
-import { authOf, type AppRole } from './test-app';
+import { authOf, settle, type AppRole } from './test-app';
 
 /**
  * Test helpers: render the real `TournamentProvider` and `AppShell`, with the database replaced by two recording
@@ -131,7 +131,10 @@ export interface ProviderAppOptions {
 /** Renders the real provider and app shell for a visit; returns the testing-library result and the two fakes. */
 export function renderProviderApp({ fixtures, role, address = '', keepBrowserMemory }: ProviderAppOptions) {
   if (!keepBrowserMemory) localStorage.clear();
+  // The visit is the last entry of the history: earlier tests may have left the position in the middle of it.
+  window.history.pushState(null, '', '/');
   window.history.replaceState(null, '', `/${address}`);
+  const entriesAtStart = window.history.length;
   window.__CURVE_TOUR_INDEX__ = Object.fromEntries(
     fixtures.map((fixture) => [fixture.id, fixtureIndexEntry(fixture)]),
   );
@@ -146,7 +149,25 @@ export function renderProviderApp({ fixtures, role, address = '', keepBrowserMem
       </TournamentProvider>
     </AuthProvider>,
   );
-  return { ...view, sync, setup };
+  return { ...view, sync, setup, entriesAtStart };
+}
+
+/**
+ * Presses the browser's Back (`delta` -1) or Forward (1) `times` over, and waits until the page has answered. jsdom
+ * moves through its session history by itself and fires `popstate` for each step.
+ */
+export async function traverseHistory(delta: -1 | 1, times = 1): Promise<void> {
+  await act(async () => {
+    // One step at a time: jsdom works out where a step lands only when it runs, so steps queued together land together.
+    for (let step = 0; step < times; step += 1) {
+      const popped = new Promise<void>((resolve) =>
+        window.addEventListener('popstate', () => resolve(), { once: true }),
+      );
+      window.history.go(delta);
+      await popped;
+    }
+  });
+  await settle();
 }
 
 /** Lets the sync coordinator's delay pass, so what a change queued has been sent. */
@@ -165,6 +186,8 @@ beforeEach(() => {
   vi.mocked(setSetupPresence).mockResolvedValue(undefined);
   vi.mocked(checkSession).mockResolvedValue('valid');
   vi.mocked(getLiveBuild).mockResolvedValue(TOUR_BUILD_ID);
+  // jsdom does not scroll; a page change asks the window to, and a test reads the calls.
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 
 afterEach(() => {

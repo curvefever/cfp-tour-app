@@ -3,7 +3,14 @@ import { LEGACY_LAST_TAB_KEY } from '../../lib/persistence/storage-keys';
 import { readLastView } from '../../lib/persistence/storage';
 import { createMemoryStorage } from '../../lib/persistence/test-fixtures';
 import type { TournamentSummary } from './tournament-summary';
-import { landingTab, RECENTLY_FINISHED_MS, resolveVisit, UNAVAILABLE_NOTICE, type VisitInput } from './visit';
+import {
+  canOpenByLink,
+  landingTab,
+  RECENTLY_FINISHED_MS,
+  resolveVisit,
+  UNAVAILABLE_NOTICE,
+  type VisitInput,
+} from './visit';
 
 const HOUR = 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
@@ -288,5 +295,22 @@ describe('landingTab', () => {
     expect(landingTab('starting-soon')).toBe('info');
     expect(landingTab('ongoing')).toBe('bracket');
     expect(landingTab('finished')).toBe('rankings');
+  });
+});
+
+describe('who may open a tournament by its link', () => {
+  it('nobody opens a tournament that is not in the list (deleted)', () => {
+    expect(canOpenByLink(undefined, false)).toBe(false);
+    expect(canOpenByLink(undefined, true)).toBe(false);
+  });
+
+  it('a draft opens for an admin, not for a viewer', () => {
+    expect(canOpenByLink(draft('a'), true)).toBe(true);
+    expect(canOpenByLink(draft('a'), false)).toBe(false);
+  });
+
+  it('a published and a finished tournament open for a viewer', () => {
+    expect(canOpenByLink(upcoming('a'), false)).toBe(true);
+    expect(canOpenByLink(finished('a', 30 * HOUR), false)).toBe(true);
   });
 });

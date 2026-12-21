@@ -121,7 +121,7 @@ export function InfoView() {
   const rulesText = state.info?.rulesText.trim() ?? '';
   const imageIds = state.info?.screenshots ?? [];
   return (
-    <div className='mx-auto flex max-w-270 flex-col gap-6'>
+    <div className='flex flex-col gap-6'>
       <PageHeading
         actions={<ExitTournamentButton className='max-[700px]:hidden' onExit={() => void exitTournament()} />}
         className='mb-0'

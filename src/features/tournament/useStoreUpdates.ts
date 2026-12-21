@@ -5,11 +5,10 @@ import type { SetupSync } from '../sync/setup-sync';
 import type { useBrowserSave } from './useBrowserSave';
 
 /**
- * The three changes the screens make: the active tab, the tournament's state and the Setup form. Each is saved in this
+ * The two changes the screens make to the loaded tournament: its state and the Setup form. Each is saved in this
  * browser; a change of the state or the form also goes to the database.
  */
 export function useStoreUpdates({
-  setActiveTabState,
   setState,
   setSetup,
   persist,
@@ -19,7 +18,6 @@ export function useStoreUpdates({
   sync,
   setupSync,
 }: {
-  setActiveTabState: Dispatch<SetStateAction<ActiveTab>>;
   setState: Dispatch<SetStateAction<TournamentState>>;
   setSetup: Dispatch<SetStateAction<PersistedSetup>>;
   persist: ReturnType<typeof useBrowserSave>['persist'];
@@ -29,13 +27,6 @@ export function useStoreUpdates({
   sync: RefObject<SyncCoordinator | null>;
   setupSync: RefObject<SetupSync | null>;
 }) {
-  const setActiveTab = useCallback(
-    (tab: ActiveTab) => {
-      setActiveTabState(tab);
-      persist(state, setup, tab);
-    },
-    [persist, setActiveTabState, setup, state],
-  );
   const updateState = useCallback(
     (updater: TournamentState | ((current: TournamentState) => TournamentState)) => {
       setState((current) => {
@@ -58,5 +49,5 @@ export function useStoreUpdates({
     },
     [activeTab, persist, setSetup, setupSync, state],
   );
-  return { setActiveTab, updateState, updateSetup };
+  return { updateState, updateSetup };
 }

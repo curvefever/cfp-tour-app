@@ -21,6 +21,8 @@ interface FixtureTournament {
   title: string;
   /** Published tournaments are upcoming until `started`. */
   started: boolean;
+  /** How many players the roster holds; the default is three. */
+  playerCount?: number;
 }
 
 /**
@@ -60,7 +62,7 @@ async function serveTournaments(page: Page, tournaments: FixtureTournament[]): P
             started: entry.started,
             lifecycle: { status: 'published', testRun: false, createdAt: 1, finishedAt: { __ffaNull: true } },
             info: { scheduledAt: scheduledAt(entry), rulesText: '', screenshots: { __ffaEmptyArray: true } },
-            players: ['A', 'B', 'C'],
+            players: Array.from({ length: entry.playerCount ?? 3 }, (_, index) => `Player ${index + 1}`),
           });
         }
         return () => {};
@@ -205,5 +207,52 @@ test.describe('visitor smoke test', () => {
     await expect(nav.getByRole('button', { name: /Tournaments/ })).toHaveAttribute('aria-current', 'page');
     await expect(nav.getByRole('button')).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Exit tournament view' })).toHaveCount(0);
+  });
+
+  test('Back goes through the tabs, not off the site, and a tab opens at its top', async ({ page }) => {
+    const serverCalls: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/_serverFn')) serverCalls.push(request.url());
+    });
+    await serveTournaments(page, [
+      { id: 'cup', title: 'Autumn Cup', started: false, playerCount: 120 },
+      { id: 'other', title: 'Winter Cup', started: false },
+    ]);
+    await gotoHydrated(page);
+    const nav = page.getByRole('navigation', { name: 'Tournament sections' });
+    const current = (name: RegExp) =>
+      expect(nav.getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
+
+    await page
+      .locator('#view-tournaments')
+      .getByRole('button', { name: /Autumn Cup/ })
+      .click();
+    await current(/Info/);
+    await nav.getByRole('button', { name: /Players/ }).click();
+    await current(/Players/);
+    // Nothing from the server after the first load: a tab change is not a new visit.
+    const callsAfterFirstLoad = serverCalls.length;
+
+    await page.goBack();
+    await current(/Info/);
+    await page.goBack();
+    await current(/Tournaments/);
+    await expect(page).not.toHaveURL(/\?t=/);
+    await page.goForward();
+    await current(/Info/);
+    await expect(page).toHaveURL(/\?t=cup$/);
+
+    // A tab opens at its top; Back returns to where the page was.
+    await nav.getByRole('button', { name: /Players/ }).click();
+    await page.evaluate(() => window.scrollTo(0, 500));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+    const scrolledTo = await page.evaluate(() => window.scrollY);
+    await nav.getByRole('button', { name: /Info/ }).click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await page.goBack();
+    await current(/Players/);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolledTo);
+
+    expect(serverCalls.length).toBe(callsAfterFirstLoad);
   });
 });

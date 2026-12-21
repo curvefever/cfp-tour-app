@@ -20,7 +20,7 @@ import { AppHeader } from './AppHeader';
 import { SpectatorBand } from './SpectatorBand';
 import { TabErrorBoundary } from './TabErrorBoundary';
 import { effectiveTab, tabContextFor, visibleTabs } from './tabs';
-import { Alert, Modal } from '../../components/ui';
+import { Alert, BANNER_WIDTH, cn, Modal, PAGE_BOX } from '../../components/ui';
 
 /** Admin is the organiser's screen (middle look); every viewer tab is the game look. */
 function lookOf(tab: ActiveTab): 'game' | 'middle' {
@@ -88,7 +88,7 @@ export function AppShell() {
         tournamentLoaded={tabContext.phase !== null}
       />
       {signedInViewer && app.syncStatus.kind === 'stale' ? (
-        <Alert className='mx-auto mt-2.5 w-[min(1100px,calc(100%-24px))]' tone='danger'>
+        <Alert className={cn('mt-2.5', BANNER_WIDTH)} tone='danger'>
           ⚠ Live connection lost — what you&apos;re seeing may be out of date. Reload to try reconnecting.
         </Alert>
       ) : null}
@@ -98,7 +98,7 @@ export function AppShell() {
         <SessionExpiredBanner onSignIn={() => setLoginOpen(true)} />
       ) : null}
       <main
-        className='mx-auto max-w-7xl px-6 py-5 max-[700px]:px-3 max-[700px]:py-3.5'
+        className={cn(PAGE_BOX, 'py-5 max-[700px]:py-3.5')}
         data-hydrated={app.hydrated ? 'true' : 'false'}
       >
         {activeTab === 'tournaments' ? (

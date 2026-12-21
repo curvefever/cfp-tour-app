@@ -7,6 +7,9 @@ import '@/styles.css';
 
 export const Route = createRootRoute({
   loader: () => getInitialAuth(),
+  // The router loads again on every address change, a tab change included; without this each one would call the server
+  // and hand `AuthProvider` a new `initialAuth` that re-runs its sign-in check.
+  staleTime: Infinity,
   head: () => ({
     meta: [
       { charSet: 'utf-8' },

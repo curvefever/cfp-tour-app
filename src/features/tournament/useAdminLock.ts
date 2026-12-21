@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ActiveTab } from '../../domain/tournament/types';
 import type { useAuth } from '../auth/AuthProvider';
 import { displayAccess } from './display-access';
@@ -9,8 +9,8 @@ import { displayAccess } from './display-access';
  */
 export function useAdminLock(
   auth: ReturnType<typeof useAuth>,
-  unloadTournament: () => Promise<void>,
-  setActiveTabState: Dispatch<SetStateAction<ActiveTab>>,
+  leaveTournament: (tab: ActiveTab) => Promise<void>,
+  setActiveTab: (tab: ActiveTab) => void,
 ) {
   const [spectatorView, setSpectatorView] = useState(false);
   const access = displayAccess(auth.canAdmin, spectatorView);
@@ -21,14 +21,11 @@ export function useAdminLock(
     if (!auth.canAdmin) setSpectatorView(false);
   }, [auth.canAdmin]);
 
-  const unlockAdmin = useCallback(() => {
-    setActiveTabState('admin');
-  }, [setActiveTabState]);
+  const unlockAdmin = useCallback(() => setActiveTab('admin'), [setActiveTab]);
   const lockAdmin = useCallback(() => {
     auth.logout();
-    void unloadTournament();
-    setActiveTabState('tournaments');
-  }, [auth, setActiveTabState, unloadTournament]);
+    void leaveTournament('tournaments');
+  }, [auth, leaveTournament]);
 
   return { access, setSpectating, unlockAdmin, lockAdmin };
 }
