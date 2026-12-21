@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../absence-answers';
 import { hasPendingTies } from '../advancement';
 import { bestPlaceChoice, bestPlaceTieKey } from '../best-place';
-import { fairCutResultOf } from '../fair-cut';
+import { fairCutResultOf, fairCutTies } from '../fair-cut';
 import { raceOutlook, type RaceOutlook } from '../race-outlook';
 import { roomTieKey } from '../scoring';
 import { resolveTournamentTie } from '../score-edits';
@@ -117,6 +117,22 @@ describe('a best of a place on the example (3 rooms of 8, 1 spot)', () => {
     expect(outlookOf(state, r4, sixths(state))).toEqual(['beaten', 'beaten', 'through']);
     const sent = pressed(state);
     expect(sent.assignments[indexOf(sent, 'R5')].map((unit) => unit.name)).toContain(seatOf(sent, 3, 5));
+  });
+
+  it('does not wait for a room too small to have the place: the 6th of room B is through with a room of 5 still playing', () => {
+    // Rooms of 8, 8 and 5: the room of 5 has no 6th seat, so only A and B bring a candidate.
+    const small: TournamentState = {
+      ...entry,
+      rounds: entry.rounds.map((round, index) => (index === r4 ? { ...round, rooms: [8, 8, 5] } : round)),
+      assignments: entry.assignments.map((seats, index) => {
+        if (index !== r4) return seats;
+        const third = seats.filter((seat) => seat.room === 3);
+        return seats.filter((seat) => seat.room !== 3 || third.indexOf(seat) < 5);
+      }),
+    };
+    const state = scoreRooms(small, r4, [A, B, []]);
+    expect(state.assignments[r4].filter((seat) => seat.room === 3)).toHaveLength(5);
+    expect(outlookOf(state, r4, [seatOf(state, 1, 5), seatOf(state, 2, 5)])).toEqual(['beaten', 'through']);
   });
 
   it('holds two exactly level candidates at the last spot undecided, before the organiser picks', () => {
@@ -269,6 +285,24 @@ describe('the lucky-loser race with two room sizes (2v2v2v2 at 31: 7 rooms of 4 
     const lucky = new Set(fairCutResultOf(all, index)?.luckyNames);
     expect(outlook.size).toBeGreaterThan(0);
     for (const [name, value] of outlook) expect(value).toBe(lucky.has(name) ? 'through' : 'beaten');
+  });
+
+  it('holds seven exactly level 4ths undecided while the card is open, then settles them once the organiser has picked', () => {
+    const level = scoreSeated(seated, index, [...FOURS.map(() => [40, 30, 20, 10]), [50, 30, 20]]);
+    const [card] = fairCutTies(level, index);
+    expect(card.players).toHaveLength(7);
+    expect(card.spots).toBe(2);
+    const open = raceOutlook(level, index);
+    expect(fourths(level).map((name) => open.get(name))).toEqual(Array(7).fill('undecided'));
+    // The organiser picks one of the seven, then a second: the two are through and the five out.
+    const onePick = resolveTournamentTie(level, card.key, card.players[0].name);
+    expect(hasPendingTies(onePick, index)).toBe(true);
+    const picked = resolveTournamentTie(onePick, card.key, card.players[1].name);
+    expect(hasPendingTies(picked, index)).toBe(false);
+    const settled = raceOutlook(picked, index);
+    const through = fourths(picked).filter((name) => settled.get(name) === 'through');
+    expect(through.sort()).toEqual([card.players[0].name, card.players[1].name].sort());
+    expect(fourths(picked).filter((name) => settled.get(name) === 'beaten')).toHaveLength(5);
   });
 
   it('holds the 3-room’s candidate undecided while its room plays, whatever the 4s do', () => {

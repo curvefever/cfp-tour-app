@@ -60,8 +60,8 @@ describe('an absentee of a Custom bracket room in the Bracket', () => {
     expect(consoleError).not.toHaveBeenCalled();
     expect(stripeOf(view.container, roomA[3])).toContain('bg-cfp-red');
     for (const name of roomA.slice(4)) expect(stripeOf(view.container, name)).toContain('bg-cfp-yellow');
-    // The rooms play 3 + 8, so the fair cut shares Semi A's 7 seats: room A keeps its 1st, its 2nd is a ★ (a lucky-loser
-    // lucky loser the cut has already taken, as both rooms are in: green) and its 3rd goes to Lower with the absentees ranked 5 to 8.
+    // The rooms play 3 + 8, so the fair cut shares Semi A's 7 seats: room A keeps its 1st, its 2nd is a ★ (a lucky
+    // loser the cut has already taken, as both rooms are in: green) and its 3rd goes to Lower with the absentees ranked 5 to 8.
     expect(stripeOf(view.container, roomA[0])).toContain('bg-cfp-green');
     expect(stripeOf(view.container, roomA[1])).toContain('bg-cfp-green');
     expect(stripeOf(view.container, roomA[2])).toContain('bg-cfp-yellow');

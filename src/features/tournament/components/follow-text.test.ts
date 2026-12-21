@@ -371,3 +371,34 @@ describe('the follow banner on a lucky-loser chance of a round the fair cut deci
     expect(detail(state, 3)).toMatch(/ → Round \d+$/);
   });
 });
+
+describe('the follow banner on a lucky loser of a double-elimination winners round', () => {
+  // FFA 37, shared final: WB Round 5 plays rooms of 7, 7 and 6 and sends 1 lucky loser on to WB Round 6, not to the
+  // round drawn next (LB Round 5).
+  let entered = start(37, { scheduleLogic: 'double-elimination-shared-final' });
+  while (bracketRoundLabels(entered)[entered.curRound]?.label !== 'WB Round 5') entered = advanced(entered);
+  const roundIndex = entered.curRound;
+  const scoreRoom = (state: TournamentState, room: number, scores: number[]): TournamentState => {
+    const next = { ...state.scores };
+    scores.forEach((score, position) => {
+      next[`r${roundIndex}-rm${room}-p${position}`] = score;
+    });
+    return { ...state, scores: next };
+  };
+
+  it('has the shape this test needs', () => {
+    expect(entered.rounds[roundIndex].rooms).toEqual([7, 7, 6]);
+    expect(bracketRoundLabels(entered)[roundIndex + 1]?.label).toBe('LB Round 5');
+  });
+
+  it('sends a 6th that is through to WB Round 6, whatever the room of 6 brings', () => {
+    const state = scoreRoom(
+      scoreRoom(entered, 1, [70, 60, 50, 40, 30, 20, 10]),
+      2,
+      [70, 60, 50, 40, 30, 25, 15],
+    );
+    const sixth = (room: number) => seated(state, roundIndex, room)[5];
+    expect(textFor(state, sixth(2)).detail).toMatch(/ · 6th → WB Round 6$/);
+    expect(textFor(state, sixth(1)).detail).toMatch(/ · 6th · lucky loser\?$/);
+  });
+});
