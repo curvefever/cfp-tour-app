@@ -522,6 +522,50 @@ describe('SyncCoordinator', () => {
       expect(update).toHaveBeenLastCalledWith('t1', { 'scores/b': 2 });
     });
 
+    it('sends a score typed during the send that flush itself started, before it ends', async () => {
+      const stored = createDefaultTournamentState();
+      let release: () => void = () => {};
+      const update = vi
+        .fn<SyncTransport['update']>()
+        .mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)))
+        .mockResolvedValue(undefined);
+      const { coordinator } = startWriter(stored, { update });
+      const first = createDefaultTournamentState({ scores: { a: 1 } });
+      coordinator.updateLocal(stored, first);
+
+      let flushed = false;
+      const flushing = coordinator.flush().then(() => (flushed = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(update).toHaveBeenCalledTimes(1);
+      coordinator.updateLocal(first, createDefaultTournamentState({ scores: { a: 1, b: 2 } }));
+
+      release();
+      await flushing;
+      expect(update).toHaveBeenCalledTimes(2);
+      expect(update).toHaveBeenLastCalledWith('t1', { 'scores/b': 2 });
+      expect(flushed).toBe(true);
+    });
+
+    it('ends the flush when a send fails, even with a score typed during it', async () => {
+      const stored = createDefaultTournamentState();
+      let fail: (error: Error) => void = () => {};
+      const update = vi
+        .fn<SyncTransport['update']>()
+        .mockImplementation(() => new Promise<void>((_resolve, reject) => (fail = reject)));
+      const { coordinator } = startWriter(stored, { update });
+      const first = createDefaultTournamentState({ scores: { a: 1 } });
+      coordinator.updateLocal(stored, first);
+
+      const flushing = coordinator.flush();
+      await vi.advanceTimersByTimeAsync(0);
+      coordinator.updateLocal(first, createDefaultTournamentState({ scores: { a: 1, b: 2 } }));
+      fail(new Error('offline'));
+      await flushing;
+
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(statuses.at(-1)).toMatchObject({ kind: 'error' });
+    });
+
     it('keeps a score whose push was refused, and sends it on the next flush', async () => {
       const stored = createDefaultTournamentState();
       const update = vi

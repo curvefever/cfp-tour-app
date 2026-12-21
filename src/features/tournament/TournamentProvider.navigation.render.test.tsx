@@ -321,6 +321,36 @@ describe('a score typed while another is being sent', () => {
     expect(headingOf(view, 'Ffa37 Pooling')).toHaveLength(0);
     expect(isCurrent(view, 'Tournaments')).toBe(true);
   });
+
+  it.each(['Back', 'Exit'])(
+    'is sent when typed while the send that %s itself started is under way',
+    async (way) => {
+      const view = renderProviderApp({ fixtures: [pooling, quarters], role: 'admin' });
+      await settle();
+      fireEvent.click(view.getByRole('button', { name: /Ffa37 Pooling/ }));
+      await settle();
+      let release: () => void = () => {};
+      view.sync.update.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
+      const [first, second] = emptyScoreBoxes(view);
+      // Typed and left at once: the flush of the Back or Exit starts the send, not the debounce.
+      typeScore(first, '9');
+      if (way === 'Back') await traverseHistory(-1);
+      else {
+        fireEvent.click(tabButton(view, 'Info'));
+        fireEvent.click(view.getAllByRole('button', { name: 'Exit tournament view' })[0]);
+        await settle();
+      }
+      expect(view.sync.update).toHaveBeenCalledTimes(1);
+      expect(headingOf(view, 'Ffa37 Pooling').length).toBeGreaterThan(0);
+      typeScore(second, '8');
+      release();
+      await settle();
+
+      expect(view.sync.update).toHaveBeenCalledTimes(2);
+      expect(view.sync.update).toHaveBeenLastCalledWith(pooling.id, { [`scores/${second.dataset.key}`]: 8 });
+      expect(headingOf(view, 'Ffa37 Pooling')).toHaveLength(0);
+    },
+  );
 });
 
 describe('a click before the first visit is resolved', () => {

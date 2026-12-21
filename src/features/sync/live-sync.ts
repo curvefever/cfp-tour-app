@@ -196,18 +196,21 @@ export class SyncCoordinator {
 
   /**
    * Sends what is waiting now instead of after the debounce, e.g. before leaving the tournament or signing in again.
-   * A push already in flight is waited for first: an edit made meanwhile is sent after it, not left behind.
+   * A push already in flight is waited for first, and what was typed during a send is sent after it, until nothing
+   * is left. A send that fails ends the wait: it leaves its edits for the retry, and typing never keeps it going.
    */
   async flush(): Promise<void> {
     this.retry.reset();
     for (;;) {
       if (this.timer) clearTimeout(this.timer);
       this.timer = null;
-      if (!this.inFlight) break;
-      await this.inFlight;
+      if (this.inFlight) {
+        await this.inFlight;
+        continue;
+      }
+      // A push that failed leaves no timer behind, but its edits are still unsent: `push` finds them in the diff.
+      if (!(await this.push())) return;
     }
-    // A push that failed leaves no timer behind, but its edits are still unsent: `push` finds them in the diff.
-    await this.push();
   }
 
   setCurrent(state: TournamentState): void {
@@ -235,19 +238,20 @@ export class SyncCoordinator {
     if (delay !== null) this.timer = setTimeout(() => void this.push(), delay);
   }
 
-  private async push(): Promise<void> {
+  /** True when a patch was sent and accepted; false when nothing was sent or the send failed. */
+  private async push(): Promise<boolean> {
     let settleInFlight: () => void = () => {};
     this.timer = null;
-    if (this.mode === 'viewer' || !this.transport || !this.tournamentId) return;
+    if (this.mode === 'viewer' || !this.transport || !this.tournamentId) return false;
     // Every tournament exists in Firebase before it is edited, so nothing is sent until its first snapshot has
     // arrived: the edits made meanwhile stay dirty and go out as a patch afterwards.
-    if (!this.base) return;
+    if (!this.base) return false;
     if (this.pushInFlight) {
       // A previous push (e.g. a slow or hung write) is still settling — coalesce
       // instead of firing another concurrent request on top of it, so a stalled
       // sync backend can never accumulate an unbounded backlog of open writes.
       this.schedulePush();
-      return;
+      return false;
     }
     const stateAtPush = JSON.parse(JSON.stringify(this.current)) as TournamentState;
     const pushedScores = Object.fromEntries(
@@ -261,7 +265,7 @@ export class SyncCoordinator {
       // Nothing differs from what Firebase holds, so no local edit is still waiting to be sent.
       this.dirtyScores.clear();
       this.dirtyFinalScores.clear();
-      return;
+      return false;
     }
     this.pushInFlight = true;
     this.inFlight = new Promise<void>((resolve) => (settleInFlight = resolve));
@@ -280,9 +284,11 @@ export class SyncCoordinator {
         if (this.current.finalScores[key] === value) this.dirtyFinalScores.delete(key);
       this.retry.reset();
       this.onStatus({ kind: 'active' });
+      return true;
     } catch (error) {
       this.onStatus({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
       this.scheduleRetry();
+      return false;
     } finally {
       this.pushInFlight = false;
       this.inFlight = null;

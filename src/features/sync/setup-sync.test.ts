@@ -369,6 +369,46 @@ describe('SetupSync', () => {
     expect(update).toHaveBeenLastCalledWith('t1', { qualAdv: '8' });
   });
 
+  it('sends a field edited during the send that flush itself started, before it ends', async () => {
+    let release: () => void = () => {};
+    const update = vi
+      .fn<SetupTransport['update']>()
+      .mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)))
+      .mockResolvedValue(undefined);
+    const stored = setupWith();
+    const { sync } = start(stored, { update });
+    sync.updateLocal(stored, setupWith({ qualAdv: '7' }));
+
+    const flushing = sync.flush();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(update).toHaveBeenCalledTimes(1);
+    sync.updateLocal(setupWith({ qualAdv: '7' }), setupWith({ qualAdv: '8' }));
+
+    release();
+    await flushing;
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenLastCalledWith('t1', { qualAdv: '8' });
+  });
+
+  it('ends the flush when a send fails, even with a field edited during it', async () => {
+    let fail: (error: Error) => void = () => {};
+    const update = vi
+      .fn<SetupTransport['update']>()
+      .mockImplementation(() => new Promise<void>((_resolve, reject) => (fail = reject)));
+    const stored = setupWith();
+    const { sync } = start(stored, { update });
+    sync.updateLocal(stored, setupWith({ qualAdv: '7' }));
+
+    const flushing = sync.flush();
+    await vi.advanceTimersByTimeAsync(0);
+    sync.updateLocal(setupWith({ qualAdv: '7' }), setupWith({ qualAdv: '8' }));
+    fail(new Error('offline'));
+    await flushing;
+
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(errors).toEqual(['offline']);
+  });
+
   it('sends a field whose push was refused on the next flush, with no further edit', async () => {
     const update = vi
       .fn<SetupTransport['update']>()

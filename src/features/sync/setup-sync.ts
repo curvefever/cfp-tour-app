@@ -79,18 +79,21 @@ export class SetupSync {
 
   /**
    * Sends what is waiting now instead of after the debounce, e.g. before leaving the tournament or signing in again.
-   * A push already in flight is waited for first: an edit made meanwhile is sent after it, not left behind.
+   * A push already in flight is waited for first, and what was typed during a send is sent after it, until nothing
+   * is left. A send that fails ends the wait: it leaves its edits for the retry, and typing never keeps it going.
    */
   async flush(): Promise<void> {
     this.retry.reset();
     for (;;) {
       if (this.timer) clearTimeout(this.timer);
       this.timer = null;
-      if (!this.inFlight) break;
-      await this.inFlight;
+      if (this.inFlight) {
+        await this.inFlight;
+        continue;
+      }
+      // A push that failed leaves no timer behind, but its edits are still unsent: `push` finds them in the diff.
+      if (!(await this.push())) return;
     }
-    // A push that failed leaves no timer behind, but its fields are still dirty: `push` sends them.
-    await this.push();
   }
 
   /** The form now holds `current`, loaded from this device or from another tournament: nothing is pending. */
@@ -140,21 +143,22 @@ export class SetupSync {
     if (delay !== null) this.timer = setTimeout(() => void this.push(), delay);
   }
 
-  private async push(): Promise<void> {
+  /** True when a patch was sent and accepted; false when nothing was sent or the send failed. */
+  private async push(): Promise<boolean> {
     let settleInFlight: () => void = () => {};
     this.timer = null;
-    if (!this.transport || !this.tournamentId) return;
+    if (!this.transport || !this.tournamentId) return false;
     if (this.pushInFlight) {
       this.schedulePush();
-      return;
+      return false;
     }
     // The tournament exists in Firebase before it is edited: wait for its stored setup, then send the difference.
-    if (!this.base) return;
+    if (!this.base) return false;
     const atPush = this.current;
     const patch = this.changedFields(this.base);
     if (!Object.keys(patch).length) {
       this.dirty.clear();
-      return;
+      return false;
     }
     const summary = changedDescription(
       this.base ? setupDescription(this.base) : {},
@@ -171,9 +175,11 @@ export class SetupSync {
         if (this.current[key as SetupKey] === value) this.dirty.delete(key as SetupKey);
       }
       this.retry.reset();
+      return true;
     } catch (error) {
       this.onError(errorMessage(error));
       this.scheduleRetry();
+      return false;
     } finally {
       this.pushInFlight = false;
       this.inFlight = null;
