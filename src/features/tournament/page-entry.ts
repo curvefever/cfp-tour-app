@@ -5,6 +5,8 @@ export interface PageEntry {
   tournamentId: string | null;
   tab: ActiveTab;
   scrollY: number;
+  /** Set on the entry a window over the page pushed (`useCloseOnBack`): the page is the one below, with the window open. */
+  window?: string;
 }
 
 /** The page's own key in `history.state`, beside the router's keys. */
@@ -21,11 +23,13 @@ export function readPageEntry(historyState: unknown): PageEntry | null {
   if (!isRecord(historyState)) return null;
   const raw = historyState[PAGE_ENTRY_KEY];
   if (!isRecord(raw)) return null;
-  const { tournamentId, tab, scrollY } = raw;
+  const { tournamentId, tab, scrollY, window: windowId } = raw;
   if (tournamentId !== null && typeof tournamentId !== 'string') return null;
   if (typeof tab !== 'string' || !ACTIVE_TABS.includes(tab)) return null;
   if (typeof scrollY !== 'number' || !Number.isFinite(scrollY) || scrollY < 0) return null;
-  return { tournamentId, tab: tab as ActiveTab, scrollY };
+  if (windowId !== undefined && typeof windowId !== 'string') return null;
+  const entry = { tournamentId, tab: tab as ActiveTab, scrollY };
+  return windowId === undefined ? entry : { ...entry, window: windowId };
 }
 
 /** `historyState` with the entry set: every other key (the router's) is kept. */

@@ -27,6 +27,7 @@ export function useShowPage({
   persist,
   record,
   scrollToAfterChange,
+  setVisitNotice,
 }: {
   canAdmin: boolean;
   runtime: TournamentRuntime;
@@ -40,6 +41,7 @@ export function useShowPage({
   persist: ReturnType<typeof useBrowserSave>['persist'];
   record: (view: PageView, how: HistoryWrite) => void;
   scrollToAfterChange: (scrollY: number) => void;
+  setVisitNotice: Dispatch<SetStateAction<string | null>>;
 }) {
   const latestChange = useRef(0);
 
@@ -63,6 +65,8 @@ export function useShowPage({
   const show = useCallback(
     (view: PageView, how: HistoryWrite | null, scrollY = 0) => {
       latestChange.current += 1;
+      // A tournament on screen ends the "isn't available" line left by a refused Back or a first visit.
+      if (view.tournamentId) setVisitNotice(null);
       if (view.tournamentId !== stateRef.current.tournamentId) swapTournament(view.tournamentId, view.tab);
       else if (view.tab !== activeTabRef.current) persist(stateRef.current, setupRef.current, view.tab);
       setActiveTabState(view.tab);
@@ -75,6 +79,7 @@ export function useShowPage({
       record,
       scrollToAfterChange,
       setActiveTabState,
+      setVisitNotice,
       setupRef,
       stateRef,
       swapTournament,

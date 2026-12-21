@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { computeRankings } from '../../domain/tournament/rankings';
-import { Alert, Badge, Button, Modal, ModalActions } from '../../components/ui';
+import { Alert, Badge, Button } from '../../components/ui';
 import {
   adminActions,
   stateSubject,
@@ -11,6 +11,7 @@ import { ADMIN_STATUS_PILLS } from '../tournaments/phase-display';
 import { scheduledParts } from '../tournaments/tournament-info';
 import { tournamentPhase } from '../tournaments/tournament-lifecycle';
 import { useTournamentApp } from '../tournament/TournamentProvider';
+import { DeleteTournamentDialog } from './DeleteTournamentDialog';
 import { useStatusAction } from './useStatusAction';
 
 const BUTTON_LABELS: Record<StatusButton, string> = {
@@ -90,20 +91,12 @@ export function TournamentStatusPanel() {
       </div>
       {error ? <Alert tone='danger'>{error}</Alert> : null}
       {confirmingDelete ? (
-        <Modal titleId='delete-tournament-title' title='Delete tournament'>
-          <p>
-            Delete &ldquo;{state.title.trim() || 'Unnamed Tournament'}&rdquo; for good? Its scores, Setup and
-            screenshots are removed and cannot be brought back.
-          </p>
-          <ModalActions>
-            <Button variant='danger' disabled={working !== null} onClick={() => void run('delete')}>
-              Delete
-            </Button>
-            <Button disabled={working !== null} onClick={() => setConfirmingDelete(false)}>
-              Cancel
-            </Button>
-          </ModalActions>
-        </Modal>
+        <DeleteTournamentDialog
+          onCancel={() => setConfirmingDelete(false)}
+          onDelete={() => void run('delete')}
+          title={state.title}
+          working={working !== null}
+        />
       ) : null}
     </section>
   );

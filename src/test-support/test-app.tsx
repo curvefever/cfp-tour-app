@@ -1,4 +1,5 @@
-import { act, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
+import { afterEach } from 'vitest';
 import { createDefaultSetup } from '../domain/tournament/state-defaults';
 import { createTournamentRuntime } from '../domain/tournament/runtime';
 import type { ActiveTab } from '../domain/tournament/types';
@@ -14,6 +15,12 @@ import { tabContextFor, visibleTabs } from '../features/shell/tabs';
 /** Test helpers: render the real `AppShell` for a fixture tournament, without Firebase, sync or server functions. */
 
 export type AppRole = 'viewer' | 'admin';
+
+// A window left open by a test (`useCloseOnBack`) has a timer and a history entry that must not reach the next test.
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, '', '/');
+});
 
 /**
  * Lets every promise already in flight settle (a mock that resolves, and what its `.then` chains cause) and React

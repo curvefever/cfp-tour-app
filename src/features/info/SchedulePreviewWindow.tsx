@@ -1,14 +1,15 @@
 import { createPortal } from 'react-dom';
 import { Button, Modal, ModalActions } from '../../components/ui';
+import { useCloseOnBack } from '../../components/ui/useCloseOnBack';
+import { useCloseOnEscape } from '../../components/ui/useCloseOnEscape';
 import { SchedulePicture } from './SchedulePicture';
 import type { SchedulePictureModel } from './schedule-picture-types';
-import { useCloseOnEscape } from './useCloseOnEscape';
 import { useSchedulePictureWidth } from './useSchedulePictureWidth';
 
 /**
  * The schedule picture in a window over the page, as wide as the picture and at most 95% of the page. The picture is
  * drawn to fit the width the window can give it (a bracket too long continues on a second line), so the frame
- * scrolls down only. Escape and Close close it; the picture is drawn once the window opens, and a right-click or a
+ * scrolls down only. Escape, Back and Close close it; the picture is drawn once the window opens, and a right-click or a
  * long press on it copies it.
  */
 export function SchedulePreviewWindow({
@@ -19,6 +20,7 @@ export function SchedulePreviewWindow({
   onClose: () => void;
 }) {
   useCloseOnEscape(onClose);
+  useCloseOnBack(onClose);
   const available = useSchedulePictureWidth();
   // Drawn into the page's body, like the full-size picture: a sticky header around the card never covers or clips it.
   return createPortal(

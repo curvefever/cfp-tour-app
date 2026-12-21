@@ -129,6 +129,7 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
     persist,
     record,
     scrollToAfterChange,
+    setVisitNotice,
   });
   const {
     setActiveTab,

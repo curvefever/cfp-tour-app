@@ -24,7 +24,8 @@ function addressOf(tournamentId: string | null): string {
 /**
  * Writes the page being shown into the browser's history: every page change is one entry, with `?t=<id>` in the
  * address while a tournament is loaded. Pushing the page that is already the entry adds nothing; a push first stores
- * the scroll position in the entry it leaves, so Back can return to it. Until the visit is resolved only the visit's own
+ * the scroll position in the entry it leaves, so Back can return to it. A push over an entry that a window pushed
+ * (`useCloseOnBack`) replaces it instead: the window goes with the page it was opened over. Until the visit is resolved only the visit's own
  * `replace` is written: a click made before it must not add an entry, or Back from the first page would not leave the site.
  */
 export function usePageHistory(visitResolved: boolean) {
@@ -33,16 +34,15 @@ export function usePageHistory(visitResolved: boolean) {
   const record = useCallback((view: PageView, how: HistoryWrite) => {
     if (how === 'push' && !resolved.current) return;
     const current = readPageEntry(window.history.state);
-    if (how === 'push') {
-      if (current && samePage(current, view)) return;
-      if (current) {
-        window.history.replaceState(
-          writePageEntry(window.history.state, { ...current, scrollY: window.scrollY }),
-          '',
-        );
-      }
+    if (how === 'push' && current && samePage(current, view)) return;
+    const pushes = how === 'push' && !current?.window;
+    if (pushes && current) {
+      window.history.replaceState(
+        writePageEntry(window.history.state, { ...current, scrollY: window.scrollY }),
+        '',
+      );
     }
-    const write = how === 'push' ? window.history.pushState : window.history.replaceState;
+    const write = pushes ? window.history.pushState : window.history.replaceState;
     write.call(
       window.history,
       writePageEntry(window.history.state, { ...view, scrollY: 0 }),

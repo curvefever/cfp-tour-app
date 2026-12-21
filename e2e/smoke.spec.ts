@@ -209,7 +209,9 @@ test.describe('visitor smoke test', () => {
     await expect(page.getByRole('button', { name: 'Exit tournament view' })).toHaveCount(0);
   });
 
-  test('Back goes through the tabs, not off the site, and a tab opens at its top', async ({ page }) => {
+  test('Back goes through the tabs and windows, not off the site, and a tab opens at its top', async ({
+    page,
+  }) => {
     const serverCalls: string[] = [];
     page.on('request', (request) => {
       if (request.url().includes('/_serverFn')) serverCalls.push(request.url());
@@ -252,6 +254,17 @@ test.describe('visitor smoke test', () => {
     await page.goBack();
     await current(/Players/);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolledTo);
+
+    // A window over the page: Back closes it first, and the next Back goes to the page before.
+    await nav.getByRole('button', { name: /Tournaments/ }).click();
+    await current(/Tournaments/);
+    await page.getByRole('button', { name: 'Log in as admin' }).click();
+    await expect(page.getByRole('dialog', { name: 'Sign in with CFP' })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await current(/Tournaments/);
+    await page.goBack();
+    await current(/Players/);
 
     expect(serverCalls.length).toBe(callsAfterFirstLoad);
   });

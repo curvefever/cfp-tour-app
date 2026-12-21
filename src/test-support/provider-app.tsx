@@ -193,6 +193,8 @@ beforeEach(() => {
 afterEach(() => {
   const logged = [...consoleError.mock.calls];
   cleanup();
+  // A window the test left open must not close at the next test's entry (`useCloseOnBack`).
+  window.history.replaceState(null, '', '/');
   vi.useRealTimers();
   vi.resetAllMocks();
   vi.restoreAllMocks();

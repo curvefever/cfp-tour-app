@@ -166,6 +166,35 @@ describe('the Back and Forward buttons', () => {
     expect(window.history.length).toBe(entries);
   });
 
+  it('to a tournament that is gone leave a notice that opening another tournament clears', async () => {
+    const view = renderProviderApp({
+      fixtures: [pooling, quarters],
+      role: 'admin',
+      address: `?t=${pooling.id}`,
+    });
+    await settle();
+    fireEvent.click(tabButton(view, 'Info'));
+    await settle();
+    window.history.pushState(
+      writePageEntry(window.history.state, { tournamentId: 'deleted-cup', tab: 'info', scrollY: 0 }),
+      '',
+      '?t=deleted-cup',
+    );
+    await traverseHistory(-1, 2);
+    await traverseHistory(1, 2);
+    expect(view.getByText(UNAVAILABLE_NOTICE)).toBeTruthy();
+
+    fireEvent.click(view.getByRole('button', { name: /Ffa37 Quarters/ }));
+    await settle();
+    expect(view.queryByText(UNAVAILABLE_NOTICE)).toBeNull();
+    fireEvent.click(tabButton(view, 'Info'));
+    fireEvent.click(view.getAllByRole('button', { name: 'Exit tournament view' })[0]);
+    await settle();
+
+    expectListOnly(view);
+    expect(view.queryByText(UNAVAILABLE_NOTICE)).toBeNull();
+  });
+
   it('to a draft after signing out show the list with the notice', async () => {
     const draftCup = { ...pooling, status: 'draft' } as unknown as FixtureTournament;
     const view = renderProviderApp({ fixtures: [draftCup], role: 'admin', address: `?t=${pooling.id}` });
@@ -396,19 +425,20 @@ describe('the rules for each way of changing page', () => {
     expect(window.location.search).toBe('');
   });
 
-  it('deleting the loaded tournament replaces its entry: nothing is added, and Back leaves its page behind', async () => {
+  it("deleting the loaded tournament replaces the question's entry: nothing is pushed on top of it", async () => {
     const draftCup = { ...pooling, status: 'draft' } as unknown as FixtureTournament;
     const view = renderProviderApp({ fixtures: [draftCup], role: 'admin', address: `?t=${pooling.id}` });
     await settle();
     const entries = window.history.length;
 
     fireEvent.click(view.getByRole('button', { name: 'Delete tournament' }));
+    expect(window.history.length).toBe(entries + 1);
     fireEvent.click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await settle();
 
     expect(headingOf(view, 'Ffa37 Pooling')).toHaveLength(0);
     expect(window.location.search).toBe('');
-    expect(window.history.length).toBe(entries);
+    expect(window.history.length).toBe(entries + 1);
   });
 
   it('Back to another tournament opens it at its top, not where its entry was left', async () => {

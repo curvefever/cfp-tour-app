@@ -86,9 +86,6 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 ### I. Screens and texts
 - **I1. Bracket, Standings and Rankings**:
   - **To do — Settings pictures: reuse and limits**: one stored picture shared by several boxes (each box stores its own today, each counting towards the 24). Also open: a viewer's picture cache is never trimmed; no pictures in the Rankings export image or the Info rules text; no per-room settings.
-  - **To do — One page width for every tab.**
-  - **To do — The browser's Back button leaves the site**: a history entry per tab change and per tournament opened (`shell/`, `src/routes/`).
-  - **To do — A tab opens at its top**, wherever the previous one was scrolled.
   - **Gap — Per-match averages that differ by less than a tenth read the same** ("2.3" for 7/3 and 9/4); the rank and tie-break still tell them apart.
   - **Decision pending — Two levels of "where do I stand"**: the Bracket's standings column and Rankings both say where a unit stands; are both needed?
   - **Decision pending — Waterfall depth in Rankings**: units out of a waterfall are ordered like any round (play order, place, relative share, pooling standings), not by graph depth; no single depth order fits every graph.

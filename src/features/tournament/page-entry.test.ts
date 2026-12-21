@@ -10,6 +10,13 @@ describe('the history entry', () => {
     expect(readPageEntry(writePageEntry({}, none))).toEqual(none);
   });
 
+  it('keeps the id of the window an entry was pushed for, and refuses one that is not text', () => {
+    const withWindow: PageEntry = { ...valid, window: 'w1' };
+    expect(readPageEntry(writePageEntry(null, withWindow))).toEqual(withWindow);
+    expect(readPageEntry(writePageEntry(null, valid))).not.toHaveProperty('window');
+    expect(readPageEntry({ tourPage: { ...valid, window: 4 } })).toBeNull();
+  });
+
   it("keeps the router's own keys, and replaces an entry of ours", () => {
     const routers = { key: 'k1', __TSR_key: 'k1', __TSR_index: 3 };
     const written = writePageEntry(writePageEntry(routers, valid), { ...valid, tab: 'info' });
