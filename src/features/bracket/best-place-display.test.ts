@@ -4,6 +4,7 @@ import { absentInRoom, absenteeLeavesCustomBracket } from '../../domain/tourname
 import { answerAbsence } from '../../domain/tournament/absence-answers';
 import { bestPlaceChoice } from '../../domain/tournament/best-place';
 import { bracketFollowStatus, bracketRoundLabels } from '../../domain/tournament/bracket';
+import { raceOutlook } from '../../domain/tournament/race-outlook';
 import { computeRankings } from '../../domain/tournament/rankings';
 import { roundExitRule, type RoomExitBand } from '../../domain/tournament/room-exits';
 import { scoreKeysForPosition } from '../../domain/tournament/scoring';
@@ -30,9 +31,10 @@ import { absenteeFate, advanceResult, roomRowResult } from '../../domain/tournam
 
 /** What the Bracket draws for a best place: the row stripe and star, the exit pop-up, the follow banner and the legend. */
 
-const scoredExample = (graph = EXAMPLE) => {
+/** R4 with the given rooms scored, best first by seat: all three by default, fewer to leave rooms still playing. */
+const scoredExample = (graph = EXAMPLE, rooms = [A, B, C]) => {
   const entry = withDependencyPlay(atEntry(37, graph));
-  return scoreRooms(entry, indexOf(entry, 'R4'), [A, B, C]);
+  return scoreRooms(entry, indexOf(entry, 'R4'), rooms);
 };
 
 function bandsOfRoom(state: TournamentState, room: number): RoomExitBand[] {
@@ -51,6 +53,7 @@ function rowOf(state: TournamentState, room: number, position: number, decided: 
     bands: rule.kind === 'per-room' ? rule.rooms[room - 1] : [],
     rank: placeInRoom(state, roundIndex, room, name)?.place ?? 1,
     lucky: luckyLoserNames(state, roundIndex).includes(name),
+    outlook: raceOutlook(state, roundIndex).get(name),
     pendingTie: false,
     roomComplete: true,
     roundDecided: decided,
@@ -67,11 +70,24 @@ describe('the units a best place names, for the star', () => {
 });
 
 describe('the rows of a room with a best place', () => {
-  it('shows the 6ths as candidates, with an outline star, while the round is not sent on', () => {
+  it('shows the 6ths as candidates, with an outline star, while their race is open', () => {
+    // Rooms B and C are still playing: room A's 6th may still make it.
+    const state = scoredExample(EXAMPLE, [A]);
+    expect(rowOf(state, 1, 5, false)).toEqual({ result: 'candidate', star: 'candidate' });
+  });
+
+  it('shows a 6th out as soon as a better one fills the spot, and the others still candidates', () => {
+    // Room B's 6th (76%) beats room A's (67%) for the one spot: A is out, B waits for room C.
+    const state = scoredExample(EXAMPLE, [A, B]);
+    expect(rowOf(state, 1, 5, false)).toEqual({ result: 'eliminate', star: null });
+    expect(rowOf(state, 2, 5, false)).toEqual({ result: 'candidate', star: 'candidate' });
+  });
+
+  it('shows the chosen 6th through and the others out once every room is in, before the round is sent on', () => {
     const state = scoredExample();
-    for (const room of [1, 2, 3]) {
-      expect(rowOf(state, room, 5, false)).toEqual({ result: 'candidate', star: 'candidate' });
-    }
+    expect(rowOf(state, 3, 5, false)).toEqual({ result: advanceResult({}), star: 'lucky' });
+    expect(rowOf(state, 1, 5, false)).toEqual({ result: 'eliminate', star: null });
+    expect(rowOf(state, 2, 5, false)).toEqual({ result: 'eliminate', star: null });
   });
 
   it('shows the chosen one in its destination colour with the decided star, the others out', () => {
@@ -117,9 +133,17 @@ describe('the follow banner on a best place', () => {
   const followed = (state: TournamentState, key: string) =>
     followBannerText(state, bracketFollowStatus(state, key), describeStandings(state), key).detail;
 
-  it('says the place is a chance while the round is not sent on', () => {
-    const state = scoredExample();
+  it('says the place is a chance while its race is open', () => {
+    const state = scoredExample(EXAMPLE, [A]);
     expect(followed(state, seatOf(state, 1, 5))).toBe('R4 · Room A · 6th · best 6th? → R5');
+  });
+
+  it('says through or out as soon as the race is certain, before the round is sent on', () => {
+    const state = scoredExample();
+    expect(followed(state, seatOf(state, 3, 5))).toBe('R4 · Room C · 6th → R5');
+    expect(followed(state, seatOf(state, 1, 5))).toBe('R4 · Room A · 6th out');
+    const lower = scoredExample(WITH_LOWER);
+    expect(followed(lower, seatOf(lower, 1, 5))).toBe('R4 · Room A · 6th → R5L');
   });
 
   it('says where each 6th goes once the round is sent on', () => {
@@ -170,8 +194,9 @@ describe.each([
   };
 
   it('before the round is sent on', () => {
+    // The 6ths not chosen are red (and out) as soon as the race is certain, which it is with every room in.
     const { redInBracket, outInRankings } = sets(scoredExample(graph), false);
-    expect(redInBracket.size).toBe(6);
+    expect(redInBracket.size).toBe(graph === EXAMPLE ? 8 : 6);
     expect(outInRankings).toEqual(redInBracket);
   });
 

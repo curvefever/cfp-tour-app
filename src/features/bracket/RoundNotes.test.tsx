@@ -8,14 +8,31 @@ import {
   generate,
   randomScores,
   scoreRooms,
+  seatRound,
   seatedAndScored,
 } from '../../domain/tournament/__tests__/fair-cut-fixtures';
 import { withEarlierCutRule } from '../../domain/tournament/__tests__/play-through';
+import { bracketRoundLabels } from '../../domain/tournament/bracket';
 import { fairCutResultOf } from '../../domain/tournament/fair-cut';
 import type { TournamentState } from '../../domain/tournament/types';
+import { stripeTones } from './race-box-pins';
+import { RoundBody } from './RoundBody';
 import { LuckyLoserStandingsPanel, showsLuckyRace } from './RoundNotes';
 
 afterEach(cleanup);
+
+window.matchMedia ??= (query) =>
+  ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }) as unknown as MediaQueryList;
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 
 const WORKED = [
   [40, 30, 20, 10],
@@ -153,5 +170,58 @@ describe('the race record once the round is sent on', () => {
       expect(text?.match(/✓ →/gu)).toHaveLength(lucky.length);
       expect(text).not.toContain('Spare cut: ');
     });
+  });
+});
+
+describe('the race box says who makes it, and agrees with the rooms', () => {
+  const base = generate('2v2v2v2 31', 31, SE_2V2V2V2);
+  const index = firstEliminationIndex(base);
+  // The round in play: its rooms seated, the rooms of `scoredRooms` in.
+  const inPlay = (scoredRooms: number): TournamentState => ({
+    ...scoreRooms(seatRound(base, index), index, [
+      ...WORKED.slice(0, scoredRooms),
+      ...WORKED.slice(scoredRooms).map(() => []),
+    ]),
+    curRound: index,
+  });
+  const show = (state: TournamentState) =>
+    render(
+      <RoundBody
+        editable={false}
+        followKey={null}
+        labels={bracketRoundLabels(state)}
+        projected={null}
+        roundIndex={index}
+        state={state}
+      />,
+    );
+
+  it.each([1, 4, 6, 7, 8])(
+    'with %i rooms in, every candidate’s stripe is its row’s stripe',
+    (scoredRooms) => {
+      const { rows, box } = stripeTones(show(inPlay(scoredRooms)).container);
+      expect(box.size).toBeGreaterThan(0);
+      for (const [name, tone] of box) expect(rows.get(name)).toBe(tone);
+    },
+  );
+
+  it('says Through, Undecided or Out after each name, and "spare cut?" only on an undecided unit', () => {
+    const view = show(inPlay(7));
+    const boxRows = [...view.container.querySelectorAll('div.text-\\[15px\\]')].filter((row) =>
+      row.querySelector('span[aria-hidden="true"].w-1'),
+    );
+    expect(boxRows.length).toBeGreaterThan(0);
+    const words = boxRows.map((row) => /Through|Undecided|Out/u.exec(row.textContent ?? '')?.[0]);
+    expect(words.every((word) => word !== undefined)).toBe(true);
+    expect(words).toContain('Through');
+    for (const row of boxRows) {
+      if ((row.textContent ?? '').includes('spare cut?')) expect(row.textContent).toContain('Undecided');
+    }
+  });
+
+  it('shows no spare-cut tag once every room is in: nobody is undecided', () => {
+    const view = show(inPlay(8));
+    expect(view.queryAllByText('spare cut?')).toHaveLength(0);
+    expect(view.container.textContent).not.toContain('Undecided');
   });
 });

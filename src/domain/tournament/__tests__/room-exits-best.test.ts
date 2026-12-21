@@ -100,12 +100,30 @@ describe('Rankings and a best place', () => {
         .map((entry) => entry.name),
     );
 
-  it('counts the 6ths out of no one while the round is not sent on: they are candidates', () => {
-    const state = scoredExample();
+  it('counts the 6ths out of no one while their race is open: they are candidates', () => {
+    // Room C is still playing, so room B's 6th (the better one) may still be passed by it.
+    const entry = withDependencyPlay(atEntry(37, EXAMPLE));
+    const state = scoreRooms(entry, indexOf(entry, 'R4'), [A, B]);
     const out = rankedOut(state);
-    for (const room of [1, 2, 3]) expect(out.has(seatOf(state, room, 5))).toBe(false);
+    expect(out.has(seatOf(state, 2, 5))).toBe(false);
     expect(out.has(seatOf(state, 1, 6))).toBe(true);
     expect(out.has(seatOf(state, 1, 7))).toBe(true);
+  });
+
+  it('counts a 6th out, with no number, as soon as a better one fills the spot: before the round is sent on', () => {
+    const entry = withDependencyPlay(atEntry(37, EXAMPLE));
+    const state = scoreRooms(entry, indexOf(entry, 'R4'), [A, B]);
+    const row = computeRankings(state)?.eliminatedList.find((unit) => unit.name === seatOf(state, 1, 5));
+    expect(row).toBeDefined();
+    expect(row?.rank).toBeNull();
+  });
+
+  it('counts the 6ths not chosen out once every room is in, and not the chosen one, before the round is sent on', () => {
+    const state = scoredExample();
+    const out = rankedOut(state);
+    expect(out.has(seatOf(state, 3, 5))).toBe(false);
+    expect(out.has(seatOf(state, 1, 5))).toBe(true);
+    expect(out.has(seatOf(state, 2, 5))).toBe(true);
   });
 
   it('counts out the 6ths that were not chosen, once the round is sent on, and not the chosen one', () => {

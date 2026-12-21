@@ -23,7 +23,7 @@ import type { TournamentRound, TournamentState } from './types';
  */
 
 /** One unit at the best place of a room, with its score relative to the room's average. */
-interface BestCandidate {
+export interface BestCandidate {
   name: string;
   room: number;
   share: number;
@@ -129,6 +129,17 @@ function straddlingRun(ordered: BestCandidate[], count: number): { start: number
   let end = count;
   while (end + 1 < ordered.length && levelCandidates(ordered[end + 1], first)) end += 1;
   return { start, end: end + 1 };
+}
+
+/** How a candidate stands against another on a line: ahead, behind, or level (nothing separates them, so the organiser may have to pick). */
+export function standsAgainstCandidate(
+  byPoolingPlace: boolean,
+  candidate: BestCandidate,
+  other: BestCandidate,
+): 'ahead' | 'behind' | 'level' {
+  if (!byPoolingPlace && levelCandidates(candidate, other)) return 'level';
+  const order = byPoolingPlace ? compareByPoolingPlace : compareCandidates;
+  return order(candidate, other) < 0 ? 'ahead' : 'behind';
 }
 
 /** Whether every room that has a place-th seat is fully scored and has no absence question open. */

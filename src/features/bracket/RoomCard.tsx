@@ -28,6 +28,7 @@ import {
   rowLayoutClasses,
 } from './game-columns';
 import { LoneUnitRow, RoomRow } from './RoomRow';
+import type { RaceOutlook } from '../../domain/tournament/race-outlook';
 import { roomRowResult } from '../../domain/tournament/room-row-result';
 import { namesItsRooms, roomTitle } from '../tournament/components/room-title';
 import { destinationLabel } from '../tournament/components/exit-text';
@@ -171,6 +172,7 @@ export function RoomCard({
   followKey,
   labels,
   luckyNames,
+  outlook,
   resolvedTieNames,
   pendingTieNames,
   points,
@@ -191,6 +193,8 @@ export function RoomCard({
   followKey: string | null;
   labels: ReturnType<typeof bracketRoundLabels>;
   luckyNames: string[];
+  /** What the round's race says of each candidate (`RoundRoomContext.outlook`). */
+  outlook: Map<string, RaceOutlook>;
   resolvedTieNames: Set<string>;
   pendingTieNames: Set<string>;
   /** What each unit earned in this round (a pooling round that counts), or null when the round shows no points. */
@@ -311,6 +315,7 @@ export function RoomCard({
           rank: coloured.rank,
           absentee: coloured.fate,
           lucky,
+          outlook: outlook.get(entry.name),
           pendingTie,
           roomComplete: colourComplete,
           roundDecided: isRoundDone(state, roundIndex),

@@ -12,6 +12,7 @@ import {
   tableCutoffPicks,
 } from './standings-display';
 import { type RoomExitBand, roundExitRule } from './room-exits';
+import { raceOutlook } from './race-outlook';
 import { roomRowResult } from './room-row-result';
 import { roomRows } from './room-rows';
 import { computeGrandFinalRaceState, type GrandFinalRaceState } from './finals';
@@ -398,8 +399,8 @@ function eliminatedByPastRound(
 
 /**
  * The units a complete room of a per-room round counts out: the rows of `roomRows`, each read by `roomRowResult` as the
- * Bracket reads it before the round is sent on (no lucky loser is known, a best place or a lucky chance is still a
- * candidate): a row that reads red (eliminate) or as a place in a ranking room (out of the bracket, playing for places).
+ * Bracket reads it before the round is sent on (a best place or a lucky chance is a candidate until its race says it is
+ * beaten, `raceOutlook`): a row that reads red (eliminate) or as a place in a ranking room (out of the bracket, playing for places).
  * A room with one present unit is a walkover: nobody there is placed, only its absentees are read.
  */
 function outOfCompleteRooms(
@@ -408,6 +409,7 @@ function outOfCompleteRooms(
   rooms: RoomExitBand[][],
 ): Set<string> {
   const pending = pendingTieNames(state, roundIndex);
+  const outlook = raceOutlook(state, roundIndex);
   const out = new Set<string>();
   for (const [roomKey] of assignmentsByRoom(state.assignments[roundIndex] ?? [])) {
     const room = Number(roomKey);
@@ -422,6 +424,7 @@ function outOfCompleteRooms(
         rank: row.rank,
         absentee: row.fate,
         lucky: false,
+        outlook: outlook.get(row.name),
         pendingTie: pending.has(row.name),
         roomComplete: true,
         roundDecided: false,
@@ -455,7 +458,7 @@ function outAtCompleteCut(state: TournamentState, roundIndex: number): Set<strin
 /**
  * The units of a round still in play that are already certainly out: exactly the rows the Bracket draws red in a
  * complete room, or the rows the standings tables draw red at a complete cut. Never a unit in a tie the organiser has
- * not resolved, nor a lucky-loser candidate; nobody in a round whose standings or Final decide later.
+ * not resolved, nor a lucky-loser candidate its race has not beaten; nobody in a round whose standings or Final decide later.
  */
 function outInPlay(state: TournamentState, roundIndex: number): Set<string> {
   const rule = roundExitRule(state, roundIndex);

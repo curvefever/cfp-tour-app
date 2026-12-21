@@ -2,6 +2,7 @@ import { pendingTieNames } from '../../domain/tournament/advancement';
 import { matchResultSettings } from '../../domain/tournament/match-results';
 import { asSent } from '../../domain/tournament/round-as-sent';
 import { rankingRoomPlaces, type RankingRoomPlaces } from '../../domain/tournament/ranking-places';
+import { raceOutlook, type RaceOutlook } from '../../domain/tournament/race-outlook';
 import { roundExitRule, type RoundExitRule } from '../../domain/tournament/room-exits';
 import { detectTieBreaks } from '../../domain/tournament/room-ties';
 import { heldTieDecision, type TiedUnits } from '../../domain/tournament/scoring';
@@ -30,6 +31,8 @@ export interface RoundRoomContext {
   handReasons: Map<string, string> | null;
   rankingPlaces: RankingRoomPlaces | null;
   luckyNames: string[];
+  /** What the round's race says of each candidate while the round is in play (empty otherwise): worked out once per round. */
+  outlook: Map<string, RaceOutlook>;
   resolvedTieNames: Set<string>;
   pendingTieNames: Set<string>;
 }
@@ -70,6 +73,7 @@ export function roundRoomContext(
     handReasons,
     rankingPlaces: rankingRoomPlaces(state, roundIndex),
     luckyNames: luckyLoserNames(exitState, roundIndex),
+    outlook: raceOutlook(exitState, roundIndex),
     resolvedTieNames,
     pendingTieNames: pendingTieNames(exitState, roundIndex),
   };

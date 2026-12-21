@@ -193,6 +193,100 @@ describe('roomRowResult: the lucky-loser chance', () => {
   });
 });
 
+describe('roomRowResult: the race outlook of a round in play', () => {
+  const lucky = (otherwise: Extract<RoomExitBand, { kind: 'lucky-chance' }>['otherwise']): RoomExitBand[] => [
+    { kind: 'advance', fromRank: 1, toRank: 5, destination: 6 },
+    { kind: 'lucky-chance', rank: 6, spots: 1, otherwise },
+  ];
+  const best = (otherwise: Extract<RoomExitBand, { kind: 'best-place' }>['otherwise']): RoomExitBand[] => [
+    { kind: 'advance', fromRank: 1, toRank: 5, destination: 6 },
+    { kind: 'best-place', rank: 6, spots: 1, rooms: 3, destination: 6, otherwise },
+  ];
+
+  it('a lucky chance reads as a taken lucky loser once its race says through, with the solid star', () => {
+    expect(row({ bands: lucky('eliminate'), rank: 6, outlook: 'through' })).toEqual({
+      result: 'lucky',
+      star: 'lucky',
+    });
+    const to = { advance: 7, group: 1 };
+    expect(
+      row({ bands: [{ ...lucky('eliminate')[1], to } as RoomExitBand], rank: 6, outlook: 'through' }),
+    ).toEqual({
+      result: 'advance-second',
+      star: 'lucky',
+    });
+  });
+
+  it('a lucky chance reads as one not taken once its race says beaten: out, dropped, or the colour of another round', () => {
+    expect(row({ bands: lucky('eliminate'), rank: 6, outlook: 'beaten' })).toEqual({
+      result: 'eliminate',
+      star: null,
+    });
+    expect(row({ bands: lucky({ drop: 9 }), rank: 6, outlook: 'beaten' })).toEqual({
+      result: 'drop',
+      star: null,
+    });
+    expect(row({ bands: lucky({ advance: 8, group: 1 }), rank: 6, outlook: 'beaten' })).toEqual({
+      result: 'advance-second',
+      star: null,
+    });
+  });
+
+  it('a best of a place reads the same: through in its destination colour, beaten as the others', () => {
+    expect(row({ bands: best('eliminate'), rank: 6, outlook: 'through' })).toEqual({
+      result: 'advance',
+      star: 'lucky',
+    });
+    expect(row({ bands: best('eliminate'), rank: 6, outlook: 'beaten' })).toEqual({
+      result: 'eliminate',
+      star: null,
+    });
+    expect(row({ bands: best({ advance: 8, group: 2 }), rank: 6, outlook: 'beaten' })).toEqual({
+      result: 'advance-third',
+      star: null,
+    });
+  });
+
+  it('undecided, or no outlook, stays the dashed candidate with its dashed star', () => {
+    for (const bands of [lucky('eliminate'), best('eliminate')]) {
+      expect(row({ bands, rank: 6, outlook: 'undecided' })).toEqual({
+        result: 'candidate',
+        star: 'candidate',
+      });
+      expect(row({ bands, rank: 6 })).toEqual({ result: 'candidate', star: 'candidate' });
+    }
+  });
+
+  it('reads what everything checked before the band says first: room not complete, absentee, pending tie', () => {
+    const bands = lucky('eliminate');
+    expect(row({ bands, rank: 6, outlook: 'through', roomComplete: false })).toEqual({
+      result: 'undecided',
+      star: null,
+    });
+    expect(row({ bands, rank: 6, outlook: 'through', pendingTie: true })).toEqual({
+      result: 'pending',
+      star: null,
+    });
+    expect(row({ bands, rank: 6, outlook: 'through', absentee: 'eliminate' })).toEqual({
+      result: 'eliminate',
+      star: null,
+    });
+  });
+
+  it('leaves the other bands alone, and lets the record of a round sent on win over any outlook', () => {
+    expect(row({ bands: lucky('eliminate'), rank: 5, outlook: 'beaten' })).toEqual({
+      result: 'advance',
+      star: null,
+    });
+    expect(
+      row({ bands: lucky('eliminate'), rank: 6, outlook: 'beaten', roundDecided: true, lucky: true }),
+    ).toEqual({
+      result: 'lucky',
+      star: 'lucky',
+    });
+  });
+});
+
 /** A started qualification-table tournament played to its first round with lucky-loser slots, which is scored but not advanced. */
 function atFirstLuckyRound(count: number): { state: TournamentState; roundIndex: number } {
   const start = buildState({

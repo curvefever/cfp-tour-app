@@ -62,9 +62,22 @@ describe.each([37, 43])('the stripe of a unit still in, with %i players', (count
     expect(counts(resultsOf(pooled))).toEqual({ undecided: 24 });
   });
 
-  it('is green for places 1-6 and a dashed candidate for 7th once the rooms are scored; 8th has left Still in', () => {
+  it('is green for places 1-6, as its room draws the 7th once its race is certain; 8th has left Still in', () => {
+    // Every room is in: two of the three 7ths are lucky losers (the room's own row colour), the third is out.
     const scored = { ...pooled, scores: scoreCurrentRound(pooled, 0).scores };
-    expect(counts(resultsOf(scored))).toEqual({ advance: 18, candidate: 3 });
+    expect(counts(resultsOf(scored))).toEqual({ advance: 18, lucky: 2 });
+  });
+
+  it('keeps a 7th dashed while its race is open, as its room draws it', () => {
+    // Room C is still playing: room A's and B's 7ths may still be beaten by it (or not), the room's own rows are undecided.
+    const all = scoreCurrentRound(pooled, 0).scores;
+    const scores = Object.fromEntries(Object.entries(all).filter(([key]) => !key.includes('-rm3-')));
+    expect(counts(resultsOf({ ...pooled, scores }))).toEqual({
+      advance: 12,
+      lucky: 1,
+      candidate: 1,
+      undecided: 8,
+    });
   });
 });
 

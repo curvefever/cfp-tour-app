@@ -1,4 +1,5 @@
 import { exitBandAtRank, type FairCutRest, type RoomExitBand, type RoundExitRule } from './room-exits';
+import type { RaceOutlook } from './race-outlook';
 import type { TournamentRound } from './types';
 
 export type RowResult =
@@ -41,6 +42,8 @@ export interface RoomRowInput {
   roundDecided: boolean;
   /** The row's unit was absent: what becomes of it (see `absenteeFate`). Its `rank` is then its place after every present unit. */
   absentee?: AbsenteeFate;
+  /** What the race of a round in play says of the row's unit (`raceOutlook`): through or beaten once it is certain. Absent: undecided. */
+  outlook?: RaceOutlook;
 }
 
 /** What becomes of an absentee: a custom bracket and Kings Valley route it by its rank (last of its room; a v2 custom bracket cuts one whose seat does not lead where the room's last place goes), a winners round drops it to the losers bracket, every other round cuts it. */
@@ -70,23 +73,39 @@ export function advanceResult(band: { group?: number; placement?: true }): RowRe
   return band.placement ? 'advance-placement' : destinationGroupResult(band.group);
 }
 
-function bandResult(
-  band: RoomExitBand | null,
-  { lucky, roundDecided }: Pick<RoomRowInput, 'lucky' | 'roundDecided'>,
-): RoomRowResult {
+/** What a race's outlook says of a unit: taken (through), not taken (beaten) or null while it is open (undecided, or no outlook). */
+export function takenByOutlook(outlook: RaceOutlook | undefined): boolean | null {
+  if (outlook === 'through') return true;
+  return outlook === 'beaten' ? false : null;
+}
+
+/** Whether a unit of a best or lucky place is taken: the round's record once it is sent on, the race's outlook while it is played; null while it is open. */
+function takenByRace({
+  lucky,
+  roundDecided,
+  outlook,
+}: Pick<RoomRowInput, 'lucky' | 'roundDecided' | 'outlook'>): boolean | null {
+  return roundDecided ? lucky : takenByOutlook(outlook);
+}
+
+function bandResult(band: RoomExitBand | null, input: RoomRowInput): RoomRowResult {
   if (!band) return { result: 'eliminate', star: null };
   if (band.kind === 'eliminate' && band.placement) return { result: 'place', star: null };
   switch (band.kind) {
     case 'advance':
       return { result: advanceResult(band), star: null };
-    case 'best-place':
-      if (!roundDecided) return { result: 'candidate', star: 'candidate' };
-      if (lucky) return { result: advanceResult(band), star: 'lucky' };
+    case 'best-place': {
+      const taken = takenByRace(input);
+      if (taken === null) return { result: 'candidate', star: 'candidate' };
+      if (taken) return { result: advanceResult(band), star: 'lucky' };
       return restResult(band.otherwise);
-    case 'lucky-chance':
-      if (!roundDecided) return { result: 'candidate', star: 'candidate' };
-      if (lucky) return { result: band.to ? advanceResult(band.to) : 'lucky', star: 'lucky' };
+    }
+    case 'lucky-chance': {
+      const taken = takenByRace(input);
+      if (taken === null) return { result: 'candidate', star: 'candidate' };
+      if (taken) return { result: band.to ? advanceResult(band.to) : 'lucky', star: 'lucky' };
       return restResult(band.otherwise);
+    }
     default:
       // drop, eliminate, promote, stay and demote read as their own kinds.
       return { result: band.kind, star: null };
@@ -106,8 +125,8 @@ function restResult(otherwise: FairCutRest): RoomRowResult {
 /**
  * What a row of a room card shows beside its name. Pooling rooms have no result of their own (the standings
  * carry it), so no stripe; a room still being scored is undecided for everyone; a room tie nobody has resolved
- * is pending; otherwise the row's band decides. Lucky-loser candidates stay undecided (with a star) until the
- * round is advanced.
+ * is pending; otherwise the row's band decides. A lucky-loser candidate stays undecided (dashed, with a dashed star)
+ * until its race is certain (`outlook`) or the round is advanced.
  */
 export function roomRowResult(input: RoomRowInput): RoomRowResult {
   const { bands, pendingTie, rank, roomComplete, rule } = input;

@@ -1,6 +1,6 @@
 import { computeLuckyLoserStandings } from '../../domain/tournament/advancement';
 import { bestPlaceChoice, poolingPlaceBestText } from '../../domain/tournament/best-place';
-import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
+import { bracketRoundLabels } from '../../domain/tournament/bracket';
 import { decidedByFairCut, fairCutRace } from '../../domain/tournament/fair-cut';
 import { lateJoinersOf } from '../../domain/tournament/late-joiners';
 import { cn } from '../../components/ui';
@@ -14,7 +14,8 @@ import {
   formatTieBreakPrecise,
   sharesWholePercent,
 } from '../tournament/components/standings-text';
-import { FateLine, fatesOf, RecordedPicks } from './RaceFate';
+import { RaceCandidateRow, raceViewOf } from './RaceCandidateRow';
+import { RecordedPicks } from './RaceFate';
 import { spareCutText } from './spare-cut-text';
 import { roomsStillPlaying, stillPlayingText } from './still-playing';
 
@@ -49,45 +50,39 @@ export function LuckyLoserStandingsPanel({
   state: TournamentState;
   roundIndex: number;
 }) {
-  const race = fairCutRace(state, roundIndex);
-  if (race) return <FairCutRacePanel state={state} roundIndex={roundIndex} race={race} />;
+  const cut = fairCutRace(state, roundIndex);
+  if (cut) return <FairCutRacePanel state={state} roundIndex={roundIndex} race={cut} />;
   const standings = computeLuckyLoserStandings(state, roundIndex);
   if (!standings?.length) return null;
   const spots = state.rounds[roundIndex].luckyCount;
   const sharesPercent = sharesWholePercent(
     standings.map((entry) => ({ points: null, share: entry.hasPoints ? entry.share : null })),
   );
-  const fateOf = fatesOf(state, roundIndex);
-  const playing = fateOf ? '' : stillPlayingText(roomsStillPlaying(state, roundIndex));
+  const race = raceViewOf(state, roundIndex);
+  const playing = race.fateOf ? '' : stillPlayingText(roomsStillPlaying(state, roundIndex));
   return (
     <div className='flex flex-col gap-1.5 rounded-xs bg-cfp-game-deep px-3 py-2.5 outline-2 outline-dashed outline-cfp-green-dim'>
       <div className='text-[13px] font-extrabold tracking-[0.05em] text-cfp-green'>
         ★ LUCKY LOSER RACE · {spots} {spots === 1 ? 'SPOT' : 'SPOTS'}
       </div>
       {standings.map((entry, index) => (
-        <div className='flex items-center gap-2 text-[15px]' key={entry.name}>
-          <span className='w-4 shrink-0 font-bold text-muted'>{index + 1}</span>
-          <span className='min-w-0 flex-1'>
-            <span className='wrap-break-word font-bold'>{unitDisplay(state, entry.name).label}</span>
-            {fateOf ? <FateLine state={state} roundIndex={roundIndex} fate={fateOf(entry.name)} /> : null}
-          </span>
-          <span className='shrink-0 text-muted'>Room {roomLetter(entry.room)}</span>
-          <span
-            className={cn(
-              'w-11 shrink-0 text-right font-extrabold',
-              sharesPercent[index] && 'underline decoration-dotted',
-            )}
-            title={entry.hasPoints ? formatTieBreakPrecise(entry.share) : undefined}
-          >
-            {entry.hasPoints ? formatTieBreak(entry.share) : '—'}
-          </span>
-        </div>
+        <RaceCandidateRow
+          key={entry.name}
+          name={entry.name}
+          number={index + 1}
+          race={race}
+          room={entry.room}
+          roundIndex={roundIndex}
+          state={state}
+        >
+          <ShareCell hasShare={entry.hasPoints} share={entry.share} underlined={sharesPercent[index]} />
+        </RaceCandidateRow>
       ))}
       <RecordedPicks
         state={state}
         roundIndex={roundIndex}
         candidates={standings.map((entry) => entry.name)}
-        fateOf={fateOf}
+        fateOf={race.fateOf}
       />
       {playing ? <div className='text-[13px] text-muted'>{playing}</div> : null}
     </div>
@@ -115,8 +110,8 @@ export function BestPlaceRacePanel({ state, roundIndex }: { state: TournamentSta
   const sharesPercent = sharesWholePercent(
     candidates.map((entry) => ({ points: null, share: entry.hasPoints ? entry.share : null })),
   );
-  const fateOf = fatesOf(state, roundIndex);
-  const playing = fateOf ? '' : stillPlayingText(roomsStillPlaying(state, roundIndex));
+  const race = raceViewOf(state, roundIndex);
+  const playing = race.fateOf ? '' : stillPlayingText(roomsStillPlaying(state, roundIndex));
   return (
     <div className='flex flex-col gap-1.5 rounded-xs bg-cfp-game-deep px-3 py-2.5 outline-2 outline-dashed outline-cfp-green-dim'>
       <div className='text-[13px] font-extrabold tracking-[0.05em] text-cfp-green'>
@@ -127,36 +122,50 @@ export function BestPlaceRacePanel({ state, roundIndex }: { state: TournamentSta
         <div className='text-[13px] text-muted'>{capitalised(poolingPlaceBestText(best, roomsOfTwo))}.</div>
       ) : null}
       {candidates.map((entry, index) => (
-        <div className='flex items-center gap-2 text-[15px]' key={entry.name}>
-          <span className='w-4 shrink-0 font-bold text-muted'>{index + 1}</span>
-          <span className='min-w-0 flex-1'>
-            <span className='wrap-break-word font-bold'>{unitDisplay(state, entry.name).label}</span>
-            {fateOf ? <FateLine state={state} roundIndex={roundIndex} fate={fateOf(entry.name)} /> : null}
-          </span>
-          <span className='shrink-0 text-muted'>Room {roomLetter(entry.room)}</span>
+        <RaceCandidateRow
+          key={entry.name}
+          name={entry.name}
+          number={index + 1}
+          race={race}
+          room={entry.room}
+          roundIndex={roundIndex}
+          state={state}
+        >
           {best.byPoolingPlace ? (
             <PoolingPlaceCell place={entry.poolingPlace} />
           ) : (
-            <span
-              className={cn(
-                'w-11 shrink-0 text-right font-extrabold',
-                sharesPercent[index] && 'underline decoration-dotted',
-              )}
-              title={entry.hasPoints ? formatTieBreakPrecise(entry.share) : undefined}
-            >
-              {entry.hasPoints ? formatTieBreak(entry.share) : '—'}
-            </span>
+            <ShareCell hasShare={entry.hasPoints} share={entry.share} underlined={sharesPercent[index]} />
           )}
-        </div>
+        </RaceCandidateRow>
       ))}
       <RecordedPicks
         state={state}
         roundIndex={roundIndex}
         candidates={candidates.map((entry) => entry.name)}
-        fateOf={fateOf}
+        fateOf={race.fateOf}
       />
       {playing ? <div className='text-[13px] text-muted'>{playing}</div> : null}
     </div>
+  );
+}
+
+/** A candidate's share of its room's average ("79%"), a dash for a room with no points; dotted when it shows a rounded whole percent. */
+function ShareCell({
+  hasShare,
+  share,
+  underlined,
+}: {
+  hasShare: boolean;
+  share: number;
+  underlined: boolean | undefined;
+}) {
+  return (
+    <span
+      className={cn('w-11 shrink-0 text-right font-extrabold', underlined && 'underline decoration-dotted')}
+      title={hasShare ? formatTieBreakPrecise(share) : undefined}
+    >
+      {hasShare ? formatTieBreak(share) : '—'}
+    </span>
   );
 }
 
@@ -187,21 +196,22 @@ function spotsText(minSpots: number, maxSpots: number): string {
 function FairCutRacePanel({
   state,
   roundIndex,
-  race,
+  race: cut,
 }: {
   state: TournamentState;
   roundIndex: number;
   race: NonNullable<ReturnType<typeof fairCutRace>>;
 }) {
-  const fateOf = fatesOf(state, roundIndex);
+  const race = raceViewOf(state, roundIndex);
+  const { fateOf } = race;
   const playing = fateOf ? '' : stillPlayingText(roomsStillPlaying(state, roundIndex));
   const label = (name: string) => unitDisplay(state, name).label;
   const round = state.rounds[roundIndex];
-  const spare = spareCutText(race.spareCuts, label, round.bracket === 'winners' && round.losersTo != null);
-  if (race.groups.length === 0) return null;
+  const spare = spareCutText(cut.spareCuts, label, round.bracket === 'winners' && round.losersTo != null);
+  if (cut.groups.length === 0) return null;
   return (
     <div className='flex flex-col gap-1.5 rounded-xs bg-cfp-game-deep px-3 py-2.5 outline-2 outline-dashed outline-cfp-green-dim'>
-      {race.groups.map((group) => {
+      {cut.groups.map((group) => {
         const sharesPercent = sharesWholePercent(
           group.units.map((entry) => ({ points: null, share: entry.hasPoints ? entry.relative : null })),
         );
@@ -212,30 +222,22 @@ function FairCutRacePanel({
               {spotsText(group.minSpots, group.maxSpots)}
             </div>
             {group.units.map((entry, index) => (
-              <div className='flex items-center gap-2 text-[15px]' key={entry.name}>
-                <span className='w-4 shrink-0 font-bold text-muted'>{index + 1}</span>
-                <span className='min-w-0 flex-1'>
-                  <span className='wrap-break-word font-bold'>
-                    {label(entry.name)}
-                    {entry.spareCut ? (
-                      <span className='ml-1.5 text-[12px] font-bold text-cfp-green'>spare cut?</span>
-                    ) : null}
-                  </span>
-                  {fateOf ? (
-                    <FateLine state={state} roundIndex={roundIndex} fate={fateOf(entry.name)} />
-                  ) : null}
-                </span>
-                <span className='shrink-0 text-muted'>Room {roomLetter(entry.room)}</span>
-                <span
-                  className={cn(
-                    'w-11 shrink-0 text-right font-extrabold',
-                    sharesPercent[index] && 'underline decoration-dotted',
-                  )}
-                  title={entry.hasPoints ? formatTieBreakPrecise(entry.relative) : undefined}
-                >
-                  {entry.hasPoints ? formatTieBreak(entry.relative) : '—'}
-                </span>
-              </div>
+              <RaceCandidateRow
+                key={entry.name}
+                name={entry.name}
+                number={index + 1}
+                race={race}
+                room={entry.room}
+                roundIndex={roundIndex}
+                spareCut={entry.spareCut}
+                state={state}
+              >
+                <ShareCell
+                  hasShare={entry.hasPoints}
+                  share={entry.relative}
+                  underlined={sharesPercent[index]}
+                />
+              </RaceCandidateRow>
             ))}
           </div>
         );
@@ -243,7 +245,7 @@ function FairCutRacePanel({
       <RecordedPicks
         state={state}
         roundIndex={roundIndex}
-        candidates={race.groups.flatMap((group) => group.units.map((entry) => entry.name))}
+        candidates={cut.groups.flatMap((group) => group.units.map((entry) => entry.name))}
         fateOf={fateOf}
       />
       {spare && !fateOf ? <div className='text-[13px] text-cfp-text-soft'>{spare}</div> : null}

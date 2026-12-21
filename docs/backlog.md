@@ -85,7 +85,6 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 
 ### I. Screens and texts
 - **I1. Bracket, Standings and Rankings**:
-  - **To do — The lucky-loser race box doesn't say who makes it**: each candidate marked Through, Undecided or Out, in the Bracket's colours.
   - **To do — Settings pictures: reuse and limits**: one stored picture shared by several boxes (each box stores its own today, each counting towards the 24). Also open: a viewer's picture cache is never trimmed; no pictures in the Rankings export image or the Info rules text; no per-room settings.
   - **To do — One page width for every tab.**
   - **To do — The browser's Back button leaves the site**: a history entry per tab change and per tournament opened (`shell/`, `src/routes/`).

@@ -326,3 +326,48 @@ describe('followBannerText: a Custom bracket column and the units waiting after 
     expect(textFor(state, home).detail).toMatch(/^Out in R5R · [0-9]+(st|nd|rd|th)$/);
   });
 });
+
+describe('the follow banner on a lucky-loser chance of a round the fair cut decides', () => {
+  // FFA 37: the first elimination round plays 3 rooms of 8, and the 7th of each room is a chance for 2 spots.
+  const entered = atFirstBracketRound(37);
+  const roundIndex = entered.curRound;
+  const unitAt = (room: number) => seated(entered, roundIndex, room)[6];
+  const scoreRoom = (state: TournamentState, room: number, scores: number[]): TournamentState => {
+    const next = { ...state.scores };
+    scores.forEach((score, position) => {
+      next[`r${roundIndex}-rm${room}-p${position}`] = score;
+    });
+    return { ...state, scores: next };
+  };
+  // The 7ths' shares: room 1 the best (.55), room 3 next (.45), room 2 the worst (.38).
+  const ROOMS = [
+    [90, 80, 70, 60, 50, 40, 30, 20],
+    [90, 80, 70, 60, 50, 40, 20, 10],
+    [90, 80, 70, 60, 50, 40, 25, 15],
+  ];
+  const played = (...rooms: number[]) =>
+    rooms.reduce((state, room) => scoreRoom(state, room, ROOMS[room - 1]), entered);
+  const detail = (state: TournamentState, room: number) => textFor(state, unitAt(room)).detail;
+
+  it('has the shape this test needs', () => {
+    expect(entered.rounds[roundIndex].rooms).toEqual([8, 8, 8]);
+  });
+
+  it('says "lucky loser?" while the race is open', () => {
+    expect(detail(played(1), 1)).toMatch(/ · lucky loser\?$/);
+  });
+
+  it('says where the unit goes as soon as it is through, the others still open', () => {
+    // Room 2 is still to come: room 1's 7th keeps a spot whatever it brings, room 3's 7th may still be passed by it.
+    const state = played(1, 3);
+    expect(detail(state, 1)).toMatch(/ → Round \d+$/);
+    expect(detail(state, 3)).toMatch(/ · lucky loser\?$/);
+  });
+
+  it('says "out" as soon as the unit is beaten, and no 7th says "lucky loser?" with every room in', () => {
+    const state = played(1, 2, 3);
+    expect(detail(state, 2)).toMatch(/ out$/);
+    expect(detail(state, 1)).toMatch(/ → Round \d+$/);
+    expect(detail(state, 3)).toMatch(/ → Round \d+$/);
+  });
+});

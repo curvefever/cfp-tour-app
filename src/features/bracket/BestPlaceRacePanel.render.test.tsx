@@ -2,6 +2,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { bestPlaceChoice, bestPlaceTieKey } from '../../domain/tournament/best-place';
+import { bracketRoundLabels } from '../../domain/tournament/bracket';
 import { goBack } from '../../domain/tournament/go-back';
 import { resolveTournamentTie } from '../../domain/tournament/score-edits';
 import { unitDisplay } from '../../domain/tournament/roster';
@@ -12,6 +13,7 @@ import {
   C,
   BY_POOLING_PLACE,
   EXAMPLE,
+  WITH_LOWER,
   ZEROS,
   scoreRooms,
   scoreRoomsOfTwo,
@@ -20,9 +22,24 @@ import {
 } from '../../domain/tournament/__tests__/best-place-fixtures';
 import { atEntry, indexOf, pressed } from '../../domain/tournament/__tests__/dependency-play-fixtures';
 import { withDependencyPlay } from '../../domain/tournament/__tests__/qual-waterfall';
+import { stripeTones } from './race-box-pins';
+import { RoundBody } from './RoundBody';
 import { BestPlaceRacePanel, showsBestPlaceRace } from './RoundNotes';
 
 afterEach(cleanup);
+
+window.matchMedia ??= (query) =>
+  ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }) as unknown as MediaQueryList;
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 
 /** The best-of-a-place race under a round's rooms (`plans/2026-11-13-best-of-a-place.md`, stage 6). */
 
@@ -55,7 +72,7 @@ describe('the best-of-a-place race', () => {
     const state = scored([A, B, C]);
     const text = textOf(state);
     // C 36 of an average of 45.5, B 35 of 46.25, A 30 of 45.
-    const order = [3, 2, 1].map((room) => text.indexOf(`${labelOf(state, room)}Room ${'ABC'[room - 1]}`));
+    const order = [3, 2, 1].map((room) => text.indexOf(`Room ${'ABC'[room - 1]}`));
     expect(order.every((position) => position >= 0)).toBe(true);
     expect([...order].sort((first, second) => first - second)).toEqual(order);
     expect(text).toMatch(/1.*Room C79%.*2.*Room B76%.*3.*Room A67%/u);
@@ -79,9 +96,7 @@ describe('the best-of-a-place race', () => {
     const tied = scored([A, B, B]);
     const picked = resolveTournamentTie(tied, bestPlaceTieKey(r4), seatOf(tied, 3, 5));
     const text = textOf(picked);
-    expect(text.indexOf(`${labelOf(picked, 3)}Room C`)).toBeLessThan(
-      text.indexOf(`${labelOf(picked, 2)}Room B`),
-    );
+    expect(text.indexOf('Room C')).toBeLessThan(text.indexOf('Room B'));
     // Level shares read alike, so each carries the dotted underline and its precise title.
     const rows = panel(picked).container.querySelectorAll('[title]');
     expect([...rows].filter((row) => row.className.includes('underline'))).toHaveLength(2);
@@ -172,7 +187,53 @@ describe('the race of a line ranked by pooling place', () => {
 
   it('lists each candidate with its pooling place instead of a share', () => {
     const label = (seed: number) => unitDisplay(state, seeded(state, seed)).label;
-    expect(text).toMatch(new RegExp(`1${label(4)}Room .#4.*2${label(5)}Room .#5.*3${label(6)}Room .#6`, 'u'));
+    expect(text).toMatch(
+      new RegExp(`1.*${label(4)}.*Room .#4.*2.*${label(5)}.*Room .#5.*3.*${label(6)}.*Room .#6`, 'u'),
+    );
     expect(text).not.toContain('%');
+  });
+});
+
+describe('the race box and the rooms say the same thing about each candidate', () => {
+  const show = (state: TournamentState) =>
+    render(
+      <RoundBody
+        editable={false}
+        followKey={null}
+        labels={bracketRoundLabels(state)}
+        projected={null}
+        roundIndex={r4}
+        state={state}
+      />,
+    );
+
+  it.each([
+    ['one room still playing', [A, B, []]],
+    ['every room in', [A, B, C]],
+    ['a tie at the spot', [A, B, B]],
+  ])('%s: the box stripe of every candidate is the stripe of its row', (_label, rooms) => {
+    const state = scored(rooms);
+    const { rows, box } = stripeTones(show(state).container);
+    expect(box.size).toBe(3);
+    for (const [name, tone] of box) expect(rows.get(name)).toBe(tone);
+  });
+
+  it('draws through green, out red and undecided dashed, with the word after the name', () => {
+    const state = scored([A, B, C]);
+    const text = textOf(state);
+    expect(text).toMatch(/Through.*Room C/u);
+    expect((text.match(/Out/gu) ?? []).length).toBe(2);
+    const { box } = stripeTones(show(state).container);
+    expect([...box.values()].sort()).toEqual(['bg-cfp-green', 'bg-cfp-red', 'bg-cfp-red']);
+    const open = stripeTones(show(scored([A])).container).box;
+    expect([...open.values()]).toEqual(['border-dashed', 'border-dashed', 'border-dashed']);
+    expect(textOf(scored([A]))).toContain('Undecided');
+  });
+
+  it('says where a beaten unit plays on instead of Out', () => {
+    const lower = withDependencyPlay(atEntry(37, WITH_LOWER));
+    const state = scoreRooms(lower, indexOf(lower, 'R4'), [A, B, C]);
+    expect(textOf(state)).toContain('→ R5L');
+    expect(textOf(state)).not.toContain('Out');
   });
 });

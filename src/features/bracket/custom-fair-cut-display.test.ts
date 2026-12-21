@@ -37,9 +37,18 @@ describe('the follow box on a ★ place of a Custom bracket round', () => {
   const lucky = fairCutResultOf(state, upper)?.luckyNames ?? [];
   const notTaken = chance.find((name) => !lucky.includes(name)) ?? '';
 
-  it('reads as a lucky-loser chance while the round is played', () => {
+  it('reads as a lucky-loser chance while the round is played and its race is open', () => {
     expect(lucky).toHaveLength(1);
-    expect(detailFor(state, notTaken)).toMatch(/· lucky loser\?$/);
+    // Room A is still playing: nothing is certain yet for room B's 4th.
+    const scores = Object.fromEntries(
+      Object.entries(state.scores).filter(([key]) => !key.startsWith(`r${upper}-rm1-`)),
+    );
+    expect(detailFor({ ...state, scores }, chance[1])).toMatch(/· lucky loser\?$/);
+  });
+
+  it('says where each goes as soon as both rooms are in, before the round is sent on', () => {
+    expect(detailFor(state, notTaken)).toMatch(/→ Round 5 - Lower$/);
+    expect(detailFor(state, lucky[0])).toMatch(/→ Semi/);
   });
 
   it('once the round is sent on, the unit not taken reads the round its room sends the rest to', () => {

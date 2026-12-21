@@ -1,11 +1,14 @@
 import { type BracketFollowStatus, bracketRoundLabels } from '../../../domain/tournament/bracket';
 import { bestPlaceChoice } from '../../../domain/tournament/best-place';
+import { raceOutlook } from '../../../domain/tournament/race-outlook';
 import {
   exitBandAtRank,
   otherwiseDestination,
   roundExitRule,
+  type FairCutRest,
   type RoomExitBand,
 } from '../../../domain/tournament/room-exits';
+import { takenByOutlook } from '../../../domain/tournament/room-row-result';
 import { fairCutResultOf } from '../../../domain/tournament/fair-cut';
 import { rosterKeys, unitDisplay } from '../../../domain/tournament/roster';
 import {
@@ -88,7 +91,30 @@ function placeDestination(
   }
 }
 
-/** "· best 6th? → R5" while the round is not sent on; then where this unit went: the round the best of the place go to, or where its room sends the others. */
+/**
+ * Whether the unit of a best or lucky place takes a spot: what the round did once it is sent on (`wasTaken`), what its
+ * race says while the round is played (`raceOutlook`); null while that is open.
+ */
+function takenSpot(
+  state: TournamentState,
+  roundIndex: number,
+  key: string,
+  wasTaken: () => boolean | undefined,
+): boolean | null {
+  if (isRoundDone(state, roundIndex)) return wasTaken() ?? false;
+  return takenByOutlook(raceOutlook(state, roundIndex).get(key));
+}
+
+/** Where a unit that was not taken goes: "out", or the round its room's line sends it to. */
+function restDestination(otherwise: FairCutRest, labels: Labels): string {
+  const to = otherwiseDestination(otherwise);
+  return to === null ? 'out' : `→ ${destinationLabel(to, labels)}`;
+}
+
+/**
+ * "· best 6th? → R5" while its race is open; then where this unit goes (or went, once the round is sent on): the round
+ * the best of the place go to, or where its room sends the others.
+ */
 function bestPlaceDestination(
   state: TournamentState,
   roundIndex: number,
@@ -96,19 +122,16 @@ function bestPlaceDestination(
   labels: Labels,
   key: string,
 ): string {
-  if (!isRoundDone(state, roundIndex)) {
-    return `· best ${ordinal(band.rank)}? → ${destinationLabel(band.destination, labels)}`;
-  }
-  if (bestPlaceChoice(state, roundIndex)?.chosen.includes(key)) {
-    return `→ ${destinationLabel(band.destination, labels)}`;
-  }
-  const to = otherwiseDestination(band.otherwise);
-  return to === null ? 'out' : `→ ${destinationLabel(to, labels)}`;
+  const taken = takenSpot(state, roundIndex, key, () =>
+    bestPlaceChoice(state, roundIndex)?.chosen.includes(key),
+  );
+  if (taken === null) return `· best ${ordinal(band.rank)}? → ${destinationLabel(band.destination, labels)}`;
+  return taken ? `→ ${destinationLabel(band.destination, labels)}` : restDestination(band.otherwise, labels);
 }
 
 /**
- * "· lucky loser?" while the round is not sent on. Then, in a Custom bracket round the fair cut shares, where this unit
- * went: the boundary's round as a lucky loser, else where the units not taken go; elsewhere nothing (the next room says it).
+ * "· lucky loser?" while its race is open. Then where this unit goes (or went): the round the lucky losers go to (a
+ * Custom bracket round says it once sent on, the next room does elsewhere), else where the units not taken go.
  */
 function luckyChanceDestination(
   state: TournamentState,
@@ -117,13 +140,14 @@ function luckyChanceDestination(
   labels: Labels,
   key: string,
 ): string | null {
-  if (!isRoundDone(state, roundIndex)) return '· lucky loser?';
-  if (!band.to) return null;
-  if (fairCutResultOf(state, roundIndex)?.luckyNames.includes(key)) {
-    return `→ ${destinationLabel(band.to.advance, labels)}`;
-  }
-  const to = otherwiseDestination(band.otherwise);
-  return to === null ? 'out' : `→ ${destinationLabel(to, labels)}`;
+  if (!band.to && isRoundDone(state, roundIndex)) return null;
+  const taken = takenSpot(state, roundIndex, key, () =>
+    fairCutResultOf(state, roundIndex)?.luckyNames.includes(key),
+  );
+  if (taken === null) return '· lucky loser?';
+  if (!taken) return restDestination(band.otherwise, labels);
+  const round = state.rounds[roundIndex];
+  return `→ ${destinationLabel(band.to?.advance ?? round.winnersTo ?? roundIndex + 1, labels)}`;
 }
 
 /** The room a unit is drawn into next: its title, or the round where that is the round's one room without a name. */

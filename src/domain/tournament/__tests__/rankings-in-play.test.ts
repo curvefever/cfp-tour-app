@@ -90,10 +90,14 @@ describe('in play: a single-elimination round with lucky losers (37 players, roo
   it('gives the early-eliminated units their numbers once the round is advanced', () => {
     const allScored = scoreRooms(state, [1, 2, 3, 4, 5]);
     // The two 8ths are level (same place, same room share, no pooling standing), so their order is not part of the rule.
+    // With every room in, the race is certain: the 7ths it has beaten are out with them, with no number yet.
     const inPlay = eliminatedRanks(allScored);
-    expect(inPlay.map(([name]) => name).sort()).toEqual([roomA[7], roomB[7]].sort());
-    expect(inPlay.every(([, rank]) => rank === null)).toBe(true);
     const advanced = rankings(pressNextRound(allScored));
+    expect(inPlay.map(([name]) => name).sort()).toEqual(
+      advanced.eliminatedList.map((entry) => entry.name).sort(),
+    );
+    expect(inPlay.map(([name]) => name)).toEqual(expect.arrayContaining([roomA[7], roomB[7]]));
+    expect(inPlay.every(([, rank]) => rank === null)).toBe(true);
     // 32 go on, so the 5 out rank 33-37: the 3 lucky-loser candidates not picked (7th), then the two 8ths, level.
     expect(advanced.eliminatedList.map((entry) => entry.rank)).toEqual([33, 33, 33, 36, 36]);
     const byName = new Map(advanced.eliminatedList.map((entry) => [entry.name, entry.rank]));

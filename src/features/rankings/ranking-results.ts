@@ -4,6 +4,7 @@ import type { ActiveRanking } from '../../domain/tournament/rankings';
 import type { TournamentState } from '../../domain/tournament/types';
 import { placeInRoom } from '../tournament/components/folded-round';
 import { luckyLoserNames } from '../bracket/room-row-inputs';
+import { raceOutlook, type RaceOutlook } from '../../domain/tournament/race-outlook';
 import { roomRowResult } from '../../domain/tournament/room-row-result';
 import type { RowResult } from '../tournament/components/result-row';
 import { isRoundDone } from '../../domain/tournament/round-columns';
@@ -22,7 +23,12 @@ export function stillInResults(
   // A unit is judged by the round it is drawn into (a column holds several); the rule of each is read once.
   const rounds = new Map<
     number,
-    { rule: ReturnType<typeof roundExitRule>; lucky: string[]; pending: Set<string> }
+    {
+      rule: ReturnType<typeof roundExitRule>;
+      lucky: string[];
+      pending: Set<string>;
+      outlook: Map<string, RaceOutlook>;
+    }
   >();
   const roundOf = (roundIndex: number) => {
     const known = rounds.get(roundIndex);
@@ -31,6 +37,7 @@ export function stillInResults(
       rule: roundExitRule(state, roundIndex),
       lucky: luckyLoserNames(state, roundIndex),
       pending: pendingTieNames(state, roundIndex),
+      outlook: raceOutlook(state, roundIndex),
     };
     rounds.set(roundIndex, read);
     return read;
@@ -38,7 +45,7 @@ export function stillInResults(
   const results = new Map<string, RowResult>();
   for (const entry of active) {
     const roundIndex = entry.ri ?? lastRoundIndex;
-    const { rule, lucky, pending } = roundOf(roundIndex);
+    const { rule, lucky, pending, outlook } = roundOf(roundIndex);
     if (entry.waitingFor !== undefined) {
       results.set(entry.name, 'advance');
     } else if (rule.kind !== 'per-room') {
@@ -55,6 +62,7 @@ export function stillInResults(
           bands,
           rank: place ?? 1,
           lucky: lucky.includes(entry.name),
+          outlook: outlook.get(entry.name),
           pendingTie: place !== null && pending.has(entry.name),
           roomComplete: place !== null,
           roundDecided: isRoundDone(state, roundIndex),

@@ -372,6 +372,12 @@ function sameRank(first: FairCutUnit, second: FairCutUnit): boolean {
   return !first.roomScored || sameRoomShare(first.relative, second.relative);
 }
 
+/** How a unit stands against another of the same place and size: ahead, behind, or level (the same relative score, or both from all-zero rooms). */
+export function standsAgainstUnit(unit: FairCutUnit, other: FairCutUnit): 'ahead' | 'behind' | 'level' {
+  if (sameRank(unit, other)) return 'level';
+  return rankKey(unit) > rankKey(other) ? 'ahead' : 'behind';
+}
+
 /** Two units of a size the rank cannot separate: the same place and the same relative score. */
 function levelInSize(first: FairCutUnit, second: FairCutUnit): boolean {
   return first.place === second.place && sameRank(first, second);
