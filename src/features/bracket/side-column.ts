@@ -1,5 +1,5 @@
 import { roundHasAnyScore } from '../../domain/tournament/scoring';
-import type { StandingsDisplay } from '../../domain/tournament/standings-display';
+import { isCountedRound, type StandingsDisplay } from '../../domain/tournament/standings-display';
 import type { TournamentState } from '../../domain/tournament/types';
 import { poolingBlockOf } from '../info/schedule-picture-pooling';
 import type { PicturePooling } from '../info/schedule-picture-types';
@@ -39,16 +39,17 @@ export function sideColumnOf(state: TournamentState, display: StandingsDisplay |
 }
 
 /**
- * The standings have nothing to show yet: no score is in. A bye earns points before any score (the table then reads
- * `live`), so the table's own phase is not enough: a score must have been entered in a round up to the last standings
- * round. Once the pooling rounds are over the standings stay, scored or not.
+ * The standings have nothing to show yet: no counted score is in. A bye earns points before any score (the table then
+ * reads `live`), so the table's own phase is not enough: a score must have been entered in a counted round up to the
+ * last standings round (Round 1 of an entry round does not count, and its scores change nothing here). Once the
+ * pooling rounds are over the standings stay, scored or not.
  */
 function awaitsFirstScore(state: TournamentState, display: StandingsDisplay): boolean {
   if (display.phase === 'upcoming') return true;
   if (display.phase === 'final') return false;
   return !state.rounds
     .slice(0, display.lastStandingsRoundIndex + 1)
-    .some((round, index) => roundHasAnyScore(state, index, round));
+    .some((round, index) => isCountedRound(round) && roundHasAnyScore(state, index, round));
 }
 
 function warmUpColumn(state: TournamentState): SideColumn | null {

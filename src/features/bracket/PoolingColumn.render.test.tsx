@@ -5,6 +5,7 @@ import { fixtureTournaments, scoreCurrentRound } from '../../../e2e/screens/fixt
 import { built } from '../../domain/tournament/__tests__/layered-test-support';
 import { generated } from '../../domain/tournament/__tests__/test-fixtures';
 import type { Setup } from '../../domain/tournament/__tests__/test-fixtures';
+import { advanceTournamentRound } from '../../domain/tournament/transitions';
 import { bracketRoundLabels } from '../../domain/tournament/bracket';
 import { describeStandings } from '../../domain/tournament/standings-display';
 import type { TournamentState } from '../../domain/tournament/types';
@@ -331,6 +332,41 @@ describe('the qualification block when a bye already earns points', () => {
     const scored = renderBracket(scoreCurrentRound(state, { seed: 1, rooms: [1] }), 'viewer');
     fireEvent.click(scored.getByRole('tab', { name: /^(Swiss|Qualification|Groups)$/ }));
     expect(columnOf(scored)?.textContent).not.toContain('After the last round');
+  });
+});
+
+describe('the qualification block with an entry round', () => {
+  // Round 1 of an entry round does not count. Once it is scored and Round 2 is drawn, the 37th player's bye makes the
+  // table `live`, yet no counted score is in.
+  const entryRound = () => ({
+    ...generated(37, { gameFormat: 'individual-1v1', poolingPhase: 'none', scheduleLogic: 'layered' }),
+    started: true,
+  });
+  const roundTwo = () => {
+    const advanced = advanceTournamentRound(scoreCurrentRound(entryRound(), { seed: 1 }));
+    if (advanced.status !== 'advanced') throw new Error('Round 2 was not drawn');
+    return advanced.state;
+  };
+
+  it('keeps the block while only Round 1, which does not count, is scored, and after Round 2 is drawn', () => {
+    const scoredRoundOne = scoreCurrentRound(entryRound(), { seed: 1 });
+    expect(columnOf(renderBracket(scoredRoundOne, 'viewer'))?.textContent).toContain('After the last round');
+    cleanup();
+
+    const drawn = roundTwo();
+    expect(describeStandings(drawn)?.phase).toBe('live');
+    const column = columnOf(renderBracket(drawn, 'viewer')) as HTMLElement;
+    expect(column.querySelector('h2')?.textContent).toBe('Entry round');
+    expect(column.textContent).toContain('After the last round');
+    expect(column.querySelector('li')).not.toBeNull();
+  });
+
+  it('shows the standings once the first room of Round 2 is complete', () => {
+    const scored = scoreCurrentRound(roundTwo(), { seed: 2, rooms: [1] });
+    const column = columnOf(renderBracket(scored, 'viewer')) as HTMLElement;
+
+    expect(column.textContent).not.toContain('After the last round');
+    expect(column.querySelector('li')).toBeNull();
   });
 });
 
