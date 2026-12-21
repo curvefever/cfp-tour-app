@@ -48,7 +48,7 @@ function TabButton({
 /**
  * The top bar (always the middle look): the logo and "CFP Tournament Hub", the tabs and the admin's account circle. Tournaments stands apart;
  * the loaded tournament's tabs sit together on a lighter band. With no tournament loaded, a divider sets Admin apart.
- * In a narrow window (701 to 939 px, CSS only) a loaded tournament's six tabs and the circle only fit on one line without the name: the logo
+ * In a narrow window (701 to 939 px, CSS only; Tailwind's max-[940px] means "below 940 px") a loaded tournament's six tabs and the circle only fit on one line without the name: the logo
  * stands alone (its button keeps its padding as tap area) and the gaps shrink. On a phone (CSS only) the name reads "CFP Tour Hub",
  * Tournaments moves up beside it, and the tabs fill a second line.
  */
@@ -78,11 +78,11 @@ export function AppHeader({
       className='sticky top-0 z-50 border-b border-cfp-mid-header-border bg-background px-6 max-[700px]:px-3.5'
       data-look='middle'
     >
-      <div className='mx-auto flex min-h-15 max-w-310 flex-wrap items-center gap-x-6 gap-y-2 min-[701px]:max-[939px]:gap-x-3 max-[700px]:gap-x-2'>
+      <div className='mx-auto flex min-h-15 max-w-310 flex-wrap items-center gap-x-6 gap-y-2 min-[701px]:max-[940px]:gap-x-3 max-[700px]:gap-x-2'>
         <button
           className={cn(
             'flex cursor-pointer items-center gap-2.5 text-xl font-bold whitespace-nowrap text-foreground max-[700px]:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-            tournamentLoaded && 'min-[701px]:max-[939px]:-mx-2 min-[701px]:max-[939px]:px-2',
+            tournamentLoaded && 'min-[701px]:max-[940px]:-mx-2 min-[701px]:max-[940px]:px-2',
           )}
           aria-label='CFP Tournament Hub'
           onClick={onHome}
@@ -90,7 +90,7 @@ export function AppHeader({
           <img alt='' aria-hidden='true' className='h-7 w-auto' height={28} src={logoUrl} width={26} />
           <span
             aria-hidden='true'
-            className={cn('max-[700px]:hidden', tournamentLoaded && 'min-[701px]:max-[939px]:hidden')}
+            className={cn('max-[700px]:hidden', tournamentLoaded && 'min-[701px]:max-[940px]:hidden')}
           >
             CFP Tournament Hub
           </span>
@@ -124,7 +124,7 @@ export function AppHeader({
           {tournamentLoaded && others.length > 0 ? (
             <div
               aria-label='This tournament'
-              className='ml-5.5 flex items-stretch border-x border-surface-hover bg-surface px-1.5 min-[701px]:max-[939px]:ml-2 max-[700px]:ml-0 max-[700px]:px-0 max-[700px]:w-full max-[700px]:justify-around max-[700px]:border-x-0'
+              className='ml-5.5 flex items-stretch border-x border-surface-hover bg-surface px-1.5 min-[701px]:max-[940px]:ml-2 max-[700px]:ml-0 max-[700px]:px-0 max-[700px]:w-full max-[700px]:justify-around max-[700px]:border-x-0'
               role='group'
             >
               {buttons}

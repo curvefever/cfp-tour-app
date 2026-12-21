@@ -79,7 +79,7 @@ describe('AppHeader on a phone', () => {
       const button = view.getByRole('button', { name: 'CFP Tournament Hub' });
       const name = within(button).getByText('CFP Tournament Hub');
       view.unmount();
-      return name.className.includes('min-[701px]:max-[939px]:hidden');
+      return name.className.includes('min-[701px]:max-[940px]:hidden');
     };
 
     expect(hidesInRange(true)).toBe(true);
