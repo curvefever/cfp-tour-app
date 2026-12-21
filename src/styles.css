@@ -140,6 +140,11 @@
     scrollbar-gutter: stable;
   }
 
+  /* The reserved strip shows the page's own background, so it follows the look on show (the app's root `data-look`). */
+  html:has(body > [data-look="game"]) {
+    --app-background: var(--color-cfp-game-page);
+  }
+
   body {
     margin: 0;
     background: var(--app-background);

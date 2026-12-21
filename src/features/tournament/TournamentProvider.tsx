@@ -100,7 +100,7 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
     isViewerRef,
   });
   useRememberLastView(hydrated, visitResolved, state.tournamentId, activeTab);
-  const { record } = usePageHistory();
+  const { record } = usePageHistory(visitResolved);
   const scrollToAfterChange = usePageScroll();
   const { updateState, updateSetup } = useStoreUpdates({
     setState,

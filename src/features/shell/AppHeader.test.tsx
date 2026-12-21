@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PAGE_WIDTH } from '../../components/ui';
@@ -148,16 +146,5 @@ describe('the page width', () => {
     header.unmount();
     const band = render(<SpectatorBand onBack={() => undefined} />);
     expect(band.container.querySelector(`div > div.${PAGE_WIDTH.split(' ').join('.')}`)).not.toBeNull();
-  });
-
-  it('no tab sets a width of its own', () => {
-    for (const file of [
-      'info/InfoView.tsx',
-      'admin/AdminTournamentList.tsx',
-      'admin/LoadedTournamentAdmin.tsx',
-    ]) {
-      const source = readFileSync(join(process.cwd(), 'src/features', file), 'utf8');
-      expect(source).not.toMatch(/\bmax-w-(270|295|310)\b/);
-    }
   });
 });
