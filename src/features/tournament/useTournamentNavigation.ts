@@ -113,7 +113,7 @@ export function useTournamentNavigation({
     [activeTabRef, leaveTournament],
   );
 
-  /** For a tournament that was just deleted: nothing to go back to, so its entry is replaced, not left behind. */
+  /** For a tournament that was just deleted: the current entry is replaced (the delete question's own, if it was open), so no entry is added. The entry before still names the tournament: Back to it shows Tournaments with "isn't available". */
   const unloadDeletedTournament = useCallback(
     () => leaveTournament(activeTabRef.current, 'replace'),
     [activeTabRef, leaveTournament],
