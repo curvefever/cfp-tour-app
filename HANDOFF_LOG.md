@@ -57,6 +57,8 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 **Closed out.** `docs/views.md` ("Page width", "Back and Forward, scroll and windows"), `docs/platform.md` (Tests, the root loader's `staleTime: Infinity`, leaving a tournament sends first with its accepted limits), `HANDOFF.md` (code map, eight-test smoke), `docs/backlog.md` (the three I1 entries deleted; the rest of I1 stays). Full suite: not run by the implementer (shared code: the reviewer runs it at the final review).
 
+**Final review (2026-12-21).** Full suite: passed on `e0c2cc9b` (439 files, 10,765 tests), run with `--exclude "plans/**" --exclude "**/.claude/**"`. Smoke e2e: 8 passed on the same commit. eslint and types are clean on the changed files; prettier flags two, `CfpLoginModal.tsx` and `src/styles.css`, both for double quotes that were there before this build (`3c100a4a`), left as they are. Mutation: without `staleTime` on the root route the smoke Back test fails (9 server calls instead of 3). `docs/views.md` corrected: a delete leaves nothing loaded, on the Admin tab (it said Tournaments); two accepted limits of a Back pressed while a delete or a sign-in is being sent added.
+
 ---
 
 ## I1b: compact score rows, and the lucky-loser race says who makes it (2026-12-21)
