@@ -17,7 +17,7 @@ export interface HeaderAccount {
 }
 
 const tabClassName =
-  'flex cursor-pointer items-center px-3.5 max-[700px]:min-w-11 max-[700px]:px-2 max-[374px]:px-1.5 text-[15px] font-semibold whitespace-nowrap text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary';
+  'flex cursor-pointer items-center px-3.5 max-[700px]:min-w-11 max-[700px]:px-2 max-[375px]:px-1.5 text-[15px] font-semibold whitespace-nowrap text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary';
 
 function TabButton({
   active,
@@ -48,8 +48,9 @@ function TabButton({
 /**
  * The top bar (always the middle look): the logo and "CFP Tournament Hub", the tabs and the admin's account circle. Tournaments stands apart;
  * the loaded tournament's tabs sit together on a lighter band. With no tournament loaded, a divider sets Admin apart.
- * In a narrow window (701 to 939 px, CSS only; Tailwind's max-[940px] means "below 940 px") a loaded tournament's six tabs and the circle only fit on one line without the name: the logo
- * stands alone (its button keeps its padding as tap area) and the gaps shrink. On a phone (CSS only) the name reads "CFP Tour Hub",
+ * In a narrow window (701 to 939 px, CSS only; Tailwind's max-[940px] means "below 940 px") a loaded tournament's six tabs and the
+ * circle only fit on one line without the name: the logo stands alone (its button keeps its padding as tap area) and the gaps shrink.
+ * On a phone (CSS only) the name reads "CFP Tour Hub",
  * Tournaments moves up beside it, and the tabs fill a second line.
  */
 export function AppHeader({

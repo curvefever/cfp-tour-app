@@ -45,7 +45,7 @@ export function AccountMenu({
         aria-expanded={open}
         aria-haspopup='menu'
         aria-label={signedInAs}
-        className='flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+        className='flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
         onClick={() => setOpen((current) => !current)}
       >
         <span
