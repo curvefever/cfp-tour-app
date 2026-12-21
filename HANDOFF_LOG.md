@@ -6,6 +6,33 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## I1b: compact score rows, and the lucky-loser race says who makes it (2026-12-21)
+
+**Context.** The second plan of I1. It settles three backlog entries: "Score tables with too much space", "The lucky-loser race box doesn't say who makes it" and "The Next Round bar names every round it sends on". No stored field, no change to who advances, to a draw or to a score key. Two stages, each built by a fresh implementer and reviewed by a fresh reviewer (the plan lived in the git-ignored `plans/` folder, with the drawings in `plans/mockups/i1b-score-rows.html`).
+
+**Decisions (the organiser, 2026-12-21).**
+- **A room of several games, admin's boxes**: on a computer the boxes stand in columns beside the name, as viewers see the scores, and the round's column gets wider. On a phone, one line of boxes under the name. Rejected: boxes under the name everywhere; columns on a phone too (sideways scrolling).
+- **A team where every member has a box** (Sum of members): two members a line, lined up in two columns. Rejected: names above the boxes on one line (long names wrap); today's free wrapping.
+- **A team with one box** (One score per team, Save your Buddy): the box takes the place of the score, on the row's own line.
+- **The race marks each candidate Through, Undecided or Out as soon as it is certain**, while other rooms still play, and the unit's row in its own room changes colour at the same moment, so the two never contradict each other. Rejected: the mark in the box only.
+
+**Planner's calls** (open to correction).
+- At most 5 columns of boxes are in view (viewers' plain scores: 4, unchanged). Best of 7 and 9, and an FFA Best of 3 (up to 9 games), scroll sideways inside the card, name and result pinned. Every game always has its box, so Tab order never shifts while scores are typed.
+- 5 columns make a round column of 560 px (the drawing said 510): the app keeps room for a 16-character name.
+- The ✎ correction box of a past room uses the phone's layout at every width: its column was sized for viewing.
+- "G4–G5 not needed" goes: those boxes are switched off and say "Not needed" on hover.
+- What follows from the row's colour follows too: a candidate certainly out is listed as out in Rankings, and the follow banner stops saying "lucky loser?".
+- "Certain" means with everyone who is seated playing: an absence answered later in a room still playing, or a corrected score, can change it.
+
+**Stage 1: the score rows, and the Next Round line.**
+- `RoomRow.tsx`: a one-game row with a single box (individual, One score per team, Save your Buddy's defender box) takes it on its own line, in the score's place; a vacant defender slot keeps its disabled "—" box there; the stripe of a row with a member line grows with it. `MemberInputs` (Sum of members, one game) is a grid of two equal columns, each cell the member's name and a 56 px box. A room of several games has a box for every game in the row's cells (`GameBoxes`, `ScoreFields.tsx`), the result shows the running value (`runningResult`, `room-row-inputs.ts`: wins so far, or total so far, muted, hover "Games won so far" / "Total so far"), and a Sum of members team gets one line per member under its own line (`MemberLines`).
+- `game-columns.ts`: `RowLayout` (`viewer`, `edit`, `edit-stacked`) and `rowLayoutClasses()`, the one place of the classes of the computer's columns and the phone's grid (one tree, CSS only, no width state); `pinnedScrollPadding()` for the scroller; `roomShowsGameColumns(round)` is true for every round of several games but the Final; `roundColumnWidth()` counts an editable round's games (at most 5) at 60 px and viewers' columns at 46 px (at most 4). `RoomCard.tsx` picks the layout and the header (`GamesHeader`), `everyGameColumns()` (domain) gives the header G1…Gn. `NotNeededNote` and `UnitScoreFields` are gone, and so is `unitScoreSummary`.
+- `round-list.ts` (`roundNames`, `roundList`): the rounds of a ladder column read as one name wherever the Next Round line, its reopened note and the confirmation list rounds.
+
+**Measured** (admin, height of a row; 390 px in brackets). Before: one game, individual 40 (52); Sum of members 2v2 66 (78), 4v4 110 (134); One score per team 4v4 106 (98–118); Best of 5, 1v1: 110–135 (134–159); FFA Best of 3, 9 games: 178 (186–211). After: individual 40 (52), unchanged; Sum of members 2v2 66 (78), 4v4 108 (132); One score per team 4v4 70 (70); Best of 5, 1v1: 40 (80); FFA Best of 3, 9 games: 40 (130).
+
+**Testing performed (stage 1).** `game-columns.test.ts` (the new widths: 2 games 380, 3 games 440, 5 and 9 games 560, plus the points; a viewer's widths unchanged), `round-list.test.ts` (1–13, 1 and 2, 1, 3 and 5–13, two groups, mixed with "Semi A", one room; a 1v1 ladder with 31 and 53 players: "Round 5 - Rooms 1–11" / "1–15"), `room-row-inputs.test.ts` (`runningResult`), `RoomGameScores`, `BestOfRoom`, `BestOfEverywhere`, `SaveYourBuddyInputs` (one box on the name's line with the score once, 3v3v3 with 31 and 37 teams; Sum of members 5v5 with a vacant slot; two games: a line per member, keys `…-g1-m0`, `…-g2-m0`) and `RoomCorrection` (the ✎ box of a past Best-of-3 room: stacked at every width, typing and Save as before) render tests. Screenshots from the scratch tools at 1280 and 390 px (cropped to one room card): `best-of-5-1v1-rooms`, `best-of-3-ffa-rooms`, `teams2v2-13`, `groups-4v4-match-results`, `teams-4v4-13`, a Sum of members room of two games and the ✎ box of a Best-of-3 room.
+
 ## I1a: the schedule picture fits its window, and the Bracket shows the qualification before the start (2026-12-21)
 
 **Context.** The first plan of I1. It settles three backlog entries: "The schedule picture", "One schedule preview for Info and the Bracket" and "The viewer's Bracket preview doesn't show the qualification phase". Display only: nothing in `src/domain/` changed, no stored field, no rule. Two stages, each built by a fresh implementer and reviewed by a fresh reviewer (the plan lived in the git-ignored `plans/` folder).

@@ -13,25 +13,6 @@ export function luckyLoserNames(state: TournamentState, roundIndex: number): str
   return state.luckyLosers[round.winnersTo ?? roundIndex + 1] ?? [];
 }
 
-/** What a unit's game boxes add up to: the summed total, or on a Best-of round the games it has won (on a WINS round "1/2": won over needed). */
-export function unitScoreSummary(
-  state: TournamentState,
-  roundIndex: number,
-  room: number,
-  position: number,
-): { label: 'Total' | 'Wins'; value: number | string | null } {
-  const match = roomMatch(state, roundIndex, room);
-  if (match) {
-    const unit = match.units[position];
-    const wins = unit?.wins ?? 0;
-    return {
-      label: 'Wins',
-      value: isWinsRound(state.rounds[roundIndex]) && unit ? winsText(wins, unit.needed) : wins,
-    };
-  }
-  return { label: 'Total', value: getUnitScore(state, roundIndex, room, position, 0) };
-}
-
 /** "1/2": the games a unit has won over the games it needs, in a WINS round. */
 export function winsText(wins: number, needed: number): string {
   return `${wins}/${needed}`;
@@ -64,6 +45,25 @@ export function winsSoFar(
 ): number | null {
   const match = roomMatch(state, roundIndex, room);
   return match && match.countedGames > 0 ? (match.units[position]?.wins ?? null) : null;
+}
+
+/**
+ * What a unit's games typed so far add up to, for the result cell of a room still being played: the games won in a
+ * Best-of match, and for an admin's boxes (`editable`) the total of a summed round. Null before a score is in.
+ */
+export function runningResult(
+  state: TournamentState,
+  roundIndex: number,
+  room: number,
+  position: number,
+  editable: boolean,
+): { value: number; title: 'Games won so far' | 'Total so far' } | null {
+  const wins = winsSoFar(state, roundIndex, room, position);
+  if (wins !== null) return { value: wins, title: 'Games won so far' };
+  if (!editable || roomMatch(state, roundIndex, room)) return null;
+  if (roomGameScores(state, roundIndex, room, position).every((score) => score === null)) return null;
+  const total = getUnitScore(state, roundIndex, room, position, 0);
+  return total === null ? null : { value: total, title: 'Total so far' };
 }
 
 /** One unit's score in each game of its room: null for a game not typed yet or not needed (a decided Best of). Empty for a single game. */

@@ -82,10 +82,10 @@ describe('Best of 3 in a pooling round and an elimination round', () => {
     expect(fixture.state.rounds[pooling]).toMatchObject({ bestOf: 3, numGames: 3 });
     const played = advanceBackTo(fixture, pooling);
     const view = bracketOf(played, 'admin');
-    expect(
-      view.queryAllByText(/G3 not needed/).length + view.queryAllByText(/^Wins \d/).length,
-    ).toBeGreaterThan(0);
-    expect(within(view.container).queryAllByText(/^Total/)).toHaveLength(0);
+    // The games a decided match does not need are off, and the header ends WINS, not TOTAL.
+    expect(view.container.querySelectorAll('input[disabled][title="Not needed"]').length).toBeGreaterThan(0);
+    expect(within(view.container).queryAllByText('WINS').length).toBeGreaterThan(0);
+    expect(within(view.container).queryAllByText('TOTAL')).toHaveLength(0);
   });
 });
 

@@ -6,6 +6,7 @@ import { checkUpperLowerPlan, upperLowerShortfall } from '../../domain/tournamen
 import { roundsInPlay } from '../../domain/tournament/round-columns';
 import type { UnscoredRoom } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
+import { roundNames } from './round-list';
 
 /**
  * What the confirmation before Next Round says about rooms with no score: "No score yet in Room B. Go to the
@@ -34,7 +35,7 @@ export function incompleteRoomsMessage(
   const names = rooms.map(({ roundIndex, room }) =>
     withRoomName(labels[roundIndex]?.label ?? '', state.rounds[roundIndex], `Room ${roomLetter(room)}`),
   );
-  return `Not all scores in: ${names.join(', ')}. Go on anyway?`;
+  return `Not all scores in: ${roundNames(names).join(', ')}. Go on anyway?`;
 }
 
 /**

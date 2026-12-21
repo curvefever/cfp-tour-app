@@ -156,9 +156,29 @@ describe('a Best-of room in the Bracket', () => {
     const game2 = view.container.querySelector<HTMLInputElement>(`input[data-key="${room(0, 2)}"]`);
     expect(game3?.disabled).toBe(true);
     expect(game2?.disabled).toBe(false);
-    expect(view.queryAllByText(/G3 not needed/).length).toBeGreaterThan(0);
-    expect(view.queryAllByText('Wins 2').length).toBeGreaterThan(0);
+    expect(game3?.title).toBe('Not needed');
+    expect(game2?.title).toBe('');
+    expect(game3?.getAttribute('aria-label')).toMatch(/, G3$/);
+    // The wins stand in the result cell, with the header over the boxes; no line of "Wins 2" under them.
+    expect(view.queryAllByText('WINS').length).toBeGreaterThan(0);
+    expect(view.queryAllByText('Wins 2')).toHaveLength(0);
+    expect(view.queryAllByText(/not needed/)).toHaveLength(0);
+    expect(view.queryAllByText('2').length).toBeGreaterThan(0);
     expect(view.queryAllByText(/^Total/)).toHaveLength(0);
+  });
+
+  it('shows the admin the games won so far in the result cell once one game is typed, as a viewer sees them', () => {
+    const inPlay = bestOfTournament({ [room(0, 1)]: 30, [room(1, 1)]: 10 });
+    const view = bracketOf(inPlay, 'admin');
+    expect(
+      within(view.container)
+        .getAllByTitle('Games won so far')
+        .map((cell) => cell.textContent),
+    ).toEqual(['1', '0']);
+    // Every game has its box in the room, played or not.
+    expect(
+      view.container.querySelectorAll(`input[data-key^="${room(0, 1).replace('g1', 'g')}"]`),
+    ).toHaveLength(3);
   });
 
   it('keeps all games open while the match is level', () => {
@@ -171,7 +191,7 @@ describe('a Best-of room in the Bracket', () => {
     const view = bracketOf(level, 'admin');
     const game3 = view.container.querySelector<HTMLInputElement>(`input[data-key="${room(0, 3)}"]`);
     expect(game3?.disabled).toBe(false);
-    expect(view.queryAllByText(/not needed/)).toHaveLength(0);
+    expect(view.container.querySelectorAll('input[title="Not needed"]')).toHaveLength(0);
   });
 });
 

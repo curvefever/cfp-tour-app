@@ -462,3 +462,47 @@ describe('a tie of three in the box', () => {
     expect(stored?.slice(0, 2)).toEqual([firstName, second]);
   });
 });
+
+describe('the box of a past Best-of-3 room', () => {
+  /** 37 teams (One score per team) played to the Final with the Semis a Best of 3: the Semis are past, their rooms can be corrected. */
+  function afterBestOfSemis(): TournamentState {
+    let state = buildState({
+      label: 'Teams 37 Best of 3',
+      count: 37,
+      teams: true,
+      setup: {
+        gameFormat: 'team-4v4',
+        scheduleLogic: 'single-elimination',
+        poolingPhase: 'none',
+        teamScoringRule: 'survival-teams',
+        semisBestOf: '3',
+      },
+    }) as TournamentState;
+    while (!state.rounds[state.curRound].isFinal) state = pressNextRound(scoreCurrentRound(state, 0));
+    return state;
+  }
+
+  it('stacks the boxes under the name at every width, and types and saves as before', () => {
+    const state = afterBestOfSemis();
+    const semis = state.rounds.findIndex((round) => round.isSemis);
+    expect(state.rounds[semis]).toMatchObject({ bestOf: 3, numGames: 3 });
+    const updates: TournamentState[] = [];
+    const view = bracketOf(state, 'admin', updates);
+    fireEvent.click(view.getByRole('button', { name: /^Correct Semi A of / }));
+    const key = `r${semis}-rm1-p0-g1`;
+    const box = view.container.querySelector<HTMLInputElement>(`input[data-key="${key}"]`);
+    expect(box).not.toBeNull();
+    // The grid under the name is the phone's, whatever the width: no pinned lead, no card scroller.
+    const cells = box?.parentElement as HTMLElement;
+    expect(cells.className).toContain('grid-cols-5');
+    expect(cells.className).not.toContain('min-[700px]');
+    expect(box?.closest('div.relative.rounded-xs')?.querySelector('[class*="overflow-x-auto"]')).toBeNull();
+    expect(box?.getAttribute('aria-label')).toMatch(/, G1$/);
+    typeScore(view, key, '4321');
+    expect(updates).toHaveLength(0);
+    fireEvent.click(view.getByRole('button', { name: 'Save' }));
+    expect(updates).toHaveLength(1);
+    expect(updates[0].scores[key]).toBe(4321);
+    expect(updates[0].scoreCorrections).toHaveLength(1);
+  });
+});

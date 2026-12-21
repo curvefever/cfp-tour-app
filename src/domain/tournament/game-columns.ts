@@ -17,6 +17,11 @@ export function gameColumnLabel(column: GameColumn): string {
 const gameColumns = (from: number, to: number): GameColumn[] =>
   Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => ({ kind: 'game', game: from + index }));
 
+/** A column for each of a room's games, none shared: what an admin's score boxes stand under. */
+export function everyGameColumns(games: number): GameColumn[] {
+  return gameColumns(1, games);
+}
+
 /** The last game with a score typed, whichever units have it: the game being played shows its column. */
 function lastTypedGame(match: RoomMatch): number {
   let last = 0;

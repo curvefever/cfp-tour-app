@@ -4,11 +4,11 @@ import { bestOfGameCount } from '../../domain/tournament/match-format';
 import { roundNoteNames } from '../../domain/tournament/round-notes';
 import type { TournamentState } from '../../domain/tournament/types';
 import {
+  MAX_BOX_COLUMNS_IN_VIEW,
   MAX_GAME_COLUMNS_IN_VIEW,
   pointsColumnClass,
   pointsWidth,
   resultColumnClass,
-  roomRowWidth,
   ROUND_COLUMN_WIDTH,
   roomShowsGameColumns,
   roundColumnWidth,
@@ -69,8 +69,30 @@ describe('roundColumnWidth', () => {
     expect(showsPoints(bestOfRoom([]), 0)).toBe(false);
   });
 
-  it('stays 330 while the rows take the score inputs (an admin at the round in play)', () => {
-    expect(widthOf(bestOfRoom([wonBy(0)]), true)).toBe(ROUND_COLUMN_WIDTH);
+  it.each([
+    [2, 380],
+    [3, 440],
+    [5, 560],
+    [9, 560],
+  ])('gives the score boxes of %i games 60 px each, at most 5 columns: %i px', (games, width) => {
+    const state = oneRoomState({
+      players: Array.from({ length: 8 }, (_, index) => `P${index + 1}`),
+      rounds: [{ numGames: games }, {}],
+    });
+    expect(MAX_BOX_COLUMNS_IN_VIEW).toBe(5);
+    expect(widthOf(state, true)).toBe(width);
+    // A viewer, and an admin at a round that is not in play, see the game columns as before.
+    expect(widthOf(state, false)).toBe(260 + Math.min(games, 4) * 46);
+  });
+
+  it('counts every game of a Best of an admin edits, played or not', () => {
+    expect(widthOf(bestOfRoom([wonBy(0)]), true)).toBe(560);
+    expect(widthOf(bestOfRoom([]), true)).toBe(560);
+  });
+
+  it('adds the points column to the boxes of a pooling round the admin edits', () => {
+    const pooling = generated(37, { qualAdv: '30', poolingGames: '2' });
+    expect(roundColumnWidth(pooling, [0], true)).toBe(260 + 44 + 2 * 60);
   });
 
   it('is the widest of the rounds played in one column', () => {
@@ -86,11 +108,10 @@ describe('roundColumnWidth', () => {
 describe('roomShowsGameColumns', () => {
   const round = (extra: object) => ({ ...bestOfRoom([]).rounds[0], ...extra });
 
-  it('is the one predicate of the room cards: a round of several games whose rows take no inputs, never the Final', () => {
-    expect(roomShowsGameColumns(round({}), false)).toBe(true);
-    expect(roomShowsGameColumns(round({}), true)).toBe(false);
-    expect(roomShowsGameColumns(round({ isFinal: true }), false)).toBe(false);
-    expect(roomShowsGameColumns(round({ numGames: 1 }), false)).toBe(false);
+  it('is the one predicate of the room cards: a round of several games, whatever the rows hold, never the Final', () => {
+    expect(roomShowsGameColumns(round({}))).toBe(true);
+    expect(roomShowsGameColumns(round({ isFinal: true }))).toBe(false);
+    expect(roomShowsGameColumns(round({ numGames: 1 }))).toBe(false);
   });
 });
 
@@ -111,7 +132,7 @@ describe('the points column, header and rows', () => {
       scoring: 'match-results',
       tieMargin: '5',
     });
-    expect(roundColumnWidth(pooling, [0], false)).toBe(roomRowWidth(2, pointsWidth(true)));
+    expect(roundColumnWidth(pooling, [0], false)).toBe(260 + pointsWidth(true) + 2 * 46);
     expect(roundColumnWidth(pooling, [0], false)).toBeGreaterThan(260 + 44 + 2 * 46);
   });
 });

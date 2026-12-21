@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { unitDisplay } from '../../domain/tournament/roster';
-import { unneededGames } from '../../domain/tournament/match-format';
 import { scoreKey, scoredMemberSlots } from '../../domain/tournament/scoring';
 import type { TournamentState, TournamentTeam } from '../../domain/tournament/types';
 import { Badge, ScoreInput, cn } from '../../components/ui';
@@ -10,20 +9,18 @@ import type { RoomRowUnit } from '../../domain/tournament/room-rows';
 import { type RowResult, roomRowClass, rowSurfaceClasses } from '../tournament/components/result-row';
 import { ManualMarker } from './RowMarks';
 import { SeatSwapName } from './SeatSwap';
-import {
-  BracketScoreInput,
-  MemberLabel,
-  NotNeededNote,
-  TeamMembers,
-  TeamScoreFields,
-  UnitScoreFields,
-  compactScoreClass,
-} from './ScoreFields';
+import { BracketScoreInput, GameBoxes, MemberLabel, TeamMembers, compactScoreClass } from './ScoreFields';
 import { GameCells } from './GameScores';
-import { resultColumnClass, stickyEndClass, stickyLeadClass } from './game-columns';
+import {
+  type RowLayout,
+  type RowLayoutClasses,
+  pointsColumnClass,
+  resultColumnClass,
+  rowLayoutClasses,
+} from './game-columns';
 import { PointsCell } from './PointsCell';
 import type { GameColumn } from '../../domain/tournament/game-columns';
-import { roomGameScores, unitScoreSummary, winsBox, winsSoFar } from './room-row-inputs';
+import { roomGameScores, runningResult, winsBox } from './room-row-inputs';
 import { ordinal } from '../../lib/ordinal';
 
 const markClassName = 'ml-0.5 px-1.5 py-px text-[0.6rem]';
@@ -41,7 +38,7 @@ function placeLabel(place: number, shared: boolean): string {
   return shared ? `=${place}` : String(place);
 }
 
-/** One row of a room card: place, result stripe, name with its marks, and the score (or the score inputs). */
+/** One line of a room card's row: place, result stripe, name with its marks, and the score (or the score boxes). */
 function RowLine({
   children,
   place,
@@ -49,6 +46,8 @@ function RowLine({
   stripe = 'line',
   cells,
   end,
+  classes = rowLayoutClasses('viewer'),
+  endOffGrid = false,
 }: {
   children: ReactNode;
   place: string | null;
@@ -58,6 +57,9 @@ function RowLine({
   cells?: ReactNode;
   /** The result and the points of a row with game columns: they stay put on the right. */
   end?: ReactNode;
+  classes?: RowLayoutClasses;
+  /** The end holds nothing but the room a result takes (a member's line): a phone's grid leaves it out. */
+  endOffGrid?: boolean;
 }) {
   const lead = (
     <>
@@ -73,10 +75,10 @@ function RowLine({
   );
   if (cells === undefined) return <div className='flex items-center gap-2'>{lead}</div>;
   return (
-    <div className='flex items-center gap-2 bg-inherit'>
-      <div className={cn('flex min-w-0 items-center gap-2', stickyLeadClass)}>{lead}</div>
+    <div className={classes.line}>
+      <div className={cn('flex min-w-0 items-center gap-2', classes.lead)}>{lead}</div>
       {cells}
-      <span className={cn('flex items-center gap-2', stickyEndClass)}>{end}</span>
+      <span className={cn('flex items-center gap-2', classes.end, endOffGrid && classes.offGrid)}>{end}</span>
     </div>
   );
 }
@@ -215,89 +217,150 @@ export interface RoomRowProps {
   teamSize: number;
   /** The team size of a team format that scores members, while the row is editable (undefined: one input per team, or none). */
   inputsPerTeam: number | undefined;
-  games: number;
-  /** Whether the row shows each game's score in columns (not while its boxes show them, nor in a single-game room). */
+  /** Whether the row has a cell per game: the scores for viewers, a score box for an admin's round in play (never a single-game room). */
   gameColumns: boolean;
-  /** The columns of the row's room when `gameColumns`: a game each, then the games not played in one. */
+  /** The columns of the row's room when `gameColumns` and no box: a game each, then the games not played in one. */
   columns: GameColumn[];
+  /** Where the game cells stand (`rowLayoutClasses`). */
+  layout: RowLayout;
   /** The final place of a unit of a ranking room, as Rankings numbers it; absent elsewhere and until Rankings has it. */
   finalPlace?: number;
 }
 
-/** The score inputs of an editable team row that scores every member (Sum of members): one per member (and per game), then the total. */
+const memberBoxClass = 'h-8 w-14 shrink-0 px-2 text-right text-[15px] font-bold max-[700px]:h-11';
+
+/**
+ * The boxes of an editable team row that scores every member (Sum of members), one game: two equal columns, each cell the
+ * member's name (it wraps) and their box, so two members take a line, three and four two, five three.
+ */
 function MemberInputs({ props, slots }: { props: RoomRowProps; slots: number[] }) {
-  const { state, roundIndex, room, team, games } = props;
+  const { state, roundIndex, room, team } = props;
   const { name, position } = props.row;
-  const notNeeded = unneededGames(state, roundIndex, room);
-  const summary = unitScoreSummary(state, roundIndex, room, position);
   return (
-    <TeamScoreFields>
+    <div className='mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5'>
       {slots.map((memberIndex) => {
         const member = team?.members?.[memberIndex];
+        const cell = 'flex items-center justify-between gap-2 text-[13px] text-muted';
         if (!member) {
-          return <ScoreInput key={memberIndex} className={compactScoreClass} disabled placeholder='—' />;
-        }
-        const label = (
-          <MemberLabel
-            memberIndex={memberIndex}
-            memberName={member.name}
-            name={name}
-            roundIndex={roundIndex}
-            state={state}
-          />
-        );
-        if (games <= 1) {
-          const key = scoreKey(roundIndex, room, position, null, memberIndex);
           return (
-            <label key={key}>
-              {label}
-              <BracketScoreInput state={state} scoreKey={key} roundIndex={roundIndex} room={room} />
-            </label>
+            <div className={cell} key={memberIndex}>
+              <span />
+              <ScoreInput className={memberBoxClass} disabled placeholder='—' />
+            </div>
           );
         }
+        const key = scoreKey(roundIndex, room, position, null, memberIndex);
         return (
-          <label key={memberIndex}>
-            {label}
-            {Array.from({ length: games }, (_, gameIndex) => {
-              const key = scoreKey(roundIndex, room, position, gameIndex + 1, memberIndex);
-              return (
-                <BracketScoreInput
-                  className={compactScoreClass}
-                  key={key}
-                  room={room}
-                  roundIndex={roundIndex}
-                  scoreKey={key}
-                  state={state}
-                  disabled={notNeeded.includes(gameIndex + 1)}
-                />
-              );
-            })}
+          <label className={cell} key={key}>
+            <MemberLabel
+              className='min-w-0 wrap-break-word'
+              memberIndex={memberIndex}
+              memberName={member.name}
+              name={name}
+              roundIndex={roundIndex}
+              state={state}
+            />
+            <BracketScoreInput
+              className={memberBoxClass}
+              room={room}
+              roundIndex={roundIndex}
+              scoreKey={key}
+              state={state}
+            />
           </label>
         );
       })}
-      {games > 1 ? (
-        <span className='text-sm font-bold text-foreground'>
-          {summary.label} {summary.value}
-        </span>
-      ) : null}
-      <NotNeededNote games={notNeeded} />
-    </TeamScoreFields>
+    </div>
   );
 }
 
+/** What a member's line leaves under the result column of a team's line: its room, so the boxes keep their columns. */
+function ResultSpacer({
+  pointsColumn,
+  resultWidth,
+  wide,
+}: {
+  pointsColumn: boolean;
+  resultWidth?: string;
+  wide: boolean;
+}) {
+  return (
+    <>
+      <span className={cn('shrink-0', resultWidth)} />
+      {pointsColumn ? <span className={cn('shrink-0', pointsColumnClass(wide))} /> : null}
+    </>
+  );
+}
+
+/**
+ * The lines of an editable team row of several games that scores every member (Sum of members): one per member under
+ * the team's line, the member's name in the lead and a box per game in the same columns as the team's. A phone puts
+ * each member's boxes under their name.
+ */
+function MemberLines({
+  props,
+  slots,
+  classes,
+  spacer,
+}: {
+  props: RoomRowProps;
+  slots: number[];
+  classes: RowLayoutClasses;
+  spacer: ReactNode;
+}) {
+  const { state, roundIndex, room, team, row } = props;
+  return slots.map((memberIndex) => {
+    const member = team?.members?.[memberIndex];
+    const memberName = member?.name ?? '—';
+    return (
+      <RowLine
+        cells={
+          <GameBoxes
+            classes={classes}
+            member={memberIndex}
+            name={member ? memberName : `${unitDisplay(state, row.name).label}, member ${memberIndex + 1}`}
+            position={row.position}
+            room={room}
+            roundIndex={roundIndex}
+            state={state}
+            vacant={!member}
+          />
+        }
+        classes={classes}
+        end={spacer}
+        endOffGrid
+        key={memberIndex}
+        place={null}
+        result=''
+      >
+        <MemberLabel
+          className='min-w-0 text-[13px] wrap-break-word text-muted'
+          memberIndex={memberIndex}
+          memberName={memberName}
+          name={row.name}
+          roundIndex={roundIndex}
+          state={state}
+        />
+      </RowLine>
+    );
+  });
+}
+
 export function RoomRow(props: RoomRowProps) {
-  const { state, roundIndex, room, index, result, star, showResults, rowsEditable } = props;
+  const { state, roundIndex, room, index, result, star, showResults, rowsEditable, layout } = props;
   const { name, position, score, absent, place, shared: sharedPlace } = props.row;
   const { followed, manual, pendingTie, resolvedTie, teamSize, inputsPerTeam, team } = props;
-  const { games, gameColumns, columns } = props;
+  const { gameColumns, columns } = props;
   const unit = teamSize ? unitDisplay(state, name) : null;
   const label = unit?.label ?? name;
   const pointsColumn = props.points !== undefined;
-  const gameScores = gameColumns && !absent ? roomGameScores(state, roundIndex, room, position) : null;
-  // The result sits in a fixed-width column when a points column or the game columns need to line up with their header.
+  const gameScores =
+    gameColumns && !rowsEditable && !absent ? roomGameScores(state, roundIndex, room, position) : null;
+  const classes = rowLayoutClasses(layout);
+  // The result sits in a fixed-width column when a points column or the game cells need to line up with their header.
   const resultWidth = pointsColumn || gameColumns ? resultColumnClass(pointsColumn) : undefined;
-  // A Best-of match in progress shows the games won so far, in a lighter weight than a result.
-  const playedSoFar = winsSoFar(state, roundIndex, room, position);
+  // What the games typed so far add up to (wins in a Best-of match, the total otherwise), lighter than a result.
+  const running = runningResult(state, roundIndex, room, position, rowsEditable);
   // An uneven-wins room shows "1/2" (won over needed) from the start, whatever the room's result is.
   const unevenWins = winsBox(state, roundIndex, room, position);
   const scoreText = absent ? (
@@ -322,27 +385,30 @@ export function RoomRow(props: RoomRowProps) {
     >
       {score}
     </span>
-  ) : playedSoFar !== null && !rowsEditable ? (
+  ) : running !== null ? (
     <span
       className={cn(
         'ml-auto flex shrink-0 items-center justify-end text-[15px] font-bold text-muted',
         resultWidth,
       )}
-      title='Games won so far'
+      title={running.title}
     >
-      {playedSoFar}
+      {running.value}
     </span>
   ) : resultWidth ? (
     <span className={cn('ml-auto shrink-0', resultWidth)} />
   ) : null;
-  // A single-game, non-team row takes its one input right in the line; every other editable row gets its inputs below.
-  const inlineInput = rowsEditable && !teamSize && games <= 1;
-  // The member line shows for a team with members, unless a box for each of them takes its place. Save your Buddy
-  // has one box, the defender's, entered like One score per team's: the members stay on the line.
+  // A team row that scores every member (Sum of members) has a box for each of them; the member line gives way to them.
+  // Save your Buddy has one box, the defender's, entered like One score per team's: the members stay on the line.
   const slots = inputsPerTeam ? scoredMemberSlots(state, name, roundIndex, inputsPerTeam) : [];
   const everyMemberHasBox = Boolean(inputsPerTeam) && slots.length === inputsPerTeam;
   const defenderSlot = slots.length > 0 && !everyMemberHasBox ? slots[0] : undefined;
+  const defenderVacant = defenderSlot !== undefined && !team?.members?.[defenderSlot];
   const memberLine = Boolean(unit?.members?.length) && !everyMemberHasBox;
+  // A one-game row with a single box takes it on its own line, in the score's place; a room of several games has a box
+  // per game in the cells, and one per member and game when every member has one.
+  const boxes = rowsEditable && gameColumns;
+  const inlineInput = rowsEditable && !gameColumns && !everyMemberHasBox;
   const nameBlock = (
     <span className={cn('flex min-w-0 flex-col gap-0.5', gameColumns ? 'max-w-full grow' : 'flex-1')}>
       <NameWithMarks
@@ -372,13 +438,19 @@ export function RoomRow(props: RoomRowProps) {
       ) : null}
     </span>
   );
+  const oneBox = defenderVacant ? (
+    <ScoreInput className={cn(compactScoreClass, 'ml-auto')} disabled placeholder='—' />
+  ) : (
+    <BracketScoreInput
+      room={room}
+      roundIndex={roundIndex}
+      scoreKey={scoreKey(roundIndex, room, position, null, defenderSlot ?? null)}
+      state={state}
+    />
+  );
   const resultCells = (
     <>
-      {inlineInput ? (
-        <UnitScoreFields games={1} position={position} room={room} roundIndex={roundIndex} state={state} />
-      ) : (
-        scoreText
-      )}
+      {inlineInput ? oneBox : scoreText}
       {pointsColumn ? (
         <PointsCell
           handReason={props.handReason}
@@ -394,13 +466,28 @@ export function RoomRow(props: RoomRowProps) {
   const rowProps = {
     place: showResults && place !== null ? placeLabel(place, sharedPlace) : null,
     result,
-    stripe: inlineInput ? 'fixed' : memberLine ? 'member-line' : 'line',
+    stripe: inlineInput && !memberLine ? 'fixed' : memberLine ? 'member-line' : 'line',
   } as const;
+  // The cells after the name: a box per game (none on a team's own line when its members have them), or the scores.
+  const cells = !gameColumns ? undefined : !boxes ? (
+    <GameCells columns={columns} scores={gameScores} />
+  ) : everyMemberHasBox ? null : (
+    <GameBoxes
+      classes={classes}
+      member={defenderSlot}
+      name={label}
+      position={position}
+      room={room}
+      roundIndex={roundIndex}
+      state={state}
+      vacant={defenderVacant}
+    />
+  );
   return (
     <div className={cn(roomRowClass, rowSurfaceClasses(index, followed))}>
       {gameColumns ? (
-        // Game columns beside the name: the name and the result keep their place while the games scroll.
-        <RowLine {...rowProps} cells={<GameCells columns={columns} scores={gameScores} />} end={resultCells}>
+        // Game cells beside the name: the name and the result keep their place while the games scroll.
+        <RowLine {...rowProps} cells={cells} classes={classes} end={resultCells}>
           {nameBlock}
         </RowLine>
       ) : (
@@ -411,22 +498,22 @@ export function RoomRow(props: RoomRowProps) {
           </span>
         </RowLine>
       )}
-      {everyMemberHasBox ? <MemberInputs props={props} slots={slots} /> : null}
-      {rowsEditable && !inlineInput && !everyMemberHasBox ? (
-        <div className='mt-1 flex'>
-          {defenderSlot !== undefined && !team?.members?.[defenderSlot] ? (
-            <ScoreInput className={cn(compactScoreClass, 'ml-auto')} disabled placeholder='—' />
-          ) : (
-            <UnitScoreFields
-              games={games}
-              member={defenderSlot}
-              position={position}
-              room={room}
-              roundIndex={roundIndex}
-              state={state}
+      {boxes && everyMemberHasBox ? (
+        <MemberLines
+          classes={classes}
+          props={props}
+          slots={slots}
+          spacer={
+            <ResultSpacer
+              pointsColumn={pointsColumn}
+              resultWidth={resultWidth}
+              wide={props.widePoints === true}
             />
-          )}
-        </div>
+          }
+        />
+      ) : null}
+      {rowsEditable && !gameColumns && everyMemberHasBox ? (
+        <MemberInputs props={props} slots={slots} />
       ) : null}
     </div>
   );

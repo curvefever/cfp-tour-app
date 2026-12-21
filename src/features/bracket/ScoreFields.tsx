@@ -3,9 +3,9 @@ import { setRoundScore } from '../../domain/tournament/score-edits';
 import { unneededGames } from '../../domain/tournament/match-format';
 import { scoreKey } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
-import { CommitScoreInput, cn } from '../../components/ui';
+import { CommitScoreInput, ScoreInput, cn } from '../../components/ui';
 import { useScoreWriter } from './ScoreDraftContext';
-import { unitScoreSummary } from './room-row-inputs';
+import type { RowLayoutClasses } from './game-columns';
 import { DefenderShield } from '../tournament/components/DefenderShield';
 import { MEMBER_SEPARATOR, NO_BREAK_SPACE } from '../tournament/components/member-line';
 import { isDesignatedDefender, teamMemberParts } from './team-member-line';
@@ -56,15 +56,17 @@ export function MemberLabel({
   roundIndex,
   memberIndex,
   memberName,
+  className,
 }: {
   state: TournamentState;
   name: string;
   roundIndex: number;
   memberIndex: number;
   memberName: string;
+  className?: string;
 }) {
   return (
-    <span>
+    <span className={className}>
       {memberName}
       {isDesignatedDefender(state, name, roundIndex, memberIndex) ? (
         <>
@@ -83,6 +85,8 @@ export function BracketScoreInput({
   room,
   className = cn(compactScoreClass, 'ml-auto'),
   disabled,
+  label,
+  title,
 }: {
   state: TournamentState;
   scoreKey: string;
@@ -91,30 +95,24 @@ export function BracketScoreInput({
   className?: string;
   /** The game is not needed (a Best-of match already decided): the box is off. */
   disabled?: boolean;
+  /** The box's accessible name, where its row's text does not name it ("Player 12, G3"). */
+  label?: string;
+  /** What hovering the box says ("Not needed"). */
+  title?: string;
 }) {
   const writeState = useScoreWriter();
   return (
     <CommitScoreInput
+      aria-label={label}
       className={className}
       disabled={disabled}
+      title={title}
       min='0'
       step={1}
       value={String(state.scores[scoreKey] ?? '')}
       data-key={scoreKey}
       onCommit={(value) => writeState((current) => setRoundScore(current, scoreKey, value, roundIndex, room))}
     />
-  );
-}
-
-/** "G3–G5 not needed": the games a decided Best-of room will not play, empty when every game is needed. */
-export function NotNeededNote({ games }: { games: number[] }) {
-  if (games.length === 0) return null;
-  const first = games[0];
-  const last = games[games.length - 1];
-  return (
-    <span className='text-[13px] text-muted'>
-      {first === last ? `G${first}` : `G${first}–G${last}`} not needed
-    </span>
   );
 }
 
@@ -127,51 +125,56 @@ export function TeamScoreFields({ children }: { children: ReactNode }) {
 }
 
 /**
- * The score inputs of one unit that takes a single score per game: one input, or G1..Gn plus a total. `member` is the
- * slot the score is stored under, for a team whose one box is a member's (the defender in Save your Buddy).
+ * One box per game of a room of several games, in the cells of a row (the unit's, or one member's when `member` is a slot:
+ * the key carries it): every game has its box, so Tab never shifts while scores are typed, and a game a decided Best-of
+ * room will not play is switched off. `vacant` is a member slot nobody fills: its boxes are off.
  */
-export function UnitScoreFields({
+export function GameBoxes({
   state,
   roundIndex,
   room,
   position,
-  games,
   member,
+  name,
+  vacant = false,
+  classes,
 }: {
   state: TournamentState;
   roundIndex: number;
   room: number;
   position: number;
-  games: number;
   member?: number;
+  /** Who the boxes are for, in their accessible names: the unit, or the member's name. */
+  name: string;
+  vacant?: boolean;
+  classes: RowLayoutClasses;
 }) {
-  const key = scoreKey(roundIndex, room, position, null, member ?? null);
+  const games = state.rounds[roundIndex]?.numGames ?? 1;
   const notNeeded = unneededGames(state, roundIndex, room);
-  const summary = unitScoreSummary(state, roundIndex, room, position);
-  if (games <= 1)
-    return <BracketScoreInput state={state} scoreKey={key} roundIndex={roundIndex} room={room} />;
   return (
-    <TeamScoreFields>
-      {Array.from({ length: games }, (_, gameIndex) => {
-        const gameKey = scoreKey(roundIndex, room, position, gameIndex + 1, member ?? null);
+    <div className={classes.cells}>
+      {Array.from({ length: games }, (_, index) => {
+        const game = index + 1;
+        const label = `${name}, G${game}`;
+        const key = scoreKey(roundIndex, room, position, game, member ?? null);
+        if (vacant) {
+          return <ScoreInput aria-label={label} className={classes.box} disabled key={key} placeholder='—' />;
+        }
+        const off = notNeeded.includes(game);
         return (
-          <label key={gameKey}>
-            <span>G{gameIndex + 1}</span>
-            <BracketScoreInput
-              state={state}
-              scoreKey={gameKey}
-              roundIndex={roundIndex}
-              room={room}
-              className={compactScoreClass}
-              disabled={notNeeded.includes(gameIndex + 1)}
-            />
-          </label>
+          <BracketScoreInput
+            className={classes.box}
+            disabled={off}
+            key={key}
+            label={label}
+            room={room}
+            roundIndex={roundIndex}
+            scoreKey={key}
+            state={state}
+            title={off ? 'Not needed' : undefined}
+          />
         );
       })}
-      <span className='text-sm font-bold text-foreground'>
-        {summary.label} {summary.value}
-      </span>
-      <NotNeededNote games={notNeeded} />
-    </TeamScoreFields>
+    </div>
   );
 }

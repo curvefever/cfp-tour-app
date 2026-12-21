@@ -43,20 +43,31 @@ afterEach(() => {
   consoleError.mockRestore();
 });
 
-function teams(count: number): TournamentTeam[] {
+function teams(count: number, members = 3): TournamentTeam[] {
   return Array.from({ length: count }, (_, index) => ({
     teamId: `t${index + 1}`,
     teamName: `Team ${index + 1}`,
-    members: ['a', 'b', 'c'].map((member) => ({ name: `T${index + 1}${member}` })),
+    members: ['a', 'b', 'c', 'd', 'e']
+      .slice(0, members)
+      .map((member) => ({ name: `T${index + 1}${member}` })),
   }));
 }
 
 /** Six 3v3 teams in round 1 (three rooms of two teams), scored by `rule`; `games` games in round 1. */
-function threeVThree(rule: TeamScoringRuleKey, games = 1, count = 6): FixtureTournament {
+function threeVThree(
+  rule: TeamScoringRuleKey,
+  games = 1,
+  count = 6,
+  gameFormat: 'team-3v3' | 'team-3v3v3' | 'team-5v5' = 'team-3v3',
+): FixtureTournament {
   const result = generateTournament(
-    createDefaultTournamentState({ confirmedCount: count, players: teams(count), title: 'Buddy Cup' }),
+    createDefaultTournamentState({
+      confirmedCount: count,
+      players: teams(count, gameFormat === 'team-5v5' ? 5 : 3),
+      title: 'Buddy Cup',
+    }),
     createDefaultSetup({
-      gameFormat: 'team-3v3',
+      gameFormat,
       scheduleLogic: 'single-elimination',
       poolingPhase: 'none',
       teamScoringRule: rule,
@@ -131,6 +142,8 @@ describe('the score boxes of a team row, as admin', () => {
     expect(row.textContent?.match(/T\d[a-c]\sDefender/g)).toHaveLength(1);
     expect(row.querySelectorAll('[role="img"][aria-label="Defender"]')).toHaveLength(1);
     expect(box?.parentElement?.textContent).toBe('');
+    // The box is on the name's line, in the score's place: the name shares its parent.
+    expect(box?.parentElement?.parentElement?.textContent).toMatch(/^Team \d+/);
   });
 
   it("writes the typed score on the defender's member key", () => {
@@ -141,13 +154,18 @@ describe('the score boxes of a team row, as admin', () => {
     expect(committed()?.scores['r0-rm1-p0-m0']).toBe(37);
   });
 
-  it("gives a two-game room one unlabelled G1, G2 box each on the defender's keys", () => {
+  it("gives a two-game room one box under G1 and G2 each, on the defender's keys, with no label of a member's name", () => {
     const { view } = renderAdmin(threeVThree('designated-player', 2));
     expect(boxesOfSeat(view.container, 'r0-rm1-p0')).toEqual(['r0-rm1-p0-g1-m0', 'r0-rm1-p0-g2-m0']);
     const first = view.container.querySelector('input[data-key="r0-rm1-p0-g1-m0"]');
-    const labels = Array.from(first?.closest('label')?.parentElement?.querySelectorAll('label') ?? []);
-    // A game's label is "G1": no member's name.
-    expect(labels.map((label) => label.textContent)).toEqual(['G1', 'G2']);
+    expect(first?.closest('label')).toBeNull();
+    expect(view.queryAllByText('G1').length).toBeGreaterThan(0);
+    expect(view.queryAllByText('G2').length).toBeGreaterThan(0);
+    // A box is named by its team and game, never by a member.
+    const names = ['g1', 'g2'].map((game) =>
+      view.container.querySelector(`input[data-key="r0-rm1-p0-${game}-m0"]`)?.getAttribute('aria-label'),
+    );
+    expect(names).toEqual([expect.stringMatching(/^Team \d+, G1$/), expect.stringMatching(/^Team \d+, G2$/)]);
     const row = rowOf(first);
     expect(row.textContent?.match(/T\d[a-c]\sDefender/g)).toHaveLength(1);
     expect(row.textContent?.match(/T\d[a-c]/g)).toHaveLength(3);
@@ -166,6 +184,91 @@ describe('the score boxes of a team row, as admin', () => {
     );
     expect(labels.every((label) => /^T\d[a-c]$/.test(label ?? ''))).toBe(true);
     expect(view.queryAllByText(/T\d[a-c] · T\d[a-c] · T\d[a-c]/)).toHaveLength(0);
+    // The three cells stand in a grid of two equal columns.
+    const cell = view.container.querySelector('input[data-key="r0-rm1-p0-m0"]')?.closest('label');
+    expect(cell?.parentElement?.className).toContain('grid-cols-2');
+  });
+});
+
+describe('one box on the row of a team, and a box for every member', () => {
+  it.each([31, 37])(
+    'gives each of %i teams of One score per team (3v3v3) one box on its own line, the score there once',
+    (count) => {
+      const unscored = threeVThree('survival-teams', 1, count, 'team-3v3v3');
+      const round = unscored.state.curRound;
+      // Every seat scored, so every room is complete and would show each team's score as text too.
+      const seats = new Map<number, number>();
+      const scores = Object.fromEntries(
+        (unscored.state.assignments[round] ?? [])
+          .filter((entry) => entry.room !== null)
+          .map((entry) => {
+            const position = seats.get(entry.room as number) ?? 0;
+            seats.set(entry.room as number, position + 1);
+            return [`r${round}-rm${entry.room}-p${position}`, 100 - position];
+          }),
+      );
+      const fixture = { ...unscored, state: { ...unscored.state, scores } };
+      const { view } = renderAdmin(fixture);
+      const boxes = Array.from(view.container.querySelectorAll<HTMLInputElement>('input[data-key]'));
+      expect(boxes).toHaveLength(Object.keys(scores).length);
+      for (const box of boxes) {
+        // One box a row, with no label, standing in the score's place: no score as text beside it.
+        const row = rowOf(box);
+        expect(row.querySelectorAll('input')).toHaveLength(1);
+        expect(box.closest('label')).toBeNull();
+        expect(box.value).toBe(String(scores[box.dataset.key as string]));
+        expect(row.querySelector('.font-extrabold')).toBeNull();
+        expect(row.textContent).not.toContain(box.value);
+      }
+    },
+  );
+
+  it('lines the five members of a 5v5 team up in two columns, with the vacant slot a disabled box in its cell', () => {
+    const fixture = threeVThree('sum-members', 1, 4, 'team-5v5');
+    const round = fixture.state.curRound;
+    // The first team of the round has only four members left: its fifth slot is vacant.
+    const unit = (fixture.state.assignments[round] ?? []).find((entry) => entry.room === 1)?.name;
+    const teams5 = fixture.state.players as unknown as TournamentTeam[];
+    const shortTeam = teams5.find((team) => team.teamId === unit || team.teamName === unit);
+    if (!shortTeam?.members) throw new Error('no team');
+    const shortened = {
+      ...fixture,
+      state: {
+        ...fixture.state,
+        players: teams5.map((team) =>
+          team === shortTeam ? { ...team, members: team.members?.slice(0, 4) } : team,
+        ),
+      },
+    };
+    const { view } = renderAdmin(shortened);
+    const grid = view.container
+      .querySelector('input[data-key="r0-rm1-p0-m0"]')
+      ?.closest('label')?.parentElement;
+    expect(grid?.className).toContain('grid-cols-2');
+    expect(grid?.children).toHaveLength(5);
+    const fifth = grid?.children[4]?.querySelector('input');
+    expect(fifth?.disabled).toBe(true);
+    expect(fifth?.dataset.key).toBeUndefined();
+    expect(grid?.querySelectorAll('input:not([disabled])')).toHaveLength(4);
+  });
+
+  it('gives a two-game Sum of members room a line per member in the game columns, under the team line', () => {
+    const { view } = renderAdmin(threeVThree('sum-members', 2));
+    for (const game of ['g1', 'g2']) {
+      for (const member of ['m0', 'm1', 'm2']) {
+        expect(view.container.querySelector(`input[data-key="r0-rm1-p0-${game}-${member}"]`)).not.toBeNull();
+      }
+    }
+    // Each member's two boxes share a line with their name; the team's own line has no box.
+    const first = view.container.querySelector<HTMLInputElement>('input[data-key="r0-rm1-p0-g1-m0"]');
+    const second = view.container.querySelector<HTMLInputElement>('input[data-key="r0-rm1-p0-g2-m0"]');
+    expect(first?.parentElement).toBe(second?.parentElement);
+    const line = first?.parentElement?.parentElement;
+    expect(line?.textContent).toMatch(/^T\d[a-c]$/);
+    expect(first?.getAttribute('aria-label')).toMatch(/^T\d[a-c], G1$/);
+    expect(view.container.querySelector('input[data-key="r0-rm1-p0-g1"]')).toBeNull();
+    // One header of games over the card.
+    expect(view.queryAllByText('G1').length).toBeGreaterThan(0);
   });
 });
 

@@ -6,7 +6,7 @@ import type { TournamentState, TournamentTeam } from '../../domain/tournament/ty
 import {
   luckyLoserNames,
   roomGameScores,
-  unitScoreSummary,
+  runningResult,
   winsBox,
   winsBoxTitle,
   winsSoFar,
@@ -51,19 +51,25 @@ describe('on a Best-of room', () => {
     });
   }
 
-  it('sums the total of a summed round and counts the wins of a Best of', () => {
+  it('runs the total of a summed round for the admin only, once a score is typed', () => {
     const summed = oneRoomState({
       players: ['A', 'B'],
       rounds: [{ numGames: 2 }, {}],
-      scores: { 'r0-rm1-p0-g1': 10, 'r0-rm1-p0-g2': 5, 'r0-rm1-p1-g1': 1, 'r0-rm1-p1-g2': 1 },
+      scores: { 'r0-rm1-p0-g1': 10, 'r0-rm1-p0-g2': 5 },
     });
-    expect(unitScoreSummary(summed, 0, 1, 0)).toEqual({ label: 'Total', value: 15 });
+    expect(runningResult(summed, 0, 1, 0, true)).toEqual({ value: 15, title: 'Total so far' });
+    expect(runningResult(summed, 0, 1, 1, true)).toBeNull();
+    expect(runningResult(summed, 0, 1, 0, false)).toBeNull();
+  });
+
+  it('runs the wins of a Best of for everyone', () => {
     const state = bestOfRoom([
       [10, 5],
       [8, 3],
     ]);
-    expect(unitScoreSummary(state, 0, 1, 0)).toEqual({ label: 'Wins', value: 2 });
-    expect(unitScoreSummary(state, 0, 1, 1)).toEqual({ label: 'Wins', value: 0 });
+    expect(runningResult(state, 0, 1, 0, true)).toEqual({ value: 2, title: 'Games won so far' });
+    expect(runningResult(state, 0, 1, 1, false)).toEqual({ value: 0, title: 'Games won so far' });
+    expect(runningResult(bestOfRoom([]), 0, 1, 0, true)).toBeNull();
   });
 
   it('counts the games won so far, and nothing outside a Best of or before a game counts', () => {
@@ -113,9 +119,8 @@ describe('on an uneven-wins room', () => {
     expect(winsBox(winsRoom([[9, 3]]), 0, 1, 0)).toEqual({ text: '1/1', title: '1 of 1 wins needed' });
   });
 
-  it('is no box outside a WINS room, and the summary reads "1/2"', () => {
+  it('is no box outside a WINS room', () => {
     expect(winsBox(oneRoomState({ players: ['A', 'B'] }), 0, 1, 0)).toBeNull();
-    expect(unitScoreSummary(winsRoom([[3, 9]]), 0, 1, 1)).toEqual({ label: 'Wins', value: '1/2' });
     expect(winsBoxTitle(2, 3)).toBe('2 of 3 wins needed');
   });
 });

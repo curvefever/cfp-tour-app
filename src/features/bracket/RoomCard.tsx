@@ -16,14 +16,16 @@ import { cn, roomHeaderClassName } from '../../components/ui';
 import { ExitIcon } from '../tournament/components/ExitIcon';
 import { type ExitLine, poolingExitLines, roomExitLines } from '../tournament/components/exit-lines';
 import { GamesHeader } from './GameScores';
-import { roomGameColumns } from '../../domain/tournament/game-columns';
+import { everyGameColumns, roomGameColumns } from '../../domain/tournament/game-columns';
 import { placesLine, type RankingRoomPlaces } from '../../domain/tournament/ranking-places';
 import {
+  type RowLayout,
+  pinnedScrollPadding,
   pointsColumnClass,
+  pointsWidth,
   resultColumnClass,
   roomShowsGameColumns,
-  scrollableCardClass,
-  scrollableRowsClass,
+  rowLayoutClasses,
 } from './game-columns';
 import { LoneUnitRow, RoomRow } from './RoomRow';
 import { roomRowResult } from '../../domain/tournament/room-row-result';
@@ -101,7 +103,7 @@ export function RoomFrame({
   lines = [],
   matchTag,
   note,
-  scrolls = false,
+  scroll,
   title,
 }: {
   children: ReactNode;
@@ -112,8 +114,8 @@ export function RoomFrame({
   matchTag?: string;
   /** A line under the title: the places a ranking room decides. */
   note?: string;
-  /** The rows have game columns: a phone scrolls them sideways inside the card, the names fixed on the left. */
-  scrolls?: boolean;
+  /** The rows have game cells wider than the card: it scrolls them sideways (where `layout` says), the names fixed on the left; the points column's width, for the pinned end. */
+  scroll?: { layout: RowLayout; points: number };
   /** Where the room's places go: shown by the arrow icon at the right of the header (no icon without lines). */
   lines?: ExitLine[];
   /** Null for the one room of a Custom bracket round: no header, the round's title bar carries its name and its arrow. */
@@ -148,9 +150,9 @@ export function RoomFrame({
         <div className='flex items-center justify-end gap-1.5 px-3 pt-1.5 text-foreground'>{corner}</div>
       ) : null}
       {note ? <div className='px-3 pt-1.5 pb-0.5 text-xs font-bold text-muted'>{note}</div> : null}
-      {scrolls ? (
-        <div className={scrollableCardClass}>
-          <div className={scrollableRowsClass}>{children}</div>
+      {scroll ? (
+        <div className={rowLayoutClasses(scroll.layout).card} style={pinnedScrollPadding(scroll.points)}>
+          <div className={rowLayoutClasses(scroll.layout).rows}>{children}</div>
         </div>
       ) : (
         children
@@ -260,9 +262,16 @@ export function RoomCard({
   const memberInputs = scoredTeamSize(state);
   const placesRange = rankingPlaces?.byRoom.get(room);
   const placesNote = placesRange ? placesLine(placesRange) : undefined;
-  // Where the boxes don't show each game's score, a multi-game room shows it in columns (the Final has its own view).
-  const gameColumns = roomShowsGameColumns(round, rowsEditable);
-  const columns = gameColumns ? roomGameColumns(state, roundIndex, room) : [];
+  // A multi-game room has a cell per game: the score in columns for viewers, a box for an admin's round in play (the
+  // Final has its own view). The correction box stacks the boxes under the name at every width.
+  const gameColumns = roomShowsGameColumns(round);
+  const layout: RowLayout = !rowsEditable ? 'viewer' : plain ? 'edit-stacked' : 'edit';
+  const games = round.numGames ?? 1;
+  const columns = !gameColumns
+    ? []
+    : rowsEditable
+      ? everyGameColumns(games)
+      : roomGameColumns(state, roundIndex, room);
   const sentLine = plain ? null : wentOnLine(wentOnBeforeCorrection(state, roundIndex, room), state);
   const hasCorner =
     !plain && (Boolean(correctButton) || correctionsOfRoom(state, roundIndex, room).length > 0);
@@ -278,13 +287,14 @@ export function RoomCard({
       lines={lines}
       matchTag={roundMatchTag(state, roundIndex)}
       note={placesNote}
-      scrolls={gameColumns}
+      scroll={gameColumns ? { layout, points: points ? pointsWidth(resultCodes !== null) : 0 } : undefined}
       title={namesItsRooms(round) ? title : null}
     >
       {gameColumns ? (
         <GamesHeader
           columns={columns}
           label={points ? 'SCORE' : isMatchRound(round) ? 'WINS' : 'TOTAL'}
+          layout={layout}
           points={Boolean(points)}
           widePoints={resultCodes !== null}
         />
@@ -324,7 +334,7 @@ export function RoomCard({
               gameColumns={gameColumns}
               columns={columns}
               finalPlace={rankingPlaces?.byName.get(entry.name)}
-              games={round.numGames ?? 1}
+              layout={layout}
               index={index}
               inputsPerTeam={rowsEditable ? memberInputs : undefined}
               manual={Boolean(units.find((unit) => unit.name === entry.name)?.manual)}

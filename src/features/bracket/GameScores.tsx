@@ -1,6 +1,6 @@
 import { cn } from '../../components/ui';
 import { type GameColumn, gameColumnLabel } from '../../domain/tournament/game-columns';
-import { pointsColumnClass, resultColumnClass, stickyEndClass, stickyLeadClass } from './game-columns';
+import { type RowLayout, pointsColumnClass, resultColumnClass, rowLayoutClasses } from './game-columns';
 
 const cellClassName = 'w-9.5 shrink-0 text-right whitespace-nowrap';
 
@@ -9,28 +9,35 @@ function scoreText(score: number | null): string {
   return score === null ? '—' : String(score);
 }
 
-/** The header of a room that shows its game scores: one column per game (the games not played in one), then the result, then the points. */
+/**
+ * The header of a room that shows its game cells: one column per game (viewers: the games not played in one; an admin's
+ * score boxes: every game), then the result, then the points. Over a phone's grid of boxes only the game labels show.
+ */
 export function GamesHeader({
   columns,
   label,
+  layout = 'viewer',
   points,
   widePoints = false,
 }: {
   columns: GameColumn[];
   label: 'WINS' | 'TOTAL' | 'SCORE';
+  layout?: RowLayout;
   points: boolean;
   /** The points column is wide enough for result codes, as the rows' is. */
   widePoints?: boolean;
 }) {
+  const classes = rowLayoutClasses(layout);
+  const labels = columns.map((column) => (
+    <span className={layout === 'viewer' ? cellClassName : classes.label} key={gameColumnLabel(column)}>
+      {gameColumnLabel(column)}
+    </span>
+  ));
   return (
-    <div className='flex h-6 items-center gap-2 bg-surface px-3 text-[11px] font-extrabold tracking-[0.08em] text-cfp-text-dim'>
-      <span className={cn('flex self-stretch', stickyLeadClass)} />
-      {columns.map((column) => (
-        <span className={cellClassName} key={gameColumnLabel(column)}>
-          {gameColumnLabel(column)}
-        </span>
-      ))}
-      <span className={cn('flex items-center justify-end gap-2', stickyEndClass)}>
+    <div className={classes.header}>
+      <span className={cn('flex self-stretch', classes.lead, classes.offGrid)} />
+      {layout === 'viewer' ? labels : <div className={classes.cells}>{labels}</div>}
+      <span className={cn('flex items-center justify-end gap-2', classes.end, classes.offGrid)}>
         <span className={cn('text-right', resultColumnClass(points))}>{label}</span>
         {points ? <span className={cn('text-right', pointsColumnClass(widePoints))}>PTS</span> : null}
       </span>

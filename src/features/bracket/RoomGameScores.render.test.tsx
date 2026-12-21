@@ -5,7 +5,7 @@ import { generateTournament } from '../../domain/tournament/generation';
 import { createTournamentRuntime } from '../../domain/tournament/runtime';
 import { createDefaultSetup, createDefaultTournamentState } from '../../domain/tournament/state-defaults';
 import type { PersistedSetup, TournamentState, TournamentTeam } from '../../domain/tournament/types';
-import type { FixtureTournament } from '../../../e2e/screens/fixtures';
+import { type FixtureTournament, fixtureTournaments } from '../../../e2e/screens/fixtures';
 import { advanceTournamentRound } from '../../domain/tournament/transitions';
 import { scoreCurrentRound } from '../../domain/tournament/__tests__/play-through';
 import { renderApp, type AppRole } from '../../test-support/test-app';
@@ -146,11 +146,35 @@ describe('each game of a multi-game room in the Bracket', () => {
     expect(view.queryAllByText('301 · — · — · —')).toHaveLength(0);
   });
 
-  it('leaves the admin in edit mode with the score boxes, and no game columns', () => {
+  it('leaves the admin in edit mode with a score box under each game of the header, and the wins in the result', () => {
     const { fixture } = semisInPlay(37, { semisBestOf: '3' }, [[301, 101]]);
     const view = bracketOf(fixture, 'admin');
-    expect(view.queryAllByText('WINS')).toHaveLength(0);
-    expect(view.container.querySelector('input[data-key$="-g3"]')).not.toBeNull();
+    expect(view.queryAllByText('WINS').length).toBeGreaterThan(0);
+    expect(['G1', 'G2', 'G3'].map((label) => view.queryAllByText(label).length > 0)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    const boxes = view.container.querySelectorAll('input[data-key$="-g3"]');
+    expect(boxes.length).toBeGreaterThan(0);
+    // The game nobody has played yet still has its box: no shared column of games to come.
+    expect(view.queryAllByText(/^G\d–/)).toHaveLength(0);
+  });
+
+  it('gives each row of a 9-game FFA best of 3 a box for every game, and a header of nine labels', () => {
+    const found = fixtureTournaments().find((entry) => entry.id === 'best-of-3-ffa-rooms');
+    if (!found) throw new Error('no fixture');
+    const view = bracketOf(found, 'admin');
+    const games = found.state.rounds[found.state.curRound].numGames;
+    expect(games).toBe(9);
+    const rows = Array.from(view.container.querySelectorAll('input[data-key$="-g1"]')).map((box) =>
+      box.closest('[class*="min-h-8"]'),
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row?.querySelectorAll('input[data-key]')).toHaveLength(9);
+    expect(Array.from({ length: 9 }, (_, game) => view.queryAllByText(`G${game + 1}`).length > 0)).toEqual(
+      Array(9).fill(true),
+    );
   });
 
   it('has no header row in a single-game Semis room', () => {
