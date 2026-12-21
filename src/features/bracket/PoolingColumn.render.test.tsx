@@ -6,6 +6,7 @@ import { built } from '../../domain/tournament/__tests__/layered-test-support';
 import { generated } from '../../domain/tournament/__tests__/test-fixtures';
 import type { Setup } from '../../domain/tournament/__tests__/test-fixtures';
 import { bracketRoundLabels } from '../../domain/tournament/bracket';
+import { describeStandings } from '../../domain/tournament/standings-display';
 import type { TournamentState } from '../../domain/tournament/types';
 import { authOf, testAppContext, type AppRole } from '../../test-support/test-app';
 import { AuthProvider } from '../auth/AuthProvider';
@@ -58,12 +59,13 @@ const notStarted = (state: TournamentState): TournamentState => ({ ...state, sta
 const startedAt = (state: TournamentState): TournamentState => ({ ...state, started: true });
 
 /** The Bracket page of a tournament, as a viewer or as a Tour Host. */
-function renderBracket(state: TournamentState, role: AppRole) {
+function renderBracket(state: TournamentState, role: AppRole, roundNotes?: Record<string, string>) {
   const fixture = {
     id: 'pooling-column',
     state: { ...state, tournamentId: 'pooling-column' },
     status: 'published' as const,
     tabs: ['Bracket'],
+    ...(roundNotes ? { roundNotes } : {}),
   };
   return render(
     <AuthProvider initialAuth={authOf(role)}>
@@ -252,6 +254,104 @@ describe('the qualification block as an admin and once the tournament has starte
     expect(poolingBlockOf(knockOut)).not.toBeNull();
     expect(poolingBlockOf(noPooling)).toBeNull();
     expect(columnOf(renderBracket(notStarted(noPooling), 'viewer'))).toBeNull();
+  });
+});
+
+describe('the qualification block when a bye already earns points', () => {
+  // An odd head-to-head table or Swiss gives Round 1's bye its points at the start: the table reads "live" with no score.
+  const SETUPS: Array<[string, number, Setup]> = [
+    [
+      'a 1v1 Swiss of 37',
+      37,
+      {
+        gameFormat: 'individual-1v1',
+        poolingPhase: 'swiss',
+        scheduleLogic: 'single-elimination',
+        oddCountStrategy: 'bye',
+      },
+    ],
+    [
+      'a 1v1 table of 31',
+      31,
+      {
+        gameFormat: 'individual-1v1',
+        poolingPhase: 'qual-table',
+        qualAdv: '16',
+        scheduleLogic: 'single-elimination',
+        oddCountStrategy: 'bye',
+      },
+    ],
+    [
+      'a 3v3 table of 13 teams',
+      13,
+      {
+        gameFormat: 'team-3v3',
+        poolingPhase: 'qual-table',
+        qualAdv: '8',
+        scheduleLogic: 'single-elimination',
+        oddCountStrategy: 'bye',
+      },
+    ],
+  ];
+
+  it.each(SETUPS)(
+    'keeps the block for %s, started with no score, and the standings after the first score',
+    (_name, count, setup) => {
+      const state = startedAt(generated(count, setup));
+      const display = describeStandings(state);
+      // The scenario is the one that fooled the table's own phase: nothing scored, yet the table is live.
+      expect(display?.phase).toBe('live');
+
+      for (const role of ['viewer', 'admin'] as const) {
+        const view = renderBracket(state, role);
+        const column = columnOf(view) as HTMLElement;
+        expect(column.textContent).toContain('After the last round');
+        expect(column.querySelector('li')).not.toBeNull();
+        expect(view.getAllByRole('tab').map((tab) => tab.textContent)).toContain(
+          column.querySelector('h2')?.textContent,
+        );
+        view.unmount();
+      }
+
+      const scored = scoreCurrentRound(state, { seed: 1, rooms: [1] });
+      const view = renderBracket(scored, 'viewer');
+      expect(columnOf(view)?.textContent).not.toContain('After the last round');
+      expect(columnOf(view)?.querySelector('li')).toBeNull();
+    },
+  );
+
+  it('gives the phone strip the same answer: the item taps open the block, then the standings', () => {
+    const state = startedAt(generated(37, SETUPS[0][2]));
+    const view = renderBracket(state, 'viewer');
+    fireEvent.click(view.getByRole('tab', { name: /^(Swiss|Qualification|Groups)$/ }));
+    expect(columnOf(view)?.className).not.toContain(HIDDEN);
+    expect(columnOf(view)?.textContent).toContain('After the last round');
+    view.unmount();
+
+    const scored = renderBracket(scoreCurrentRound(state, { seed: 1, rooms: [1] }), 'viewer');
+    fireEvent.click(scored.getByRole('tab', { name: /^(Swiss|Qualification|Groups)$/ }));
+    expect(columnOf(scored)?.textContent).not.toContain('After the last round');
+  });
+});
+
+describe("the qualification block and the rounds' settings band", () => {
+  const state = publishedState('published-upper-lower-37');
+  const NOTES = { 'Round 1': 'Map: **Large**' };
+
+  it('has an empty settings band when the rounds have settings, so its box starts level with their rooms', () => {
+    const column = columnOf(renderBracket(state, 'viewer', NOTES)) as HTMLElement;
+
+    expect(column.children).toHaveLength(3);
+    expect(column.children[0].className).toContain('rounded-b-none');
+    expect(column.children[1].className).toContain('min-h-14.75');
+    expect(column.children[2].textContent).toContain('After the last round');
+  });
+
+  it('has none when no round has settings', () => {
+    const column = columnOf(renderBracket(state, 'viewer')) as HTMLElement;
+
+    expect(column.children).toHaveLength(2);
+    expect(column.children[0].className).not.toContain('rounded-b-none');
   });
 });
 

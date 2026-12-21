@@ -1,3 +1,4 @@
+import { roundHasAnyScore } from '../../domain/tournament/scoring';
 import type { StandingsDisplay } from '../../domain/tournament/standings-display';
 import type { TournamentState } from '../../domain/tournament/types';
 import { poolingBlockOf } from '../info/schedule-picture-pooling';
@@ -14,12 +15,12 @@ export type SideColumn =
 
 /**
  * Which column follows the last pooling round, if any (`display` is the tournament's standings, null without a
- * standings phase). Before the first scores the standings have nothing to show: the qualification block of the
+ * standings phase). Before the first score is entered the standings have nothing to show: the qualification block of the
  * schedule picture stands in their place. A tournament with warm-ups only has a "Warm-up" block until it starts.
  */
 export function sideColumnOf(state: TournamentState, display: StandingsDisplay | null): SideColumn | null {
   if (display === null) return warmUpColumn(state);
-  if (display.phase !== 'upcoming') {
+  if (!awaitsFirstScore(state, display)) {
     return {
       kind: 'standings',
       title: standingsNames(display.kind).title,
@@ -35,6 +36,19 @@ export function sideColumnOf(state: TournamentState, display: StandingsDisplay |
     afterRound: display.lastStandingsRoundIndex,
     block: pooling.block,
   };
+}
+
+/**
+ * The standings have nothing to show yet: no score is in. A bye earns points before any score (the table then reads
+ * `live`), so the table's own phase is not enough: a score must have been entered in a round up to the last standings
+ * round. Once the pooling rounds are over the standings stay, scored or not.
+ */
+function awaitsFirstScore(state: TournamentState, display: StandingsDisplay): boolean {
+  if (display.phase === 'upcoming') return true;
+  if (display.phase === 'final') return false;
+  return !state.rounds
+    .slice(0, display.lastStandingsRoundIndex + 1)
+    .some((round, index) => roundHasAnyScore(state, index, round));
 }
 
 function warmUpColumn(state: TournamentState): SideColumn | null {

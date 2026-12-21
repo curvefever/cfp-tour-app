@@ -167,11 +167,13 @@ describe('poolingBlockOf, the block the Bracket shows', () => {
     expect(found?.lastRoundIndex).toBe(2);
   });
 
-  it('reads the declared schedule, not a name: a state without its draw gives the same block', () => {
+  it('does not depend on the draw: a state without its line-up, or with some units removed from a room, gives the same block', () => {
     const state = generated(13, { ...GROUPS, qualAdv: '6', groupExit: 'fair-cut' });
     const undrawn = { ...state, assignments: state.assignments.map(() => []) };
+    const fewerSeated = { ...state, assignments: state.assignments.map((round) => round.slice(3)) };
 
     expect(poolingBlockOf(undrawn)).toEqual(poolingBlockOf(state));
+    expect(poolingBlockOf(fewerSeated)).toEqual(poolingBlockOf(state));
   });
 
   it('is null without pooling rounds', () => {
