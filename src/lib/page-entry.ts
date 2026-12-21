@@ -1,4 +1,4 @@
-import type { ActiveTab } from '../../domain/tournament/types';
+import type { ActiveTab } from '../domain/tournament/types';
 
 /** What one history entry remembers of its page: the tournament and tab it shows, and where the page was scrolled to. */
 export interface PageEntry {
@@ -51,4 +51,9 @@ export function pageOfAddress(search: string): PageEntry {
   return tournamentId
     ? { tournamentId, tab: 'info', scrollY: 0 }
     : { tournamentId: null, tab: 'tournaments', scrollY: 0 };
+}
+
+/** The page the browser's current history entry shows (from the address, for an entry that is not ours). */
+export function currentPage(): PageEntry {
+  return readPageEntry(window.history.state) ?? pageOfAddress(window.location.search);
 }

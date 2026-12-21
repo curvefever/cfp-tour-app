@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
 import type { ActiveTab } from '../../domain/tournament/types';
-import { pageOfAddress, readPageEntry, samePage, writePageEntry, type PageEntry } from './page-entry';
+import { readPageEntry, samePage, writePageEntry } from '../../lib/page-entry';
 
 /** The tournament and tab a page shows. */
 export interface PageView {
@@ -9,11 +9,6 @@ export interface PageView {
 }
 
 export type HistoryWrite = 'push' | 'replace';
-
-/** The page the browser's current history entry shows (from the address, for an entry that is not ours). */
-export function currentPage(): PageEntry {
-  return readPageEntry(window.history.state) ?? pageOfAddress(window.location.search);
-}
 
 function addressOf(tournamentId: string | null): string {
   return tournamentId

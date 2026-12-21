@@ -16,9 +16,7 @@ export function DeleteTournamentDialog({
   onDelete: () => void;
   onCancel: () => void;
 }) {
-  useCloseOnBack(() => {
-    if (!working) onCancel();
-  });
+  useCloseOnBack(onCancel, !working);
   return (
     <Modal titleId='delete-tournament-title' title='Delete tournament'>
       <p>

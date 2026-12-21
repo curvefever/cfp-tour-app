@@ -7,7 +7,7 @@ import { settle } from '../../test-support/test-app';
 import { fixtureTournaments, storedState, type FixtureTournament } from '../../../e2e/screens/fixtures';
 import * as firebaseClient from '../sync/firebase-client';
 import { UNAVAILABLE_NOTICE } from '../tournaments/visit';
-import { writePageEntry } from './page-entry';
+import { writePageEntry } from '../../lib/page-entry';
 
 // Each test renders the whole app: more than the default five seconds when the suite runs in parallel.
 vi.setConfig({ testTimeout: 30_000 });

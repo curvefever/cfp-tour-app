@@ -2,7 +2,8 @@ import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction }
 import type { TournamentState } from '../../domain/tournament/types';
 import { canOpenByLink, UNAVAILABLE_NOTICE } from '../tournaments/visit';
 import type { TournamentIndexState } from '../tournaments/useTournamentIndex';
-import { currentPage, type HistoryWrite, type PageView } from './usePageHistory';
+import { currentPage } from '../../lib/page-entry';
+import type { HistoryWrite, PageView } from './usePageHistory';
 
 /**
  * The browser's Back and Forward: the page of the history entry is shown again. Within the loaded tournament the tab

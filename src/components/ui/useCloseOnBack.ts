@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { readPageEntry, writePageEntry } from '../../features/tournament/page-entry';
-import { currentPage } from '../../features/tournament/usePageHistory';
+import { currentPage, readPageEntry, writePageEntry } from '../../lib/page-entry';
 
 function newWindowId(): string {
   return `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -25,11 +24,15 @@ function pushWindowEntry(): string {
  * the entry before calls `onClose`. A window closed another way (its Close button, Escape, or going away) removes its
  * entry with `history.back()` if it is still the current one, so no dead Back press stays behind. Use it in a component
  * that exists only while the window is open. A page change made from the window (`record` in `usePageHistory`)
- * replaces the window's entry, so it is not left behind either.
+ * replaces the window's entry, so it is not left behind either. While `canClose` is false (a send is under way) a Back
+ * does not close the window: the browser has already moved to the entry before, so the hook moves forward again to its
+ * own entry, and the Back is not used up.
  */
-export function useCloseOnBack(onClose: () => void): void {
+export function useCloseOnBack(onClose: () => void, canClose = true): void {
   const latestClose = useRef(onClose);
   latestClose.current = onClose;
+  const latestCanClose = useRef(canClose);
+  latestCanClose.current = canClose;
   const windowId = useRef<string | null>(null);
   const leaving = useRef<number | null>(null);
 
@@ -42,7 +45,9 @@ export function useCloseOnBack(onClose: () => void): void {
       windowId.current = pushWindowEntry();
     }
     const closeOnBack = () => {
-      if (!isOwnEntry(windowId.current)) latestClose.current();
+      if (isOwnEntry(windowId.current)) return;
+      if (latestCanClose.current) latestClose.current();
+      else window.history.forward();
     };
     window.addEventListener('popstate', closeOnBack);
     return () => {

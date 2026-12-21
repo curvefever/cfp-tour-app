@@ -23,9 +23,7 @@ function LoginDialog({ onCancel, onSignedIn }: { onCancel(): void; onSignedIn():
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const submitting = auth.status === "submitting";
-  useCloseOnBack(() => {
-    if (!submitting) onCancel();
-  });
+  useCloseOnBack(onCancel, !submitting);
 
   useEffect(() => {
     auth.clearError();
