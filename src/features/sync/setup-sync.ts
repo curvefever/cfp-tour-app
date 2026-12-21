@@ -48,6 +48,8 @@ export class SetupSync {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private unsubscribe: (() => void) | null = null;
   private pushInFlight = false;
+  /** Settles when the push in flight has; null while nothing is being sent. */
+  private inFlight: Promise<void> | null = null;
   private remoteReceivedSincePush = false;
   private readonly retry = new PushRetry();
 
@@ -75,11 +77,18 @@ export class SetupSync {
     );
   }
 
-  /** Sends what is waiting now instead of after the debounce, e.g. before leaving the tournament or signing in again. */
+  /**
+   * Sends what is waiting now instead of after the debounce, e.g. before leaving the tournament or signing in again.
+   * A push already in flight is waited for first: an edit made meanwhile is sent after it, not left behind.
+   */
   async flush(): Promise<void> {
     this.retry.reset();
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
+    for (;;) {
+      if (this.timer) clearTimeout(this.timer);
+      this.timer = null;
+      if (!this.inFlight) break;
+      await this.inFlight;
+    }
     // A push that failed leaves no timer behind, but its fields are still dirty: `push` sends them.
     await this.push();
   }
@@ -132,6 +141,7 @@ export class SetupSync {
   }
 
   private async push(): Promise<void> {
+    let settleInFlight: () => void = () => {};
     this.timer = null;
     if (!this.transport || !this.tournamentId) return;
     if (this.pushInFlight) {
@@ -151,6 +161,7 @@ export class SetupSync {
       setupDescription(atPush),
     );
     this.pushInFlight = true;
+    this.inFlight = new Promise<void>((resolve) => (settleInFlight = resolve));
     this.remoteReceivedSincePush = false;
     try {
       if (Object.keys(summary).length) await this.transport.update(this.tournamentId, patch, summary);
@@ -165,6 +176,8 @@ export class SetupSync {
       this.scheduleRetry();
     } finally {
       this.pushInFlight = false;
+      this.inFlight = null;
+      settleInFlight();
     }
   }
 

@@ -344,6 +344,31 @@ describe('SetupSync', () => {
     expect(transport.update).toHaveBeenCalledTimes(1);
   });
 
+  it('waits for the push in flight on flush, then sends the field edited meanwhile', async () => {
+    let release: () => void = () => {};
+    const update = vi
+      .fn<SetupTransport['update']>()
+      .mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)))
+      .mockResolvedValue(undefined);
+    const stored = setupWith();
+    const { sync } = start(stored, { update });
+    sync.updateLocal(stored, setupWith({ qualAdv: '7' }));
+    await vi.advanceTimersByTimeAsync(400);
+    expect(update).toHaveBeenCalledTimes(1);
+    sync.updateLocal(setupWith({ qualAdv: '7' }), setupWith({ qualAdv: '8' }));
+
+    let flushed = false;
+    const flushing = sync.flush().then(() => (flushed = true));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(flushed).toBe(false);
+    expect(update).toHaveBeenCalledTimes(1);
+
+    release();
+    await flushing;
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenLastCalledWith('t1', { qualAdv: '8' });
+  });
+
   it('sends a field whose push was refused on the next flush, with no further edit', async () => {
     const update = vi
       .fn<SetupTransport['update']>()

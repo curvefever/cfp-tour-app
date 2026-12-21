@@ -142,6 +142,8 @@ export class SyncCoordinator {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private unsubscribe: (() => void) | null = null;
   private pushInFlight = false;
+  /** Settles when the push in flight has; null while nothing is being sent. */
+  private inFlight: Promise<void> | null = null;
   private readonly retry = new PushRetry();
 
   constructor(initial: TournamentState, options: SyncCoordinatorOptions) {
@@ -192,11 +194,18 @@ export class SyncCoordinator {
     return this.base;
   }
 
-  /** Sends what is waiting now instead of after the debounce, e.g. before leaving the tournament or signing in again. */
+  /**
+   * Sends what is waiting now instead of after the debounce, e.g. before leaving the tournament or signing in again.
+   * A push already in flight is waited for first: an edit made meanwhile is sent after it, not left behind.
+   */
   async flush(): Promise<void> {
     this.retry.reset();
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
+    for (;;) {
+      if (this.timer) clearTimeout(this.timer);
+      this.timer = null;
+      if (!this.inFlight) break;
+      await this.inFlight;
+    }
     // A push that failed leaves no timer behind, but its edits are still unsent: `push` finds them in the diff.
     await this.push();
   }
@@ -227,6 +236,7 @@ export class SyncCoordinator {
   }
 
   private async push(): Promise<void> {
+    let settleInFlight: () => void = () => {};
     this.timer = null;
     if (this.mode === 'viewer' || !this.transport || !this.tournamentId) return;
     // Every tournament exists in Firebase before it is edited, so nothing is sent until its first snapshot has
@@ -254,6 +264,7 @@ export class SyncCoordinator {
       return;
     }
     this.pushInFlight = true;
+    this.inFlight = new Promise<void>((resolve) => (settleInFlight = resolve));
     this.remoteReceivedSincePush = false;
     try {
       const summary = this.describe
@@ -274,6 +285,8 @@ export class SyncCoordinator {
       this.scheduleRetry();
     } finally {
       this.pushInFlight = false;
+      this.inFlight = null;
+      settleInFlight();
     }
   }
 

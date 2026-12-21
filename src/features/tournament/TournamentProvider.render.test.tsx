@@ -377,9 +377,9 @@ describe('the Back and Forward buttons', () => {
     it('two Backs show only the last page', async () => {
       const { view, release } = await withHeldPatch();
 
-      // The first Back waits for the held patch; the second finds the send already under way and shows its page.
+      // Both Backs wait for the held patch: the tournament is not left before it has been sent.
       await traverseHistory(-1, 2);
-      expect(headingOf(view, 'Ffa37 Pooling').length).toBeGreaterThan(0);
+      expect(headingOf(view, 'Ffa37 Quarters').length).toBeGreaterThan(0);
       release();
       await settle();
 
@@ -455,5 +455,44 @@ describe('the scroll position', () => {
     await settle();
 
     expect(scrollTo()).not.toHaveBeenCalled();
+  });
+});
+
+describe('a score typed while another is being sent', () => {
+  it.each(['Back', 'Exit'])('is sent before %s leaves the tournament', async (way) => {
+    const view = renderProviderApp({ fixtures: [pooling, quarters], role: 'admin' });
+    await settle();
+    fireEvent.click(view.getByRole('button', { name: /Ffa37 Pooling/ }));
+    await settle();
+    let release: () => void = () => {};
+    view.sync.update.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
+    const [first, second] = [...view.container.querySelectorAll<HTMLInputElement>('input[data-key]')].filter(
+      (input) => input.value === '' && !input.disabled,
+    );
+    const type = (box: HTMLInputElement, value: string) => {
+      fireEvent.focus(box);
+      fireEvent.change(box, { target: { value } });
+      fireEvent.blur(box);
+    };
+    type(first, '9');
+    await afterSyncDelay();
+    expect(view.sync.update).toHaveBeenCalledTimes(1);
+    type(second, '8');
+
+    if (way === 'Back') await traverseHistory(-1);
+    else {
+      fireEvent.click(tabButton(view, 'Info'));
+      fireEvent.click(view.getAllByRole('button', { name: 'Exit tournament view' })[0]);
+      await settle();
+    }
+    // The tournament is still on screen: the second score has not gone out yet.
+    expect(headingOf(view, 'Ffa37 Pooling').length).toBeGreaterThan(0);
+    release();
+    await settle();
+
+    expect(view.sync.update).toHaveBeenCalledTimes(2);
+    expect(view.sync.update).toHaveBeenLastCalledWith(pooling.id, { [`scores/${second.dataset.key}`]: 8 });
+    expect(headingOf(view, 'Ffa37 Pooling')).toHaveLength(0);
+    expect(tabButton(view, 'Tournaments').getAttribute('aria-current')).toBe('page');
   });
 });

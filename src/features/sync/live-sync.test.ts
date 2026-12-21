@@ -496,6 +496,32 @@ describe('SyncCoordinator', () => {
       expect(transport.update).toHaveBeenCalledTimes(1);
     });
 
+    it('waits for the push in flight on flush, then sends the score typed meanwhile', async () => {
+      const stored = createDefaultTournamentState();
+      let release: () => void = () => {};
+      const update = vi
+        .fn<SyncTransport['update']>()
+        .mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)))
+        .mockResolvedValue(undefined);
+      const { coordinator } = startWriter(stored, { update });
+      const first = createDefaultTournamentState({ scores: { a: 1 } });
+      coordinator.updateLocal(stored, first);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(update).toHaveBeenCalledTimes(1);
+      coordinator.updateLocal(first, createDefaultTournamentState({ scores: { a: 1, b: 2 } }));
+
+      let flushed = false;
+      const flushing = coordinator.flush().then(() => (flushed = true));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(flushed).toBe(false);
+      expect(update).toHaveBeenCalledTimes(1);
+
+      release();
+      await flushing;
+      expect(update).toHaveBeenCalledTimes(2);
+      expect(update).toHaveBeenLastCalledWith('t1', { 'scores/b': 2 });
+    });
+
     it('keeps a score whose push was refused, and sends it on the next flush', async () => {
       const stored = createDefaultTournamentState();
       const update = vi
