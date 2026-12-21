@@ -125,12 +125,14 @@ export function ScreenshotsControl() {
             />
             <button
               aria-label='Delete screenshot'
-              className='absolute top-1 right-1 size-6.5 cursor-pointer rounded-sm border-0 bg-background/85 text-sm text-cfp-danger-text hover:bg-background disabled:cursor-not-allowed disabled:opacity-50'
+              className='group absolute top-1 right-1 flex size-6.5 cursor-pointer items-center justify-center text-sm text-cfp-danger-text disabled:cursor-not-allowed disabled:opacity-50 max-[700px]:top-0 max-[700px]:right-0 max-[700px]:size-11 max-[700px]:items-start max-[700px]:justify-end max-[700px]:p-1'
               disabled={busy || readOnly}
               onClick={() => void remove(imageId)}
               type='button'
             >
-              ✕
+              <span className='flex size-6.5 items-center justify-center rounded-sm bg-background/85 group-hover:bg-background'>
+                ✕
+              </span>
             </button>
           </div>
         ))}

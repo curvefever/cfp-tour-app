@@ -13,6 +13,8 @@ export const Route = createRootRoute({
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       { title: 'Curve Fever Pro Tournament Hub' },
       { name: 'theme-color', content: '#0B1D2E' },
+      // Phone browsers that darken pages themselves look for this tag.
+      { name: 'color-scheme', content: 'dark' },
     ],
     links: [
       // Served from public/ at the site root.

@@ -4,8 +4,8 @@ const menuItemClassName =
   'w-full cursor-pointer rounded px-3 py-2 text-left text-sm font-semibold text-foreground hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary';
 
 /**
- * "Signed in · <role>" in the header: a button that opens a menu to view the pages as a spectator and to sign out. On a phone the button is a
- * circle with the name's initial instead (CSS only).
+ * The signed-in admin in the header, at every width: a circle with the name's initial (a 44 px tap target) that opens a panel with the name and
+ * the role, and under them a menu to view the pages as a spectator and to sign out.
  */
 export function AccountMenu({
   name,
@@ -37,52 +37,56 @@ export function AccountMenu({
     };
   }, [open]);
 
+  const signedInAs = `Signed in as ${name}${role ? ` · ${role}` : ''}`;
+
   return (
     <div className='relative' ref={container}>
       <button
         aria-expanded={open}
         aria-haspopup='menu'
-        className='cursor-pointer rounded px-1.5 py-1 text-[13px] max-[700px]:flex max-[700px]:min-h-11 max-[700px]:min-w-11 max-[700px]:items-center max-[700px]:justify-center whitespace-nowrap text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+        aria-label={signedInAs}
+        className='flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
         onClick={() => setOpen((current) => !current)}
       >
-        <span className='max-[700px]:hidden'>Signed in{role ? ` · ${role}` : ''}</span>
         <span
-          aria-label={`Signed in as ${name}${role ? ` · ${role}` : ''}`}
-          className='flex size-7.5 items-center justify-center rounded-full bg-surface-hover text-sm font-bold text-foreground uppercase min-[701px]:hidden'
-          role='img'
+          aria-hidden='true'
+          className='flex size-7.5 items-center justify-center rounded-full bg-surface-hover text-sm font-bold text-foreground uppercase'
         >
           {name.trim().charAt(0)}
         </span>
       </button>
       {open ? (
-        <div
-          className='absolute top-full right-0 z-10 mt-1 min-w-44 rounded-md border border-surface-hover bg-surface p-1 shadow-[0_10px_30px_var(--shadow-floating)]'
-          role='menu'
-        >
-          {onViewAsSpectator ? (
+        <div className='absolute top-full right-0 z-10 mt-1 w-max max-w-64 min-w-44 rounded-md border border-surface-hover bg-surface p-1 shadow-[0_10px_30px_var(--shadow-floating)]'>
+          <div className='border-b border-surface-hover px-3 py-2 text-sm break-words'>
+            <div className='font-bold text-foreground'>{name}</div>
+            {role ? <div className='text-muted'>{role}</div> : null}
+          </div>
+          <div className='pt-1' role='menu'>
+            {onViewAsSpectator ? (
+              <button
+                autoFocus
+                className={menuItemClassName}
+                onClick={() => {
+                  setOpen(false);
+                  onViewAsSpectator();
+                }}
+                role='menuitem'
+              >
+                View as spectator
+              </button>
+            ) : null}
             <button
-              autoFocus
+              autoFocus={!onViewAsSpectator}
               className={menuItemClassName}
               onClick={() => {
                 setOpen(false);
-                onViewAsSpectator();
+                onSignOut();
               }}
               role='menuitem'
             >
-              View as spectator
+              Sign out
             </button>
-          ) : null}
-          <button
-            autoFocus={!onViewAsSpectator}
-            className={menuItemClassName}
-            onClick={() => {
-              setOpen(false);
-              onSignOut();
-            }}
-            role='menuitem'
-          >
-            Sign out ({name})
-          </button>
+          </div>
         </div>
       ) : null}
     </div>
