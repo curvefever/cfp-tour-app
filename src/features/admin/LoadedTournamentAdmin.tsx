@@ -39,7 +39,7 @@ export function LoadedTournamentAdmin() {
           <div className='flex flex-col gap-5'>
             {app.state.started ? <SyncStatusLine /> : null}
             <TournamentStatusPanel />
-            {app.state.started ? <CopyViewerLink className='min-[701px]:hidden max-[700px]:w-full' /> : null}
+            {app.state.started ? <CopyViewerLink className='min-[700px]:hidden max-[700px]:w-full' /> : null}
             {app.state.started ? <RunningAdmin /> : <SetupView />}
           </div>
         </PresenceProvider>

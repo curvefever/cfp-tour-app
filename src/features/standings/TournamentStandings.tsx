@@ -72,7 +72,7 @@ export function TournamentStandings({
             unitLabel={unitLabel}
           />
           <StandingsCompactList
-            className='min-[701px]:hidden'
+            className='min-[700px]:hidden'
             display={display}
             followKey={followKey}
             marks={marks[table.key]}

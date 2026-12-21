@@ -155,7 +155,7 @@ export function InfoView() {
         General tournament rules →
       </a>
       <ExitTournamentButton
-        className='self-start max-[700px]:h-11 min-[701px]:hidden'
+        className='self-start max-[700px]:h-11 min-[700px]:hidden'
         onExit={() => void exitTournament()}
       />
     </div>

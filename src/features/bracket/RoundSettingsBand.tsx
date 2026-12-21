@@ -8,7 +8,7 @@ import { ScreenshotThumb } from '../info/ScreenshotThumb';
 import { usePopupPin } from './PopupIcon';
 
 /** A band is at least 59 px tall on a wide screen (two lines of note), so short notes keep the rooms level. */
-const bandClass = 'rounded-b px-3.5 pt-2.25 pb-2.5 min-[701px]:min-h-14.75';
+const bandClass = 'rounded-b px-3.5 pt-2.25 pb-2.5 min-[700px]:min-h-14.75';
 
 /** The sliders icon of the round settings: three bars with a knob each. */
 export function SlidersIcon({ size = 16, strokeWidth = 1.6 }: { size?: number; strokeWidth?: number }) {

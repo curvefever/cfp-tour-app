@@ -50,7 +50,7 @@ describe('AppHeader on a phone', () => {
     const buttons = view.getAllByRole('button', { name: 'Tournaments' });
     expect(buttons).toHaveLength(2);
     const [phone, desktop] = [
-      buttons.find((button) => button.className.includes('min-[701px]:hidden')),
+      buttons.find((button) => button.className.includes('min-[700px]:hidden')),
       buttons.find((button) => button.className.includes('max-[700px]:hidden')),
     ];
     expect(phone).toBeDefined();
@@ -79,7 +79,7 @@ describe('AppHeader on a phone', () => {
       const button = view.getByRole('button', { name: 'CFP Tournament Hub' });
       const name = within(button).getByText('CFP Tournament Hub');
       view.unmount();
-      return name.className.includes('min-[701px]:max-[940px]:hidden');
+      return name.className.includes('min-[700px]:max-[940px]:hidden');
     };
 
     expect(hidesInRange(true)).toBe(true);

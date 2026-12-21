@@ -37,7 +37,7 @@ export function ConfirmStartBar({ pinned = false }: { pinned?: boolean }) {
       className={cn(
         'flex flex-col gap-3.5',
         pinned
-          ? 'sticky bottom-0 z-30 -mx-3 w-[calc(100%+24px)] basis-full gap-2 border-t border-surface-hover bg-background px-3 pt-2 pb-1.5 min-[701px]:hidden'
+          ? 'sticky bottom-0 z-30 -mx-3 w-[calc(100%+24px)] basis-full gap-2 border-t border-surface-hover bg-background px-3 pt-2 pb-1.5 min-[700px]:hidden'
           : 'max-[700px]:hidden',
       )}
       data-confirm-start={pinned ? 'pinned' : 'inline'}

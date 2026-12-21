@@ -153,7 +153,7 @@ export function RoundStrip({
   }, [menuOpen]);
 
   return (
-    <div className='relative mb-3 min-[701px]:hidden' ref={container}>
+    <div className='relative mb-3 min-[700px]:hidden' ref={container}>
       <div
         aria-label='Rounds'
         className={cn('relative flex gap-1.5 overflow-x-auto', hiddenScrollbarClass)}

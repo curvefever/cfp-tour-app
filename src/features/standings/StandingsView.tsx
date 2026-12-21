@@ -32,7 +32,7 @@ function Explanation({ display, state }: { display: StandingsDisplay; state: Tou
       </h2>
       <button
         aria-expanded={open}
-        className='flex min-h-11 cursor-pointer items-center gap-2 px-3 text-left text-sm font-bold min-[701px]:hidden focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary'
+        className='flex min-h-11 cursor-pointer items-center gap-2 px-3 text-left text-sm font-bold min-[700px]:hidden focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary'
         onClick={() => setOpen((current) => !current)}
         type='button'
       >

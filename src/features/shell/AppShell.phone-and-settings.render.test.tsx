@@ -151,7 +151,7 @@ describe('Standings tab on a phone: the compact list', () => {
 
     expect(view.getByRole('table').parentElement?.className).toContain('max-[700px]:hidden');
     const row = rowOf(view, 'Player 26');
-    expect(row?.closest('div[class*="min-[701px]:hidden"]')).not.toBeNull();
+    expect(row?.closest('div[class*="min-[700px]:hidden"]')).not.toBeNull();
     expect(row?.textContent).toContain('8 · 8 · 6');
   });
 
@@ -257,7 +257,7 @@ describe('Setup on a phone: Confirm & Start', () => {
     const inline = bars.find((bar) => bar.dataset.confirmStart === 'inline');
     const pinned = bars.find((bar) => bar.dataset.confirmStart === 'pinned');
     expect(inline?.className).toContain('max-[700px]:hidden');
-    expect(pinned?.className).toContain('min-[701px]:hidden');
+    expect(pinned?.className).toContain('min-[700px]:hidden');
     expect(pinned?.className).toContain('sticky');
     expect(pinned?.className).toContain('bottom-0');
     // The pinned bar is a child of the page itself, so it can stay at the screen's bottom along the whole page.
@@ -288,7 +288,7 @@ describe('Admin tab on a phone', () => {
     expect(links).toHaveLength(2);
     const [desktop, phone] = [
       links.find((link) => link.className.includes('max-[700px]:hidden')),
-      links.find((link) => link.className.includes('min-[701px]:hidden')),
+      links.find((link) => link.className.includes('min-[700px]:hidden')),
     ];
     expect(desktop).toBeDefined();
     expect(phone?.className).toContain('max-[700px]:w-full');
