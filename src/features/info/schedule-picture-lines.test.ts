@@ -22,6 +22,13 @@ describe('columnLines: one line while a shrink to 85% is enough', () => {
     ]);
   });
 
+  it('keeps two lines whose width is just past available while 85% of it is enough', () => {
+    const four = same(4); // a line of two is 260 wide; all four on one line are 500
+    expect(sizes(columnLines(four, GAP, PADDING, 300))).toEqual([2, 2]);
+    expect(sizes(columnLines(four, GAP, PADDING, 240))).toEqual([2, 2]); // 260 > 240, but 260 × 0.85 = 221
+    expect(sizes(columnLines(four, GAP, PADDING, 220))).toEqual([1, 1, 1, 1]); // 260 needs 221
+  });
+
   it('has no line for no column', () => {
     expect(columnLines([], GAP, PADDING, 500)).toEqual([]);
   });
@@ -35,11 +42,15 @@ describe('columnLines: the fewest lines, as even as they can be', () => {
     expect(Math.max(...runs.map((run) => widthOf(widths, run)))).toBe(980);
   });
 
-  it('never makes a line wider than available, and adds a line only when it has to', () => {
+  it('cuts Kings Valley into two lines at 1154 and a phone into as few lines as 85% allows', () => {
     const widths = [157, 126, 120, 126, 120, 124, 120, 124, 120, 126, 120, 125, 120, 122, 120, 120];
-    // Two lines would need 2350 px between them: too much for 2 × 1154, so three.
-    expect(sizes(columnLines(widths, GAP, PADDING, 1154))).toHaveLength(3);
-    expect(sizes(columnLines(widths, GAP, PADDING, 1200))).toHaveLength(2);
+    const runs = columnLines(widths, GAP, PADDING, 1154);
+    expect(sizes(runs)).toEqual([8, 8]);
+    expect(Math.max(...runs.map((run) => widthOf(widths, run)))).toBe(1197);
+    expect(columnLines(widths, GAP, PADDING, 308).length).toBeGreaterThan(5);
+    for (const run of columnLines(widths, GAP, PADDING, 308)) {
+      expect(run.end - run.start === 1 || widthOf(widths, run) * 0.85 <= 308).toBe(true);
+    }
   });
 
   it('puts a column wider than the width alone on its line', () => {
@@ -52,23 +63,22 @@ describe('columnLines: the fewest lines, as even as they can be', () => {
 
   it('matches a brute-force search over every cut of 8 columns', () => {
     const widths = [120, 180, 150, 130, 220, 120, 160, 140];
-    for (const available of [260, 340, 420, 520, 640, 800, 1000]) {
+    for (const available of [200, 260, 340, 420, 520, 640, 800, 1000]) {
       const runs = columnLines(widths, GAP, PADDING, available);
       expect(runs[0].start).toBe(0);
       runs.forEach((run, index) => {
         if (index > 0) expect(run.start).toBe(runs[index - 1].end);
       });
       expect(runs.at(-1)?.end).toBe(widths.length);
-      expect(best(widths, available)).toEqual(
-        runs.length === 1 && widthOf(widths, runs[0]) * 0.85 <= available
-          ? { lines: 1, widest: widthOf(widths, runs[0]) }
-          : { lines: runs.length, widest: Math.max(...runs.map((run) => widthOf(widths, run))) },
-      );
+      expect(best(widths, available)).toEqual({
+        lines: runs.length,
+        widest: Math.max(...runs.map((run) => widthOf(widths, run))),
+      });
     }
   });
 });
 
-/** Every way to cut `widths` into runs: the fewest runs that all fit `available` (or stand alone), and the narrowest widest run among them. */
+/** Every way to cut `widths` into runs: the fewest runs that all fit `available` at 85% (or stand alone), and the narrowest widest run among them. */
 function best(widths: number[], available: number): { lines: number; widest: number } {
   let result = { lines: Infinity, widest: Infinity };
   for (let mask = 0; mask < 1 << (widths.length - 1); mask += 1) {
@@ -80,7 +90,7 @@ function best(widths: number[], available: number): { lines: number; widest: num
         start = index + 1;
       }
     });
-    const fits = runs.every((run) => run.end - run.start === 1 || widthOf(widths, run) <= available);
+    const fits = runs.every((run) => run.end - run.start === 1 || widthOf(widths, run) * 0.85 <= available);
     if (!fits) continue;
     const widest = Math.max(...runs.map((run) => widthOf(widths, run)));
     if (runs.length < result.lines || (runs.length === result.lines && widest < result.widest)) {

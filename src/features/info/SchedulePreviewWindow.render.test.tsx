@@ -32,6 +32,11 @@ describe('the width the picture may take', () => {
     expect(pictureWidthFor(1440)).toBe(1306);
     expect(pictureWidthFor(390)).toBe(308);
   });
+
+  it('counts a page below 700 px as a phone (12 px padding) and 700 px as not', () => {
+    expect(pictureWidthFor(699)).toBe(617); // 659 less 2 × 12, the border and the scrollbar
+    expect(pictureWidthFor(700)).toBe(598); // 660 less 2 × 22, the border and the scrollbar
+  });
 });
 
 describe('SchedulePreviewWindow', () => {

@@ -46,6 +46,27 @@ const ladder = () =>
 const textRight = (text: TextItem) => text.x + measure(text.text, text.font);
 const textLeft = (text: TextItem) => text.x - measure(text.text, text.font);
 
+/** The cards of each line of columns: the columns in order, a new line where the next column starts no further right. */
+function linesOf(
+  picture: SchedulePictureModel,
+  layout: PictureLayout,
+): { cards: LayoutCard[]; boxes: Box[] }[] {
+  const columns = [...new Set(picture.cards.map((card) => card.column))].sort((a, b) => a - b);
+  const lines: { cards: LayoutCard[]; boxes: Box[] }[] = [{ cards: [], boxes: [] }];
+  if (layout.pooling) lines[0].boxes.push(layout.pooling.box);
+  let lastX = layout.pooling ? layout.pooling.box.x : -1;
+  for (const column of columns) {
+    const cards = picture.cards.flatMap((card, index) =>
+      card.column === column ? [layout.cards[index]] : [],
+    );
+    const x = Math.min(...cards.map((card) => card.box.x));
+    if (x <= lastX) lines.push({ cards: [], boxes: [] });
+    lastX = x;
+    lines.at(-1)!.cards.push(...cards);
+  }
+  return lines;
+}
+
 describe('wrapLine', () => {
   it('breaks between words and keeps a word wider than the line whole', () => {
     expect(wrapLine(measure, 'poolingLine', 'aaa bbb ccc ddd', 28)).toEqual(['aaa', 'bbb', 'ccc', 'ddd']);
@@ -70,24 +91,39 @@ describe.each([
 
     it('lays out every card once, the columns in order, each line under the one before', () => {
       expect(layout.cards).toHaveLength(picture.cards.length);
-      const firsts = new Map<number, LayoutCard>();
-      picture.cards.forEach((card, index) => {
-        const first = firsts.get(card.column);
-        if (!first || layout.cards[index].box.x < first.box.x || layout.cards[index].box.y < first.box.y) {
-          firsts.set(card.column, layout.cards[index]);
-        }
-      });
-      const order = [...firsts.entries()].sort(([a], [b]) => a - b).map(([, card]) => card.box);
-      if (layout.pooling) order.unshift(layout.pooling.box);
-      let lines = 1;
-      order.forEach((box, index) => {
+      const lines = linesOf(picture, layout);
+      expect(lines).toHaveLength(layout.lineCount);
+      expect(lines.flatMap((line) => line.cards)).toHaveLength(picture.cards.length);
+      lines.forEach((line, index) => {
         if (index === 0) return;
-        const previous = order[index - 1];
-        if (box.x > previous.x) return;
-        lines += 1;
-        expect(box.y).toBeGreaterThan(bottom(previous));
+        const above = lines[index - 1];
+        const lowest = Math.max(...[...above.cards.map((card) => card.box), ...above.boxes].map(bottom));
+        expect(Math.min(...line.cards.map((card) => card.box.y))).toBe(lowest + 34);
       });
-      expect(lines).toBe(layout.lineCount);
+    });
+
+    it('fits the width: at most available / 0.85, unless one column alone is wider', () => {
+      const widest = Math.max(...layout.cards.map((card) => card.box.width), layout.pooling?.box.width ?? 0);
+      expect(layout.width).toBeLessThanOrEqual(Math.max(available / 0.85, widest + 40));
+      linesOf(picture, layout).forEach((line) => {
+        const boxes = [...line.cards.map((card) => card.box), ...line.boxes];
+        const lineWidth = Math.max(...boxes.map(right)) + 20;
+        const columns = new Set(boxes.map((box) => box.x)).size;
+        expect(columns === 1 || lineWidth <= available / 0.85).toBe(true);
+      });
+    });
+
+    it('stacks the rows of each line from the cards of that line only', () => {
+      for (const line of linesOf(picture, layout)) {
+        const tops = [...new Set(line.cards.map((card) => card.box.y))].sort(
+          (first, second) => first - second,
+        );
+        tops.forEach((top, index) => {
+          if (index === 0) return;
+          const row = line.cards.filter((card) => card.box.y === tops[index - 1]);
+          expect(top).toBe(tops[index - 1] + Math.max(...row.map((card) => card.box.height)) + 20);
+        });
+      }
     });
 
     it('draws no two boxes over each other', () => {
@@ -112,12 +148,19 @@ describe.each([
           if (text.align === 'left') expect(textRight(text)).toBeLessThanOrEqual(right(card.box));
           else expect(textLeft(text)).toBeGreaterThanOrEqual(card.box.x);
         }
-        for (const block of card.groups.flatMap((group) => group.blocks)) {
-          for (const text of block.texts) expect(textRight(text)).toBeLessThanOrEqual(right(card.box));
+        for (const group of card.groups) {
+          if (group.label) expect(textRight(group.label)).toBeLessThanOrEqual(right(card.box));
+          for (const block of group.blocks) {
+            for (const text of block.texts) expect(textRight(text)).toBeLessThanOrEqual(right(card.box));
+          }
         }
       }
-      for (const text of layout.pooling?.texts ?? []) {
-        expect(textRight(text)).toBeLessThanOrEqual(right(layout.pooling!.box));
+      const pooling = layout.pooling;
+      if (pooling) {
+        const texts = [...pooling.texts, ...(pooling.afterTitle ? [pooling.afterTitle] : [])];
+        for (const text of [...texts, ...pooling.blocks.flatMap((block) => block.texts)]) {
+          expect(textRight(text)).toBeLessThanOrEqual(right(pooling.box));
+        }
       }
       for (const text of layout.header) expect(textRight(text)).toBeLessThanOrEqual(layout.width);
     });
@@ -173,18 +216,6 @@ describe('the lines of columns', () => {
       expect(cards[0].box.y).toBe(above[0].box.y + tallest + 20);
     });
   });
-
-  it('gives a second line rows of its own cards only, 34 px under the lowest box above', () => {
-    const picture = kings();
-    const layout = layoutOf(picture, 600);
-    expect(layout.lineCount).toBeGreaterThan(1);
-    const lineTops = [...new Set(layout.cards.map((card) => card.box.y))].sort((a, b) => a - b);
-    const second = layout.cards.filter((card) => card.box.x <= layout.cards[0].box.x).at(-1)!;
-    const firstLine = layout.cards.filter((card) => card.box.y < second.box.y);
-    const lowest = Math.max(...firstLine.map((card) => bottom(card.box)), bottom(layout.pooling!.box));
-    expect(second.box.y).toBe(lowest + 34);
-    expect(lineTops[0]).toBe(layout.pooling!.box.y);
-  });
 });
 
 describe('the pooling block and the canvas', () => {
@@ -239,6 +270,20 @@ describe('the header', () => {
     expect(lines.length).toBeGreaterThan(1);
     lines.forEach((text) => expect(measure(text.text, text.font)).toBeLessThanOrEqual(324 - 40));
     expect(Math.min(...layout.cards.map((card) => card.box.y))).toBeGreaterThan(lines.at(-1)!.y);
+  });
+
+  it('wraps a long title, one line under the other, with the format line below the last', () => {
+    const model = modelOf(built(31));
+    const title = Array.from({ length: 20 }, (_, index) => `word${index}`).join(' ');
+    const layout = layoutOf({ ...model, header: { ...model.header, title } }, 324);
+    const titles = layout.header.filter((text) => text.font === 'title');
+    expect(titles.length).toBeGreaterThan(2);
+    expect(titles.map((text) => text.text).join(' ')).toBe(title);
+    titles.forEach((text) => expect(measure(text.text, text.font)).toBeLessThanOrEqual(layout.width - 40));
+    expect(layout.width).toBeLessThanOrEqual(324 / 0.85);
+    const ys = layout.header.map((text) => text.y);
+    ys.slice(1).forEach((y, index) => expect(y - ys[index]).toBeGreaterThanOrEqual(22));
+    expect(Math.min(...layout.cards.map((card) => card.box.y))).toBeGreaterThan(ys.at(-1)! + 11);
   });
 
   it('keeps a word wider than the picture whole and makes the picture wide enough for it', () => {

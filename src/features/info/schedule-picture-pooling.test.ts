@@ -71,12 +71,13 @@ describe('the pooling block of a qualification table', () => {
     ]);
   });
 
-  it('leaves out an out band that starts past the last player, and keeps one that goes somewhere', () => {
+  it('leaves out an out band that starts past the last player (37), and keeps one that starts at the last (38) or goes somewhere', () => {
     const outBands = (count: number) =>
       modelOf(buildQualWaterfall(count, MOCKUP_GRAPH, { qualAdv: '37' }, { columns: true }))
         .pooling?.afterLast.map((block) => block.lines[0])
         .filter((line) => line.endsWith('out'));
     expect(outBands(37)).toEqual([]);
+    expect(outBands(38)).toEqual(['38th–last out']);
     expect(outBands(43)).toEqual(['38th–last out']);
   });
 });

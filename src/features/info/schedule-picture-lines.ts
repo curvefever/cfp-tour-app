@@ -1,5 +1,8 @@
-/** The least a picture may be shown at, in percent of its own width, before its columns continue on a second line. */
+/** The least a picture may be shown at, in percent of its own width, before its columns continue on another line. */
 const SHRINK_LIMIT_PERCENT = 85;
+
+/** A line this wide still fits `available` when it is shown at 85% or more of its size. */
+const fitsShrunk = (width: number, available: number) => width * SHRINK_LIMIT_PERCENT <= available * 100;
 
 /** A run of columns on one line: from `start` up to, not including, `end`. */
 export interface ColumnRun {
@@ -16,8 +19,8 @@ export function lineWidth(widths: readonly number[], gap: number, padding: numbe
 }
 
 /**
- * Cuts the columns into runs, trying one run, two runs, and so on until the cut works: each run at most `available`
- * wide (a column wider than that stands alone), the widest run as narrow as possible. `worst[count][end]` is the
+ * Cuts the columns into runs, trying one run, two runs, and so on until the cut works: each run fits `available` at
+ * 85% (a column wider than that stands alone), the widest run as narrow as possible. `worst[count][end]` is the
  * widest run of the best cut of the first `end` columns into `count` runs (Infinity when there is none), and
  * `starts[count][end]` the first column of its last run.
  */
@@ -37,7 +40,7 @@ function bestCuts(
       // The latest start first, so that on a tie the earlier lines hold more columns.
       for (let start = end - 1; start >= count - 1; start -= 1) {
         const width = widthOf(widths, gap, padding, start, end);
-        if (width > available && end - start > 1) continue;
+        if (!fitsShrunk(width, available) && end - start > 1) continue;
         const total = Math.max(worst[count - 1][start], width);
         if (total < worst[count][end]) {
           worst[count][end] = total;
@@ -51,10 +54,10 @@ function bestCuts(
 }
 
 /**
- * Which columns go on which line. Everything stays on one line while the picture can be shrunk to `available` at 85% of its
- * size or more; otherwise the fewest lines whose width is at most `available`, in the order of the columns,
- * and among those the cut whose widest line is narrowest. A column wider than `available` stands alone on its line.
- * `widths` are the columns' own widths; a line adds `gap` between columns and `padding` on both sides.
+ * Which columns go on which line: the fewest lines (one when everything fits) whose width is at most `available` / 0.85,
+ * in the order of the columns, so a picture may be shown a little smaller when that saves a line; among those lines, the
+ * cut whose widest line is narrowest. A column wider than that limit stands alone on its line. `widths` are the
+ * columns' own widths; a line adds `gap` between columns and `padding` on both sides.
  */
 export function columnLines(
   widths: readonly number[],
@@ -64,9 +67,6 @@ export function columnLines(
 ): ColumnRun[] {
   const size = widths.length;
   if (size === 0) return [];
-  if (widthOf(widths, gap, padding, 0, size) * SHRINK_LIMIT_PERCENT <= available * 100) {
-    return [{ start: 0, end: size }];
-  }
   const { starts } = bestCuts(widths, gap, padding, available);
   const lines: ColumnRun[] = [];
   let count = starts.length - 1;
