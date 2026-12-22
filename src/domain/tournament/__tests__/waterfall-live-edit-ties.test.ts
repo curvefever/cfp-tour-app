@@ -17,6 +17,7 @@ import type { TournamentState, TournamentTeam } from '../types';
 import { removeRosterUnit } from '../unit-removal';
 import { swapIndividual } from '../unit-swaps';
 import { applyWaterfallGraphEdit } from '../waterfall-live-edit';
+import { splitTies } from '../waterfall-live-edit-exit';
 import { pressNextRound } from './play-through';
 import { ALL_ROUTED_GRAPHS, buildQualWaterfall } from './qual-waterfall';
 import { startedState } from './test-fixtures';
@@ -418,5 +419,29 @@ describe('a Groups line split after the bracket is entered (43 teams, fair cut)'
     const left = removeRosterUnit(state, exitNameAt(state, place));
 
     expect(reportedPlaces(left, SPLITTING_GROUPS_LINE, OLD_GROUPS_LINE)).toEqual([[12, 13, 14, 15, 16]]);
+  });
+});
+
+describe('who was decided, after a withdrawal or an earlier save', () => {
+  it('lists nothing for a run a tie card ranked in full, though one of it has withdrawn', () => {
+    const state = entered(31, levelWinners, GRAPH.replace(OLD_LINE, SPLIT_AFTER_FIRST));
+    const left = removeRosterUnit(state, exitNameAt(state, 1));
+
+    expect(reportedPlaces(left, 'Qual: 2,4-10->X, 1,3,11-16->Y', SPLIT_AFTER_FIRST)).toEqual([]);
+  });
+
+  it('lists the units an earlier save kept together when the next save splits them', () => {
+    const state = entered(31);
+    const first = edited(state, textWith(state, SPLITTING_LINE)).state;
+
+    expect(reportedPlaces(first, 'Qual: 1,5-11->X, 2-4,12-16->Y', SPLITTING_LINE)).toEqual([[1, 2]]);
+  });
+
+  it('never lists units that were level with nobody, though the old line sent everyone to one round', () => {
+    const state = storedBeforeLevelRuns(entered(31));
+    const everyone = Array.from({ length: 31 }, () => 1);
+    const halved = [...everyone.slice(0, 16), ...everyone.slice(16).map(() => 2)];
+
+    expect(splitTies(state, everyone, halved, state.rounds)).toEqual([]);
   });
 });

@@ -143,13 +143,33 @@ function standingsExitOf(state: TournamentState, round: TournamentRound): Tourna
   return ordered;
 }
 
-/** The exit order as the standings round stores it: each unit's room share and, where no result orders it, its level run. */
+/**
+ * The level runs nothing but the stored order decides: those the line sends to one destination. A run it splits went to
+ * the organiser as a tie, whose card ranked it in full.
+ */
+function unrankedLevelRuns(
+  state: TournamentState,
+  ordered: TournamentStanding[],
+  routes: TournamentRound['standingsRoutes'],
+): string[][] {
+  const destinationOf = new Map(
+    ordered.map(({ name }, index) => [name, routes?.[index] ?? 'eliminated'] as const),
+  );
+  return levelExitRuns(state).filter(
+    (names) => new Set(names.map((name) => destinationOf.get(name))).size === 1,
+  );
+}
+
+/** The exit order as the standings round stores it: each unit's room share and its unranked level run, if it is in one. */
 function storedExitOrder(
   state: TournamentState,
   ordered: TournamentStanding[],
+  routes: TournamentRound['standingsRoutes'],
 ): NonNullable<TournamentRound['standingsExitOrder']> {
   const runOf = new Map(
-    levelExitRuns(state).flatMap((names, run) => names.map((name) => [name, run] as const)),
+    unrankedLevelRuns(state, ordered, routes).flatMap((names, run) =>
+      names.map((name) => [name, run] as const),
+    ),
   );
   return ordered.map(({ name, roomShare }) => {
     const levelRun = runOf.get(name);
@@ -190,7 +210,10 @@ export function advanceFromStandings(
       state: input,
     };
   }
-  state.rounds[roundIndex] = { ...round, standingsExitOrder: storedExitOrder(state, ordered) };
+  state.rounds[roundIndex] = {
+    ...round,
+    standingsExitOrder: storedExitOrder(state, ordered, round.standingsRoutes),
+  };
   const entered = enterNextWaterfallColumn(
     input,
     state,

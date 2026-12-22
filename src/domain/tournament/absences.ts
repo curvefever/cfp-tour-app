@@ -11,6 +11,7 @@
  *
  * Answering a question and taking an answer back are in `absence-answers.ts`: they re-check the tie decisions.
  */
+import { groupBy } from '../../lib/group-by';
 import { getGameFormat, isOneScorePerTeam } from './formats';
 import { roomMatch } from './match-format';
 import { asksOneScorePerTeamZeros, routesAbsenteesByLastPlace, usesAbsences } from './rule-versions';
@@ -173,12 +174,6 @@ function seatQuestions(
     }
   }
   return questions;
-}
-
-function groupBy<T, K>(items: T[], keyOf: (item: T) => K): T[][] {
-  const groups = new Map<K, T[]>();
-  for (const item of items) groups.set(keyOf(item), [...(groups.get(keyOf(item)) ?? []), item]);
-  return [...groups.values()];
 }
 
 /** A seat is absent from a room only if it is absent in every game; in a game, a team is absent when every key asked about it is (all its members, or the defender alone in Save your Buddy). */

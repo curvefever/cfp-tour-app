@@ -1,3 +1,4 @@
+import { groupBy } from '../../lib/group-by';
 import { isGroupBandKey, isGroupCutoffKey } from './advancement';
 import { bestPlaceTieKey } from './best-place';
 import { groupsLineExit, isGroupExitCutoffKey } from './group-exit';
@@ -91,18 +92,18 @@ export interface SplitTieUnit {
 function levelRunsAtExit(state: TournamentState): Array<Array<{ name: string; place: number }>> {
   const exitOrder = state.rounds.find((round) => round.standingsRoutes)?.standingsExitOrder ?? [];
   const roster = new Set(rosterKeys(state.players));
-  const runs = new Map<number, Array<{ name: string; place: number }>>();
-  exitOrder.forEach(({ name, levelRun }, index) => {
-    if (levelRun === undefined || !roster.has(name)) return;
-    runs.set(levelRun, [...(runs.get(levelRun) ?? []), { name, place: index + 1 }]);
-  });
-  return [...runs.values()];
+  const level = exitOrder.flatMap(({ name, levelRun }, index) =>
+    levelRun === undefined || !roster.has(name) ? [] : [{ name, levelRun, place: index + 1 }],
+  );
+  return groupBy(level, (unit) => unit.levelRun).map((run) =>
+    run.map(({ name, place }) => ({ name, place })),
+  );
 }
 
 /**
- * The runs of units level at the pooling exit that the old line sent to one destination and the new one splits: the
- * stored exit order alone then decides who goes where, and the organiser was never asked. A run the old line already
- * split was put to the organiser as a tie, so it is not listed. Units in place order.
+ * The units level at the pooling exit that the old line sent to one destination and the new one splits: the stored
+ * exit order alone then decides who goes where, and the organiser was never asked. A run an earlier save parted is
+ * read one destination of the old line at a time. A run a tie card ranked is not stored. Units in place order.
  */
 export function splitTies(
   state: TournamentState,
@@ -116,10 +117,15 @@ export function splitTies(
   const labelOf = (destination: number | 'eliminated') =>
     destination === 'eliminated' ? null : plainRoundName(editedRounds[destination]);
 
-  return levelRunsAtExit(state).flatMap((units) => {
-    const places = units.map((unit) => unit.place);
-    const sentAfter = destinationsOf(after, places);
-    if (new Set(destinationsOf(before, places)).size !== 1 || new Set(sentAfter).size < 2) return [];
+  const together = levelRunsAtExit(state).flatMap((run) =>
+    groupBy(run, (unit) => destinationsOf(before, [unit.place])[0]),
+  );
+  return together.flatMap((units) => {
+    const sentAfter = destinationsOf(
+      after,
+      units.map((unit) => unit.place),
+    );
+    if (new Set(sentAfter).size < 2) return [];
     return [units.map((unit, index) => ({ ...unit, destination: labelOf(sentAfter[index]) }))];
   });
 }
