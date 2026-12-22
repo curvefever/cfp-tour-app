@@ -9,9 +9,6 @@ import * as firebaseClient from '../sync/firebase-client';
 import { UNAVAILABLE_NOTICE } from '../tournaments/visit';
 import { writePageEntry } from '../../lib/page-entry';
 
-// Each test renders the whole app: more than the default five seconds when the suite runs in parallel.
-vi.setConfig({ testTimeout: 30_000 });
-
 function fixtureOf(id: string): FixtureTournament {
   return fixtureTournaments().find((fixture) => fixture.id === id) as FixtureTournament;
 }

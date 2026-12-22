@@ -14,9 +14,6 @@ vi.mock('../../lib/api', async (importOriginal) => ({
   ...api,
 }));
 
-// Each test renders the whole app: more than the default five seconds when the suite runs in parallel.
-vi.setConfig({ testTimeout: 30_000 });
-
 const fixtureOf = (id: string) =>
   fixtureTournaments().find((fixture) => fixture.id === id) as FixtureTournament;
 const quarters = fixtureOf('ffa37-quarters');

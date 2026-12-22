@@ -43,19 +43,15 @@ function configs(count: number): SweepConfig[] {
 describe('head-to-head tournaments of 33 and 40 players play through to the Final', () => {
   it.each(
     [33, 40].flatMap((count) => configs(count).map((config) => [count, config.label, config] as const)),
-  )(
-    '%i players: %s',
-    (_count, _label, config) => {
-      const state = buildState(config);
-      expect(state).not.toBeNull();
-      const started = performance.now();
-      const outcome = playThrough(state as NonNullable<typeof state>, 0, null);
-      const elapsed = performance.now() - started;
-      expect(outcome.kind === 'ok' ? 'ok' : JSON.stringify(outcome)).toBe('ok');
-      expect(elapsed).toBeLessThan(5000);
-    },
-    30_000,
-  );
+  )('%i players: %s', (_count, _label, config) => {
+    const state = buildState(config);
+    expect(state).not.toBeNull();
+    const started = performance.now();
+    const outcome = playThrough(state as NonNullable<typeof state>, 0, null);
+    const elapsed = performance.now() - started;
+    expect(outcome.kind === 'ok' ? 'ok' : JSON.stringify(outcome)).toBe('ok');
+    expect(elapsed).toBeLessThan(5000);
+  });
 });
 
 describe('a fixed-draw Qualification Table, 1v1 with 37 players', () => {

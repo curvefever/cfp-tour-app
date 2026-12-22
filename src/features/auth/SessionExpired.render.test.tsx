@@ -114,7 +114,7 @@ describe('the expired-session banner and dialog', () => {
     expect(view.queryByText(DIALOG)).toBeNull();
     expect(view.queryByText(BANNER)).toBeNull();
     expect(unlockAdmin).not.toHaveBeenCalled();
-  }, 30_000);
+  });
 
   it('sends a normal sign-in from a locked tab to the Admin tab', async () => {
     const unlockAdmin = vi.fn();

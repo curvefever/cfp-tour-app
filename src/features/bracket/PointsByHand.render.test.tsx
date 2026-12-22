@@ -38,9 +38,6 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
-// Each test renders the whole app on a Swiss of 31: more than the default five seconds when the suite runs in parallel.
-vi.setConfig({ testTimeout: 30_000 });
-
 afterEach(cleanup);
 
 type Tab = 'bracket' | 'standings';

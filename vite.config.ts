@@ -21,7 +21,13 @@ export default defineConfig({
   test: {
     // Playwright's own e2e specs live under e2e/ and match Vitest's default
     // *.spec.ts glob too -- exclude them so each runner only picks up its own.
-    exclude: [...configDefaults.exclude, 'e2e/**'],
+    // plans/ (scratch tests) and .claude/ (worktrees) are git-ignored, not repo code;
+    // a scratch test still runs with `pnpm exec vitest run --dir plans <file>`.
+    exclude: [...configDefaults.exclude, 'e2e/**', 'plans/**', '.claude/**'],
+    // The default 5 s failed healthy tests on a busy machine; a test that waits forever still fails.
+    testTimeout: 30_000,
+    // One worker per core (the default, less one) slows every test down for about the same total time.
+    maxWorkers: '50%',
     // Node 25+ has its own global localStorage, which hides jsdom's in the render
     // checks (its getItem is undefined without a storage file). Switch it off.
     poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } },
