@@ -28,7 +28,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 **The choice** (the organiser approved the plan).
 - *One limit of 30 s for every test*, not for render tests only: the slowest domain sweeps already had their own longer limits, other tests outside the render ones had hit the 5 s too, and for a synchronous test the limit only punishes a slow machine. The cost: a domain test that becomes slow no longer fails by itself.
-- *Half the cores as workers* (`maxWorkers: '50%'`). **This depends on the review's full run**: it stays if that run takes no more than about a minute over the 303 s above; otherwise it is dropped and the limit alone does the work.
+- *Half the cores as workers* (`maxWorkers: '50%'`). Kept on the condition that the full run takes no more than about a minute over the 303 s above: the review's took 301 s.
 - *`plans/**` and `.claude/**` excluded in `vite.config.ts`*. Scratch files stay on disk and run with `--dir plans`.
 - *Not chosen*: making the slowest render tests cheaper. It touches many files, and the next slow test would hit the 5 s again.
 
@@ -38,7 +38,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 - The nine edited test files: 323 tests passed, exit 0. eslint, prettier and types clean on the changed files.
 - A temporary test that never finishes failed with "Test timed out in 30000ms"; deleted.
 - `vitest list`: 445 files, all under `src/`. A scratch test ran with `--dir plans`.
-- Full suite: to be run at the review.
+- Full suite: passed on `2830aecb` (445 files, 10,939 tests, exit 0) in 301 s (Vitest's "Duration"), one plain `pnpm test` at the review.
 - Awkward counts: not concerned, no app code changed.
 
 **Out of scope.**
@@ -86,7 +86,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 **Live check of the scroll** (test site, `02d990eb`, the same draft at 390 px, two rounds added for the problem lines and then deleted). Tapping the line about one opens it with the editor's top at the header's bottom edge (97 px), also when it is already open; picking the Final in the round list leaves the page where it was.
 
-**Final review (2026-12-22).** Full suite: passed on `02d990eb` (445 files, 10,937 tests), run in two shards, one after the other, with `--exclude "plans/**" --exclude "**/.claude/**"`. Shard 1 exited 0. Shard 2 first had two render tests over their 5-second limit (`RoundOverrideList` and `UnevenWinsFinal.render.test.tsx`), and exited 0 when run again by itself. An earlier unsharded run also had two time out (`RoundOverrideList` and `CopyPlayers.render.test.tsx`). ESLint, Prettier and types are clean on every source and test file the build changed. The two gaps below are a later code commit, which that run doesn't cover: one new full run is needed before a push to `main`, still to be done.
+**Final review (2026-12-22).** Full suite: passed on `02d990eb` (445 files, 10,937 tests), run in two shards, one after the other, with `--exclude "plans/**" --exclude "**/.claude/**"`. Shard 1 exited 0. Shard 2 first had two render tests over their 5-second limit (`RoundOverrideList` and `UnevenWinsFinal.render.test.tsx`), and exited 0 when run again by itself. An earlier unsharded run also had two time out (`RoundOverrideList` and `CopyPlayers.render.test.tsx`). ESLint, Prettier and types are clean on every source and test file the build changed. The two gaps below are a later code commit, which that run doesn't cover. Full suite: passed on `2830aecb` (445 files, 10,939 tests), which covers them.
 
 **Two gaps closed before production (2026-12-22).** The organiser asked to close the build's two known gaps before deciding on production.
 - *The message of a round routed more than it declares* (`declaredPlacesMismatchMessage`) leaves out "only": `Round "B" declares 16 places but its routing bands send it 17 — …`. A round routed fewer keeps its text. A deliberate, narrow exception to the plan's rule that first messages don't change.
