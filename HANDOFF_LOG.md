@@ -6,6 +6,47 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## The test suite fails only when the code is wrong: one 30-second limit, fewer workers, no scratch files (2026-12-22)
+
+**Context.** The G4 build needed three attempts at the full suite with no fault in the code: render tests went over Vitest's 5-second limit, and a plain `pnpm test` picked up old scratch tests in the git-ignored `plans/scratch/`, two of them files with no tests. `pnpm test` also guards the production deploy (`verify.yml`), so the same false failures could stop a release.
+
+**Measured** (8-core laptop, Vitest 3.2.4, browser and Word open).
+- Full run as it was, with `--exclude "plans/**"`: 303 s (Vitest's "Duration"), 445 files, 10,939 tests. Slowest test without a limit of its own: 4.3 s (`RoundOverrideList.render.test.tsx`).
+- Eight of the slowest files, alternating between 4 and 7 workers (7 is Vitest's default here, cores less one), at 11 to 28% load before each run:
+
+| Workers | Wall time | Tests over 2 s | Slowest test |
+|---|---|---|---|
+| 4 | 51 s | 14 | 4.7 s |
+| 7 | 39 s | 23 | 5.25 s (`UnevenWinsFinal`), exit 1 |
+| 4 | 34 s | 0 | 1.8 s |
+| 7 | 37 s | 19 | 4.7 s |
+
+- So the limit fails a healthy test without any unusual load. An earlier pair on 13 files (117 s at 7 workers, 74 s at 4) is not counted: other load during it was not recorded.
+- Not only render tests: this log also records `round-strip.test.ts` and `layered-plan.test.ts` over the limit.
+- Vitest checks a synchronous test against its limit only once it has finished. In a probe, a 6-second loop ran to its end and then failed; a promise that never resolves was stopped at the limit.
+- **A third cause**: that first full run failed one `WaterfallPanel.render.test.tsx` check because another session saved the file a minute into the run. It passed alone.
+
+**The choice** (the organiser approved the plan).
+- *One limit of 30 s for every test*, not for render tests only: the slowest domain sweeps already had their own longer limits, other tests outside the render ones had hit the 5 s too, and for a synchronous test the limit only punishes a slow machine. The cost: a domain test that becomes slow no longer fails by itself.
+- *Half the cores as workers* (`maxWorkers: '50%'`). **This depends on the review's full run**: it stays if that run takes no more than about a minute over the 303 s above; otherwise it is dropped and the limit alone does the work.
+- *`plans/**` and `.claude/**` excluded in `vite.config.ts`*. Scratch files stay on disk and run with `--dir plans`.
+- *Not chosen*: making the slowest render tests cheaper. It touches many files, and the next slow test would hit the 5 s again.
+
+**What was built.** `vite.config.ts` (the three settings). The 30-second exceptions that are now the default are gone from `PointsByHand`, the three `TournamentProvider` render tests, `SessionExpired`, `layered-plan`, `round-strip`, `schedule-preview` and `real-size`; no assertion changed. `AGENTS.md` and `docs/platform.md` give the plain command, the `--dir plans` one, and the rule that nobody edits during a full run.
+
+**Testing.**
+- The nine edited test files: 323 tests passed, exit 0. eslint, prettier and types clean on the changed files.
+- A temporary test that never finishes failed with "Test timed out in 30000ms"; deleted.
+- `vitest list`: 445 files, all under `src/`. A scratch test ran with `--dir plans`.
+- Full suite: to be run at the review.
+- Awkward counts: not concerned, no app code changed.
+
+**Out of scope.**
+- The deploy machine: neither the limit nor its single worker (worked out from Vitest's source) has been seen there; the next Verify run shows it.
+- `real-size.test.ts` asserts that a play-through takes under 5 s of real time, so a very slow machine could still fail it. No failure is on record.
+
+---
+
 ## G4, the small ones: the graph editor lists every mistake, and a round nobody can reach is refused (2026-12-22)
 
 **Context.** The backlog's G4 held four small ideas for the Custom bracket's graph editor. Built from `plans/2026-12-22-g4-graph-checks.md` in two stages: the checks (stage 1), then the screen and docs (stage 2).
