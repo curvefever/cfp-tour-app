@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeFirebaseValue, resetFakeFirebase, updateFirebase } from '../../test-support/fake-firebase';
+import {
+  fakeFirebaseValue,
+  fakeFirebaseWrites,
+  resetFakeFirebase,
+  updateFirebase,
+} from '../../test-support/fake-firebase';
 import { IMAGE_DATA_URL, lifecycleOf, testPaths } from '../../test-support/server-test-data';
 import {
   copyNotePictures,
@@ -181,6 +186,15 @@ describe('settings picture server functions', () => {
       reuseNotePicture({ data: { ...box('Round 2', 'round'), imageId: imageId(1) } }),
     ).rejects.toThrow('That picture was just removed. Choose another one or upload it again.');
     expect(picturesIn()).toEqual(before);
+  });
+
+  it('writes nothing when the admin permission is refused to a reuse', async () => {
+    resetFakeFirebase(seedTournament(target, 1, 1));
+    permission.require.mockRejectedValueOnce(new Error('Not an admin.'));
+    await expect(
+      reuseNotePicture({ data: { ...box('Final', 'round'), imageId: imageId(1) } }),
+    ).rejects.toThrow('Not an admin.');
+    expect(fakeFirebaseWrites()).toBe(0);
   });
 
   it('refuses a reuse on a finished tournament', async () => {

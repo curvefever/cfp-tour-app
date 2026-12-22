@@ -216,7 +216,11 @@ describe('the cached pictures of a browser', () => {
     notePictures: { Final: { round: 'picFirstNote01' } },
     screenshotIds: ['picFirstShot01'],
   };
-  const second: FixtureTournament = { ...quarters, notePictures: { Final: { round: 'picSecondNote1' } } };
+  const second: FixtureTournament = {
+    ...quarters,
+    notePictures: { Final: { round: 'picSecondNote1' } },
+    screenshotIds: ['picSecondShot1'],
+  };
   const cachedIds = () =>
     Object.keys(window.localStorage)
       .filter((key) => key.startsWith('curveFFA_img_'))
@@ -226,7 +230,7 @@ describe('the cached pictures of a browser', () => {
   it('are those of the open tournament: another one drops the rest, a database update nothing', async () => {
     const view = renderProviderApp({ fixtures: [first, second], role: 'admin', address: `?t=${first.id}` });
     await settle();
-    const all = ['picFirstNote01', 'picFirstShot01', 'picSecondNote1'];
+    const all = ['picFirstNote01', 'picFirstShot01', 'picSecondNote1', 'picSecondShot1'];
     for (const imageId of all) window.localStorage.setItem(`curveFFA_img_${imageId}`, IMAGE_DATA_URL);
 
     view.sync.pushRemote({ ...(storedState(first) as object), title: 'Renamed Elsewhere Cup' });
@@ -239,6 +243,6 @@ describe('the cached pictures of a browser', () => {
     fireEvent.click(view.getByRole('button', { name: /Ffa37 Quarters/ }));
     await settle();
 
-    expect(cachedIds()).toEqual(['picSecondNote1']);
+    expect(cachedIds()).toEqual(['picSecondNote1', 'picSecondShot1']);
   });
 });

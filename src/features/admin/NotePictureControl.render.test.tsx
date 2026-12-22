@@ -21,7 +21,8 @@ vi.mock('../info/image-shrink', () => ({
   shrinkImageFile: () => Promise.resolve('data:image/webp;base64,AAAA'),
 }));
 
-const fixture = fixtureTournaments().find((entry) => entry.id === 'ffa43-quarters') as FixtureTournament;
+const fixtureOf = (id: string) => fixtureTournaments().find((entry) => entry.id === id) as FixtureTournament;
+const fixture = fixtureOf('ffa43-quarters');
 
 /** The Final (three games) shows one picture in two of its game boxes, Round 1 its own, a round now gone a third. */
 const PICTURES: NotePictures = {
@@ -31,8 +32,8 @@ const PICTURES: NotePictures = {
 };
 const CACHED = ['picFinalGames1', 'picRoundOne001'];
 
-function show(notePictures: NotePictures) {
-  const context = testAppContext(fixture, 'admin', 'admin');
+function show(notePictures: NotePictures, shownFixture = fixture) {
+  const context = testAppContext(shownFixture, 'admin', 'admin');
   const info = { ...context.state.info, scheduledAt: null, rulesText: '', screenshots: [], notePictures };
   return render(
     <TournamentContext.Provider value={{ ...context, state: { ...context.state, info } }}>
@@ -97,6 +98,15 @@ describe('the picture control of a settings box', () => {
         .map((b) => b.querySelector('img')?.alt),
     ).toEqual(['Use the picture of Round 1', 'Use the picture of Final · Game 1']);
     expect(within(open).getByLabelText('Upload a new one for Final').getAttribute('type')).toBe('file');
+  });
+
+  it('names a box as the editor does where that differs from the stored round name', async () => {
+    // A double elimination calls a losers' round by its column: the one stored as "LB Round 4" reads "LB Round 3".
+    const view = show({ 'LB Round 4': { round: 'picRoundOne001' } }, fixtureOf('double-elim-1v1-16'));
+    await settle();
+    const open = await openPicker(view, 'Grand Final');
+    expect(within(open).getByRole('img', { name: 'Use the picture of LB Round 3' })).toBeTruthy();
+    expect(within(open).getByRole('listitem').textContent).toBe('LB Round 3');
   });
 
   it("leaves the box's own picture out, for ↻ too", async () => {
