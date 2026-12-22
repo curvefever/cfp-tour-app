@@ -2,9 +2,10 @@ import { validateRoomCap } from './room-distribution';
 import { rosterKeys } from './roster';
 import { buildScheduleRounds, type ScheduleRounds } from './schedule-generation';
 import { planTournament } from './generation-plan';
+import { shuffled } from './seeding';
 import { startTournament } from './generation-start';
 import type { GenerationForm, TournamentPlan } from './generation-plan-types';
-import type { TournamentRuntime } from './runtime';
+import type { RandomSource, TournamentRuntime } from './runtime';
 import type { TournamentState } from './types';
 
 type GenerateTournamentResult =
@@ -12,6 +13,16 @@ type GenerateTournamentResult =
 
 function generationError(message: string): { status: 'invalid'; message: string } {
   return { status: 'invalid', message };
+}
+
+/**
+ * The roster in the order the rounds are built from. A fixed table or Swiss reads its whole draw off this order, so it
+ * is shuffled; a group stage keeps the roster order (the organiser uses it as pots).
+ */
+function drawOrder(plan: TournamentPlan, roster: string[], random: RandomSource): string[] {
+  const { config, gamemodeConfig } = plan;
+  const drawnAhead = config.poolingPhase === 'qual-table' || config.poolingPhase === 'swiss';
+  return drawnAhead && gamemodeConfig.drawPublication === 'fixed' ? shuffled(roster, random) : roster;
 }
 
 /** The rounds of the plan for this roster, or why they can't be played. */
@@ -55,7 +66,7 @@ export function generateTournamentWithPlan(
   const planned = planTournament(form, current);
   if (!planned.ok) return generationError(planned.message);
 
-  const roster = rosterKeys(current.players);
+  const roster = drawOrder(planned.plan, rosterKeys(current.players), runtime.random);
   const progression = buildRounds(planned.plan, roster);
   if (!progression.ok) return generationError(progression.error);
 

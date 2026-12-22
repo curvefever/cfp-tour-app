@@ -28,6 +28,20 @@ function joinersOf(state: TournamentState, lastReached: number): Set<string> {
 }
 
 /**
+ * The units on the roster in the order of the last round reached, then the ones with no place in it. The byes of the
+ * rounds left are taken in this order: in roster order they would go to the first names of the roster.
+ */
+function redrawOrder(state: TournamentState, lastReached: number): string[] {
+  const roster = rosterKeys(state.players);
+  const onRoster = new Set(roster);
+  const placed = (state.assignments[lastReached] ?? [])
+    .map((entry) => entry.name)
+    .filter((name) => onRoster.has(name));
+  const drawn = new Set(placed);
+  return [...placed, ...roster.filter((name) => !drawn.has(name))];
+}
+
+/**
  * The rooms of two for the units in `pool`: the pairing with the fewest rematches, then the fewest earlier meetings
  * over them, nearest the order `pool` is in (every unit is on 0 points, so nothing else tells them apart; the same
  * search a Swiss round uses). Rooms are numbered in pairing order.
@@ -56,7 +70,7 @@ interface DrawSoFar {
   poolingByeCounts: Record<string, number>;
 }
 
-/** One round left drawn again for `roster`: its byes first (a joiner only when nobody else is left), then its rooms. */
+/** One round left drawn again for `roster` (`redrawOrder`): byes first (a joiner only when nobody else is left). */
 function drawRound(
   round: TournamentRound,
   roundIndex: number,
@@ -92,7 +106,7 @@ export function redrawFixedRoundsLeft(state: TournamentState): TournamentState {
   const left = fixedRoundsLeft(state, first);
   const config = generatedConfig(state);
   if (left.length === 0 || !config) return state;
-  const roster = rosterKeys(state.players);
+  const roster = redrawOrder(state, first - 1);
   const seatWeights = state.rounds.map(smallerRoomSeatWeight);
   const reached = rebuildFixedDrawHistory(state.rounds.slice(0, first), state.assignments, first - 1);
   const soFar: DrawSoFar = { lineUps: state.assignments.slice(0, first), ...reached };

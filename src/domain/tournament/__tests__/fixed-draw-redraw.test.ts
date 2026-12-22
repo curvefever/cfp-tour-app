@@ -7,6 +7,7 @@ import { rebuildFixedDrawHistory } from '../fixed-draws';
 import { goBack } from '../go-back';
 import { addReserveUnit, addWalkUpIndividual, type ReserveAddResult } from '../reserves';
 import { distributeRoomsWithBye } from '../room-distribution';
+import { roomPairKey } from '../room-history';
 import { rosterKeys } from '../roster';
 import { createTournamentRuntime } from '../runtime';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
@@ -14,6 +15,7 @@ import { removeRosterUnit } from '../unit-removal';
 import { withUnit } from '../roster';
 import { returnUnit } from '../unit-return';
 import type { RoundAssignment, TournamentState } from '../types';
+import { mulberry32 } from './fair-cut-fixtures';
 import { scoreCurrentRound, scoreThenPress } from './play-through';
 import { fixedIdSource, startedState, testRuntime } from './test-fixtures';
 
@@ -40,13 +42,15 @@ const HEAD_TO_HEAD_TABLE_FIXED: Setup = {
   qualRoundsOverride: '5',
 };
 
-function build(count: number, setup: Setup): TournamentState {
+function build(count: number, setup: Setup, seed?: number): TournamentState {
   const players = Array.from({ length: count }, (_, index) => `P${index + 1}`);
   return startedState(
     generateTournament(
       createDefaultTournamentState({ confirmedCount: count, players }),
       createDefaultSetup(setup),
-      createTournamentRuntime({ ids: fixedIdSource() }),
+      seed === undefined
+        ? testRuntime()
+        : createTournamentRuntime({ ids: fixedIdSource(), random: { next: mulberry32(seed) } }),
     ),
   );
 }
@@ -182,7 +186,10 @@ describe('a joiner in an FFA qualification table with a fixed draw', () => {
     );
     expect(joined.roomHistory).toEqual(roomHistory);
     expect(joined.poolingByeCounts).toEqual(poolingByeCounts);
-    expect(joined.roomHistory['Late|P1'] ?? joined.roomHistory['P1|Late']).toBeDefined();
+    const seated = fixedLeft(joined)[0].round.fixedRoomAssignments ?? [];
+    const room = seated.find((entry) => entry.name === 'Late')?.room;
+    const mate = seated.find((entry) => entry.room === room && entry.name !== 'Late')!.name;
+    expect(joined.roomHistory[roomPairKey('Late', mate)]).toBeDefined();
   });
 
   it('the rounds left avoid a repeat meeting with the rounds reached where the rooms allow it', () => {
@@ -238,6 +245,34 @@ describe('a joiner in a head-to-head qualification table with a fixed draw', () 
     expect(joined.curRound).toBe(2);
     expect(hasRematch(joined)).toBe(false);
   });
+});
+
+describe('the byes of a redraw do not follow the roster order', () => {
+  const byeOf = (state: TournamentState, roundIndex: number) =>
+    (state.rounds[roundIndex].fixedRoomAssignments ?? [])
+      .filter((entry) => entry.room === null)
+      .map((entry) => entry.name);
+
+  it.each([
+    ['swiss', SWISS_FIXED],
+    ['qualification table', HEAD_TO_HEAD_TABLE_FIXED],
+  ] as const)(
+    "%s, 36 + 1 during Round 1: Round 2's bye is never the joiner and goes round the field, and a second joiner fits",
+    (_name, setup) => {
+      const byes = Array.from({ length: 40 }, (_, index) => {
+        const joined = join(build(36, setup, index + 1));
+        expectEveryRoundLeftSeatsTheRoster(joined);
+        const [bye, ...more] = byeOf(joined, 1);
+        expect(more).toEqual([]);
+        expect(bye).not.toBe('Late');
+        const twice = join(joined, 'Later');
+        expectEveryRoundLeftSeatsTheRoster(twice);
+        expect(byeOf(twice, 1)).toEqual([]);
+        return bye;
+      });
+      expect(new Set(byes).size).toBeGreaterThanOrEqual(10);
+    },
+  );
 });
 
 describe('a round drawn ahead, then ← Previous', () => {

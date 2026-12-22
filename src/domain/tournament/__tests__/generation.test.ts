@@ -1119,7 +1119,7 @@ describe('generateTournament -- round-0 seeding', () => {
     });
   });
 
-  it('benches the first roster-order player under the Bye odd-count strategy, deterministically', () => {
+  it('gives the Bye odd-count strategy its bye by the random source, not by the roster order', () => {
     const state = createDefaultTournamentState({ confirmedCount: 5, players: names(5) });
     const form = createDefaultSetup({
       gameFormat: 'individual-1v1',
@@ -1127,22 +1127,24 @@ describe('generateTournament -- round-0 seeding', () => {
       poolingPhase: 'none',
       oddCountStrategy: 'bye',
     });
-    const runtime = createTournamentRuntime({ random: sequenceRandom([0.1, 0.2, 0.3]) });
-    const result = generateTournament(state, form, runtime);
-    expect(result.status).toBe('generated');
-    if (result.status !== 'generated') return;
-    // The first bye recipient is always roster-order position 0 (P1),
-    // independent of the random source -- randomSeed only shuffles the
-    // remaining players, the bye pick itself is positional.
-    expect(result.state.byes[0]).toEqual(['P1']);
-    expect(result.state.poolingByeCounts.P1).toBe(1);
-    const byeEntry = result.state.assignments[0].find((a) => a.name === 'P1');
-    expect(byeEntry).toEqual({ name: 'P1', room: null, isLucky: false });
-    const seatedNames = result.state.assignments[0]
-      .filter((a) => a.room !== null)
-      .map((a) => a.name)
-      .sort();
-    expect(seatedNames).toEqual(['P2', 'P3', 'P4', 'P5']);
+    for (const [value, bye] of [
+      [0, 'P2'],
+      [0.999, 'P1'],
+    ] as const) {
+      const runtime = createTournamentRuntime({ random: sequenceRandom([value]) });
+      const result = generateTournament(state, form, runtime);
+      expect(result.status).toBe('generated');
+      if (result.status !== 'generated') return;
+      expect(result.state.byes[0]).toEqual([bye]);
+      expect(result.state.poolingByeCounts).toEqual({ [bye]: 1 });
+      const byeEntry = result.state.assignments[0].find((a) => a.name === bye);
+      expect(byeEntry).toEqual({ name: bye, room: null, isLucky: false });
+      const seatedNames = result.state.assignments[0]
+        .filter((a) => a.room !== null)
+        .map((a) => a.name)
+        .sort();
+      expect(seatedNames).toEqual(names(5).filter((name) => name !== bye));
+    }
   });
 });
 

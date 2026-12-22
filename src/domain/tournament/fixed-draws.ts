@@ -12,7 +12,8 @@ import type { RoundAssignment, TournamentRound } from './types';
 
 /**
  * The whole qual-table/Swiss room schedule, computed once at generation
- * time from roster order alone -- never from live results. Used when
+ * time from the order of the units it is given (generation.ts shuffles the
+ * roster) -- never from live results. Used when
  * gamemodeConfig.drawPublication === 'fixed' instead of the live
  * tieredSeed()/swissPair() reseed every other tournament uses. Stored
  * per-round on TournamentRound.fixedRoomAssignments (mirroring group-stage's

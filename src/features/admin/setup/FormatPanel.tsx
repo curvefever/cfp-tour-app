@@ -339,9 +339,8 @@ export function FormatPanel({
             </Select>
             {setup.drawPublication === 'fixed' ? (
               <p className='mt-1 text-xs text-muted'>
-                Every round's room assignment is fixed at generation time from roster order, with rematch
-                avoidance where mathematically possible — never adjusted based on live scores. Reserves can't
-                be added once a tournament starts in this mode.
+                Every pooling round is drawn when you press Generate, in a random order, with rematches
+                avoided where possible. Results never change it.
               </p>
             ) : null}
           </PresenceField>

@@ -5,7 +5,7 @@ import { seedFromGroupStageRound } from './pooling';
 import { rosterKeys } from './roster';
 import type { TournamentRuntime } from './runtime';
 import type { ScheduleRounds } from './schedule-generation';
-import { randomSeed } from './seeding';
+import { dealIntoRooms, randomSeed, shuffled } from './seeding';
 import { recordRoomHistory } from './room-history';
 import { settingsFromForm } from './tournament-settings';
 import type { TournamentState } from './types';
@@ -21,12 +21,12 @@ function drawFirstRound(state: TournamentState, plan: TournamentPlan, runtime: T
     state.assignments[0] = seedFromGroupStageRound(state.rounds[0]);
     state.byes[0] = [...(state.rounds[0].groupByes ?? [])];
   } else if (state.rounds[0].byeCount > 0) {
-    const firstBye = initialPool[0];
-    state.byes[0] = [firstBye];
-    state.poolingByeCounts[firstBye] = 1;
-    state.assignments[0] = randomSeed(initialPool.slice(1), state.rounds[0].rooms, runtime.random);
+    const [bye, ...others] = shuffled(initialPool, runtime.random);
+    state.byes[0] = [bye];
+    state.poolingByeCounts[bye] = 1;
+    state.assignments[0] = dealIntoRooms(others, state.rounds[0].rooms);
     state.assignments[0].push({
-      name: firstBye,
+      name: bye,
       room: null,
       isLucky: false,
     });

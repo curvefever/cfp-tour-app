@@ -27,7 +27,7 @@ export type RulesVersion = 1;
 
 /** The result of one game of a head-to-head match under match-result scoring: Win, Tie Win, Tie Loss, Loss, or Tie (equal scores). */
 export type MatchResultCode = 'W' | 'TW' | 'TL' | 'L' | 'T';
-/** 'adaptive' (default): each round's room draw is computed live from real prior-round results (tieredSeed/swissPair). 'fixed': the whole qual-table/Swiss schedule is published upfront at generation time, from roster order only -- see fixed-draws.ts. */
+/** 'adaptive' (default): each round's room draw is computed live from real prior-round results (tieredSeed/swissPair). 'fixed': the whole qual-table/Swiss schedule is published upfront at generation time, from a random order of the units and never from results -- see fixed-draws.ts. */
 export type DrawPublicationKey = 'adaptive' | 'fixed';
 export type OddCountStrategyKey = 'none' | 'bye' | 'flex';
 export type TeamScoringRuleKey = 'sum-members' | 'designated-player' | 'survival-teams';

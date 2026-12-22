@@ -63,25 +63,35 @@ export function sequentialSeed(orderedNames: string[], roomSizes: number[]): Rou
   return assignments;
 }
 
-export function randomSeed(names: string[], rooms: number[], random: RandomSource): RoundAssignment[] {
-  const shuffled = [...names];
-  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+/** The names in a random order (Fisher-Yates), in a new list. */
+export function shuffled(names: string[], random: RandomSource): string[] {
+  const order = [...names];
+  for (let index = order.length - 1; index > 0; index -= 1) {
     const swapIndex = Math.floor(random.next() * (index + 1));
-    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+    [order[index], order[swapIndex]] = [order[swapIndex], order[index]];
   }
+  return order;
+}
+
+/** An ordered list dealt into the rooms one after the other; a seat past the end of the list takes a stand-in name. */
+export function dealIntoRooms(names: string[], rooms: number[]): RoundAssignment[] {
   const assignments: RoundAssignment[] = [];
   let playerIndex = 0;
   for (const [roomIndex, roomSize] of rooms.entries()) {
     for (let position = 0; position < roomSize; position += 1) {
       playerIndex += 1;
       assignments.push({
-        name: shuffled[playerIndex - 1] ?? `Player ${playerIndex}`,
+        name: names[playerIndex - 1] ?? `Player ${playerIndex}`,
         room: roomIndex + 1,
         isLucky: false,
       });
     }
   }
   return assignments;
+}
+
+export function randomSeed(names: string[], rooms: number[], random: RandomSource): RoundAssignment[] {
+  return dealIntoRooms(shuffled(names, random), rooms);
 }
 
 /** Who the group exit sent through: the exit order, and each group's units in table order (index + 1 is the group place). */

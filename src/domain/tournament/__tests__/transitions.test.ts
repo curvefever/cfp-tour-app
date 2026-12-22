@@ -1527,15 +1527,16 @@ describe('advanceTournamentRound — fixed-draw Swiss after a roster change', ()
   it('a removed unit is not re-seeded into the next round, and its published opponent is on a bye', () => {
     const state = fixedSwissState();
     const round1 = state.rounds[1].fixedRoomAssignments ?? [];
-    const opponent = round1.find(
-      (entry) => entry.room === round1.find((e) => e.name === 'P3')?.room && entry.name !== 'P3',
-    )?.name as string;
+    // The draw is shuffled, so the unit to remove is read from it: one that is paired in Round 2.
+    const paired = round1.find((entry) => entry.room !== null)!;
+    const removed = paired.name;
+    const opponent = round1.find((entry) => entry.room === paired.room && entry.name !== removed)!.name;
 
-    const advanced = advance(removeRosterUnit(scoreCurrentRound(state), 'P3'));
+    const advanced = advance(removeRosterUnit(scoreCurrentRound(state), removed));
 
     expect(advanced.curRound).toBe(1);
     const assigned = advanced.assignments[1];
-    expect(assigned.some((entry) => entry.name === 'P3')).toBe(false);
+    expect(assigned.some((entry) => entry.name === removed)).toBe(false);
     expect(advanced.byes[1]).toContain(opponent);
     expect(assigned.find((entry) => entry.name === opponent)?.room).toBeNull();
     const roomSizes = new Map<number, number>();
