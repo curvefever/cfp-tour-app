@@ -15,6 +15,7 @@ import {
 } from '../../../domain/tournament/waterfall-live-edit';
 import { Alert, Button, ButtonRow, SectionPanel } from '../../../components/ui';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
+import { GraphSaveConfirm, type GraphSaveQuestion } from './GraphSaveConfirm';
 import { LadderPlanCard } from './LadderPlanCard';
 import { LayeredPlanCard } from './LayeredPlanCard';
 import { UpperLowerLiveFields } from './UpperLowerLiveFields';
@@ -89,7 +90,7 @@ export function RunningWaterfallPanel({ state }: { state: TournamentState }) {
   const [draftText, setDraftText] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [redrawPrompt, setRedrawPrompt] = useState<string | null>(null);
+  const [question, setQuestion] = useState<GraphSaveQuestion | null>(null);
 
   const config = generatedConfig(state);
   if (!config) return null;
@@ -118,20 +119,20 @@ export function RunningWaterfallPanel({ state }: { state: TournamentState }) {
     setDraftText(savedText(state));
     setError('');
     setSuccess('');
-    setRedrawPrompt(null);
+    setQuestion(null);
     setEditing(true);
   }
 
   function cancelEdit() {
     setEditing(false);
-    setRedrawPrompt(null);
+    setQuestion(null);
     setError('');
   }
 
   function apply(result: WaterfallGraphEditResult & { ok: true }) {
     app.updateState(result.state);
     setEditing(false);
-    setRedrawPrompt(null);
+    setQuestion(null);
     setSuccess(result.redrawnRound ? `Graph saved, "${result.redrawnRound}" re-drawn.` : 'Graph saved.');
   }
 
@@ -142,19 +143,19 @@ export function RunningWaterfallPanel({ state }: { state: TournamentState }) {
       setError(result.error);
       return;
     }
-    if (result.redrawnRound) {
-      setRedrawPrompt(result.redrawnRound);
+    if (result.redrawnRound || result.splitTies.length > 0) {
+      setQuestion(result);
       return;
     }
     apply(result);
   }
 
-  function confirmRedraw() {
+  function confirmSave() {
     // Re-run against the LATEST state, not the one Save computed against --
     // a score may have landed in the meantime.
     const result = applyHandGraphEdit(app.state, draftText);
     if (!result.ok) {
-      setRedrawPrompt(null);
+      setQuestion(null);
       setError(result.error);
       return;
     }
@@ -179,6 +180,7 @@ export function RunningWaterfallPanel({ state }: { state: TournamentState }) {
           finalsMatch={finalsMatchOfState(state)}
           firstRoundNumber={firstRoundNumber}
           lockedRounds={lockedRounds}
+          okText={null}
           onChange={() => {}}
           readOnly
           roomSize={roomSize}
@@ -217,9 +219,10 @@ export function RunningWaterfallPanel({ state }: { state: TournamentState }) {
         finalsMatch={finalsMatchOfState(state)}
         firstRoundNumber={firstRoundNumber}
         lockedRounds={lockedRounds}
+        okText='The graph adds up.'
         onChange={(next) => {
           setDraftText(next);
-          setRedrawPrompt(null);
+          setQuestion(null);
         }}
         roomSize={roomSize}
         showColumns={showColumns}
@@ -228,19 +231,13 @@ export function RunningWaterfallPanel({ state }: { state: TournamentState }) {
         startedColumns={startedColumns}
         text={draftText}
       />
-      {redrawPrompt ? (
-        <Alert className='mt-3' tone='danger'>
-          <p>
-            This re-draws &quot;{redrawPrompt}&quot;&apos;s rooms. Players will be told their new rooms
-            through the live Bracket. Continue?
-          </p>
-          <ButtonRow className='mt-2'>
-            <Button onClick={confirmRedraw} variant='danger'>
-              Continue
-            </Button>
-            <Button onClick={() => setRedrawPrompt(null)}>Cancel</Button>
-          </ButtonRow>
-        </Alert>
+      {question ? (
+        <GraphSaveConfirm
+          onCancel={() => setQuestion(null)}
+          onContinue={confirmSave}
+          question={question}
+          state={app.state}
+        />
       ) : (
         <ButtonRow className='mt-3'>
           <Button onClick={save} variant='primary'>

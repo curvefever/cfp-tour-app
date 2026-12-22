@@ -132,7 +132,8 @@ async function readCopies(mediaPath: string, entries: NotePictureEntry[]) {
 
 /**
  * Copies the pictures of one tournament into the same boxes of another, only into empty boxes and as far as the limit
- * leaves room; resolves with how many different pictures arrived.
+ * leaves room; resolves with how many different pictures arrived. A round the copy renames (`renames`) is renamed in
+ * the source's list first, so its pictures arrive under the new name and the target's own never move.
  */
 export const copyNotePictures = createServerFn({ method: 'POST' })
   .inputValidator(validateNotePicturesCopyInput)
@@ -141,7 +142,8 @@ export const copyNotePictures = createServerFn({ method: 'POST' })
     const from = requestPaths(data.fromTournamentId);
     const to = requestPaths(data.toTournamentId);
     await requireEditableTournament(to, CHANGING);
-    const source = notePicturesOf(await readFirebaseOnce(picturesPath(from.tournament)));
+    const stored = await readFirebaseOnce(picturesPath(from.tournament));
+    const source = notePicturesOf(notePicturesAfterRename(stored, data.renames ?? []).value);
     const target = notePicturesOf(await readFirebaseOnce(picturesPath(to.tournament)));
     const { copies, images } = await readCopies(from.media, copyableNotePictures(source, target));
     if (!copies.length) return { copied: 0 };

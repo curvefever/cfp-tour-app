@@ -13,6 +13,8 @@ import { parseWaterfallGraph, type StandingsSourceKind } from './waterfall-graph
 import {
   groupsLineSettings,
   isGroupExitTieKey,
+  splitTies,
+  type SplitTieUnit,
   standingsRoundIndex,
   withoutChangedBestDecisions,
 } from './waterfall-live-edit-exit';
@@ -34,7 +36,8 @@ import type { WaterfallParseResult } from './waterfall-parse-result';
  * running, not the `settings.waterfallGraph` snapshot.
  */
 export type WaterfallGraphEditResult =
-  { ok: true; state: TournamentState; redrawnRound: string | null } | { ok: false; error: string };
+  | { ok: true; state: TournamentState; redrawnRound: string | null; splitTies: SplitTieUnit[][] }
+  | { ok: false; error: string };
 
 const MISSING_CONFIG_MESSAGE =
   "Can't save — this tournament's gamemode configuration is missing a room size or Finals format. This should never happen for a tournament generated through Setup; it may indicate corrupted or manually-edited state.";
@@ -356,7 +359,7 @@ export function applyWaterfallGraphEdit(state: TournamentState, text: string): W
   const read = readEditBase(state);
   if (!read.ok) return read;
   const base = read.value;
-  const { firstWaterfallIndex, finalsGames, finalsBestOf, standingsSource, reached } = base;
+  const { firstWaterfallIndex, finalsGames, finalsBestOf, standingsSource, reached, qualIndex } = base;
 
   const edited = readEditedGraph(base, text);
   if (!edited.ok) return edited;
@@ -408,7 +411,11 @@ export function applyWaterfallGraphEdit(state: TournamentState, text: string): W
   const redrawnRound = redrawn.length
     ? redrawn.map((index) => working.rounds[index].customLabel).join(' + ')
     : null;
-  return { ok: true, state: working, redrawnRound };
+  // Before the bracket is entered a new boundary tie shows as a card in the Bracket instead.
+  const split = base.reachedCount
+    ? splitTies(state, state.rounds[qualIndex]?.standingsRoutes, standingsRoutes, rounds)
+    : [];
+  return { ok: true, state: working, redrawnRound, splitTies: split };
 }
 
 /**

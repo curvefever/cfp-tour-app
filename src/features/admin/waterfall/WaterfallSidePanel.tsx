@@ -8,18 +8,45 @@ import { describeFlowEdge, destinationColor, destinationName, sourceName } from 
 
 export type GraphStatus = { ok: true } | { ok: false; error: string };
 
-export function WaterfallSidePanel({
-  draft,
-  status,
-  entrantCount,
-  standingsSource,
-}: {
-  draft: WaterfallDraft;
+interface StatusProps {
   status: GraphStatus;
   entrantCount: number | null;
   /** The graph is fed by a qualification table or a group stage, so `entrantCount` is the registered head count. */
   standingsSource: boolean;
-}) {
+  /** What the box says of a valid graph; null shows no box then. An error always shows. */
+  okText?: string | null;
+}
+
+function GraphStatusBox({
+  status,
+  entrantCount,
+  standingsSource,
+  okText = 'Ready to generate.',
+}: StatusProps) {
+  if (!status.ok) {
+    return (
+      <Alert tone='danger'>
+        <b>Next thing to fix</b>
+        <span className='mt-1 block text-xs'>{status.error}</span>
+      </Alert>
+    );
+  }
+  if (okText === null) return null;
+  return (
+    <Alert tone='success'>
+      <b>{okText}</b>
+      {entrantCount === null ? (
+        <span className='mt-1 block text-xs'>
+          {standingsSource
+            ? 'Load a roster to also check the routed ranks against your registered players.'
+            : 'Load a roster (and set "Advance to bracket") to also check the starting round against your entering players.'}
+        </span>
+      ) : null}
+    </Alert>
+  );
+}
+
+export function WaterfallSidePanel({ draft, ...statusProps }: StatusProps & { draft: WaterfallDraft }) {
   const edges = waterfallFlowEdges(draft);
   const roomsOfRound = (label: string) => {
     const round = draft.rounds.find((candidate) => candidate.label === label);
@@ -28,25 +55,9 @@ export function WaterfallSidePanel({
 
   return (
     <div className='min-w-0'>
-      {status.ok ? (
-        <Alert tone='success'>
-          <b>Ready to generate.</b>
-          {entrantCount === null ? (
-            <span className='mt-1 block text-xs'>
-              {standingsSource
-                ? 'Load a roster to also check the routed ranks against your registered players.'
-                : 'Load a roster (and set "Advance to bracket") to also check the starting round against your entering players.'}
-            </span>
-          ) : null}
-        </Alert>
-      ) : (
-        <Alert tone='danger'>
-          <b>Next thing to fix</b>
-          <span className='mt-1 block text-xs'>{status.error}</span>
-        </Alert>
-      )}
+      <GraphStatusBox {...statusProps} />
 
-      <div className='mt-4 mb-2 text-[0.72rem] font-semibold tracking-[0.12em] text-muted uppercase'>
+      <div className='mt-4 mb-2 first:mt-0 text-[0.72rem] font-semibold tracking-[0.12em] text-muted uppercase'>
         Where everyone goes
       </div>
       {edges.length === 0 ? <p className='text-sm text-muted'>Nothing routed yet.</p> : null}

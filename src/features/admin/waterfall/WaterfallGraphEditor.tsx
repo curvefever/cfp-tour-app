@@ -79,6 +79,8 @@ interface EditorProps {
   allowReplace?: boolean;
   /** The Finals format (games in the Final), shown on the Final's default Match option. */
   finalsMatch?: WaterfallMatch;
+  /** What the status box says of a valid graph; null shows no box then. Default "Ready to generate.". */
+  okText?: string | null;
 }
 
 function roundHasRoutedSlots(draft: WaterfallDraft, label: string): boolean {
@@ -167,6 +169,7 @@ function DraftEditor({
   groupSizes,
   groupExit = 'per-group',
   finalsMatch,
+  okText,
   onAddRanks,
 }: Omit<EditorProps, 'text'> & { draft: WaterfallDraft; status: GraphStatus; onAddRanks?: () => void }) {
   const [selectedLabel, setSelectedLabel] = useState('');
@@ -401,6 +404,7 @@ function DraftEditor({
           <WaterfallSidePanel
             draft={draft}
             entrantCount={entrantCount}
+            okText={okText}
             standingsSource={standingsSource}
             status={status}
           />
@@ -434,6 +438,7 @@ export function WaterfallGraphEditor({
   groupSizes,
   groupExit,
   finalsMatch,
+  okText,
 }: EditorProps) {
   // Ranks shown past the last routed one while the head count isn't known ("+ Add ranks").
   const [extraRanks, setExtraRanks] = useState(0);
@@ -573,6 +578,7 @@ export function WaterfallGraphEditor({
         finalsMatch={finalsMatch}
         firstRoundNumber={firstRoundNumber}
         lockedRounds={lockedRounds}
+        okText={okText}
         onAddRanks={entrantCount === null ? () => setExtraRanks((count) => count + max) : undefined}
         onChange={onChange}
         readOnly={readOnly}

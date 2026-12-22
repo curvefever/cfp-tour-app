@@ -6,6 +6,26 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## G2: a live graph edit says when it splits a tie, Copy settings moves only the copied pictures (2026-12-22)
+
+**Context.** The backlog's G2, four entries, built from the approved plan (`plans/2026-12-22-g2-live-graph-edit.md`, not committed) in one stage. The fourth entry, "A `COLUMN` number holds a round back in dependency play, and the Bracket doesn't say why", was already built with K1 (from `dependencyPlayVersion` 2 a `COLUMN` is layout only; in an older tournament the line under Next Round names the held round, `next-round-line.ts`), so it only leaves the backlog.
+
+**Planner's calls** (open to correction).
+- A save that splits level units **asks first**; it is not refused and gets no tie card. The `Qual` or `Groups` line routes by place, so the organiser already has the means to choose: swap the two places in the line. Rejected: refusing (a dead end mid-bracket); a tie card in the Bracket (a pooling phase that is over would need a home of its own for a very rare case).
+- Copied pictures arrive under their final names, in the copy's own transaction. Rejected: the backlog's idea (the copy returns the ids it placed, a second step moves those), two transactions for the same result.
+- The read-only graph says nothing when all is well; editing reads "The graph adds up.".
+
+**What was built.**
+- **1a.** `levelExitRuns` (`advancement.ts`; the group exit's level test now lives once, in `groupExitRuns`), `splitTies` (`waterfall-live-edit-exit.ts`), `splitTies` in the result of `applyWaterfallGraphEdit` (empty before the bracket is entered; `state` is what it was), and the box (`GraphSaveConfirm.tsx`), shared with the re-draw question.
+- **1b.** `copyNotePictures` takes `renames` and applies them to the source's list before anything else; `CopyOutcome.movePictures` became `pictureRenames`; `movePictures` left `WaterfallNumbering`.
+- **1c.** `okText` on `WaterfallSidePanel` and `WaterfallGraphEditor`.
+
+**Changed from the plan.** It had the level units read from `asSent(state)`, so a corrected pooling score does not change what was level at the exit. Only bracket rounds keep an as-sent snapshot: a pooling correction is written over the score. `asAtPoolingExit` (`round-as-sent.ts`) takes back the corrections made since the exit from their records, and drops the points by hand set since (`withoutPointsByHandAfterExit`). The corrected-score test fails with `asSent`. What this cannot rebuild is in `docs/rules.md` as accepted limits, with the group place moving after a withdrawal.
+
+**Testing performed.** Tests written first and seen failing for 1a and 1b. `waterfall-live-edit-ties.test.ts`: FFA 31 (three level winners: reported, routed by the stored order; kept together, line left alone, before entry, a withdrawal, a score and a hand point corrected after the exit), 37 (a run the old line already cut; a swapped-in unit), a group stage of 43 teams on a fair cut (level 2nds reported, the 1st level with them not). `RunningWaterfallPanel.render.test.tsx`: the paragraph, Cancel, Continue, re-draw and split in one box, the status box. `note-pictures.server-fns.test.ts`: renamed copy, filled box, shared picture, bad list. `CopySettingsPanel.render.test.tsx`: the renames are passed on. Lint, format, types and `vitest related` over the changed files. No live check, no e2e (plan). Full suite: not run by the implementer (shared code: the final review runs it).
+
+**Out of scope.** A tie card or picking the order inside the graph editor; ties of a save made before the entry (cards exist) and of a tournament stored with no exit order; which of the copied and the existing notes or rules text wins in Copy settings; every validation problem at once and the rest of G4; the fair cut in more Custom bracket rounds (G10, decided against).
+
 ## G10: the fair cut stays with rounds of one boundary (decided, not built; 2026-12-22)
 
 **Context.** Planner session, first item of the work queue. G10 asked for the fair cut in the Custom bracket rounds it leaves out: more than one boundary in every room (1-3 to the Final, 4-7 to a second chance, 8th out), or rooms with lines of their own. A round with a BEST line was never part of it (parked).

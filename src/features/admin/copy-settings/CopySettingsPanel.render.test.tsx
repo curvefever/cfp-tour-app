@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDefaultSetup } from '../../../domain/tournament/state-defaults';
 import { CopySettings, type CopyOutcome } from './CopySettingsPanel';
 
-const calls = vi.hoisted(() => ({ order: [] as string[], finishCopy: () => {}, sourcePictures: 2 }));
+const calls = vi.hoisted(() => ({ order: [] as string[], sent: [] as unknown[], finishCopy: () => {} }));
 
 vi.mock('../../tournament/TournamentProvider', () => ({
   useTournamentApp: () => ({ state: { tournamentId: 'target-1' } }),
@@ -20,8 +20,9 @@ vi.mock('../../tournaments/screenshots.server-fns', () => ({
   copyScreenshots: () => Promise.resolve({ copied: 0 }),
 }));
 vi.mock('../../tournaments/note-pictures.server-fns', () => ({
-  copyNotePictures: () => {
+  copyNotePictures: ({ data }: { data: unknown }) => {
     calls.order.push('copy started');
+    calls.sent.push(data);
     return new Promise((resolve) => {
       calls.finishCopy = () => {
         calls.order.push('copy resolved');
@@ -40,13 +41,13 @@ vi.mock('./past-tournament-settings', async (importOriginal) => ({
     roundNotes: undefined,
     gameNotes: undefined,
     screenshotCount: 0,
-    notePictureCount: calls.sourcePictures,
+    notePictureCount: 2,
   }),
 }));
 
 beforeEach(() => {
   calls.order.length = 0;
-  calls.sourcePictures = 2;
+  calls.sent.length = 0;
 });
 afterEach(cleanup);
 
@@ -58,46 +59,20 @@ function copyFromLink(onApply: () => CopyOutcome) {
 }
 
 describe('Copy settings and the pictures of renamed rounds', () => {
-  it('moves the pictures only once the pictures are copied, never before or alongside', async () => {
-    const movePictures = vi.fn(() => {
-      calls.order.push('move');
-      return Promise.resolve('');
-    });
-    copyFromLink(() => ({ message: 'Copied settings.', movePictures }));
-    await waitFor(() => expect(calls.order).toEqual(['copy started']));
-    expect(movePictures).not.toHaveBeenCalled();
-    calls.finishCopy();
-    await waitFor(() => expect(movePictures).toHaveBeenCalledTimes(1));
-    expect(calls.order).toEqual(['copy started', 'copy resolved', 'move']);
-    await waitFor(() => expect(screen.getByText(/Copied settings\./)).toBeTruthy());
-  });
-
-  it('shows a failed move after the confirmation, which still says what was copied', async () => {
-    copyFromLink(() => ({ message: 'Copied settings.', movePictures: () => Promise.resolve('Nope.') }));
+  it('hands the renames to the copy, which is the only picture call', async () => {
+    const pictureRenames = new Map([['Round 4', 'Round 5']]);
+    copyFromLink(() => ({ message: 'Copied settings.', pictureRenames }));
     await waitFor(() => expect(calls.order).toEqual(['copy started']));
     calls.finishCopy();
     const confirmation = await screen.findByText(/Copied settings\./);
     expect(confirmation.textContent).toContain('2 settings pictures copied.');
-    expect(confirmation.textContent).toContain(
-      'The settings pictures could not follow the renamed rounds: Nope.',
-    );
-  });
-
-  it('moves nothing when no round was renamed', async () => {
-    copyFromLink(() => ({ message: 'Copied settings.' }));
-    await waitFor(() => expect(calls.order).toEqual(['copy started']));
-    calls.finishCopy();
-    const confirmation = await screen.findByText(/Copied settings\./);
-    expect(confirmation.textContent).not.toContain('renamed rounds');
-  });
-
-  it('never moves pictures when the source has none, even when rounds were renamed', async () => {
-    calls.sourcePictures = 0;
-    const movePictures = vi.fn(() => Promise.resolve(''));
-    copyFromLink(() => ({ message: 'Copied settings.', movePictures }));
-    const confirmation = await screen.findByText(/Copied settings\./);
-    expect(confirmation.textContent).not.toContain('renamed rounds');
-    expect(movePictures).not.toHaveBeenCalled();
-    expect(calls.order).toEqual([]);
+    expect(calls.sent).toEqual([
+      {
+        fromTournamentId: 'source-1',
+        toTournamentId: 'target-1',
+        renames: [{ from: 'Round 4', to: 'Round 5' }],
+      },
+    ]);
+    expect(calls.order).toEqual(['copy started', 'copy resolved']);
   });
 });

@@ -247,4 +247,52 @@ describe('settings picture server functions', () => {
     expect(copied).toBe(1);
     expect(storedImages(target)).toHaveLength(3);
   });
+
+  const shiftByOne = [
+    { from: 'Round 4', to: 'Round 5' },
+    { from: 'Round 5', to: 'Round 6' },
+  ];
+  const copyRenamed = (renames = shiftByOne) =>
+    copyNotePictures({ data: { fromTournamentId: 'source', toTournamentId: 'target', renames } });
+
+  it("copies a picture under its round's new name and leaves the own picture of the old name where it is", async () => {
+    resetFakeFirebase({ ...seedTournament(source, 4, 4), ...seedTournament(target, 104, 104) });
+    await updateFirebase({ [picturesOf(target)]: { 'Round 4': { round: imageId(104) } } });
+    const { copied } = await copyRenamed();
+    expect(copied).toBe(1);
+    const stored = picturesIn() as Record<string, Record<string, string>>;
+    expect(stored['Round 4']).toEqual({ round: imageId(104) });
+    expect(stored['Round 5'].round).toBeDefined();
+    expect(Object.keys(stored)).toEqual(['Round 4', 'Round 5']);
+  });
+
+  it('skips a box already filled under the new name, and stores no image for it', async () => {
+    resetFakeFirebase({ ...seedTournament(source, 4, 4), ...seedTournament(target, 5, 5) });
+    const { copied } = await copyRenamed();
+    expect(copied).toBe(0);
+    expect(picturesIn()).toEqual({ 'Round 5': { round: imageId(5) } });
+    expect(storedImages(target)).toEqual([imageId(5)]);
+  });
+
+  it('stores a source picture shared by two renamed rounds once', async () => {
+    const { images } = picturesInRounds(source, 4, 4);
+    resetFakeFirebase({
+      ...seedTournament(target, 101, 101),
+      [`${source.tournament}/lifecycle`]: lifecycleOf('published'),
+      [picturesOf(source)]: { 'Round 4': { round: imageId(4) }, 'Round 5': { round: imageId(4) } },
+      ...images,
+    });
+    const { copied } = await copyRenamed();
+    expect(copied).toBe(1);
+    expect(storedImages(target)).toHaveLength(2);
+    const stored = picturesIn() as Record<string, Record<string, string>>;
+    expect(stored['Round 6']).toEqual(stored['Round 5']);
+    expect(stored['Round 4']).toBeUndefined();
+  });
+
+  it('refuses a bad list of renames', async () => {
+    resetFakeFirebase({ ...seedTournament(source, 4, 4), ...seedTournament(target, 101, 101) });
+    await expect(copyRenamed([{ from: 'Round 4', to: 'Round 4' }])).rejects.toThrow('Invalid rename.');
+    expect(storedImages(target)).toEqual([imageId(101)]);
+  });
 });

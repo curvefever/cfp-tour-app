@@ -53,7 +53,7 @@ export function SetupView() {
   ): CopyOutcome {
     const previousGameFormat = setup.gameFormat;
     // The copied graph's default names ("Round 4") are numbered for the source's pooling rounds: renumber them for
-    // this tournament's, with the copied notes. The pictures arrive later, under the source's names.
+    // this tournament's, with the copied notes. The pictures are copied later, under the same new names.
     const renumbering = renumberWaterfallDefaults(
       applyTournamentSettings(setup, settings),
       rosterKeys(state.players).length,
@@ -80,10 +80,7 @@ export function SetupView() {
     if (state.confirmedCount !== null && settings.gameFormat !== previousGameFormat) {
       message += ' The game format changed: load the roster again.';
     }
-    return {
-      message,
-      ...(renames.size > 0 ? { movePictures: () => numbering.movePictures(renames) } : {}),
-    };
+    return { message, ...(renames.size > 0 ? { pictureRenames: renames } : {}) };
   }
 
   return (

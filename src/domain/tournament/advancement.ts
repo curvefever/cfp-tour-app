@@ -18,7 +18,7 @@ import {
   withHeadToHead,
 } from './group-standings';
 import { kingsValleyRoundMoves } from './kings-valley';
-import { levelRuns } from './level-runs';
+import { type LevelRun, levelRuns } from './level-runs';
 import { lateJoinersOf } from './late-joiners';
 import {
   comparableRoomTotal,
@@ -412,38 +412,74 @@ interface GroupExitRanking {
   bandTies: CutoffTieCluster[];
 }
 
+/** A list at the pooling exit, and each run of two or more of its units that no result orders. */
+interface ExitLevelRuns {
+  ranked: TournamentStanding[];
+  runs: LevelRun[];
+}
+
 /**
- * The group exit order against a Groups line's routing: a run of consecutive exit ranks of one group place that are
- * level on points per match and room share (`sameStanding`) and straddle a band boundary (a rank whose destination
- * differs from the next one's, eliminated counting as a destination) is one tie, keyed `group-band-<first rank>`. A
- * 1st always ranks before a 2nd, so only units of one place can be level. The organiser's picks order a cluster inside
- * its ranks. Without a Groups line (no `standingsRoutes`) the order is the group exit's own and there are no band ties.
+ * The units through from the groups in exit order, before any band pick, and their level runs: one group place, level on
+ * points per match and room share (`sameStanding`). A 1st always ranks before a 2nd, so only units of one place can be
+ * level; units without points are in no run.
+ */
+function groupExitRuns(
+  state: Pick<TournamentState, 'groups' | 'cfg' | 'tieResolutions' | 'gamemodeConfig'>,
+  groupStandings: Record<string, TournamentStanding[]>,
+): ExitLevelRuns {
+  const selection = selectGroupExit(state, groupStandings);
+  const byName = new Map(
+    Object.values(groupStandings).flatMap((table) => table.map((entry) => [entry.name, entry])),
+  );
+  const ranked = selection.advancing.flatMap((name) => byName.get(name) ?? []);
+  const placeOf = new Map(
+    selection.throughByGroup.flatMap((names) => names.map((name, index) => [name, index + 1] as const)),
+  );
+  const levelInPlace = (entry: TournamentStanding, start: TournamentStanding) =>
+    placeOf.get(entry.name) === placeOf.get(start.name) && sameStanding(entry, start);
+  const runs = levelRuns(ranked, levelInPlace).filter(
+    ({ first, last }) => last > first && rankingPoints(ranked[first]) !== null,
+  );
+  return { ranked, runs };
+}
+
+/** The level runs of the table a Qual line routes (the qualification table, a Swiss or an entry round). */
+function qualExitRuns(state: TournamentState): ExitLevelRuns {
+  const ranked = computeQualificationStandings(state).filter((entry) => entry.totalFP !== null);
+  return { ranked, runs: levelRuns(ranked, sameTableStanding).filter(({ first, last }) => last > first) };
+}
+
+/** The names of each run of two or more units level at the pooling exit: no result orders them. */
+export function levelExitRuns(state: TournamentState): string[][] {
+  const { ranked, runs } =
+    state.cfg.poolingPhase === 'group-stage'
+      ? groupExitRuns(state, computeGroupStandings(state))
+      : qualExitRuns(state);
+  return runs.map(({ first, last }) => ranked.slice(first, last + 1).map((entry) => entry.name));
+}
+
+/**
+ * The group exit order against a Groups line's routing: a level run (`groupExitRuns`) that straddles a band boundary (a
+ * rank whose destination differs from the next one's, eliminated counting as a destination) is one tie, keyed
+ * `group-band-<first rank>`. The organiser's picks order a cluster inside its ranks. Without a Groups line (no
+ * `standingsRoutes`) the order is the group exit's own and there are no band ties.
  */
 function rankGroupExit(
   state: Pick<TournamentState, 'groups' | 'cfg' | 'tieResolutions' | 'rounds' | 'gamemodeConfig'>,
   groupStandings: Record<string, TournamentStanding[]>,
 ): GroupExitRanking {
-  const selection = selectGroupExit(state, groupStandings);
-  const byName = new Map(
-    Object.values(groupStandings).flatMap((table) => table.map((entry) => [entry.name, entry])),
-  );
-  const natural = selection.advancing.flatMap((name) => byName.get(name) ?? []);
+  const { ranked: natural, runs } = groupExitRuns(state, groupStandings);
   const routes = qualStandingsRoutes(state);
   if (!routes) return { ordered: natural, bandTies: [] };
-  const placeOf = new Map(
-    selection.throughByGroup.flatMap((names) => names.map((name, index) => [name, index + 1] as const)),
-  );
   const destinationAt = (rank: number) => routes[rank - 1] ?? 'eliminated';
   const ordered = [...natural];
   const bandTies: CutoffTieCluster[] = [];
-  const levelInPlace = (entry: TournamentStanding, start: TournamentStanding) =>
-    placeOf.get(entry.name) === placeOf.get(start.name) && sameStanding(entry, start);
-  for (const { first, last } of levelRuns(natural, levelInPlace)) {
+  for (const { first, last } of runs) {
     const firstRank = first + 1;
     const straddles = Array.from({ length: last - first }, (_, offset) => firstRank + offset).some(
       (rank) => destinationAt(rank) !== destinationAt(rank + 1),
     );
-    if (straddles && rankingPoints(natural[first]) !== null) {
+    if (straddles) {
       const players = natural.slice(first, last + 1);
       const key = `${GROUP_BAND_KEY_PREFIX}${firstRank}`;
       bandTies.push({

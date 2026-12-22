@@ -7,7 +7,7 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **G2**, then **G4**'s small ones.
+1. **G4**'s small ones.
 2. **H4**, then **H1**.
 3. **E6**, then **E4**.
 4. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
@@ -66,11 +66,6 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
   - **To do — The uneven wins typed on the round that plays them.** The graph editor shows each finalist's target as "Wins needed in Final" under its source round (`WinsNeededBox`, `WaterfallRoundEditor.tsx`); wanted on the `WINS` round itself, one box per arriving band, named by its source ("From Semi A: wins needed"). The graph text doesn't change.
   - **Gap — A drawn round's uneven wins can't change before it has a score.** A drawn `WINS` round keeps the targets its seats were stamped with (`RoundAssignment.winsNeeded`) and refuses a change. Wanted: a drawn round with no score takes any format change, its targets restamped from the new graph; the seat must then keep its source round after the draw (`seedRoundFromPendingPool` deletes it). To check in the plan: the same for "Correct current round" → "Match format", and whether upper and lower's uneven-wins Final can change live.
   - **To do — The race Grand Final on the uneven-wins format** (`WINS`).
-- **G2. The live graph edit:**
-  - **Gap — A live graph edit can move a Qual or Groups band boundary into an unresolved tie**, which the default order then decides silently (kept tie resolutions cover only the old boundaries).
-  - **Gap — Copy settings moves pictures by the rename map over all of `info/notePictures`** (`renameNotePictureRounds`), so a picture the tournament already had under a copied round's name moves too. A precise move needs the copy to return the ids it placed.
-  - **Gap — A `COLUMN` number holds a round back in dependency play, and the Bracket doesn't say why** (decided: a layout change only).
-  - **Gap — The running Admin's read-only graph says "Ready to generate."** (Setup's message) on a started tournament.
 - **G3. To do — Double elimination after a pooling phase, entering by place**: the top qualifiers into the Winners bracket, the lower ones straight into the Losers bracket (today every qualifier enters the Winners bracket; in head to head the two-level layered bracket already covers it). Raised on test tournament `1793550672870`, whose double-elimination columns were also found poorly organised: to look at with the organiser. Touches `double-elimination.ts`, `double-elimination-shared-final.ts`, `seedFromPoolingExit`.
 - **G4. Ideas for the graph editor:**
   - **To do — The small ones**: every validation problem at once (`validateAndOrderWaterfallGraph` reports the first); rank-order seating inside a destination, or a band routed to a given room; the qualification table drawn as a node; a warning for a round no one reaches (`docs/rules.md`, "A short entry round").

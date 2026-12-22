@@ -32,8 +32,6 @@ export interface WaterfallNumbering {
   changeGraph: (text: string, renamed?: RoundRenamed) => void;
   /** The roster of `entrantCount` units was just loaded, reloaded or cleared in this tab: a group stage or a Swiss may now play other rounds before the bracket. */
   renumberForRoster: (entrantCount: number) => void;
-  /** Moves the settings pictures of renamed rounds on the server; the error text, '' when it went well or there was nothing to move. */
-  movePictures: (renames: ReadonlyMap<string, string>) => Promise<string>;
 }
 
 /**
@@ -42,7 +40,7 @@ export interface WaterfallNumbering {
  * with their notes and pictures; a round renamed by hand carries them too. Only before the start.
  *
  * Renumbering follows a local action of this tab: an edit of the Setup form (`updateSetup`), a roster load
- * (`renumberForRoster`) or Copy settings. It is never an effect over the Setup the tab observes: another tab's edits
+ * (`renumberForRoster`) or Copy settings (which renames the copied pictures as it copies them). It is never an effect over the Setup the tab observes: another tab's edits
  * reach this one live, field by field, already renumbered, and renumbering them again would move the pictures twice.
  */
 export function useWaterfallNumbering(): WaterfallNumbering {
@@ -57,6 +55,7 @@ export function useWaterfallNumbering(): WaterfallNumbering {
     ? Number.parseInt(setup.waterfallNumberedFrom, 10)
     : computedFirst;
 
+  /** Moves the settings pictures of renamed rounds on the server; the error text, '' when it went well or there was nothing to move. */
   const movePictures = useCallback(
     async (renames: ReadonlyMap<string, string>): Promise<string> => {
       if (renames.size === 0 || !tournamentId) return '';
@@ -120,7 +119,7 @@ export function useWaterfallNumbering(): WaterfallNumbering {
     [applySetup, carry, setup, state.started],
   );
 
-  return { firstRoundNumber, pictureError, updateSetup, changeGraph, renumberForRoster, movePictures };
+  return { firstRoundNumber, pictureError, updateSetup, changeGraph, renumberForRoster };
 }
 
 /** The numbering the Setup view provides to its panels, so every edit of the form goes through it. */

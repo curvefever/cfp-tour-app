@@ -20,8 +20,8 @@ import {
 export interface CopyOutcome {
   /** The confirmation message, including any "generate/load again" notes. */
   message: string;
-  /** Moves the settings pictures of rounds the copy renamed (the pooling rounds differ from the source's); run once the pictures are copied, never before: the copied ones arrive under the source's names. Resolves with the error text, '' when it went well. */
-  movePictures?: () => Promise<string>;
+  /** The source's rounds the copy renamed (the pooling rounds differ from the source's), old name to new: the copied settings pictures arrive under the new names. */
+  pictureRenames?: ReadonlyMap<string, string>;
 }
 
 export interface CopySettingsProps {
@@ -95,12 +95,18 @@ export function CopySettings({ onApply }: CopySettingsProps) {
     sourceId: string,
     screenshots: number,
     notePictures: number,
+    pictureRenames: ReadonlyMap<string, string> = new Map(),
   ): Promise<string> {
+    const renames = [...pictureRenames].map(([from, to]) => ({ from, to }));
     const screenshotText = screenshots
       ? await copyImages('screenshot', (data) => copyScreenshots({ data }), sourceId)
       : '';
     const pictureText = notePictures
-      ? await copyImages('settings picture', (data) => copyNotePictures({ data }), sourceId)
+      ? await copyImages(
+          'settings picture',
+          (data) => copyNotePictures({ data: { ...data, renames } }),
+          sourceId,
+        )
       : '';
     return `${screenshotText}${pictureText}`;
   }
@@ -127,12 +133,13 @@ export function CopySettings({ onApply }: CopySettingsProps) {
         roundNotes: result.roundNotes,
         gameNotes: result.gameNotes,
       });
-      const pictures = await copyPicturesFrom(tournamentId, result.screenshotCount, result.notePictureCount);
-      const moveError = result.notePictureCount && outcome.movePictures ? await outcome.movePictures() : '';
-      const moved = moveError
-        ? ` The settings pictures could not follow the renamed rounds: ${moveError}`
-        : '';
-      setConfirmation(`${outcome.message}${pictures}${moved}`);
+      const pictures = await copyPicturesFrom(
+        tournamentId,
+        result.screenshotCount,
+        result.notePictureCount,
+        outcome.pictureRenames,
+      );
+      setConfirmation(`${outcome.message}${pictures}`);
     } catch {
       setConfirmation('');
       setError(NETWORK_ERROR_MESSAGE);

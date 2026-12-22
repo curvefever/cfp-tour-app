@@ -270,13 +270,14 @@ describe("the Setup numbering of a Custom bracket's default round names", () => 
     expect(store.state.info?.roundNotes).toHaveProperty('Round 5');
   });
 
-  it('movePictures sends nothing for no renames and resolves with the error text of a failure', async () => {
+  it('the next rename clears the error of a failed picture move', async () => {
     load({});
+    renameNotePictureRounds.mockRejectedValueOnce(new Error('nope'));
     const { result } = renderHook(() => useWaterfallNumbering());
-    expect(await result.current.movePictures(new Map())).toBe('');
-    expect(renameNotePictureRounds).not.toHaveBeenCalled();
-    renameNotePictureRounds.mockRejectedValue(new Error('nope'));
-    expect(await result.current.movePictures(new Map([['Round 4', 'Round 5']]))).toBe('nope');
+    act(() => result.current.updateSetup(withOverride('4')));
+    await waitFor(() => expect(result.current.pictureError).toBe('nope'));
+    act(() => result.current.updateSetup(withOverride('5')));
+    await waitFor(() => expect(result.current.pictureError).toBe(''));
   });
 });
 

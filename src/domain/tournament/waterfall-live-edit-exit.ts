@@ -1,7 +1,10 @@
-import { isGroupBandKey, isGroupCutoffKey } from './advancement';
+import { isGroupBandKey, isGroupCutoffKey, levelExitRuns } from './advancement';
 import { bestPlaceTieKey } from './best-place';
 import { groupsLineExit, isGroupExitCutoffKey } from './group-exit';
 import { unitLabelPluralLower } from './formats';
+import { poolingPlaces } from './pooling-place';
+import { asAtPoolingExit } from './round-as-sent';
+import { plainRoundName } from './round-name';
 import type { TournamentRound, TournamentState } from './types';
 
 /**
@@ -71,6 +74,47 @@ export function groupsLineSettings(
       qualifiersPerGroup: exit.qualifiersPerGroup ?? state.cfg.qualifiersPerGroup,
     },
   };
+}
+
+/** One unit of a level run a save splits. */
+export interface SplitTieUnit {
+  name: string;
+  /** Its pooling place. */
+  place: number;
+  /** The round the edited line sends it to; null when it is out. */
+  destination: string | null;
+}
+
+/**
+ * The runs of units level at the pooling exit that the old line sent to one destination and the new one splits: the
+ * stored exit order alone then decides who goes where, and the organiser was never asked. A run the old line already
+ * split was put to the organiser as a tie, so it is not listed. Units in place order.
+ */
+export function splitTies(
+  state: TournamentState,
+  before: TournamentRound['standingsRoutes'],
+  after: TournamentRound['standingsRoutes'],
+  editedRounds: readonly TournamentRound[],
+): SplitTieUnit[][] {
+  if (!before || !after) return [];
+  const placeOf = poolingPlaces(state);
+  const destinationsOf = (routes: typeof after, places: number[]) =>
+    places.map((place) => routes[place - 1] ?? 'eliminated');
+  const labelOf = (destination: number | 'eliminated') =>
+    destination === 'eliminated' ? null : plainRoundName(editedRounds[destination]);
+
+  return levelExitRuns(asAtPoolingExit(state)).flatMap((run) => {
+    const units = run
+      .flatMap((name) => {
+        const place = placeOf(name);
+        return place === undefined ? [] : [{ name, place }];
+      })
+      .sort((first, second) => first.place - second.place);
+    const places = units.map((unit) => unit.place);
+    const sentAfter = destinationsOf(after, places);
+    if (new Set(destinationsOf(before, places)).size !== 1 || new Set(sentAfter).size < 2) return [];
+    return [units.map((unit, index) => ({ ...unit, destination: labelOf(sentAfter[index]) }))];
+  });
 }
 
 /**

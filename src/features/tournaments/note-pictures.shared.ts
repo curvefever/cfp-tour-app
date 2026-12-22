@@ -29,6 +29,8 @@ export interface ReuseNotePictureInput extends NotePictureSlot {
 export interface CopyNotePicturesInput {
   fromTournamentId: string;
   toTournamentId: string;
+  /** The source's rounds that take another name in the copy: their pictures arrive under it. */
+  renames?: RoundRename[];
 }
 
 /** One round renamed: its pictures move to the new name. */
@@ -66,15 +68,10 @@ export function validateNotePictureSlot(input: NotePictureSlot): NotePictureSlot
   return { tournamentId, roundName: input.roundName, slot: input.slot };
 }
 
-export function validateNotePictureRenames(
-  input: RenameNotePictureRoundsInput,
-): RenameNotePictureRoundsInput {
-  if (!input || typeof input !== 'object') throw new Error('Invalid rename.');
-  const tournamentId = validateTournamentId(input.tournamentId);
-  if (!Array.isArray(input.renames) || input.renames.length > MAX_ROUND_RENAMES) {
-    throw new Error('Invalid rename.');
-  }
-  const renames = input.renames.map((rename): RoundRename => {
+/** A list of rounds renamed at once: each name once on either side, and none to itself. */
+function validateRoundRenames(input: unknown): RoundRename[] {
+  if (!Array.isArray(input) || input.length > MAX_ROUND_RENAMES) throw new Error('Invalid rename.');
+  const renames = input.map((rename: RoundRename): RoundRename => {
     if (!rename || typeof rename !== 'object') throw new Error('Invalid rename.');
     if (!isStorableRoundName(rename.from) || !isStorableRoundName(rename.to)) {
       throw new Error('Invalid round name.');
@@ -86,7 +83,17 @@ export function validateNotePictureRenames(
   if (renames.some(({ from, to }) => from === to) || !distinct((r) => r.from) || !distinct((r) => r.to)) {
     throw new Error('Invalid rename.');
   }
-  return { tournamentId, renames };
+  return renames;
+}
+
+export function validateNotePictureRenames(
+  input: RenameNotePictureRoundsInput,
+): RenameNotePictureRoundsInput {
+  if (!input || typeof input !== 'object') throw new Error('Invalid rename.');
+  return {
+    tournamentId: validateTournamentId(input.tournamentId),
+    renames: validateRoundRenames(input.renames),
+  };
 }
 
 export function validateNotePictureUpload(input: UploadNotePictureInput): UploadNotePictureInput {
@@ -109,7 +116,8 @@ export function validateNotePicturesCopyInput(input: CopyNotePicturesInput): Cop
   if (fromTournamentId === toTournamentId) {
     throw new Error('A tournament cannot copy settings pictures onto itself.');
   }
-  return { fromTournamentId, toTournamentId };
+  const renames = input.renames === undefined ? {} : { renames: validateRoundRenames(input.renames) };
+  return { fromTournamentId, toTournamentId, ...renames };
 }
 
 /** The pictures in the stored (marshalled) map; an entry with a bad round name, box or image id is ignored. */

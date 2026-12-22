@@ -337,7 +337,7 @@ function withRenamedKeys<T>(
  * The info with rounds renamed (`renames` is old name to new name): the round notes and the game notes move to
  * the new names with their round. A name that is not itself renamed keeps the note it already has (the moved
  * one is dropped); a game box it leaves empty takes the moved one. Pictures are server-owned and move there
- * (`renameNotePictureRounds`).
+ * (`renameNotePictureRounds`; Copy settings renames them as it copies, `copyNotePictures`).
  */
 export function infoWithRenamedRounds(
   info: TournamentInfo,
