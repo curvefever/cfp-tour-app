@@ -6,6 +6,48 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## E6: round 1's bye, and a fixed draw, no longer follow the roster order (2026-12-22)
+
+**Context.** With an odd head-to-head field, `drawFirstRound` (`generation-start.ts`) gave round 1's bye to the first unit of the roster and shuffled only the others, so the first name pasted got a free win on every Generate. A fixed draw (`drawPublication: 'fixed'`) read the roster order for everything. Measured before the build (1v1, 31 and 37 units, three Generates each, always the same result):
+
+| Pooling | Draw | Byes, round by round |
+|---|---|---|
+| Table, Swiss, None | adaptive | P1, then drawn from results |
+| Table | fixed | P1, P2, P3 |
+| Swiss | fixed | 31: P1, P30, P28, P26, P24. 37: P1, P36, P34, P32, P30, P28 |
+
+**The organiser's decision (2026-12-22): fix both.** Generate shuffles the units once before drawing a fixed table or Swiss. Group stages keep reading the roster order (the organiser uses it as pots). Built from `plans/2026-12-22-e6-random-byes.md`.
+
+**Planner's calls** (open to correction).
+- The bye is a plain random pick, with no level or seed behind it. Levels are E3.
+- When a unit joins a fixed draw after the start, the rounds left are drawn again with the units in the order of the last round reached, joiners last, instead of roster order, which would have sent their byes to the first names again. No new random source.
+- No rules version: nothing already drawn changes.
+
+**What was built.**
+- `seeding.ts`: `randomSeed` split into `shuffled` (the same Fisher-Yates loop) and `dealIntoRooms`. An adaptive round 1 without a bye draws as before for the same random source.
+- `generation-start.ts`: with a bye, the whole field is shuffled once; the first sits out, the others are dealt into the rooms.
+- `generation.ts` (`drawOrder`): a fixed table or Swiss is built from a shuffled roster. `state.players` and the standings table keep the roster order.
+- `fixed-draw-redraw.ts` (`redrawOrder`): the order above.
+- The help under "Draw publication" no longer says "roster order", nor that reserves can't be added (untrue since late joiners were built for fixed draws).
+
+**Testing.**
+- `first-draw-order.test.ts` (new), 40 seeds each: 1v1 table, Swiss and None at 31, 37, 43 and 53, and 2v2 at 31 teams: one bye, everyone else seated once, at least 10 different units get it. Fixed table and Swiss at 31 and 37: the bye and a unit's opponent change, no two roster neighbours are always paired, no Swiss pair meets twice, no table unit has two byes while another has none. A group stage of 31 is the same for two random sources, with either draw publication in the form. The preview of a fixed Swiss at 37 is the same twice.
+- `fixed-draw-redraw.test.ts`: fixed Swiss and table, 36 plus one joiner in round 1: round 2's bye is never the joiner and takes at least 10 values over 40 seeds; a second joiner fits. Its `build` now takes a seeded random source.
+- `generation.test.ts`: "benches the first roster-order player" became "gives the Bye odd-count strategy its bye by the random source" (two sources, two byes).
+- `transitions.test.ts`: the removed-unit case of a fixed Swiss named `P3` and failed when `P3` was round 2's bye; it now reads a unit paired in round 2 from the state, with the same assertions.
+- eslint, prettier and types clean on the changed files. `vitest related` on the changed files: 371 files, 10,037 tests passed.
+- Tests that depend on a particular draw: eight repeats of the 25 test files that build a fixed draw found the `transitions.test.ts` case above (one failure). After the fix, `vitest related` on `generation.ts` and `generation-start.ts` passed with `Math.random` seeded six different ways (347 files, 9,476 tests each), through a temporary setup file that is not kept.
+- No live check and no e2e (the plan lists neither): the tests run the function the Generate button calls.
+- Full suite: pending (the reviewer runs it).
+
+**Out of scope.**
+- Levels or seeds deciding the bye or the first pairing (E3).
+- Who gets the bye from round 2 on in an adaptive draw (it follows results and the byes so far).
+- The members of the groups of a group stage.
+- Stored tournaments: a draw already made is never made again.
+
+---
+
 ## The test suite fails only when the code is wrong: one 30-second limit, fewer workers, no scratch files (2026-12-22)
 
 **Context.** The G4 build needed three attempts at the full suite with no fault in the code: render tests went over Vitest's 5-second limit, and a plain `pnpm test` picked up old scratch tests in the git-ignored `plans/scratch/`, two of them files with no tests. `pnpm test` also guards the production deploy (`verify.yml`), so the same false failures could stop a release.
