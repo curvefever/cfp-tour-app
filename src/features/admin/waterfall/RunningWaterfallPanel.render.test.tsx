@@ -14,6 +14,9 @@ const app = vi.hoisted((): { state: unknown; updateState: ReturnType<typeof vi.f
   updateState: vi.fn(),
 }));
 
+// jsdom has no matchMedia: the editor asks it for the screen's width when a listed mistake is clicked.
+window.matchMedia ??= () => ({ matches: false }) as MediaQueryList;
+
 vi.mock('../../tournament/TournamentProvider', () => ({
   useTournamentApp: () => app,
 }));
@@ -136,5 +139,21 @@ describe('the status box of a running graph', () => {
     const start = buildQualWaterfall(37, ALL_ROUTED_GRAPHS[37]);
     open(removeRosterUnit(start, 'P37'));
     expect(screen.getByText(/ to fix$/)).toBeTruthy();
+  });
+
+  it('opens the round of a listed mistake before any edit', () => {
+    // A 4th place that goes nowhere leaves the Final 2 short, as a graph generated before that was refused can.
+    const state = entered('1-8->X, 9-16->Y');
+    const rounds = state.rounds.map((round) => ({
+      ...round,
+      waterfallRoutes: round.waterfallRoutes?.map((room) =>
+        room.map((to, rank) => (rank === 3 ? 'eliminated' : to)),
+      ),
+    }));
+    open({ ...state, rounds });
+    const final = screen.getByRole('button', { name: /^Final/ });
+    expect(final.getAttribute('aria-pressed')).toBe('false');
+    press(/^Round "Final" declares 8 places/);
+    expect(final.getAttribute('aria-pressed')).toBe('true');
   });
 });

@@ -11,6 +11,12 @@ const form = vi.hoisted((): { graph: string; registered: number; pooling: 'none'
   pooling: 'none',
 }));
 
+// jsdom has neither: the width the editor asks about, and the scroll it then does.
+const viewport = vi.hoisted(() => ({ phone: false }));
+window.matchMedia = (query) => ({ matches: viewport.phone && query === '(width < 700px)' }) as MediaQueryList;
+const scrollIntoView = vi.fn();
+Element.prototype.scrollIntoView = scrollIntoView;
+
 vi.mock('../../tournament/TournamentProvider', () => ({
   useTournamentApp: () => ({
     state: createDefaultTournamentState({ confirmedCount: form.registered }),
@@ -30,6 +36,8 @@ afterEach(() => {
   cleanup();
   form.registered = 0;
   form.pooling = 'none';
+  viewport.phone = false;
+  scrollIntoView.mockClear();
 });
 
 /** One entry room of `size`, its top 8 to the Final. */
@@ -146,6 +154,64 @@ describe('the Custom bracket panel and a graph with mistakes', () => {
     expect(screen.getByText('1 thing to fix')).toBeTruthy();
     expect(problemLines()).toEqual([expect.stringMatching(/^More than one round has no incoming routes/)]);
     expect(screen.queryByRole('button', { name: /^More than one round/ })).toBeNull();
+  });
+
+  it('shows a mistake about a Qual line the draft has no entry for as plain text', () => {
+    editor({
+      entrantCount: 8,
+      text: 'ROUNDS:\nR1 = 8\nFinal = 8 FINAL\n\nROUTES:\nQual: 1-8->R1\nR1: 1-8->Final',
+    });
+    expect(problemLines()).toEqual([expect.stringMatching(/remove the Qual line/)]);
+    expect(screen.queryByRole('button', { name: /remove the Qual line\.?$/ })).toBeNull();
+  });
+});
+
+/** What the last scroll brought into view. */
+const scrolledTo = () => scrollIntoView.mock.contexts.at(-1) as HTMLElement;
+const lowerProblem = () => fireEvent.click(screen.getByRole('button', { name: /^Round "Lower" declares/ }));
+
+describe('tapping a listed mistake on a phone', () => {
+  it('brings the editor of its round into view, also when that round is already open', () => {
+    viewport.phone = true;
+    qualPanel(HALF_EDITED, 37);
+    lowerProblem();
+    expect(openRound()).toBe('Lower');
+    expect(scrolledTo().contains(screen.getByLabelText('Name'))).toBe(true);
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ behavior: 'smooth', block: 'start' });
+    lowerProblem();
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+  });
+
+  it('brings the standings entry into view from a line about the Qual line', () => {
+    viewport.phone = true;
+    qualPanel(HALF_EDITED, 20);
+    fireEvent.click(screen.getByRole('button', { name: /only 20 players are registered/ }));
+    expect(scrolledTo().textContent).toMatch(/^Qualification table/);
+  });
+
+  it('leaves room above for the sticky header', () => {
+    viewport.phone = true;
+    const header = document.body.appendChild(document.createElement('header'));
+    Object.defineProperty(header, 'offsetHeight', { value: 104 });
+    qualPanel(HALF_EDITED, 37);
+    lowerProblem();
+    expect(scrolledTo().style.scrollMarginTop).toBe('104px');
+    header.remove();
+  });
+
+  it('does not scroll for a round picked in the round list', () => {
+    viewport.phone = true;
+    qualPanel(HALF_EDITED, 37);
+    openFromList('Lower');
+    expect(openRound()).toBe('Lower');
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('does not scroll on a wide screen', () => {
+    qualPanel(HALF_EDITED, 37);
+    lowerProblem();
+    expect(openRound()).toBe('Lower');
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 });
 

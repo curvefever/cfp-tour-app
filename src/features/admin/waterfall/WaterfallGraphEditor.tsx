@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { groupExitRankLabels } from '../../../domain/tournament/group-exit';
 import type { QualTableKind } from '../../../domain/tournament/qual-table-kind';
 import type { GroupExitMode, RoomSize } from '../../../domain/tournament/types';
@@ -112,6 +113,13 @@ function StartButtons({ onBlank, onExample }: { onBlank?: () => void; onExample:
   );
 }
 
+/** On a phone the editor sits above the list of mistakes, off the screen: brings its top just under the app's sticky header. */
+function scrollToEditorOnPhone(editor: HTMLElement) {
+  if (!window.matchMedia('(width < 700px)').matches) return;
+  editor.style.scrollMarginTop = `${document.querySelector('header')?.offsetHeight ?? 0}px`;
+  editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 /** "Players registered: 37 · sent on: 24 · eliminated: 13"; after groups "… · groups: 5, 4, 4 · sent on: 8 …". */
 function QualificationHeader({
   entrantCount,
@@ -177,6 +185,7 @@ function DraftEditor({
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [lastRank, setLastRank] = useState<number | null>(null);
   const [mirror, setMirror] = useState(true);
+  const editorRef = useRef<HTMLDivElement>(null);
   const round = draft.rounds.find((candidate) => candidate.label === selectedLabel) ?? draft.rounds[0];
   const qualSelected = draft.qualRoutes !== null && (selectedLabel === QUAL_LABEL || selectedLabel === '');
   // The slots being picked: a round's rooms, or the qualification table's single row of ranks.
@@ -210,6 +219,11 @@ function DraftEditor({
   const select = (label: string) => {
     setSelectedLabel(label);
     clearPicked();
+  };
+  const openFromProblem = (label: string) => {
+    // The round is drawn first, so the scroll is worked out on the page as it then is.
+    flushSync(() => select(label));
+    if (editorRef.current) scrollToEditorOnPhone(editorRef.current);
   };
   const confirmReplace = () =>
     !hasRoutedSlots(draft) || window.confirm('Replace the current graph? Every routed rank will be lost.');
@@ -382,32 +396,34 @@ function DraftEditor({
               </Button>
             )}
           </div>
-          {qualSelected ? (
-            <QualificationTableEditor
-              actions={readOnly ? undefined : actions}
-              draft={draft}
-              picked={picked}
-              rankLabels={rankLabels}
-            />
-          ) : (
-            <WaterfallRoundEditor
-              actions={readOnly ? undefined : actions}
-              columns={columnInfo}
-              draft={draft}
-              finalsMatch={finalsMatch}
-              incomingPlayers={intake.incoming[round.label] ?? 0}
-              locked={lockedRounds?.has(round.label)}
-              matchEditable={currentRoundLabels?.has(round.label)}
-              mirror={mirror}
-              picked={picked}
-              round={round}
-            />
-          )}
+          <div ref={editorRef}>
+            {qualSelected ? (
+              <QualificationTableEditor
+                actions={readOnly ? undefined : actions}
+                draft={draft}
+                picked={picked}
+                rankLabels={rankLabels}
+              />
+            ) : (
+              <WaterfallRoundEditor
+                actions={readOnly ? undefined : actions}
+                columns={columnInfo}
+                draft={draft}
+                finalsMatch={finalsMatch}
+                incomingPlayers={intake.incoming[round.label] ?? 0}
+                locked={lockedRounds?.has(round.label)}
+                matchEditable={currentRoundLabels?.has(round.label)}
+                mirror={mirror}
+                picked={picked}
+                round={round}
+              />
+            )}
+          </div>
           <WaterfallSidePanel
             draft={draft}
             entrantCount={entrantCount}
             okText={okText}
-            onSelect={select}
+            onSelect={openFromProblem}
             standingsSource={standingsSource}
             status={status}
           />
