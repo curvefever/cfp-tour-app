@@ -2,6 +2,7 @@ import { moveConfirmation } from './confirmations';
 import { withDefenderKeysMoved } from './defender-move';
 import { moveDeclaration } from './declared-absences';
 import { moveBackMark } from './likely-absentees';
+import { renameInRemovalRecords } from './removal-record';
 import { renameInSchedule } from './rename-unit';
 import { findUnit, findUnstorableNames, isWithdrawnName, teamNames } from './roster';
 import { roundInPlayOf } from './round-columns';
@@ -64,9 +65,10 @@ export function renameIndividualResult(
     ),
     finalScores,
   };
+  const withdrawnUnits = renameInRemovalRecords(state, renamed, rename);
   return {
     status: 'done',
-    state: followRename(renamed, oldName, trimmed),
+    state: followRename({ ...renamed, withdrawnUnits }, oldName, trimmed),
   };
 }
 

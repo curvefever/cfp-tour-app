@@ -21,6 +21,7 @@ import { isRoundDone, roundsInPlay } from '../round-columns';
 import { detectTieBreaks } from '../room-ties';
 import { SHARED_TIE_MARK as SHARED_MARK } from '../scoring';
 import { resolveTournamentTie, setRoundScore } from '../score-edits';
+import { renameChecked } from './consistency';
 import { resetTournamentState } from '../tournament-resets';
 import { advanceTournamentRound } from '../transitions';
 import { removeRosterUnit } from '../unit-removal';
@@ -182,6 +183,12 @@ describe('a table round corrected after the bracket was entered (43)', () => {
         ),
     );
     for (const { name, exitRow } of moved) expect(entered.has(name)).toBe(exitRow < cut);
+  });
+
+  it('keeps every Through or Out mark when a moved unit is renamed', () => {
+    const marksOf = (state: TournamentState) =>
+      describeStandings(state)?.tables[0].entries.map((candidate) => candidate.exitIndex);
+    expect(marksOf(renameChecked(result, last, 'Newname'))).toEqual(marksOf(result));
   });
 
   it('says the bracket kept the table as it stood, and the record says it was after the exit', () => {

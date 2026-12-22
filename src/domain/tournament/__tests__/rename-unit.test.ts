@@ -2,8 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { renameIndividual } from '../roster-edits';
 import { expectOthersUnchanged } from './consistency';
 import { createDefaultTournamentState } from '../state-defaults';
-import type { TournamentStanding } from '../types';
+import type { TieBreakNote, TournamentStanding } from '../types';
 import { buildAssignments, buildRound } from './test-fixtures';
+
+/** How a unit level with Oscar was placed: a table stores it, naming the other units. */
+const noteOnOscar: Required<TieBreakNote> = {
+  kind: 'room-share',
+  level: ['Oscar'],
+  meetings: [{ opponent: 'Oscar', result: 'level', points: [1, 1], roundIndexes: [0] }],
+  over: 1,
+  miniTable: [{ name: 'Oscar', points: 1 }],
+  block: ['Oscar'],
+  swept: [{ name: 'Oscar', kind: 'beat-all', over: 1 }],
+  allMet: true,
+  anyMet: true,
+};
 
 /** A running tournament that holds "Oscar" in every place the schedule stores a name. */
 function running() {
@@ -17,6 +30,8 @@ function running() {
         fixedRoomAssignments: buildAssignments(['Oscar', 'Quinn'], [1, 1]),
         matches: [{ group: 'A', pair: ['Oscar', 'Pia'] }],
         groupByes: ['Oscar'],
+        standingsExitOrder: [{ name: 'Oscar', roomShare: 1, levelRun: 0 }],
+        wbFinalistName: 'Oscar',
       },
     ],
     assignments: [buildAssignments(['Oscar', 'Pia', 'Quinn', 'Rae'], [1, 1, 2, 2])],
@@ -24,7 +39,10 @@ function running() {
     poolingByeCounts: { Oscar: 1, Pia: 0 },
     roomHistory: { 'Oscar|Pia': 0, 'Quinn|Rae': 0 },
     pendingBracketSeeds: { '1': [{ name: 'Oscar', tierRank: 1, pct: 0.5 }] },
-    qualTable: [{ name: 'Oscar' } as TournamentStanding],
+    qualTable: [
+      { name: 'Oscar' } as TournamentStanding,
+      { name: 'Pia', tieBreak: noteOnOscar } as TournamentStanding,
+    ],
     groups: [{ label: 'A', members: ['Oscar', 'Pia'] }],
     groupStandings: { A: [{ name: 'Oscar' } as TournamentStanding] },
     luckyLosers: [['Oscar']],
@@ -44,6 +62,8 @@ describe('renameIndividual reaches every stored name', () => {
     expect(result.rounds[1]?.fixedRoomAssignments?.map((entry) => entry.name)).toEqual(['Ozzy', 'Quinn']);
     expect(result.rounds[1]?.matches?.[0]?.pair).toEqual(['Ozzy', 'Pia']);
     expect(result.rounds[1]?.groupByes).toEqual(['Ozzy']);
+    expect(result.rounds[1]?.standingsExitOrder).toEqual([{ name: 'Ozzy', roomShare: 1, levelRun: 0 }]);
+    expect(result.rounds[1]?.wbFinalistName).toBe('Ozzy');
     expect(result.byes).toEqual([['Ozzy'], []]);
     expect(result.poolingByeCounts).toEqual({ Ozzy: 1, Pia: 0 });
     expect(result.pendingBracketSeeds['1']?.[0]?.name).toBe('Ozzy');

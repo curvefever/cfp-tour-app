@@ -18,6 +18,7 @@ import { removeRosterUnit } from '../unit-removal';
 import { swapIndividual } from '../unit-swaps';
 import { applyWaterfallGraphEdit } from '../waterfall-live-edit';
 import { splitTies } from '../waterfall-live-edit-exit';
+import { renameChecked } from './consistency';
 import { pressNextRound } from './play-through';
 import { ALL_ROUTED_GRAPHS, buildQualWaterfall } from './qual-waterfall';
 import { startedState } from './test-fixtures';
@@ -199,6 +200,17 @@ describe('a graph save that splits level units after the bracket is entered', ()
         { name: third, place: 3, destination: 'Y' },
       ],
     ]);
+  });
+
+  it.each([31, 37, 43])('lists a unit of the run renamed since under its new name (%i units)', (count) => {
+    const state = entered(count, alike, GRAPH);
+    const before = edited(state, textWith(state, SPLITTING_LINE)).splitTies;
+    const level = before[0][0].name;
+    const renamed = renameChecked(state, level, 'Newname');
+
+    expect(edited(renamed, textWith(renamed, SPLITTING_LINE)).splitTies).toEqual(
+      before.map((run) => run.map((unit) => (unit.name === level ? { ...unit, name: 'Newname' } : unit))),
+    );
   });
 
   it('reads what was level at the exit, not a pooling score or point corrected since', () => {

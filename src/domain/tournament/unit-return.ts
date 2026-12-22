@@ -12,7 +12,7 @@ import {
   type ReserveAddOptions,
   type ReserveAddResult,
 } from './reserves';
-import { listOf } from './removal-undo';
+import { listOf } from './removal-record';
 import { findUnit, isTournamentTeam, withUnit } from './roster';
 import { nextColumnStart, roundsInPlay } from './round-columns';
 import { createTournamentRuntime, type TournamentRuntime } from './runtime';

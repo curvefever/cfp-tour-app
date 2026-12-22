@@ -1,69 +1,22 @@
 import { seatAbsenceAnswers, withSeatsShiftedDown } from './absences';
 import { computeQualificationStandings } from './advancement';
-import { sameStoredValueIgnoringEmpty, storedJson } from './app-written-bracket';
+import { sameStoredValueIgnoringEmpty } from './app-written-bracket';
 import { rebuildFixedDrawHistory } from './fixed-draws';
 import { unitNameInUse } from './member-swaps';
 import { isCountedPoolingRound } from './pooling';
 import { invalidateStaleTieResolutions } from './room-ties';
 import { findUnit, insertingUnit, rosterKeys } from './roster';
-import { drawnAheadStatus, lockedDrawnAheadRounds } from './redraw';
-import { isCurrentRound, roundColumn, roundInPlayOf } from './round-columns';
+import { lockedDrawnAheadRounds } from './redraw';
+import { futureFingerprint, futureOf, listOf } from './removal-record';
+import { isCurrentRound, roundInPlayOf } from './round-columns';
 import { scoredTeamSize, scoreKeysForPosition } from './scoring';
-import type { FutureRounds, RemovalInPlayUndo, RemovalUndo, TournamentState, WithdrawnUnit } from './types';
+import type { RemovalInPlayUndo, RemovalUndo, TournamentState, WithdrawnUnit } from './types';
 
 /**
  * Undoing a removal. `removeRosterUnit` keeps, in the unit's withdrawal entry, what the removal changed (`RemovalUndo`);
  * the undo puts it back while the round in play is still the one the unit left, and only if nothing the removal
  * touched has changed since (the room's line-up, the rounds after the round in play).
  */
-
-/** A short fingerprint of a value as stored (FNV-1a over its stored JSON), to tell later whether it has changed. */
-function fingerprintOf(value: unknown): string {
-  let hash = 0x811c9dc5;
-  for (const char of storedJson(value)) {
-    hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0;
-  }
-  return hash.toString(16);
-}
-
-/** A list as stored: missing, a list, or an object of its places (what the database gives back for a list with holes). */
-export function listOf<T>(value: T[] | Record<string, T> | undefined): T[] {
-  if (!value) return [];
-  if (Array.isArray(value)) return value;
-  const places = Object.entries(value).map(([place, item]) => [Number(place), item] as const);
-  const length = places.reduce((most, [place]) => Math.max(most, place + 1), 0);
-  return Array.from({ length }, (_, place) => places.find(([at]) => at === place)?.[1] as T);
-}
-
-/** The part of the tournament after `curRound` that a removal can change. */
-function futureOf(state: TournamentState): FutureRounds {
-  const from = state.curRound + 1;
-  return {
-    rounds: state.rounds.slice(from),
-    assignments: state.assignments.slice(from),
-    byes: state.byes.slice(from),
-    luckyLosers: state.luckyLosers.slice(from),
-  };
-}
-
-/**
- * The rounds after `curRound` for the comparison with what the removal left. A round drawn ahead (Next Round, then
- * Previous) with no score yet is drawn again by the next press, so it counts as undrawn: its line-up, byes and lucky
- * losers are left out, as they were when the removal left them.
- */
-function futureAsRemovalLeftIt(state: TournamentState, curRound: number): FutureRounds {
-  const future = futureOf(state);
-  if (drawnAheadStatus(state, curRound) !== 'redraw') return future;
-  const undrawnFrom = roundColumn(state.rounds, curRound).end + 1 - (curRound + 1);
-  const undrawn = <T>(lists: T[][] | undefined) =>
-    lists?.map((list, index) => (index >= undrawnFrom ? [] : list));
-  return {
-    ...future,
-    assignments: undrawn(future.assignments),
-    byes: undrawn(future.byes),
-    luckyLosers: undrawn(future.luckyLosers),
-  };
-}
 
 function occurrences(names: string[] | undefined, key: string): number[] {
   return (names ?? []).flatMap((name, index) => (name === key ? [index] : []));
@@ -157,7 +110,7 @@ function inPlayRecord(before: TournamentState, after: TournamentState, key: stri
     ),
     future: {
       before: futureOf(before),
-      afterFingerprint: fingerprintOf(futureAsRemovalLeftIt(after, before.curRound)),
+      afterFingerprint: futureFingerprint(after, before.curRound),
     },
   };
 }
@@ -221,7 +174,7 @@ function inPlayStillHolds(state: TournamentState, play: RemovalInPlayUndo): bool
     ]),
   );
   if (!sameStoredValueIgnoringEmpty(pools, play.poolsAfter)) return false;
-  return fingerprintOf(futureAsRemovalLeftIt(state, play.curRound)) === play.future.afterFingerprint;
+  return futureFingerprint(state, play.curRound) === play.future.afterFingerprint;
 }
 
 /**

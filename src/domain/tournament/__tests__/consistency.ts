@@ -36,6 +36,13 @@ function storedNames(state: TournamentState): Array<{ where: string; name: strin
       round.map((entry) => entry.name),
     ),
   );
+  state.rounds.forEach((round, index) => {
+    add(
+      `rounds[${index}].standingsExitOrder`,
+      (round.standingsExitOrder ?? []).map((entry) => entry.name),
+    );
+    add(`rounds[${index}].wbFinalistName`, round.wbFinalistName ? [round.wbFinalistName] : []);
+  });
   state.byes.forEach((round, index) => add(`byes[${index}]`, round));
   state.luckyLosers.forEach((round, index) => add(`luckyLosers[${index}]`, round));
   for (const [round, seeds] of Object.entries(state.pendingBracketSeeds)) {
@@ -307,9 +314,28 @@ export const swapTeamChecked: typeof swapTeam = (state, oldTeamId, replacement) 
   return after;
 };
 
+/** Whether a stored text names the unit: its name alone, in a room history pair ("a|b") or in a Final score key ("game1-a"). */
+function namesUnit(text: string, name: string): boolean {
+  return text.split('|').includes(name) || text.replace(/^game\d+-/u, '') === name;
+}
+
+/** Every place of a stored value, keys included, that names the unit: no list of fields, so a new one is looked at too. */
+function placesNaming(value: unknown, name: string, path = 'state'): string[] {
+  if (typeof value === 'string') return namesUnit(value, name) ? [path] : [];
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([key, item]) => [
+    ...(namesUnit(key, name) ? [`the key ${path}.${key}`] : []),
+    ...placesNaming(item, name, `${path}.${key}`),
+  ]);
+}
+
+/** A rename also leaves the old name nowhere: a field that holds unit names has to be reached by it. */
 export const renameChecked: typeof renameIndividual = (state, oldName, newName) => {
   const after = renameIndividual(state, oldName, newName);
   // A refused rename leaves the state as it was: no unit is under a new name.
   expectCorrectionClean(state, after, { renamed: after === state ? {} : { [oldName]: newName.trim() } });
+  const left = after === state ? [] : placesNaming(after, oldName);
+  if (left.length > 0)
+    throw new Error(`The rename left "${oldName}" in:\n  ${left.slice(0, 8).join('\n  ')}`);
   return after;
 };

@@ -7,6 +7,7 @@ import {
 } from '../finals';
 import { flagFinalGameAnonymous } from '../score-edits';
 import { createDefaultTournamentState } from '../state-defaults';
+import { renameChecked } from './consistency';
 import { buildRound } from './test-fixtures';
 
 function grandFinalState(numGames: number, finalScores: Record<string, number>, target = { wb: 2, lb: 3 }) {
@@ -85,6 +86,22 @@ describe('computeGrandFinalRaceState', () => {
     expect(race?.gamesPlayed).toBe(6);
     expect(race?.decided).toBe(true);
     expect(race?.winnerName).toBe('WB');
+  });
+
+  it.each([
+    ['WB', { wbName: 'Newname', lbName: 'LB', winnerName: 'Newname' }],
+    ['LB', { wbName: 'WB', lbName: 'Newname', winnerName: 'WB' }],
+  ])('keeps the race when the finalist %s is renamed during it', (finalist, expected) => {
+    const state = {
+      ...grandFinalState(2, { 'game1-WB': 300, 'game1-LB': 100, 'game2-WB': 300, 'game2-LB': 100 }),
+      players: ['WB', 'LB'],
+    };
+    const renamed = renameChecked(state, finalist, 'Newname');
+    expect(computeGrandFinalRaceState(renamed, 0, renamed.rounds[0])).toMatchObject({
+      ...expected,
+      wbWins: 2,
+      decided: true,
+    });
   });
 
   it('returns null when the two grand-final entrants are not yet known', () => {

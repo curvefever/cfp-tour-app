@@ -13,6 +13,7 @@ import { createDefaultTournamentState } from '../state-defaults';
 import { removeRosterUnit } from '../unit-removal';
 import { swapIndividual } from '../unit-swaps';
 import type { TournamentState, TournamentTeam } from '../types';
+import { renameChecked } from './consistency';
 import { atEntry, pressed, scoreRound, THREE_CHAIN_GRAPH } from './dependency-play-fixtures';
 import { buildState, pressNextRound, scoreCurrentRound } from './play-through';
 import { withDependencyPlay } from './qual-waterfall';
@@ -461,5 +462,60 @@ describe('what the undo has to put right', () => {
     const previous = goBack(scoredAhead);
     expect(drawnAheadStatus(previous, 0)).toBe('locked');
     expect(canUndoRemoval(previous, name)).toBe(false);
+  });
+});
+
+describe('a removal undone after another unit was renamed', () => {
+  /** The state before the removal, with the rename: what the undo has to give back. */
+  function expectBackRenamed(state: TournamentState, removedUnit: string, other: string): void {
+    const renamed = renameChecked(removeRosterUnit(state, removedUnit), other, 'Newname');
+    expect(canUndoRemoval(renamed, removedUnit)).toBe(true);
+    const back = undoRemoval(renamed, removedUnit);
+    expect(sameStoredValue(back, renameChecked(state, other, 'Newname'))).toBe(true);
+  }
+
+  it('a unit of its room (37)', () => {
+    const state = ffa37();
+    const [first, , third] = seatedIn(state, 3);
+    expectBackRenamed(state, third, first);
+  });
+
+  it('a unit of another room, round 2 drawn ahead: the old name does not come back with that draw (37)', () => {
+    const settled = answerAbsence(ffa37(), ['r0-rm3-p5'], 'played');
+    const previous = goBack(pressNextRound(settled));
+    expectBackRenamed(previous, seatedIn(previous, 3)[2], seatedIn(previous, 1)[0]);
+  });
+
+  it('a unit the published draw seats in the later rounds (fixed draw of 43)', () => {
+    const built = buildState({
+      label: 'fixed 43',
+      count: 43,
+      teams: false,
+      setup: { poolingPhase: 'qual-table', qualAdv: '24', drawPublication: 'fixed' },
+    }) as TournamentState;
+    const state = scoreCurrentRound(built, 0);
+    expectBackRenamed(state, seatedIn(state, 2)[1], seatedIn(state, 4)[0]);
+  });
+
+  it('in the Final, with the record read back from the database (37)', () => {
+    let state = ffa37();
+    while (!state.rounds[state.curRound].isFinal) {
+      state = pressNextRound(answerAbsence(state, ['r0-rm3-p5'], 'played'));
+      state = scoreCurrentRound(state, 0);
+    }
+    const [first, second] = seatedIn(state, 1);
+    const removed = removeRosterUnit(state, first);
+    const stored = { ...removed, withdrawnUnits: throughDatabase(removed.withdrawnUnits) };
+    expect(stored.withdrawnUnits[0].undo?.inPlay?.future.before).toBeUndefined();
+    const renamed = renameChecked(stored, second, 'Newname');
+    expect(canUndoRemoval(renamed, first)).toBe(true);
+  });
+
+  it('stays refused when the room changed before the rename (37)', () => {
+    const state = ffa37();
+    const [first, second, third] = seatedIn(state, 3);
+    const changed = removeRosterUnit(removeRosterUnit(state, third), second);
+    expect(canUndoRemoval(changed, third)).toBe(false);
+    expect(canUndoRemoval(renameChecked(changed, first, 'Newname'), third)).toBe(false);
   });
 });
