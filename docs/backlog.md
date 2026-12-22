@@ -72,6 +72,11 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 - **H1. To do on request — Several admins at once**: lift the limits in `docs/platform.md`, "Sync and persistence" (Next Round can advance without a score still on its way; the last Setup save wins; the rules text is sent when its box is left).
 - **H3. To do — "Unofficial" tournaments, and admins limited to them**: a visible, listed mark for a tournament outside the official tour; later, a role below Tour Host with admin rights on Unofficial tournaments only, checked per tournament on the server (`requireTourAdminPermission`). With it, "Login tokens" under "Waiting on CFP".
 - **H4. To do — Export and import a tournament**, for safety. Decided: an import always makes a new copy under a new id, any admin can import, and the copy arrives as a hidden draft with its rounds and scores, to be published. No editable text of a Custom bracket graph.
+- **H5. Small fixes around an imported, already played draft** (one chunk; such a draft exists only after an import, `tournament-lifecycle.shared.ts`, `shell/tabs.ts`, `RunningAdmin.tsx`):
+  - **Gap — "View as spectator" on it mixes two states**, for an admin only (viewers can't open a draft): the tab reads "Players" over a page headed "Rankings", and the Bracket and Qualification tabs disappear until it is published. The tabs go by the phase, where a draft counts as not started (`hasStarted`, `shell/tabs.ts`); the page goes by `state.started` (`RankingsView.tsx`). Wanted: both read the same thing.
+  - **Gap — "Back to draft" on it doesn't say it is already a draft.** The confirmation does say every score and round played is cleared; the line beside the button only says "clears the drawn schedule" (on every started tournament).
+  - **Gap — Two hand-edited files are still accepted and break one tab of the copy**: `rulesText` as a number (Info), an empty player before Generate (Players). Delete still works on the copy. Wanted: refused as damaged (`importedStateRefusal`).
+  - **Gap — `planSetTestRun` lets any draft change its test-run mark**, an imported played one included. Nothing calls it today: guard it or remove it.
 
 ### I. Screens and texts
 - **I3. The Setup screen, in three passes** (each a plan of its own):
