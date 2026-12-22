@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureTournaments, loadedState } from '../../../e2e/screens/fixtures';
-import { buildState, scoreCurrentRound } from '../../domain/tournament/__tests__/play-through';
+import {
+  buildState,
+  pressNextRound,
+  scoreCurrentRound,
+} from '../../domain/tournament/__tests__/play-through';
 import { storedBeforeRulesVersion } from '../../domain/tournament/rule-versions';
+import { formatStandingValue } from '../../domain/tournament/scoring';
+import { samePoints } from '../../domain/tournament/standing-compare';
 import { swapIndividual } from '../../domain/tournament/unit-swaps';
 import {
   describeStandings,
+  markHundredthsAverages,
   tableRoundIndexes,
   type StandingsDisplayTable,
 } from '../../domain/tournament/standings-display';
@@ -17,6 +24,7 @@ import {
   roundCells,
   standingsExplanation,
   standingsHeads,
+  tieBreakCell,
 } from '../tournament/components/standings-text';
 
 type Entry = StandingsDisplayTable['entries'][number];
@@ -287,5 +295,186 @@ describe('a reserve swapped into a seat that missed a round', () => {
     expect(opponent?.voidRounds).toBeUndefined();
     expect(opponent?.rounds?.[0]).toMatchObject({ roundIndex: 0, walkover: true });
     if (opponent) expect(detailOf(swapped, opponent)[0]).toMatch(/^Round 1 · W\/O · \d+(\.\d)? pts$/);
+  });
+});
+
+/** One table per group, a row per unit with these points and matches; no matches is a unit with no result yet. */
+function averageTables(...groups: Array<Array<[points: number, matches: number]>>): StandingsDisplayTable[] {
+  return groups.map((rows, group) => ({
+    key: `group-cutoff-${group}`,
+    label: `Group ${group}`,
+    cut: null,
+    entries: rows.map(([points, matches], row) => ({
+      name: `${group}-${row}`,
+      rank: row + 1,
+      totalFP: matches ? points : null,
+      totalScore: 0,
+      played: matches,
+      roomShare: null,
+      matches,
+      ...(matches ? { averagePoints: points / matches } : {}),
+    })),
+  }));
+}
+
+/** What each row of those tables reads, group by group. */
+function shownAverages(...groups: Array<Array<[points: number, matches: number]>>): string[][] {
+  return markHundredthsAverages(averageTables(...groups)).map((table) =>
+    table.entries.map((entry) => pointsCell(entry).main),
+  );
+}
+
+describe('averages that would read the same', () => {
+  it('are both shown to two decimals, in one group or in two', () => {
+    expect(
+      shownAverages([
+        [7, 3],
+        [9, 4],
+      ]),
+    ).toEqual([['2.33', '2.25']]);
+    expect(shownAverages([[7, 3]], [[9, 4]])).toEqual([['2.33'], ['2.25']]);
+  });
+
+  it('keep one decimal where no other average reads the same', () => {
+    expect(shownAverages([[7, 3]])).toEqual([['2.3']]);
+    expect(
+      shownAverages([
+        [7, 3],
+        [7, 3],
+      ]),
+    ).toEqual([['2.3', '2.3']]);
+    expect(
+      shownAverages([
+        [3, 2],
+        [3, 1],
+        [8, 3],
+      ]),
+    ).toEqual([['1.5', '3', '2.7']]);
+  });
+
+  it('read the same for units exactly level', () => {
+    expect(
+      shownAverages(
+        [
+          [7, 3],
+          [14, 6],
+        ],
+        [[9, 4]],
+      ),
+    ).toEqual([['2.33', '2.33'], ['2.25']]);
+  });
+
+  it('write a marked whole out to two decimals', () => {
+    expect(shownAverages([[3, 1]], [[71, 24]])).toEqual([['3.00'], ['2.96']]);
+  });
+
+  it('leave a unit with no result a dash, which marks nobody', () => {
+    expect(
+      shownAverages([
+        [7, 3],
+        [0, 0],
+      ]),
+    ).toEqual([['2.3', '—']]);
+  });
+
+  it('name the same two decimals in the tie-break hover', () => {
+    const [table] = markHundredthsAverages(averageTables([[7, 3]], [[9, 4]]));
+    const alone = { ...table.entries[0], tieBreak: { kind: 'none' as const, level: [], meetings: [] } };
+    expect(tieBreakCell(alone, table, fixtureState('groups-1v1-13')).title).toBe(
+      'No tie: the only player on 2.33 pts per match.',
+    );
+  });
+});
+
+/** A 1v1 group stage with winners in both seats and wins of both margins, so units end on many different averages. */
+function scoreMixed(state: TournamentState): TournamentState {
+  const scored = scoreCurrentRound(state, 0);
+  const scores = { ...scored.scores };
+  for (const key of Object.keys(scores)) {
+    const match = /^r(\d+)-rm(\d+)-p(\d+)/.exec(key);
+    if (!match || Number(match[1]) !== state.curRound) continue;
+    const [round, room, seat] = match.slice(1).map(Number);
+    const gap = (room + round) % 3 === 0 ? 200 : 50;
+    scores[key] = (room + Math.floor(round / 2)) % 2 === seat ? 1000 + gap : 1000;
+  }
+  return { ...scored, scores };
+}
+
+/** Where the rows of a stage read wrong, and how many of them had to read two decimals. */
+function readingOf(entries: Entry[]): { wrong: string[]; marked: number } {
+  const rows = entries.flatMap((entry) =>
+    entry.averagePoints === undefined
+      ? []
+      : [{ average: entry.averagePoints, shown: pointsCell(entry).main }],
+  );
+  const wrong: string[] = [];
+  let marked = 0;
+  for (const row of rows) {
+    const near = rows.some(
+      (other) =>
+        !samePoints(row.average, other.average) &&
+        formatStandingValue(row.average) === formatStandingValue(other.average),
+    );
+    if (near) marked += 1;
+    else if (!/^\d+(\.\d)?$/.test(row.shown)) wrong.push(`${row.average} alone reads ${row.shown}`);
+    for (const other of rows) {
+      const level = samePoints(row.average, other.average);
+      const apart = Math.abs(row.average - other.average) >= 0.01;
+      if ((level && row.shown !== other.shown) || (apart && row.shown === other.shown))
+        wrong.push(`${row.average} and ${other.average} read ${row.shown} and ${other.shown}`);
+    }
+  }
+  return { wrong, marked };
+}
+
+describe('a played 1v1 group stage', () => {
+  it.each([31, 37, 43, 53])('reads different averages apart after every round (%i players)', (count) => {
+    let state = buildState({
+      label: `averages ${count}`,
+      count,
+      teams: false,
+      setup: {
+        gameFormat: 'individual-1v1',
+        poolingPhase: 'group-stage',
+        groupSize: '5',
+        qualifiersPerGroup: '2',
+        scoring: 'match-results',
+        tieMargin: '100',
+        oddCountStrategy: 'bye',
+      },
+    });
+    if (!state) throw new Error('generation failed');
+    let marked = 0;
+    let rounds = 0;
+    while (state.rounds[state.curRound].isGroupStage) {
+      const scored: TournamentState = scoreMixed(state);
+      const reading = readingOf(entriesOf(scored));
+      expect(reading.wrong).toEqual([]);
+      marked += reading.marked;
+      rounds += 1;
+      state = pressNextRound(scored);
+    }
+    expect(rounds).toBeGreaterThan(2);
+    expect(marked).toBeGreaterThan(1);
+  });
+});
+
+describe('a table ranked by totals', () => {
+  it.each(['swiss', 'qual-table'] as const)('never reads two decimals (%s, 37 players)', (poolingPhase) => {
+    let state = buildState({
+      label: `totals ${poolingPhase}`,
+      count: 37,
+      teams: false,
+      setup: { gameFormat: 'individual-1v1', poolingPhase, oddCountStrategy: 'bye' },
+    });
+    if (!state) throw new Error('generation failed');
+    let rounds = 0;
+    while (state.rounds[state.curRound].isSwiss || state.rounds[state.curRound].isQual) {
+      const scored: TournamentState = scoreCurrentRound(state, 0);
+      expect(entriesOf(scored).filter((entry) => entry.averageNeedsHundredths)).toEqual([]);
+      rounds += 1;
+      state = pressNextRound(scored);
+    }
+    expect(rounds).toBeGreaterThan(0);
   });
 });

@@ -8,20 +8,36 @@ import { isGroupExitCutoffKey } from '../../domain/tournament/group-exit';
 import { qualTableKindOf } from '../../domain/tournament/qual-table-kind';
 import { roundsInPlay } from '../../domain/tournament/round-columns';
 import { formatStandingValue } from '../../domain/tournament/scoring';
-import type { TournamentState } from '../../domain/tournament/types';
+import { samePoints } from '../../domain/tournament/standing-compare';
+import { describeStandings } from '../../domain/tournament/standings-display';
+import type { TournamentStanding, TournamentState } from '../../domain/tournament/types';
 import { namesItsRooms } from '../tournament/components/room-title';
+import { pointsCell } from '../tournament/components/standings-text';
 import { bestPlaceHeading } from './best-place-heading';
 import { cutoffTieHeading } from './cutoff-tie-heading';
 import { fairCutTieHeading } from './fair-cut-tie-heading';
 
 type RoundLabels = ReturnType<typeof bracketRoundLabels>;
 
+/** A tied unit's points per match as its standings table shows it; to one decimal when the table's average has moved on. */
+function tiedAverageText(state: TournamentState, name: string, average: number): string {
+  const entry = describeStandings(state)
+    ?.tables.flatMap((table) => table.entries)
+    .find((candidate) => candidate.name === name);
+  return entry?.averagePoints !== undefined && samePoints(entry.averagePoints, average)
+    ? pointsCell(entry).main
+    : formatStandingValue(average);
+}
+
 /** The tied value of a cut-off tie: "7 pts", or "1.3 pts per match" in a group stage with per-match standings. */
-function cutoffPointsText(tie: { fp: number; players: ReadonlyArray<{ averagePoints?: number }> }): string {
-  const perMatch = tie.players[0]?.averagePoints;
-  return perMatch === undefined
+function cutoffPointsText(
+  state: TournamentState,
+  tie: { fp: number; players: readonly TournamentStanding[] },
+): string {
+  const [first] = tie.players;
+  return first?.averagePoints === undefined
     ? `${formatStandingValue(tie.fp)} pts`
-    : `${formatStandingValue(perMatch)} pts per match`;
+    : `${tiedAverageText(state, first.name, first.averagePoints)} pts per match`;
 }
 
 /**
@@ -70,7 +86,7 @@ export function tieHeading(
     return `⚠ Tie-break required — ${tiedRoomName(state, key, tie.rm, labels)} (score ${tie.score})`;
   }
   const boundaryText = 'firstRank' in tie ? qualTieBoundaryText(state, tie) : null;
-  const cutoffValue = 'fp' in tie ? cutoffPointsText(tie) : '';
+  const cutoffValue = 'fp' in tie ? cutoffPointsText(state, tie) : '';
   const severalExitTies = Object.keys(ties).filter(isGroupExitCutoffKey).length > 1;
   return cutoffTieHeading(key, tie, boundaryText, cutoffValue, qualTableKindOf(state), severalExitTies);
 }

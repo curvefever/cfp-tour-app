@@ -218,11 +218,15 @@ export type MissedRound = 'void' | 'bye';
 const matchesText = (matches: number, missed = 0): string =>
   missed ? `${matches - missed} played + ${missed} missed` : `${matches} played`;
 
-/** What a row's Points cell shows: points per match like any points value (one decimal at most) with the total and matches under it, or the points total alone. */
+/**
+ * What a row's Points cell shows: points per match like any points value (one decimal at most; two where the entry is
+ * marked `averageNeedsHundredths`) with the total and matches under it, or the points total alone.
+ */
 export function pointsCell(entry: {
   totalFP: number | null;
   matches?: number;
   averagePoints?: number;
+  averageNeedsHundredths?: true;
   missedMatches?: number;
 }): {
   main: string;
@@ -234,7 +238,9 @@ export function pointsCell(entry: {
   }
   const total = formatStandingValue(entry.totalFP);
   return {
-    main: formatStandingValue(entry.averagePoints),
+    main: entry.averageNeedsHundredths
+      ? entry.averagePoints.toFixed(2)
+      : formatStandingValue(entry.averagePoints),
     detail: `${total} ${total === '1' ? 'pt' : 'pts'} · ${matchesText(entry.matches, entry.missedMatches)}`,
   };
 }

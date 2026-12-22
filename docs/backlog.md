@@ -7,17 +7,16 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **I1** (several plans).
-2. **G10**, **G2**, then **G4**'s small ones.
-3. **H4**, then **H1**.
-4. **E6**, then **E4**.
-5. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
-6. **A2**, once bundle B is done.
-7. **I3b**, the full Setup rework, then **I5**.
-8. **J4**.
-9. **G3**, then **G1**.
-10. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
-11. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
+1. **G10**, **G2**, then **G4**'s small ones.
+2. **H4**, then **H1**.
+3. **E6**, then **E4**.
+4. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
+5. **A2**, once bundle B is done.
+6. **I3b**, the full Setup rework, then **I5**.
+7. **J4**.
+8. **G3**, then **G1**.
+9. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
+10. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
 **Later, bigger or unclear:** I4, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
 
@@ -84,11 +83,6 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 - **H4. To do — Export and import a tournament**, for safety. To decide: what an import does to an existing id (a copy under a new id is safest), who may import (admins, server-validated), and whether an editable text view of a Custom bracket graph comes back with it.
 
 ### I. Screens and texts
-- **I1. Bracket, Standings and Rankings**:
-  - **To do — Settings pictures: reuse and limits**: one stored picture shared by several boxes (each box stores its own today, each counting towards the 24). Also open: a viewer's picture cache is never trimmed; no pictures in the Rankings export image or the Info rules text; no per-room settings.
-  - **Gap — Per-match averages that differ by less than a tenth read the same** ("2.3" for 7/3 and 9/4); the rank and tie-break still tell them apart.
-  - **Decision pending — Two levels of "where do I stand"**: the Bracket's standings column and Rankings both say where a unit stands; are both needed?
-  - **Decision pending — Waterfall depth in Rankings**: units out of a waterfall are ordered like any round (play order, place, relative share, pooling standings), not by graph depth; no single depth order fits every graph.
 - **Gap, to confirm — The very dark phone page**: the `color-scheme` tag is in; ask the player to look again, and which phone and browser it was. If it is still dark after that, it is their browser's setting.
 - **I3. The Setup screen, in three passes** (each a plan of its own):
   - **I3b. To do — The full rework**, after B and A2 have added to Setup. With it: moving the roster's loading (Setup's ROSTER panel) into the Players tab; as a starting point, the redesign leftovers (the exit icon's glyph, the emoji marks ✋ ⚖ ⚠, the Q17 board's Setup controls: toggles, steppers, a roster list; the folded-round ideas "your place, big" and "standings after the round"; the Custom bracket graph panel of the running Admin, about 930 px for a 9-round graph at 1024 px: fold it by default or compact its read-only view).

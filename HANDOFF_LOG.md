@@ -6,6 +6,54 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## I1d: one settings picture in several boxes, averages that read apart (2026-12-22)
+
+**Context.** The fourth and last plan of I1; with it I1 leaves the backlog and the work queue. Two stages: 1 (settings pictures, `ea361313` + `bc65797b`) and 2 (averages, docs, close-out). Nothing changes who advances, who is ranked where, or what is stored in a tournament's shape.
+
+**The organiser's decisions (2026-12-22).**
+- **Settings pictures: pick one already used.** "+ Image" opens a small list of the tournament's pictures, plus "Upload a new one"; Ctrl+V still uploads directly; with no other picture the file choice opens at once. A picture is stored once, counts once towards the 24 and is deleted when the last box using it lets go of it. Rejected: ticking the other rounds from the box that has the picture.
+- **Averages: two decimals only where needed.** 7 points in 3 matches and 9 in 4 read "2.33" and "2.25"; everyone else keeps "3", "1.5", "2.7". Rejected: always two decimals; leaving it.
+- **The Bracket's standings column and the Standings tab both stay.** The column answers "am I going through?" without leaving the Bracket; the tab is for checking the numbers. No code. (The backlog named Rankings by mistake; the original entry was about the Standings tab.)
+- **Rankings of a Custom bracket's rounds played side by side: dropped for good.** When two rounds of one column both send units out, all of one round's losers rank above all of the other's, by the rounds' order in the schedule, which follows the graph's routes (not the order of its lines), so a lower round's losers can rank above an upper one's. Considered and not built: equal rounds ranked together by place then relative score, a round fed from higher ranking its losers above. It is an accepted limit in `docs/rules.md`, not a backlog entry; a ranking match decides such places.
+- **Dropped for good, nothing kept in the backlog:** pictures in the Rankings image and in the Info rules text (both are fine as they are), and settings per room (rooms of a round play under the same settings).
+
+**Planner's calls (open to correction).**
+- The check behind the dropped Rankings rule (2026-12-22): every bracket the app writes, 12 to 64 registered (layered, ladder, upper and lower; FFA, 1v1, 2v2v2, 2v2v2v2; after a table and with no pooling phase, where one can be built). Only 1v1 ladders and the upper and lower's ranking matches have two rounds of one column that both send units out, and both already have an order of their own. None of the three finished tournaments the tests keep has the case, ranking matches apart. So only hand-written graphs have it.
+- Replacing (↻) or removing (✕) a picture changes that box only; other boxes keep the shared picture.
+- At 24 different pictures, a new upload over a shared picture is refused (the old one stays in use elsewhere, so it would be a 25th). Over a picture used only there it works. Reusing is always allowed.
+- Two identical files uploaded separately stay two pictures: contents are not compared.
+- A browser keeps only the cached pictures of the tournament it has open.
+
+**Stage 1: what was built.**
+- *Rules* (`note-pictures.shared.ts`). `notePictureCount` counts different image ids (the limit, the "N of 24" line, Copy settings). A change reports `orphaned`: the id it took out of a box, only when no box lists it any more. New `withReusedNotePicture` (never `undefined`; `found` false when no box lists the picture), `validateNotePictureReuse`, `picturesInUse`. An upload builds the new map, then refuses it over 24. A rename drops only ids no box of the new map lists. `copyableNotePictures` takes room once per picture. `info/notePictures` keeps its shape, so stored tournaments need nothing.
+- *Server* (`note-pictures.server-fns.ts`). New `reuseNotePicture`; "That picture was just removed. Choose another one or upload it again." when it is gone. An image a box let go of is deleted only when it is `orphaned`, decided inside the transaction on the map. `copyNotePictures` reads and stores each source picture once under one new id shared by its boxes, and answers the number of different pictures. The full message now says to reuse one, or remove one from every box that shows it.
+- *Screen.* `NotePicturePicker.tsx` and `note-picture-choices.ts`, opened by `NotePictureControl` ("+ Image" and ↻). Thumbnails are `ScreenshotThumb`, whose `className` now also overrides the button's zoom cursor. The close-on-outside-press code of `AccountMenu` and `RoundStrip` moved to `components/ui/useCloseOnOutsideClick.ts`, the picker its third user; Escape is `useCloseOnEscape`. The help line says a picture can be used in several boxes.
+- *Cache.* `trimScreenshotCache` and `useTrimPictureCache` (the last hook of `TournamentProvider`): a browser keeps the lobby screenshots and settings pictures of the open tournament and removes every other `curveFFA_img_*` entry, no other key.
+
+**Stage 1: departures from the plan (accepted by the reviewer).**
+- The cache is trimmed when the tournament's data arrives (it then has a `lifecycle`), not when its id changes: at that moment the app holds an empty placeholder, and would have deleted the tournament's own pictures.
+- The picker sits against the note box, not the picture's buttons, so it stays inside the card where they have wrapped.
+- The focus moves into the picker when it opens.
+- "Round 2 +2" means that box and two more.
+
+**Stage 2: what was built.**
+- `markHundredthsAverages` (`standings-display.ts`) sets the display-only `averageNeedsHundredths` on a group-stage entry when another unit of the stage, in any group, has a different average that reads the same to one decimal. Units exactly level share the mark. Nothing is stored and ranking never reads it.
+- `pointsCell` reads the mark (`toFixed(2)`, so a marked whole or half reads "3.00" or "2.50"). The Bracket column, the table, the phone list, its unfolded line and the tie-break hovers all go through it, so no caller changed.
+- The cut-off tie banner (`tie-heading.ts`) takes the first tied unit's text from the standings, and falls back to one decimal when the table's average is no longer the tie's.
+- The phone list's points column is a minimum width, for "10.25".
+- Accepted limit (`docs/views.md`): two averages less than a hundredth apart can still read the same.
+- Docs: `platform.md` ("Settings pictures", "Media"), `views.md` (the picture control, the group stage table), `rules.md` (the side-by-side order), `HANDOFF.md` (`useCloseOnOutsideClick`), `backlog.md` (I1 and queue item 1 removed, the queue renumbered).
+
+**Testing performed.**
+- *Stage 1.* Unit tests of the rules (shared ids in the count, the limit and the orphaned id; reuse of a gone picture or a `null` map; a rename dropping one of two uses; a copy of 30 boxes showing 3 pictures into a target with 22), server tests on the in-memory database (the images under `media` are exactly those listed after every case), render tests of the control and the picker, and cache and provider tests of the trimming. Nothing there depends on a head count.
+- *Stage 1 live check* on the test site, a new throwaway test run (FFA, 37 players, a 3-game Final, `?t=1797933165851`): passed. A real Ctrl+V was never tried (the built-in browser can't); a dispatched paste event and a render test were.
+- *Stage 2.* The marking rule case by case (one group and two, level units, a whole written "3.00", a unit with no result, the hover); a 1v1 group stage played round by round at 31, 37, 43 and 53 (averages 0.01 or more apart read differently, level units the same, a unit with no near neighbour has one decimal at most, marked units came up at every count); Swiss and qualification tables at 37 never marked; the tie banner of a marked tie at 37 equal to the table. `vitest related`: 308 files, 7750 tests passed. The pins of `old-tournaments.test.ts` are unchanged. No live check: the plan lists none.
+- Full suite: pending the final review.
+
+**Out of scope.** Ranking side-by-side rounds of a Custom bracket, pictures in the Rankings image and the Info rules, settings per room (all dropped, above). Changing a shared picture in all its boxes at once, ticking several rounds, naming pictures, a library across tournaments, spotting identical uploads. Moving pictures precisely in Copy settings (`renameNotePictureRounds` moves a picture the tournament already had under a copied round's name): G2. The lobby screenshots, their limit of 4 and the 400 KB size limit. Averages anywhere but a group stage's points per match, and the relative score's decimals.
+
+---
+
 ## I1c: the Back button, tabs that open at their top, one page width (2026-12-21)
 
 **Context.** The third plan of I1. It settles three backlog entries: "One page width for every tab", "The browser's Back button leaves the site" and "A tab opens at its top". No stored field, no rule, nothing in `src/domain/`. Two stages: 1 (page width, history entries, scroll) and 2 (Back closes an open window, docs).

@@ -18,10 +18,10 @@ import { isUncontestedRoom } from './room-results';
 import { type GroupRoundMisses, type GroupSeats, groupRoundMisses, groupSeats } from './group-standings';
 import { exitGroups } from './exit-groups';
 import { correctedAfterExit } from './hand-points';
-import { sameTableStanding } from './standing-compare';
+import { samePoints, sameTableStanding } from './standing-compare';
 import { groupExitShapeOf, type GroupExitShape, isGroupExitCutoffKey } from './group-exit';
 import { plainRoundName } from './round-name';
-import { heldTieDecision, isRoomScored } from './scoring';
+import { formatStandingValue, heldTieDecision, isRoomScored } from './scoring';
 import { currentUnit } from './bracket-replay';
 import { rosterKeys } from './roster';
 import { hasEntryRound } from './rule-versions';
@@ -55,6 +55,11 @@ export interface StandingsDisplayTable {
        * (0-based, the row of the stored exit order): the Through and Out marks of the row follow it, not the row.
        */
       exitIndex?: number;
+      /**
+       * A group stage with per-match standings: another unit of the stage, in any group, has a different average that
+       * reads the same to one decimal, so this one is shown to two (`markHundredthsAverages`). Display only.
+       */
+      averageNeedsHundredths?: true;
     }
   >;
   /** Units that go through; null when everyone does. */
@@ -302,6 +307,27 @@ function groupTables(state: TournamentState): StandingsDisplayTable[] {
   });
 }
 
+/**
+ * Marks the averages that one decimal would show the same as a different average of the stage (7 points in 3 matches and
+ * 9 in 4 both read "2.3"). The whole stage is compared, as the group exit compares groups. Units exactly level get the
+ * same mark, so they always read the same. A table without averages is left as it is.
+ */
+export function markHundredthsAverages(tables: StandingsDisplayTable[]): StandingsDisplayTable[] {
+  const averages = tables.flatMap((table) => table.entries.flatMap((entry) => entry.averagePoints ?? []));
+  const readsLikeAnother = (average: number) =>
+    averages.some(
+      (other) => !samePoints(other, average) && formatStandingValue(other) === formatStandingValue(average),
+    );
+  return tables.map((table) => ({
+    ...table,
+    entries: table.entries.map((entry) =>
+      entry.averagePoints !== undefined && readsLikeAnother(entry.averagePoints)
+        ? { ...entry, averageNeedsHundredths: true as const }
+        : entry,
+    ),
+  }));
+}
+
 export function describeStandings(state: TournamentState): StandingsDisplay | null {
   const kind = standingsKind(state);
   if (kind === null) return null;
@@ -309,7 +335,7 @@ export function describeStandings(state: TournamentState): StandingsDisplay | nu
   const countedIndexes = state.rounds.flatMap((round, index) => (isCountedRound(round) ? [index] : []));
   const lastStandingsRoundIndex = standingsIndexes[standingsIndexes.length - 1];
   const perGroup = kind === 'groups';
-  const tables = perGroup ? groupTables(state) : [qualificationTable(state)];
+  const tables = perGroup ? markHundredthsAverages(groupTables(state)) : [qualificationTable(state)];
   const nothingPlayed = tables.every((table) => table.entries.every((entry) => entry.totalFP === null));
   const phase = state.curRound > lastStandingsRoundIndex ? 'final' : nothingPlayed ? 'upcoming' : 'live';
   return {

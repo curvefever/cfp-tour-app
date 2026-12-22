@@ -3,6 +3,7 @@ import { getAllColumnTies, getAllTies } from '../../domain/tournament/advancemen
 import { bracketRoundLabels } from '../../domain/tournament/bracket';
 import { fairCutTieKey } from '../../domain/tournament/fair-cut';
 import { roundsInPlay } from '../../domain/tournament/round-columns';
+import { describeStandings } from '../../domain/tournament/standings-display';
 import {
   atEntry,
   scoreTied,
@@ -21,6 +22,7 @@ import {
 } from '../../domain/tournament/__tests__/play-through';
 import { withDependencyPlay } from '../../domain/tournament/__tests__/qual-waterfall';
 import type { TournamentState } from '../../domain/tournament/types';
+import { pointsCell } from '../tournament/components/standings-text';
 import { fairCutTieHeading } from './fair-cut-tie-heading';
 import { roomLabelInPlay, tieHeading, tiedRoomName } from './tie-heading';
 
@@ -79,6 +81,49 @@ describe('tieHeading', () => {
     expect(tieHeading(scored, key, tie)).toBe(
       fairCutTieHeading(tie as Parameters<typeof fairCutTieHeading>[0], bracketRoundLabels(scored)),
     );
+  });
+});
+
+/** The last group round of 37 players in groups of 4, every first seat winning: units level at cuts on 4 points in 3. */
+function levelGroupStage(): TournamentState {
+  let state = buildState({
+    label: '1v1 groups 37',
+    count: 37,
+    teams: false,
+    setup: {
+      gameFormat: 'individual-1v1',
+      poolingPhase: 'group-stage',
+      groupSize: '4',
+      qualifiersPerGroup: '2',
+      oddCountStrategy: 'bye',
+    },
+  }) as TournamentState;
+  for (;;) {
+    const scored = scoreCurrentRound(state, 0);
+    const scores = { ...scored.scores };
+    for (const key of Object.keys(scores)) {
+      if (key.startsWith(`r${state.curRound}-`)) scores[key] = /-p0(-|$)/.test(key) ? 100 : 50;
+    }
+    const level = { ...scored, scores };
+    if (getAllColumnTies(level)['group-cutoff-B']) return level;
+    state = pressNextRound(level);
+  }
+}
+
+describe('the points of a tied average', () => {
+  it('read as the standings table reads them, to two decimals where the table needs them (1v1 groups of 37)', () => {
+    const state = levelGroupStage();
+    const tie = getAllColumnTies(state)['group-cutoff-B'] as Extract<
+      ReturnType<typeof getAllColumnTies>[string],
+      { fp: number }
+    >;
+    const entry = describeStandings(state)
+      ?.tables.flatMap((table) => table.entries)
+      .find((candidate) => candidate.name === tie.players[0].name);
+    expect(pointsCell(entry!).main).toBe('1.33');
+    expect(tieHeading(state, 'group-cutoff-B', tie)).toContain('(1.33 pts per match)');
+    const moved = { ...tie, players: tie.players.map((player) => ({ ...player, averagePoints: 7 / 3 })) };
+    expect(tieHeading(state, 'group-cutoff-B', moved)).toContain('(2.3 pts per match)');
   });
 });
 

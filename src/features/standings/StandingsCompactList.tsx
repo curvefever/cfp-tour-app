@@ -100,7 +100,7 @@ export function StandingsCompactList({
           <span className='shrink-0 text-xs text-muted tabular-nums'>
             {compactRoundPoints(entry, roundIndexes, state.rounds)}
           </span>
-          <span className='w-9 shrink-0 text-right text-[15px] font-extrabold tabular-nums'>
+          <span className='min-w-9 shrink-0 text-right text-[15px] font-extrabold tabular-nums'>
             {pointsCell(entry).main}
             {handLines.length > 0 ? (
               <span aria-label='Points by hand' className='ml-0.5 text-[10px] text-cfp-gold'>
