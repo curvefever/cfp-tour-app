@@ -7,8 +7,8 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **H4**, then **H1**.
-2. **E6**, then **E4**.
+1. **E6**, then **H4**, then **H1**.
+2. **E4**.
 3. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
 4. **A2**, once bundle B is done.
 5. **I3b**, the full Setup rework, then **I5**.
@@ -55,7 +55,7 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
   - **To do — Review the audit observations of tournament `1792339397443`**: shared points deciding a qualifying cut, a late joiner seeded slightly below the room average, lower-band units playing more rounds to reach the Final (`HANDOFF_LOG.md`, "Audit of tournament 1792339397443").
   - **Idea — Project single elimination, Semis and double elimination through their real draw**, as the Custom bracket is (`drawPoolAsRealDraw`), instead of the approximation `distributeTierMajorPool`. Needs their history (and a tier for double elimination's `round-edge` slots) first.
   - **To do — Counting how many times a pair met.** `state.roomHistory` keeps only the last round a pair shared, so in a long FFA pooling a third meeting costs no more than a second (`wave-fill.ts`). A count beside the last round, rebuilt by `rewindRoomHistory` too. FFA draws only: the Swiss counts its own meetings. The simulation shows first whether it changes any draw.
-- **E6. Gap — Round 1's bye goes to the first unit of the roster.** When round 1 needs a bye (an odd head-to-head field in a table or a Swiss), `startTournament` (`generation-start.ts`) gives it to `rosterKeys(players)[0]` and shuffles the rest, so the first name pasted or signed up gets a free win. Not in `docs/rules.md`. Group membership and fixed draws follow roster order by design. Likely small, and not waiting for E3: a random pick needs no levels; once E3 is built, the bye can follow the levels (chess gives it to the lowest-rated).
+- **E6. Gap — Round 1's bye goes to the first unit of the roster.** When round 1 needs a bye (an odd head-to-head field in a table or a Swiss), `startTournament` (`generation-start.ts`) gives it to `rosterKeys(players)[0]` and shuffles the rest, so the first name pasted or signed up gets a free win. Not in `docs/rules.md`. A fixed draw has the same fault: in a head-to-head table the first three names get the byes of rounds 1 to 3. Decided: a random pick, and a fixed table or Swiss drawn from a shuffled order; group membership keeps following the roster order. Not waiting for E3: once it is built, the bye can follow the levels (chess gives it to the lowest-rated).
 
 ### F. The roster (`RankingsRoster.tsx`, `roster-edits.ts`, `reserves.ts`, `confirmations.ts`)
 - **F7. To do — Players confirm their own participation, and the schedule follows confirmations.** Long term, both parts together: (1) generating with confirmed units only (in a team format, every member or enough to play), with a "remove unconfirmed" button; (2) a player confirms themselves, which needs a signed-in account tied to a roster name, a write path that isn't admin-only, and a rule for an unconfirmed player at the deadline. Today only an admin marks a player, and generation reads no confirmation.
@@ -72,10 +72,9 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 ### H. Safety on a tournament day, and the tournament's lifecycle (`live-sync.ts`, `tournaments/`, the permission check)
 - **H1. To do on request — Several admins at once**: lift the limits in `docs/platform.md`, "Sync and persistence" (Next Round can advance without a score still on its way; the last Setup save wins; the rules text is sent when its box is left).
 - **H3. To do — "Unofficial" tournaments, and admins limited to them**: a visible, listed mark for a tournament outside the official tour; later, a role below Tour Host with admin rights on Unofficial tournaments only, checked per tournament on the server (`requireTourAdminPermission`). With it, "Login tokens" under "Waiting on CFP".
-- **H4. To do — Export and import a tournament**, for safety. To decide: what an import does to an existing id (a copy under a new id is safest), who may import (admins, server-validated), and whether an editable text view of a Custom bracket graph comes back with it.
+- **H4. To do — Export and import a tournament**, for safety. Decided: an import always makes a new copy under a new id, any admin can import, and the copy arrives as a hidden draft with its rounds and scores, to be published. No editable text of a Custom bracket graph.
 
 ### I. Screens and texts
-- **Gap, to confirm — The very dark phone page**: the `color-scheme` tag is in; ask the player to look again, and which phone and browser it was. If it is still dark after that, it is their browser's setting.
 - **I3. The Setup screen, in three passes** (each a plan of its own):
   - **I3b. To do — The full rework**, after B and A2 have added to Setup. With it: moving the roster's loading (Setup's ROSTER panel) into the Players tab; as a starting point, the redesign leftovers (the exit icon's glyph, the emoji marks ✋ ⚖ ⚠, the Q17 board's Setup controls: toggles, steppers, a roster list; the folded-round ideas "your place, big" and "standings after the round"; the Custom bracket graph panel of the running Admin, about 930 px for a 9-round graph at 1024 px: fold it by default or compact its read-only view).
   - **I3c. To do — A last pass on the small Setup additions** of the bundles built after I3b (G1, G3, D2's target score, D3, D4's match format), once the last of them is built.
