@@ -49,6 +49,7 @@ vi.mock('../features/tournaments/screenshots.server-fns', () => ({
 }));
 vi.mock('../features/tournaments/note-pictures.server-fns', () => ({
   uploadNotePicture: vi.fn(),
+  reuseNotePicture: vi.fn(),
   deleteNotePicture: vi.fn(),
   renameNotePictureRounds: vi.fn(),
   copyNotePictures: vi.fn(),

@@ -3,6 +3,7 @@ import { fireEvent, within, type RenderResult } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { readExited, readLastView } from '../../lib/persistence/storage';
 import { afterSyncDelay, renderProviderApp } from '../../test-support/provider-app';
+import { IMAGE_DATA_URL } from '../../test-support/server-test-data';
 import { settle } from '../../test-support/test-app';
 import {
   fixtureTournaments,
@@ -206,5 +207,38 @@ describe('which tournament is loaded', () => {
     await settle();
     expect(tabButton(later, 'Tournaments').getAttribute('aria-current')).toBe('page');
     expect(later.queryByRole('button', { name: 'Exit tournament view' })).toBeNull();
+  });
+});
+
+describe('the cached pictures of a browser', () => {
+  const first: FixtureTournament = {
+    ...pooling,
+    notePictures: { Final: { round: 'picFirstNote01' } },
+    screenshotIds: ['picFirstShot01'],
+  };
+  const second: FixtureTournament = { ...quarters, notePictures: { Final: { round: 'picSecondNote1' } } };
+  const cachedIds = () =>
+    Object.keys(window.localStorage)
+      .filter((key) => key.startsWith('curveFFA_img_'))
+      .map((key) => key.slice('curveFFA_img_'.length))
+      .sort();
+
+  it('are those of the open tournament: another one drops the rest, a database update nothing', async () => {
+    const view = renderProviderApp({ fixtures: [first, second], role: 'admin', address: `?t=${first.id}` });
+    await settle();
+    const all = ['picFirstNote01', 'picFirstShot01', 'picSecondNote1'];
+    for (const imageId of all) window.localStorage.setItem(`curveFFA_img_${imageId}`, IMAGE_DATA_URL);
+
+    view.sync.pushRemote({ ...(storedState(first) as object), title: 'Renamed Elsewhere Cup' });
+    await settle();
+    expect(cachedIds()).toEqual(all);
+
+    fireEvent.click(tabButton(view, 'Tournaments'));
+    await settle();
+    expect(cachedIds()).toEqual(all);
+    fireEvent.click(view.getByRole('button', { name: /Ffa37 Quarters/ }));
+    await settle();
+
+    expect(cachedIds()).toEqual(['picSecondNote1']);
   });
 });

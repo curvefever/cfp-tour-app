@@ -21,6 +21,11 @@ export interface UploadNotePictureInput extends NotePictureSlot {
   dataUrl: string;
 }
 
+export interface ReuseNotePictureInput extends NotePictureSlot {
+  /** A picture the tournament already lists in one of its boxes. */
+  imageId: string;
+}
+
 export interface CopyNotePicturesInput {
   fromTournamentId: string;
   toTournamentId: string;
@@ -89,6 +94,14 @@ export function validateNotePictureUpload(input: UploadNotePictureInput): Upload
   return { ...slot, dataUrl: validateImageDataUrl(input.dataUrl, 'picture') };
 }
 
+export function validateNotePictureReuse(input: ReuseNotePictureInput): ReuseNotePictureInput {
+  const slot = validateNotePictureSlot(input);
+  if (typeof input.imageId !== 'string' || !IMAGE_ID_PATTERN.test(input.imageId)) {
+    throw new Error('Invalid picture.');
+  }
+  return { ...slot, imageId: input.imageId };
+}
+
 export function validateNotePicturesCopyInput(input: CopyNotePicturesInput): CopyNotePicturesInput {
   if (!input || typeof input !== 'object') throw new Error('Invalid copy.');
   const fromTournamentId = validateTournamentId(input.fromTournamentId);
@@ -115,8 +128,34 @@ export function notePicturesOf(stored: unknown): NotePictures {
   return pictures;
 }
 
+const imageIdsOf = (pictures: NotePictures): Set<string> =>
+  new Set(Object.values(pictures).flatMap((slots) => Object.values(slots)));
+
+/** How many different pictures the boxes show: one shown in several boxes counts once. */
 export function notePictureCount(pictures: NotePictures): number {
-  return Object.values(pictures).reduce((total, slots) => total + Object.keys(slots).length, 0);
+  return imageIdsOf(pictures).size;
+}
+
+/** A settings box, by its round and its slot in it. */
+export interface NotePictureBox {
+  roundName: string;
+  slot: string;
+}
+
+/** A stored picture and the boxes that show it. */
+export interface NotePictureUse {
+  imageId: string;
+  boxes: NotePictureBox[];
+}
+
+export function picturesInUse(pictures: NotePictures): NotePictureUse[] {
+  const boxes = new Map<string, NotePictureBox[]>();
+  for (const [roundName, slots] of Object.entries(pictures)) {
+    for (const [slot, imageId] of Object.entries(slots)) {
+      boxes.set(imageId, [...(boxes.get(imageId) ?? []), { roundName, slot }]);
+    }
+  }
+  return [...boxes].map(([imageId, shown]) => ({ imageId, boxes: shown }));
 }
 
 /** The map as it is stored: empty values marked, so nothing is deleted by Firebase. */
@@ -124,15 +163,33 @@ export function storedNotePictures(pictures: NotePictures): unknown {
   return marshalForFirebase(pictures);
 }
 
+function pictureIn(pictures: NotePictures, roundName: string, slot: string): string | undefined {
+  return Object.hasOwn(pictures, roundName) ? pictures[roundName][slot] : undefined;
+}
+
+function withPictureIn(
+  pictures: NotePictures,
+  roundName: string,
+  slot: string,
+  imageId: string,
+): NotePictures {
+  return { ...pictures, [roundName]: { ...pictures[roundName], [slot]: imageId } };
+}
+
 export interface NotePicturesChange {
   pictures: NotePictures;
-  /** The id of the picture the change took out of its box, whose image can be deleted. */
-  replaced?: string;
+  /** The id of the picture the change took out of its box, when no other box lists it: its image can be deleted. */
+  orphaned?: string;
+}
+
+/** `pictures` as changed, with the picture `taken` out of a box marked as orphaned if no box lists it any more. */
+function changeTo(pictures: NotePictures, taken: string | undefined): NotePicturesChange {
+  return taken && !imageIdsOf(pictures).has(taken) ? { pictures, orphaned: taken } : { pictures };
 }
 
 /**
- * The pictures with `imageId` in a box, or `undefined` when that would make more than the limit. A picture already in
- * the box is replaced (and returned as `replaced`): a replacement never goes over the limit.
+ * The pictures with a new `imageId` in a box, or `undefined` when that would make more than the limit. A picture
+ * already in the box is replaced: that stays within the limit, unless another box still shows the replaced one.
  */
 export function withNotePicture(
   stored: unknown,
@@ -141,30 +198,53 @@ export function withNotePicture(
   imageId: string,
 ): NotePicturesChange | undefined {
   const current = notePicturesOf(stored);
-  const replaced = Object.hasOwn(current, roundName) ? current[roundName][slot] : undefined;
-  if (notePictureCount(current) - (replaced ? 1 : 0) + 1 > MAX_NOTE_PICTURES) return undefined;
-  const pictures = { ...current, [roundName]: { ...current[roundName], [slot]: imageId } };
-  return replaced ? { pictures, replaced } : { pictures };
+  const pictures = withPictureIn(current, roundName, slot, imageId);
+  if (notePictureCount(pictures) > MAX_NOTE_PICTURES) return undefined;
+  return changeTo(pictures, pictureIn(current, roundName, slot));
+}
+
+export interface NotePictureReuse {
+  /** What the transaction writes: the map with the picture in the box, or the stored value as it is. */
+  value: unknown;
+  /** The id of the replaced picture, when no box lists it any more. */
+  orphaned?: string;
+  /** False when no box lists the chosen picture any more, so there is nothing to reuse. */
+  found: boolean;
+}
+
+/**
+ * The step of a transaction that puts a picture the tournament already has into a box. Like
+ * `notePicturesAfterRemoval` it never returns `undefined`. The limit is not checked: reusing adds no picture.
+ */
+export function withReusedNotePicture(
+  stored: unknown,
+  roundName: string,
+  slot: string,
+  imageId: string,
+): NotePictureReuse {
+  const current = notePicturesOf(stored);
+  const found = imageIdsOf(current).has(imageId);
+  const taken = pictureIn(current, roundName, slot);
+  if (!found || taken === imageId) return { value: stored ?? null, found };
+  const { pictures, orphaned } = changeTo(withPictureIn(current, roundName, slot, imageId), taken);
+  return { value: storedNotePictures(pictures), found, ...(orphaned && { orphaned }) };
 }
 
 /** The pictures with a box emptied; a round left without pictures is dropped. */
 export function withoutNotePicture(stored: unknown, roundName: string, slot: string): NotePicturesChange {
   const current = notePicturesOf(stored);
-  const removed = Object.hasOwn(current, roundName) ? current[roundName][slot] : undefined;
+  const removed = pictureIn(current, roundName, slot);
   if (!removed) return { pictures: current };
   const { [slot]: _removed, ...rest } = current[roundName];
   const { [roundName]: _round, ...others } = current;
-  return {
-    pictures: Object.keys(rest).length > 0 ? { ...others, [roundName]: rest } : others,
-    replaced: removed,
-  };
+  return changeTo(Object.keys(rest).length > 0 ? { ...others, [roundName]: rest } : others, removed);
 }
 
 export interface NotePictureRemoval {
   /** What the transaction writes: the map without the box, or the stored value as it is when the box was empty. */
   value: unknown;
-  /** The id of the picture taken out of its box, whose image can be deleted. */
-  removed?: string;
+  /** The id of the picture taken out of its box, when no other box lists it. */
+  orphaned?: string;
 }
 
 /**
@@ -177,8 +257,9 @@ export function notePicturesAfterRemoval(
   roundName: string,
   slot: string,
 ): NotePictureRemoval {
-  const { pictures, replaced } = withoutNotePicture(stored, roundName, slot);
-  return replaced ? { value: storedNotePictures(pictures), removed: replaced } : { value: stored ?? null };
+  if (!pictureIn(notePicturesOf(stored), roundName, slot)) return { value: stored ?? null };
+  const { pictures, orphaned } = withoutNotePicture(stored, roundName, slot);
+  return { value: storedNotePictures(pictures), ...(orphaned && { orphaned }) };
 }
 
 export interface NotePicturesAddition {
@@ -205,21 +286,31 @@ export function withNotePicturesAdded(
   return notePictureCount(pictures) > MAX_NOTE_PICTURES ? undefined : { pictures, applied };
 }
 
-/** The entries of `source` whose box is empty in `target`, in order, as many as the limit leaves room for. */
+/**
+ * The entries of `source` whose box is empty in `target`, in order. A picture shown in several boxes takes room once:
+ * the limit leaves out the entries of the pictures it has no room for.
+ */
 export function copyableNotePictures(source: NotePictures, target: NotePictures): NotePictureEntry[] {
-  const room = Math.max(MAX_NOTE_PICTURES - notePictureCount(target), 0);
+  let room = Math.max(MAX_NOTE_PICTURES - notePictureCount(target), 0);
   const entries = Object.entries(source).flatMap(([roundName, slots]) =>
     Object.entries(slots)
-      .filter(([slot]) => !(Object.hasOwn(target, roundName) && target[roundName][slot]))
+      .filter(([slot]) => !pictureIn(target, roundName, slot))
       .map(([slot, imageId]) => ({ roundName, slot, imageId })),
   );
-  return entries.slice(0, room);
+  const taken = new Set<string>();
+  return entries.filter(({ imageId }) => {
+    if (taken.has(imageId)) return true;
+    if (room === 0) return false;
+    room -= 1;
+    taken.add(imageId);
+    return true;
+  });
 }
 
 export interface NotePictureRenaming {
   /** What the transaction writes: the map with the rounds moved, or the stored value as it is when nothing moved. */
   value: unknown;
-  /** The ids of pictures a move left without a box (the new name already held a picture in that box): their images can be deleted. */
+  /** The ids of pictures a move left without any box (the new name already held a picture in theirs): their images can be deleted. */
   dropped: string[];
 }
 
@@ -248,5 +339,9 @@ export function notePicturesAfterRename(stored: unknown, renames: RoundRename[])
     );
     moved[to] = { ...slots, ...kept };
   }
-  return { value: storedNotePictures(moved), dropped };
+  const listed = imageIdsOf(moved);
+  return {
+    value: storedNotePictures(moved),
+    dropped: [...new Set(dropped)].filter((imageId) => !listed.has(imageId)),
+  };
 }

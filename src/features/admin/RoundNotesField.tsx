@@ -20,7 +20,7 @@ import { NotePictureControl } from './NotePictureControl';
 import { NoteTextarea } from './NoteTextarea';
 
 const HELP =
-  "Shown under each round's title on the Bracket. **bold** works; a new line starts a new line. A round of several games has a box per game; a picture opens full size when clicked.";
+  "Shown under each round's title on the Bracket. **bold** works; a new line starts a new line. A round of several games has a box per game; a picture opens full size when clicked and can be used in several boxes.";
 
 /** A settings box: its text, saved when the box is left, and its picture. A failed picture change shows under the box. */
 function NoteBox({
@@ -41,8 +41,9 @@ function NoteBox({
   title: string;
 }) {
   const [error, setError] = useState('');
+  // `relative`: the picture picker opens against the whole box.
   return (
-    <div className='min-w-0 flex-1'>
+    <div className='relative min-w-0 flex-1'>
       <div className='flex flex-wrap items-start gap-1.5'>
         <NoteTextarea
           className='min-w-30 flex-1 px-2 py-1.5 placeholder:text-xs placeholder:leading-[22px]'

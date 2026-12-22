@@ -18,6 +18,7 @@ import { useStoreUpdates } from './useStoreUpdates';
 import { useTournamentNavigation } from './useTournamentNavigation';
 import { useTournamentSync } from './useTournamentSync';
 import { useTournamentStore } from './useTournamentStore';
+import { useTrimPictureCache } from './useTrimPictureCache';
 import { useVisitMemory } from './useVisitMemory';
 
 export interface TournamentAppContext {
@@ -175,6 +176,7 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
     unloadDeletedTournament,
   });
   const { access, setSpectating, unlockAdmin, lockAdmin } = useAdminLock(auth, leaveTournament, setActiveTab);
+  useTrimPictureCache(state);
 
   const value = useMemo<TournamentAppContext>(
     () => ({

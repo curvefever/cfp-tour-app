@@ -24,7 +24,11 @@ export function ScreenshotThumb({
   if (source.status === 'missing') return <div className={frame}>Not available</div>;
   return (
     <button
-      className={cn(frame, 'cursor-zoom-in p-0 focus-visible:outline-2 focus-visible:outline-primary')}
+      className={cn(
+        frame,
+        'cursor-zoom-in p-0 focus-visible:outline-2 focus-visible:outline-primary',
+        className,
+      )}
       onClick={() => onOpen?.(source.src)}
       type='button'
     >

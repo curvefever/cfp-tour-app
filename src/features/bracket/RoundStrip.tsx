@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { cn } from '../../components/ui';
+import { useCloseOnOutsideClick } from '../../components/ui/useCloseOnOutsideClick';
 import { hiddenScrollbarClass } from './StickyScrollbar';
 import type { RoundStripItem, StripPick } from './round-strip';
 
@@ -134,22 +135,17 @@ export function RoundStrip({
       element.scrollLeft = right - element.clientWidth;
   }, [selectedKey]);
 
+  useCloseOnOutsideClick(container, menuOpen, () => setMenuOpen(false));
+
   useEffect(() => {
     if (!menuOpen) return;
-    const closeOnOutsideClick = (event: MouseEvent) => {
-      if (!container.current?.contains(event.target as Node)) setMenuOpen(false);
-    };
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       setMenuOpen(false);
       strip.current?.querySelector<HTMLElement>('[data-strip-key="group"]')?.focus();
     };
-    document.addEventListener('mousedown', closeOnOutsideClick);
     document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.removeEventListener('mousedown', closeOnOutsideClick);
-      document.removeEventListener('keydown', closeOnEscape);
-    };
+    return () => document.removeEventListener('keydown', closeOnEscape);
   }, [menuOpen]);
 
   return (

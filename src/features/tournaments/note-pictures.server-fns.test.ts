@@ -1,7 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeFirebaseValue, resetFakeFirebase, updateFirebase } from '../../test-support/fake-firebase';
 import { IMAGE_DATA_URL, lifecycleOf, testPaths } from '../../test-support/server-test-data';
-import { copyNotePictures, uploadNotePicture } from './note-pictures.server-fns';
+import {
+  copyNotePictures,
+  deleteNotePicture,
+  reuseNotePicture,
+  uploadNotePicture,
+} from './note-pictures.server-fns';
 import { MAX_NOTE_PICTURES } from './note-pictures.shared';
 
 const permission = vi.hoisted(() => ({ require: vi.fn(() => Promise.resolve()) }));
@@ -36,14 +41,15 @@ const target = testPaths('target');
 const picturesOf = (paths: { tournament: string }) => `${paths.tournament}/info/notePictures`;
 const imageId = (round: number) => `picture${String(round).padStart(2, '0')}`;
 
-/** The image ids the tournament lists in its settings boxes, sorted. */
-const listedImages = (paths: { tournament: string }) =>
-  Object.values(fakeFirebaseValue(picturesOf(paths)) as Record<string, { round: string }>)
-    .map((box) => box.round)
-    .sort();
+/** The different image ids the tournament lists in its settings boxes, sorted. */
+const listedImages = (paths: { tournament: string }) => {
+  const rounds = Object.values(
+    (fakeFirebaseValue(picturesOf(paths)) ?? {}) as Record<string, Record<string, string>>,
+  );
+  return [...new Set(rounds.flatMap((boxes) => Object.values(boxes)))].sort();
+};
 /** The image ids stored under its media, sorted. */
-const storedImages = (paths: { media: string }) =>
-  Object.keys(fakeFirebaseValue(paths.media) as object).sort();
+const storedImages = (paths: { media: string }) => Object.keys(fakeFirebaseValue(paths.media) ?? {}).sort();
 
 /** Pictures in the `round` box of rounds `from` to `to`, with their images stored under `paths.media`. */
 function picturesInRounds(paths: { media: string }, from: number, to: number) {
@@ -74,6 +80,9 @@ describe('settings picture server functions', () => {
     concurrent.onMediaRead = undefined;
   });
 
+  // Whatever a case did, the images stored for the target are exactly those its boxes list.
+  afterEach(() => expect(storedImages(target)).toEqual(listedImages(target)));
+
   it('deletes the image a new picture replaces', async () => {
     resetFakeFirebase(seedTournament(target, 1, 1));
     const { imageId: added } = await uploadNotePicture({
@@ -90,7 +99,9 @@ describe('settings picture server functions', () => {
       uploadNotePicture({
         data: { tournamentId: 'target', roundName: 'Final', slot: 'round', dataUrl: IMAGE_DATA_URL },
       }),
-    ).rejects.toThrow(`A tournament holds at most ${MAX_NOTE_PICTURES} settings pictures. Delete one first.`);
+    ).rejects.toThrow(
+      `A tournament holds at most ${MAX_NOTE_PICTURES} different settings pictures. Reuse one, or remove one from every box that shows it.`,
+    );
     expect(fakeFirebaseValue(picturesOf(target))).toEqual(before);
     expect(Object.keys(fakeFirebaseValue(target.media) as object)).toHaveLength(MAX_NOTE_PICTURES);
   });
@@ -122,5 +133,104 @@ describe('settings picture server functions', () => {
     expect(copied).toBe(2);
     expect(listedImages(target)).toHaveLength(4);
     expect(storedImages(target)).toEqual(listedImages(target));
+  });
+
+  const box = (roundName: string, slot: string) => ({ tournamentId: 'target', roundName, slot });
+  const picturesIn = () => fakeFirebaseValue(picturesOf(target));
+
+  it('lists a reused picture twice and stores nothing new', async () => {
+    resetFakeFirebase(seedTournament(target, 1, 2));
+    await reuseNotePicture({ data: { ...box('Final', 'g1'), imageId: imageId(1) } });
+    expect(picturesIn()).toEqual({
+      'Round 1': { round: imageId(1) },
+      'Round 2': { round: imageId(2) },
+      Final: { g1: imageId(1) },
+    });
+    expect(storedImages(target)).toEqual([imageId(1), imageId(2)]);
+  });
+
+  it('keeps a shared image while a box shows it, and deletes it with the last one', async () => {
+    resetFakeFirebase(seedTournament(target, 1, 2));
+    await reuseNotePicture({ data: { ...box('Final', 'g1'), imageId: imageId(1) } });
+    await deleteNotePicture({ data: box('Round 1', 'round') });
+    expect(picturesIn()).not.toHaveProperty('Round 1');
+    expect(storedImages(target)).toEqual([imageId(1), imageId(2)]);
+    await deleteNotePicture({ data: box('Final', 'g1') });
+    expect(storedImages(target)).toEqual([imageId(2)]);
+  });
+
+  it('keeps a shared image when an upload replaces one of its uses', async () => {
+    resetFakeFirebase(seedTournament(target, 1, 1));
+    await reuseNotePicture({ data: { ...box('Final', 'g1'), imageId: imageId(1) } });
+    await uploadNotePicture({ data: { ...box('Final', 'g1'), dataUrl: IMAGE_DATA_URL } });
+    expect(storedImages(target)).toHaveLength(2);
+    expect(storedImages(target)).toContain(imageId(1));
+  });
+
+  it('deletes the image a reused picture replaces, when no other box shows it', async () => {
+    resetFakeFirebase(seedTournament(target, 1, 2));
+    await reuseNotePicture({ data: { ...box('Round 2', 'round'), imageId: imageId(1) } });
+    expect(storedImages(target)).toEqual([imageId(1)]);
+  });
+
+  it('refuses a picture another admin has just removed, and writes nothing', async () => {
+    resetFakeFirebase(seedTournament(target, 1, 2));
+    await deleteNotePicture({ data: box('Round 1', 'round') });
+    const before = picturesIn();
+    await expect(
+      reuseNotePicture({ data: { ...box('Round 2', 'round'), imageId: imageId(1) } }),
+    ).rejects.toThrow('That picture was just removed. Choose another one or upload it again.');
+    expect(picturesIn()).toEqual(before);
+  });
+
+  it('refuses a reuse on a finished tournament', async () => {
+    resetFakeFirebase(seedTournament(target, 1, 1, 'finished'));
+    const before = picturesIn();
+    await expect(
+      reuseNotePicture({ data: { ...box('Final', 'round'), imageId: imageId(1) } }),
+    ).rejects.toThrow('finished');
+    expect(picturesIn()).toEqual(before);
+  });
+
+  it('copies a shared picture as one image, listed in every box that showed it', async () => {
+    const { images } = picturesInRounds(source, 1, 2);
+    resetFakeFirebase({
+      ...seedTournament(target, 101, 101),
+      [`${source.tournament}/lifecycle`]: lifecycleOf('published'),
+      [picturesOf(source)]: {
+        Final: { round: imageId(1), g1: imageId(1), g2: imageId(2) },
+        Semis: { round: imageId(1) },
+      },
+      ...images,
+    });
+    const { copied } = await copyNotePictures({
+      data: { fromTournamentId: 'source', toTournamentId: 'target' },
+    });
+    expect(copied).toBe(2);
+    expect(storedImages(target)).toHaveLength(3);
+    const stored = picturesIn() as { Final: Record<string, string>; Semis: Record<string, string> };
+    expect(stored.Final.g1).toBe(stored.Final.round);
+    expect(stored.Semis.round).toBe(stored.Final.round);
+    expect(stored.Final.g2).not.toBe(stored.Final.round);
+  });
+
+  it('keeps a copied image listed in at least one box when others were filled meanwhile', async () => {
+    const { images } = picturesInRounds(source, 1, 1);
+    resetFakeFirebase({
+      ...seedTournament(target, 101, 101),
+      [`${source.tournament}/lifecycle`]: lifecycleOf('published'),
+      [picturesOf(source)]: { Final: { round: imageId(1), g1: imageId(1) } },
+      ...images,
+    });
+    concurrent.onMediaRead = () =>
+      updateFirebase({
+        [`${picturesOf(target)}/Final/round`]: imageId(90),
+        [`${target.media}/${imageId(90)}`]: IMAGE_DATA_URL,
+      });
+    const { copied } = await copyNotePictures({
+      data: { fromTournamentId: 'source', toTournamentId: 'target' },
+    });
+    expect(copied).toBe(1);
+    expect(storedImages(target)).toHaveLength(3);
   });
 });

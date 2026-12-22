@@ -7,14 +7,17 @@ import {
   notePicturesAfterRemoval,
   notePicturesAfterRename,
   notePicturesOf,
+  picturesInUse,
   storedNotePictures,
   validateNotePictureRenames,
+  validateNotePictureReuse,
   validateNotePictureSlot,
   validateNotePicturesCopyInput,
   validateNotePictureUpload,
   withNotePicture,
   withNotePicturesAdded,
   withoutNotePicture,
+  withReusedNotePicture,
 } from './note-pictures.shared';
 
 const id = (n: number) => `image${String(n).padStart(8, '0')}`;
@@ -140,12 +143,117 @@ describe('withNotePicture and the limit', () => {
     expect(withNotePicture(filled(24), 'Final', 'round', id(25))).toBeUndefined();
   });
 
-  it('accepts a replacement at 24 and returns the old id', () => {
+  it('accepts a replacement at 24 and returns the old id as orphaned', () => {
     const full = filled(24);
     const change = withNotePicture(full, 'Round 1', 'g1', id(99));
-    expect(change?.replaced).toBe(id(2));
+    expect(change?.orphaned).toBe(id(2));
     expect(change && notePictureCount(change.pictures)).toBe(24);
     expect(change?.pictures['Round 1'].g1).toBe(id(99));
+  });
+});
+
+describe('a picture shown in several boxes', () => {
+  /** Box A and box B show picture 1, box C picture 2. */
+  const stored = () => storedNotePictures({ Final: { round: id(1), g1: id(1) }, Semis: { round: id(2) } });
+  /** `count` different pictures, the first of them in a second box too. */
+  const sharedAt = (count: number) =>
+    storedNotePictures({ ...notePicturesOf(filled(count)), Final: { round: id(1) } });
+
+  it('counts once, and is listed once with every box that shows it', () => {
+    expect(notePictureCount(notePicturesOf(stored()))).toBe(2);
+    expect(picturesInUse(notePicturesOf(stored()))).toEqual([
+      {
+        imageId: id(1),
+        boxes: [
+          { roundName: 'Final', slot: 'round' },
+          { roundName: 'Final', slot: 'g1' },
+        ],
+      },
+      { imageId: id(2), boxes: [{ roundName: 'Semis', slot: 'round' }] },
+    ]);
+  });
+
+  it('stays when an upload replaces one use of it, and an unshared one is orphaned', () => {
+    expect(withNotePicture(stored(), 'Final', 'round', id(9))?.orphaned).toBeUndefined();
+    expect(withNotePicture(stored(), 'Semis', 'round', id(9))?.orphaned).toBe(id(2));
+  });
+
+  it('at 24 different pictures, refuses an upload over a shared one and takes one over an unshared one', () => {
+    expect(withNotePicture(sharedAt(24), 'Final', 'round', id(99))).toBeUndefined();
+    expect(withNotePicture(sharedAt(24), 'Round 1', 'g1', id(99))?.orphaned).toBe(id(2));
+  });
+
+  it('is orphaned only by the removal of its last use', () => {
+    const first = withoutNotePicture(stored(), 'Final', 'g1');
+    expect(first).toEqual({ pictures: { Final: { round: id(1) }, Semis: { round: id(2) } } });
+    const last = withoutNotePicture(storedNotePictures(first.pictures), 'Final', 'round');
+    expect(last.orphaned).toBe(id(1));
+  });
+
+  it('writes the box out of a removal that orphans nothing', () => {
+    const step = notePicturesAfterRemoval(stored(), 'Final', 'g1');
+    expect(step.orphaned).toBeUndefined();
+    expect(notePicturesOf(step.value)).toEqual({ Final: { round: id(1) }, Semis: { round: id(2) } });
+  });
+
+  it('is not dropped by a rename while another box still shows it, and is dropped once when none does', () => {
+    const renames = [{ from: 'Round 4', to: 'Round 9' }];
+    const map = storedNotePictures({
+      'Round 4': { round: id(1), g1: id(2), g2: id(2) },
+      'Round 9': { round: id(3), g1: id(4), g2: id(4) },
+      Final: { round: id(1) },
+    });
+    expect(notePicturesAfterRename(map, renames).dropped).toEqual([id(2)]);
+  });
+});
+
+describe('withReusedNotePicture', () => {
+  const stored = () => storedNotePictures({ Final: { round: id(1) }, Semis: { round: id(2) } });
+
+  it('lists the picture in one more box', () => {
+    const step = withReusedNotePicture(stored(), 'Final', 'g1', id(2));
+    expect(step).toEqual({ found: true, value: expect.anything() });
+    expect(notePicturesOf(step.value)).toEqual({
+      Final: { round: id(1), g1: id(2) },
+      Semis: { round: id(2) },
+    });
+  });
+
+  it('orphans the picture it replaces, unless another box shows that one', () => {
+    expect(withReusedNotePicture(stored(), 'Final', 'round', id(2)).orphaned).toBe(id(1));
+    const shared = storedNotePictures({ Final: { round: id(1), g1: id(1) }, Semis: { round: id(2) } });
+    expect(withReusedNotePicture(shared, 'Final', 'round', id(2)).orphaned).toBeUndefined();
+  });
+
+  it('works at 24 different pictures: reusing adds none', () => {
+    const step = withReusedNotePicture(filled(24), 'Final', 'round', id(1));
+    expect(step.found).toBe(true);
+    expect(notePictureCount(notePicturesOf(step.value))).toBe(24);
+  });
+
+  it('gives back the stored value, never undefined, for an id no box lists', () => {
+    const map = stored();
+    expect(withReusedNotePicture(map, 'Final', 'round', id(7))).toEqual({ found: false, value: map });
+    expect(withReusedNotePicture(map, 'Final', 'round', id(7)).value).toBe(map);
+    expect(withReusedNotePicture(null, 'Final', 'round', id(1))).toEqual({ found: false, value: null });
+    expect(withReusedNotePicture(undefined, 'Final', 'round', id(1))).toEqual({ found: false, value: null });
+  });
+
+  it('changes nothing when the box already shows the picture', () => {
+    const map = stored();
+    expect(withReusedNotePicture(map, 'Final', 'round', id(1))).toEqual({ found: true, value: map });
+  });
+});
+
+describe('validateNotePictureReuse', () => {
+  const ok = { tournamentId: 't1', roundName: 'Final', slot: 'g1', imageId: id(1) };
+
+  it('checks the box and the image id', () => {
+    expect(validateNotePictureReuse(ok)).toEqual(ok);
+    for (const imageId of ['', 'a/b', '../other/12345678', 5 as never]) {
+      expect(() => validateNotePictureReuse({ ...ok, imageId })).toThrow('Invalid picture.');
+    }
+    expect(() => validateNotePictureReuse({ ...ok, slot: 'g10' })).toThrow('Invalid settings box.');
   });
 });
 
@@ -154,7 +262,7 @@ describe('withoutNotePicture', () => {
     const stored = storedNotePictures({ Final: { round: id(1), g1: id(2) }, Semis: { round: id(3) } });
     expect(withoutNotePicture(stored, 'Final', 'g1')).toEqual({
       pictures: { Final: { round: id(1) }, Semis: { round: id(3) } },
-      replaced: id(2),
+      orphaned: id(2),
     });
     expect(withoutNotePicture(stored, 'Semis', 'round').pictures).toEqual({
       Final: { round: id(1), g1: id(2) },
@@ -181,7 +289,7 @@ describe('notePicturesAfterRemoval', () => {
   it('writes the map without the box and returns the image to delete', () => {
     const stored = storedNotePictures({ Final: { round: id(1), g3: id(2) } });
     const step = notePicturesAfterRemoval(stored, 'Final', 'g3');
-    expect(step.removed).toBe(id(2));
+    expect(step.orphaned).toBe(id(2));
     expect(step.value).toEqual(storedNotePictures({ Final: { round: id(1) } }));
   });
 
@@ -328,5 +436,14 @@ describe('withNotePicturesAdded and copyableNotePictures', () => {
     const nearlyFull = notePicturesOf(filled(22));
     expect(copyableNotePictures(source, nearlyFull)).toHaveLength(2);
     expect(copyableNotePictures(source, notePicturesOf(filled(24)))).toEqual([]);
+  });
+
+  it('takes room once for a picture shown in several boxes, and takes it in all of them', () => {
+    // 30 boxes show three pictures in turn; the target has room for two more.
+    const source: Record<string, Record<string, string>> = {};
+    for (let n = 0; n < 30; n++) source[`Source ${n}`] = { round: id(100 + (n % 3)) };
+    const copied = copyableNotePictures(source, notePicturesOf(filled(22)));
+    expect(copied).toHaveLength(20);
+    expect(new Set(copied.map(({ imageId }) => imageId))).toEqual(new Set([id(100), id(101)]));
   });
 });
