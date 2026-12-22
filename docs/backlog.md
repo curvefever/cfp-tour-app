@@ -7,16 +7,15 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **G4**'s small ones.
-2. **H4**, then **H1**.
-3. **E6**, then **E4**.
-4. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
-5. **A2**, once bundle B is done.
-6. **I3b**, the full Setup rework, then **I5**.
-7. **J4**.
-8. **G3**, then **G1**.
-9. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
-10. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
+1. **H4**, then **H1**.
+2. **E6**, then **E4**.
+3. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
+4. **A2**, once bundle B is done.
+5. **I3b**, the full Setup rework, then **I5**.
+6. **J4**.
+7. **G3**, then **G1**.
+8. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
+9. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
 **Later, bigger or unclear:** I4, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
 
@@ -68,7 +67,6 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
   - **To do — The race Grand Final on the uneven-wins format** (`WINS`).
 - **G3. To do — Double elimination after a pooling phase, entering by place**: the top qualifiers into the Winners bracket, the lower ones straight into the Losers bracket (today every qualifier enters the Winners bracket; in head to head the two-level layered bracket already covers it). Raised on test tournament `1793550672870`, whose double-elimination columns were also found poorly organised: to look at with the organiser. Touches `double-elimination.ts`, `double-elimination-shared-final.ts`, `seedFromPoolingExit`.
 - **G4. Ideas for the graph editor:**
-  - **To do — The small ones**: every validation problem at once (`validateAndOrderWaterfallGraph` reports the first); rank-order seating inside a destination, or a band routed to a given room; the qualification table drawn as a node; a warning for a round no one reaches (`docs/rules.md`, "A short entry round").
   - **Idea — The big ones, for a scoping session with the organiser first**: named saved templates; a starter wizard (a shape and a count in, a graph that adds up out); a drag-and-drop canvas.
 
 ### H. Safety on a tournament day, and the tournament's lifecycle (`live-sync.ts`, `tournaments/`, the permission check)

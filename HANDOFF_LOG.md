@@ -6,6 +6,45 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## G4, the small ones: the graph editor lists every mistake, and a round nobody can reach is refused (2026-12-22)
+
+**Context.** The backlog's G4 held four small ideas for the Custom bracket's graph editor. Built from `plans/2026-12-22-g4-graph-checks.md` in two stages: the checks (stage 1), then the screen and docs (stage 2).
+
+**The organiser's decisions (2026-12-22).**
+- *Every validation problem at once*: build it. *A warning for a round no one reaches*: build it as a **refusal**, since the tournament would be certain to get stuck. A round that is only short of players still generates, with a note.
+- *Rank-order seating, or a band routed to a given room*: **don't build, already possible** by declaring each room as its own round in the same column. The round editor gets a line of help saying so.
+- *The qualification table drawn as a node*: **don't build, already done** by the schedule picture (its pooling block, "After the last round").
+
+**Planner's calls** (open to correction).
+- One mistake, one line: a round nothing feeds isn't also reported for its places; with no round marked FINAL, "sends nobody on" is held back.
+- Some mistakes still end the list, because what follows would be a guess: a wrong Qual or Groups line, routes that can't be read, a BEST line, and a live edit's played rounds.
+- Generate, Confirm & Start and the live Save keep showing one message, the first.
+- Only the first unreachable round is named: the rounds it feeds are usually empty because of it.
+- The red "received / needed" badge of a round that is validly short turns grey once the graph adds up.
+
+**What was built.**
+- *The checks* (`waterfall-graph-check.ts`, `waterfall-best.ts`, `waterfall-graph-messages.ts`, `waterfall-parse-result.ts`): a refusal carries `problems`, `error` being the first; accepted graphs and their ordered form are unchanged apart from the new refusal. `waterfallRoundDraws` (`waterfall-bracket.ts`) is the one walk of the real arrivals, used by generation, the refusal and `shortRoundsOf`.
+- *Stage 1 beyond the plan*: `waterfall-wins.ts` and `waterfall-graph-order.ts` also changed, so their refusals carry a `round`. A BEST or "can't be in column" problem is filed under the round whose line is refused; a problem that lists several rounds, a WINS message naming two rounds and a live edit's played-round messages carry no `round`. Two BEST lines on one round give one problem. A WINS round that nothing feeds is listed once, without the "it has 0" line (coordinator's call, applying "One mistake, one line" where the plan's table left it open).
+- *The screen* (`WaterfallSidePanel.tsx`, `WaterfallGraphEditor.tsx`, `WaterfallRoundList.tsx`, `WaterfallRoundEditor.tsx`, `waterfall-format.ts`): the status box lists the problems, a line about a round opens it; the empty-seats note; the grey badge; the help line.
+
+**Awkward counts** (stage 1's tests). `R1 = rx8` with r = ceil(n / 8), places 1 to 4 of every room to a Semi, the 8th of the last four rooms to `X = 4 RANKING`:
+
+| Registered | R1 is drawn | X receives | Result |
+|---|---|---|---|
+| 31 | 8, 8, 8, 7 | 3 | accepted, R1 and X short |
+| 36 | 8, 7, 7, 7, 7 | 0 | refused |
+| 37 | 8, 8, 7, 7, 7 | 1 | accepted, R1 and X short |
+| 43 | 8, 7, 7, 7, 7, 7 | 0 | refused |
+| 53 | 8, 8, 8, 8, 7, 7, 7 | 1 | accepted, R1 and X short |
+
+**Testing performed.** Stage 1: the half-edited graph's four problems, each "every" and "stop" case, the counts above, a team case (13 teams) and a live edit; its review compared the old and new validators on random graphs (same first message, same accepted graphs minus those with a round nobody reaches, same generated rounds). Stage 2: `WaterfallPanel.render.test.tsx` (the list and its lines, the note and badge at 37 and 40, the help line's cases); eslint, prettier and types clean on the changed files, related tests 956 passed.
+
+**Live check** (test site, `7ad47ddd`, a draft test run "G4 graph editor (throwaway)", 37 names, the awkward-count graph above built by clicking). Half built it listed six problems, and a line about X opened X. Finished: "Ready to generate.", "R1 8 + 8 + 7 + 7 + 7 instead of 5 × 8, X 1 instead of 4.", R1's "37 / 40" badge grey, the help line on the rounds of several rooms. At 390 px the three problems tried were buttons at least 44 px tall, with no sideways scrolling; tapping one opens its round in the editor above the screen, which the view does not scroll to. X's badge reads "4 / 4" (places routed) though the note says 1 player arrives.
+
+Full suite: not run yet (the build changes `src/domain/`; the final review runs it).
+
+**Out of scope.** A seating setting per round, or a room letter as a destination; any drawing of the graph inside the editor, and G4's big ones (templates, wizard, canvas); listing several mistakes in graph text that can't be read as a table (the editor can't write such text); the one-message alerts of Generate, Confirm & Start and the live Save; the uneven-wins entries (G1).
+
 ## A rename after the bracket is entered keeps the player in the bracket (2026-12-22)
 
 **Context.** Found by the review of G2, older than it. The exit order stored when a Custom bracket is entered (`standingsExitOrder`) kept a renamed player's old name, and a graph save replays the entry from it: the next save dropped the player from the bracket, even with the graph unchanged, and was refused once the drawn round had scores. Individual formats only (a team keeps its id).
