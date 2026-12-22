@@ -45,6 +45,15 @@ export async function readStoredFacts(paths: TournamentPaths): Promise<StoredFac
   };
 }
 
+/** Refuses an id that already holds a tournament. */
+export async function requireUnusedId(paths: TournamentPaths): Promise<void> {
+  const [started, lifecycle] = await Promise.all([
+    readFirebaseOnce(`${paths.tournament}/started`),
+    readFirebaseOnce(`${paths.tournament}/lifecycle`),
+  ]);
+  if (started !== null || lifecycle !== null) throw new Error('A tournament with this ID already exists.');
+}
+
 /** The id of a newly stored image under `media/{tournamentId}`. */
 export function newImageId(): string {
   return crypto.randomUUID().replace(/-/g, '').slice(0, 20);

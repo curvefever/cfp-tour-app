@@ -61,6 +61,8 @@ export function transitionRefusal(action: TournamentAction, subject: LifecycleSu
         : 'Only a draft or a test run can be deleted.';
     case 'finish':
       if (subject.status === 'finished') return 'This tournament is already finished.';
+      // Only an imported tournament is a draft that has started.
+      if (subject.status === 'draft') return 'Publish the tournament before finishing it.';
       return subject.started ? null : 'A tournament that has not started cannot be finished.';
     case 'reopen':
       return subject.status === 'finished' ? null : 'Only a finished tournament can be reopened.';

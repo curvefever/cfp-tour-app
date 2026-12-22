@@ -23,6 +23,8 @@ const draft: LifecycleSubject = {
 const upcoming: LifecycleSubject = { ...draft, status: 'published' };
 const ongoing: LifecycleSubject = { ...upcoming, started: true };
 const finished: LifecycleSubject = { ...ongoing, status: 'finished' };
+/** As an import leaves a tournament that had started. */
+const startedDraft: LifecycleSubject = { ...draft, started: true };
 
 const names = (subject: LifecycleSubject, finalComplete = false) =>
   adminActions(subject, finalComplete).actions.map((entry) => entry.action);
@@ -62,6 +64,11 @@ describe('adminActions', () => {
   it('reminds to finish once the Final is complete and the tournament is ongoing', () => {
     expect(adminActions(ongoing, true).finishReminder).toBe(true);
     expect(adminActions(ongoing, false).finishReminder).toBe(false);
+  });
+
+  it('offers only Publish and Delete for a started draft, and no reminder to finish it', () => {
+    expect(names(startedDraft, true)).toEqual(['publish', 'delete']);
+    expect(adminActions(startedDraft, true).finishReminder).toBe(false);
   });
 
   it('does not remind a finished, unstarted or draft tournament', () => {
@@ -127,6 +134,16 @@ describe('statusExplanation', () => {
     expect(explain({ ...draft, title: ' ' }).hint).toBe('To publish, give it a name.');
     expect(explain({ ...draft, title: '', scheduledAt: null }).hint).toBe(
       'To publish, give it a name and add a scheduled date and time.',
+    );
+  });
+
+  it('says a started draft goes on where it stopped once published, its Final complete or not', () => {
+    const text = 'Visible to admins only. Publish it to show it and go on where it stopped.';
+    for (const finalComplete of [false, true]) {
+      expect(explain(startedDraft, finalComplete)).toEqual({ text, hint: null, reminder: false });
+    }
+    expect(explain({ ...startedDraft, scheduledAt: null }).hint).toBe(
+      'To publish, add a scheduled date and time.',
     );
   });
 

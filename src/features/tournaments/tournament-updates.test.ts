@@ -92,7 +92,7 @@ describe('planCreate', () => {
 
   it('writes the state as a draft, the setup and the list entry in one update', () => {
     const updates = updatesOf(
-      planCreate({ paths, tournamentId: 't1', state, setup, testRun: true, now: NOW }),
+      planCreate({ paths, tournamentId: 't1', state, setup, started: false, testRun: true, now: NOW }),
     );
     expect(Object.keys(updates)).toEqual([paths.tournament, paths.setup, paths.index]);
     const stored = updates[paths.tournament] as Record<string, unknown>;
@@ -111,7 +111,7 @@ describe('planCreate', () => {
 
   it('describes the tournament in its list entry', () => {
     const updates = updatesOf(
-      planCreate({ paths, tournamentId: 't1', state, setup, testRun: false, now: NOW }),
+      planCreate({ paths, tournamentId: 't1', state, setup, started: false, testRun: false, now: NOW }),
     );
     expect(updates[paths.index]).toMatchObject({
       id: 't1',
@@ -125,10 +125,26 @@ describe('planCreate', () => {
     });
   });
 
+  it('writes an imported tournament with rounds played as a started draft', () => {
+    const updates = updatesOf(
+      planCreate({ paths, tournamentId: 't1', state, setup, started: true, testRun: false, now: NOW }),
+    );
+    expect(updates[paths.tournament]).toMatchObject({ started: true, lifecycle: { status: 'draft' } });
+    expect(updates[paths.index]).toMatchObject({ started: true, status: 'draft' });
+  });
+
   it('keeps an info block it was given', () => {
     const withInfo = { ...state, info: createDefaultInfo({ scheduledAt: SCHEDULED, rulesText: 'No pause' }) };
     const updates = updatesOf(
-      planCreate({ paths, tournamentId: 't1', state: withInfo, setup, testRun: false, now: NOW }),
+      planCreate({
+        paths,
+        tournamentId: 't1',
+        state: withInfo,
+        setup,
+        started: false,
+        testRun: false,
+        now: NOW,
+      }),
     );
     expect((updates[paths.tournament] as { info: unknown }).info).toMatchObject({
       scheduledAt: SCHEDULED,
@@ -187,7 +203,10 @@ describe('finish and reopen', () => {
   });
 
   it('refuses to finish a draft or a finished tournament', () => {
-    expect(messageOf(planFinish(paths, facts(), NOW, []))).toMatch(/not started/);
+    expect(messageOf(planFinish(paths, facts(), NOW, []))).toMatch(/Publish the tournament before/);
+    expect(messageOf(planFinish(paths, facts({ lifecycle: lifecycle('published') }), NOW, []))).toMatch(
+      /not started/,
+    );
     expect(messageOf(planFinish(paths, { ...ongoing, lifecycle: lifecycle('finished') }, NOW, []))).toMatch(
       /already finished/,
     );

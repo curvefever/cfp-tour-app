@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fixtureTournaments,
   loadedState,
+  setupOf,
   storedState,
   type FixtureTournament,
 } from '../../../e2e/screens/fixtures';
@@ -14,15 +15,32 @@ import {
   fakeFirebaseWrites,
   resetFakeFirebase,
 } from '../../test-support/fake-firebase';
-import { testPaths } from '../../test-support/server-test-data';
+import { TEST_HOST, testPaths } from '../../test-support/server-test-data';
 import { marshalForFirebase, unmarshalFromFirebase } from '../sync/firebase-marshal';
-import { createTournament, finishTournament, startTournament } from './tournament-lifecycle.server-fns';
+import { getTournamentPaths } from '../sync/firebase-paths';
+import { tournamentPhase } from './tournament-lifecycle';
+import {
+  createTournament,
+  deleteTournament,
+  finishTournament,
+  importTournament,
+  publishTournament,
+  returnTournamentToDraft,
+  startTournament,
+} from './tournament-lifecycle.server-fns';
+import {
+  DAMAGED_FILE_MESSAGE,
+  MAX_IMPORT_STATE_BYTES,
+  NEWER_FILE_MESSAGE,
+} from './tournament-lifecycle.shared';
 
 const permission = vi.hoisted(() => ({ require: vi.fn(() => Promise.resolve()) }));
+/** The site the requests come to. */
+const site = vi.hoisted(() => ({ host: '' }));
 
 vi.mock('@tanstack/react-start', () => import('../../test-support/server-fn'));
 vi.mock('@tanstack/react-start/server', () => ({
-  getRequest: () => new Request('https://tournaments-test.curvefever.pro/_serverFn/x'),
+  getRequest: () => new Request(`https://${site.host}/_serverFn/x`),
 }));
 vi.mock('../sync/firebase-admin.server', () => import('../../test-support/fake-firebase'));
 vi.mock('../auth/server/tour-permissions.server', () => ({
@@ -43,6 +61,7 @@ function seedFixture(fixture: FixtureTournament) {
 describe('tournament lifecycle server functions', () => {
   beforeEach(() => {
     permission.require.mockClear();
+    site.host = TEST_HOST;
   });
 
   describe('startTournament', () => {
@@ -102,5 +121,156 @@ describe('tournament lifecycle server functions', () => {
     expect(fakeFirebaseValue(`${paths.tournament}/lifecycle/testRun`)).toBe(true);
     expect(fakeFirebaseValue(`${paths.index}/testRun`)).toBe(true);
     expect(fakeFirebaseValue(`${paths.tournament}/lifecycle/createdAt`)).toBe(FAKE_SERVER_NOW);
+  });
+});
+
+describe('importTournament', () => {
+  const played = fixtureNamed('ffa37-finished');
+  const paths = testPaths('copy-cup');
+  const stored = (path: string) => unmarshalFromFirebase(fakeFirebaseValue(path));
+
+  /** The call an import makes for the finished fixture, with `state` changed. */
+  function importCall(state: Record<string, unknown> = {}, data: Record<string, unknown> = {}) {
+    const call = {
+      tournamentId: 'copy-cup',
+      state: { ...loadedState(played), ...state },
+      setup: setupOf(played),
+      testRun: false,
+      ...data,
+    };
+    return importTournament({ data: call });
+  }
+
+  beforeEach(() => {
+    permission.require.mockClear();
+    site.host = TEST_HOST;
+    resetFakeFirebase();
+  });
+
+  it('asks for the permission before anything else', async () => {
+    resetFakeFirebase({ [`${paths.tournament}/started`]: true });
+    permission.require.mockRejectedValueOnce(new Error('Not a Tour Host.'));
+    await expect(importCall()).rejects.toThrow('Not a Tour Host.');
+    expect(fakeFirebaseWrites()).toBe(0);
+  });
+
+  it('refuses an id that already holds a tournament', async () => {
+    resetFakeFirebase({ [`${paths.tournament}/lifecycle`]: { status: 'draft' } });
+    await expect(importCall()).rejects.toThrow('A tournament with this ID already exists.');
+    expect(fakeFirebaseWrites()).toBe(0);
+  });
+
+  it('stores a finished original as a started draft with no finish time and no winners', async () => {
+    await importCall();
+    expect(stored(`${paths.tournament}/lifecycle`)).toEqual({
+      status: 'draft',
+      testRun: true,
+      createdAt: FAKE_SERVER_NOW,
+      finishedAt: null,
+    });
+    expect(stored(`${paths.tournament}/started`)).toBe(true);
+    expect(stored(`${paths.tournament}/tournamentId`)).toBe('copy-cup');
+    expect(stored(paths.index)).toMatchObject({ status: 'draft', started: true, finishedAt: null });
+    expect(stored(`${paths.index}/winners`)).toBeNull();
+  });
+
+  it('keeps a tournament that had not started unstarted', async () => {
+    const drawn = fixtureNamed('drawn-ffa-31');
+    await importCall({ ...loadedState(drawn) }, { setup: setupOf(drawn) });
+    expect(stored(`${paths.tournament}/started`)).toBe(false);
+    expect(stored(`${paths.index}/started`)).toBe(false);
+  });
+
+  it("ignores the lifecycle and the picture lists of the call's state", async () => {
+    const lifecycle = { status: 'published', testRun: false, createdAt: 5, finishedAt: 6 };
+    const info = {
+      ...loadedState(played).info,
+      screenshots: ['abcdefgh'],
+      notePictures: { Final: { round: 'abcdefgh' } },
+    };
+    await importCall({ lifecycle, info, adminProof: 'old' });
+    expect(stored(`${paths.tournament}/lifecycle/status`)).toBe('draft');
+    expect(stored(`${paths.tournament}/info/screenshots`)).toEqual([]);
+    expect(stored(`${paths.tournament}/info/notePictures`)).toBeNull();
+    expect(stored(`${paths.tournament}/adminProof`)).toBeNull();
+  });
+
+  it('follows the call for a test run on production, not the file', async () => {
+    site.host = 'tournaments.curvefever.pro';
+    await importCall({ lifecycle: { status: 'published', testRun: true, createdAt: 1, finishedAt: null } });
+    const production = getTournamentPaths('copy-cup', site.host);
+    expect(stored(`${production.tournament}/lifecycle/testRun`)).toBe(false);
+    expect(stored(`${production.index}/testRun`)).toBe(false);
+  });
+
+  const state = loadedState(played);
+  const rounds = state.rounds.length;
+
+  it.each<[string, Record<string, unknown>]>([
+    ['an unknown game format', { gameFormat: 'chess' }],
+    ['rounds that are not a list', { rounds: {} }],
+    ['assignments that are not a list', { assignments: 'none' }],
+    ['scores that are not a record', { scores: [] }],
+    ['a current round past the last one', { curRound: rounds }],
+    ['a current round below the first', { curRound: -1 }],
+    ['a current round between two rounds', { curRound: 0.5 }],
+    ['a current round before Generate other than the first', { rounds: [], curRound: 1 }],
+    ['a title over 500 characters', { title: 'x'.repeat(501) }],
+    ['a scheduled time that is not a number', { info: { ...state.info, scheduledAt: 'soon' } }],
+    ['a key the database cannot store', { scores: { 'r0-a.b': 1 } }],
+    ['such a key deep inside', { confirmations: { list: [{ '': true }] } }],
+    ['more than 2 MB', { membersWhoLeftAfterPlaying: ['x'.repeat(MAX_IMPORT_STATE_BYTES)] }],
+    ['rounds whose rankings cannot be worked out', { rounds: [null], curRound: 0 }],
+  ])('refuses %s as a damaged file and writes nothing', async (_what, change) => {
+    await expect(importCall(change)).rejects.toThrow(DAMAGED_FILE_MESSAGE);
+    expect(fakeFirebaseWrites()).toBe(0);
+  });
+
+  it('accepts a title of 500 characters and a tournament before Generate', async () => {
+    await importCall({ title: 'x'.repeat(500), rounds: [], assignments: [], curRound: 0, started: false });
+    expect(fakeFirebaseWrites()).toBe(1);
+  });
+
+  it('refuses a tournament with newer rules than the site knows', async () => {
+    const gamemodeConfig = { ...state.gamemodeConfig, rulesVersion: 2 };
+    await expect(importCall({ gamemodeConfig })).rejects.toThrow(NEWER_FILE_MESSAGE);
+    expect(fakeFirebaseWrites()).toBe(0);
+  });
+
+  it.each<[string, Record<string, unknown>, string]>([
+    ['players that are not a list', { state: { ...state, players: null } }, 'Invalid tournament data.'],
+    ['a Setup field that is not text', { setup: { roster: 3 } }, 'Invalid value for setup field: roster'],
+    ['an id that is not one', { tournamentId: 'a/b' }, 'Invalid tournament ID.'],
+  ])('refuses %s and writes nothing', async (_what, data, message) => {
+    await expect(importCall({}, data)).rejects.toThrow(message);
+    expect(fakeFirebaseWrites()).toBe(0);
+  });
+
+  describe('the copy of a tournament whose Final is complete', () => {
+    beforeEach(() => importCall());
+    const call = { data: { tournamentId: 'copy-cup' } };
+
+    it('is published into an ongoing tournament, then finished with its winners', async () => {
+      await expect(finishTournament(call)).rejects.toThrow('Publish the tournament before finishing it.');
+      await publishTournament(call);
+      const entry = stored(paths.index) as Parameters<typeof tournamentPhase>[0];
+      expect(tournamentPhase(entry, FAKE_SERVER_NOW)).toBe('ongoing');
+      await finishTournament(call);
+      expect(stored(`${paths.index}/winners`)).toEqual(tournamentWinners(state));
+      expect(stored(`${paths.tournament}/lifecycle/status`)).toBe('finished');
+    });
+
+    it('is deleted like any draft', async () => {
+      await deleteTournament(call);
+      expect(fakeFirebaseValue(paths.tournament)).toBeNull();
+      expect(fakeFirebaseValue(paths.index)).toBeNull();
+    });
+
+    it('can be sent back to draft, not started any more', async () => {
+      await returnTournamentToDraft(call);
+      expect(stored(`${paths.tournament}/started`)).toBe(false);
+      expect(stored(`${paths.index}/started`)).toBe(false);
+      expect(stored(`${paths.tournament}/lifecycle/status`)).toBe('draft');
+    });
   });
 });

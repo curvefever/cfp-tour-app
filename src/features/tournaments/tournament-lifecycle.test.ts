@@ -126,6 +126,25 @@ describe('transition guards', () => {
     expect(canFinish({ ...draft, status: 'published' })).toBe(false);
   });
 
+  it('never finishes a draft, started or not: an imported one is published first', () => {
+    for (const started of [true, false]) {
+      expect(transitionRefusal('finish', { ...draft, started })).toBe(
+        'Publish the tournament before finishing it.',
+      );
+    }
+  });
+
+  it('lets a started draft be published, deleted or sent back to draft, and nothing else', () => {
+    const imported = { ...draft, started: true };
+    expect(canPublish(imported)).toBe(true);
+    expect(canDelete(imported)).toBe(true);
+    expect(canReturnToDraft(imported)).toBe(true);
+    expect(canUnpublish(imported)).toBe(false);
+    expect(canFinish(imported)).toBe(false);
+    expect(canReopen(imported)).toBe(false);
+    expect(transitionRefusal('start', imported)).toBe('This tournament has already started.');
+  });
+
   it('reopens only a finished tournament', () => {
     expect(canReopen(finished)).toBe(true);
     expect(canReopen(ongoing)).toBe(false);

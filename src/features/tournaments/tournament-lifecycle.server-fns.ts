@@ -4,7 +4,9 @@ import { requireTourAdminPermission } from '../auth/server/tour-permissions.serv
 import { claimFirebaseFlag, readFirebaseOnce } from '../sync/firebase-admin.server';
 import { startDrawRefusal } from './start-guard';
 import {
+  loadImportedState,
   validateCreateInput,
+  validateImportInput,
   validateStartInput,
   validateTransitionInput,
 } from './tournament-lifecycle.shared';
@@ -14,6 +16,7 @@ import {
   readStoredFacts,
   readStoredState,
   requestPaths,
+  requireUnusedId,
   serverNow,
 } from './tournament-store.server';
 import {
@@ -32,14 +35,26 @@ export const createTournament = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<void> => {
     await requireTourAdminPermission();
     const paths = requestPaths(data.tournamentId);
-    const [started, lifecycle] = await Promise.all([
-      readFirebaseOnce(`${paths.tournament}/started`),
-      readFirebaseOnce(`${paths.tournament}/lifecycle`),
-    ]);
-    if (started !== null || lifecycle !== null) throw new Error('A tournament with this ID already exists.');
+    await requireUnusedId(paths);
     // The test site only ever holds rehearsals.
     const testRun = isTestEnvironment() || data.testRun;
-    await applyPlan(planCreate({ ...data, paths, testRun, now: serverNow() }));
+    await applyPlan(planCreate({ ...data, paths, started: false, testRun, now: serverNow() }));
+  });
+
+/**
+ * A new tournament from an exported file: a draft holding everything the file's tournament held, its played rounds
+ * included. The pictures are uploaded afterwards, one by one.
+ */
+export const importTournament = createServerFn({ method: 'POST' })
+  .inputValidator(validateImportInput)
+  .handler(async ({ data }): Promise<void> => {
+    await requireTourAdminPermission();
+    const paths = requestPaths(data.tournamentId);
+    await requireUnusedId(paths);
+    const state = loadImportedState(data.state, data.tournamentId);
+    const started = state.started === true;
+    const testRun = isTestEnvironment() || data.testRun;
+    await applyPlan(planCreate({ ...data, state, paths, started, testRun, now: serverNow() }));
   });
 
 export const publishTournament = createServerFn({ method: 'POST' })

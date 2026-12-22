@@ -19,6 +19,9 @@ export interface AdminActions {
   finishReminder: boolean;
 }
 
+/** Whether the tournament is being played and still has to be finished (a draft is published first). */
+const awaitsFinish = (subject: LifecycleSubject) => subject.started && subject.status === 'published';
+
 /**
  * What the Admin tab offers for a tournament's status: each button the status calls for (Publish is always
  * shown for a draft, with the reason when it is not yet possible), and whether to remind the admin to finish.
@@ -33,7 +36,7 @@ export function adminActions(subject: LifecycleSubject, finalComplete: boolean):
   if (refusal('delete') === null) actions.push({ action: 'delete', refusal: null });
   return {
     actions,
-    finishReminder: finalComplete && subject.started && subject.status !== 'finished',
+    finishReminder: finalComplete && awaitsFinish(subject),
   };
 }
 
@@ -73,7 +76,7 @@ export function statusExplanation(
   subject: LifecycleSubject,
   options: { finalComplete: boolean; startedText: string | null },
 ): StatusExplanation {
-  if (subject.started && subject.status !== 'finished' && options.finalComplete) {
+  if (awaitsFinish(subject) && options.finalComplete) {
     return { text: FINISH_REMINDER, hint: null, reminder: true };
   }
   const explain = (text: string, hint: string | null = null): StatusExplanation => ({
@@ -82,7 +85,8 @@ export function statusExplanation(
     reminder: false,
   });
   if (subject.status === 'draft') {
-    return explain('Visible to admins only.', publishHint(publishMissing(subject)));
+    const next = subject.started ? ' Publish it to show it and go on where it stopped.' : '';
+    return explain(`Visible to admins only.${next}`, publishHint(publishMissing(subject)));
   }
   if (subject.status === 'finished') {
     return explain('Read-only for everyone. Reopen it to change scores or settings.');

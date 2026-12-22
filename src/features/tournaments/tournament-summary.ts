@@ -81,7 +81,7 @@ export function changedDescription<T extends Partial<TournamentDescription>>(
   return changed;
 }
 
-const MAX_SUMMARY_TEXT_LENGTH = 500;
+export const MAX_SUMMARY_TEXT_LENGTH = 500;
 
 function isShortString(value: unknown): value is string {
   return typeof value === 'string' && value.length <= MAX_SUMMARY_TEXT_LENGTH;

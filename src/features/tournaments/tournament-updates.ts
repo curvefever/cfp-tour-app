@@ -97,15 +97,17 @@ export function planCreate(options: {
   tournamentId: string;
   state: TournamentState;
   setup: PersistedSetup;
+  /** False for a new tournament; an imported one may arrive with rounds already played. */
+  started: boolean;
   testRun: boolean;
   now: number;
 }): UpdatePlan {
-  const { paths, tournamentId, state, setup, testRun, now } = options;
+  const { paths, tournamentId, state, setup, started, testRun, now } = options;
   const lifecycle = createDefaultLifecycle({ testRun, createdAt: now });
   const stored: TournamentState = {
     ...state,
     tournamentId,
-    started: false,
+    started,
     lifecycle,
     info: state.info ?? createDefaultInfo(),
     annotations: state.annotations ?? [],
@@ -113,7 +115,7 @@ export function planCreate(options: {
   const summary: TournamentSummary = {
     id: tournamentId,
     status: 'draft',
-    started: false,
+    started,
     testRun,
     createdAt: now,
     finishedAt: null,

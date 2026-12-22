@@ -296,6 +296,20 @@ describe('Admin tab on a phone', () => {
     expect(status.nextElementSibling).toBe(phone);
   });
 
+  it('offers no viewer link for a draft that has started, which only admins can open', () => {
+    const fixture = quarters();
+    const state = loadedState(fixture);
+    const lifecycle = { status: 'draft', testRun: false, createdAt: 1, finishedAt: null } as const;
+    const view = renderApp(fixture, {
+      role: 'admin',
+      tab: 'admin',
+      context: { state: { ...state, lifecycle } },
+    });
+
+    expect(view.queryAllByRole('button', { name: 'Copy viewer link' })).toHaveLength(0);
+    expect(view.getByRole('button', { name: 'Publish' })).toBeDefined();
+  });
+
   it('makes the status panel buttons full width on a phone', () => {
     const view = renderApp(quarters(), { role: 'admin', tab: 'admin' });
     const status = view.getByRole('region', { name: 'Tournament status' });

@@ -13,6 +13,8 @@ export function LoadedTournamentAdmin() {
   const app = useTournamentApp();
   const kind = app.syncStatus.kind;
   const title = useTournamentTitle();
+  // A draft's link opens nothing for a viewer.
+  const shareable = app.state.started && app.state.lifecycle?.status !== 'draft';
   return (
     <div className='flex flex-col gap-5'>
       <button
@@ -22,7 +24,7 @@ export function LoadedTournamentAdmin() {
         ← All tournaments
       </button>
       <PageHeading
-        actions={app.state.started ? <CopyViewerLink className='max-[700px]:hidden' /> : undefined}
+        actions={shareable ? <CopyViewerLink className='max-[700px]:hidden' /> : undefined}
         className='mb-0 items-end'
         label={app.state.started ? 'Admin' : 'Setup'}
         title={title}
@@ -39,7 +41,7 @@ export function LoadedTournamentAdmin() {
           <div className='flex flex-col gap-5'>
             {app.state.started ? <SyncStatusLine /> : null}
             <TournamentStatusPanel />
-            {app.state.started ? <CopyViewerLink className='min-[700px]:hidden max-[700px]:w-full' /> : null}
+            {shareable ? <CopyViewerLink className='min-[700px]:hidden max-[700px]:w-full' /> : null}
             {app.state.started ? <RunningAdmin /> : <SetupView />}
           </div>
         </PresenceProvider>
