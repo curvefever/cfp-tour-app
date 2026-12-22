@@ -38,7 +38,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 - eslint, prettier and types clean on the changed files. `vitest related` on the changed files: 371 files, 10,037 tests passed.
 - Tests that depend on a particular draw: eight repeats of the 25 test files that build a fixed draw found the `transitions.test.ts` case above (one failure). After the fix, `vitest related` on `generation.ts` and `generation-start.ts` passed with `Math.random` seeded six different ways (347 files, 9,476 tests each), through a temporary setup file that is not kept.
 - No live check and no e2e (the plan lists neither): the tests run the function the Generate button calls.
-- Full suite: pending (the reviewer runs it).
+- Full suite: passed on `ce514996` (446 files, 10,965 tests), run at the review as three `--shard` thirds at the same time (`--maxWorkers=2` each), all exit 0.
 
 **Out of scope.**
 - Levels or seeds deciding the bye or the first pairing (E3).
