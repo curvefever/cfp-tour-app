@@ -71,11 +71,15 @@ describe("round 1's bye in an adaptive draw", () => {
     (['qual-table', 'swiss', 'none'] as const).flatMap((poolingPhase) =>
       [31, 37, 43, 53].map((count) => [poolingPhase, count] as const),
     ),
-  )('%s, %i players: one bye, everyone else seated once, and it goes round the field', (phase, count) => {
-    const states = overSeeds(count, { ...ONE_V_ONE, poolingPhase: phase });
-    for (const state of states) expectOneByeAndEveryoneSeated(state);
-    expect(distinct(states.map((state) => state.byes[0][0]))).toBeGreaterThanOrEqual(10);
-  });
+  )(
+    '%s, %i players: one bye, everyone else seated once, the bye and the pairings change with the draw',
+    (phase, count) => {
+      const states = overSeeds(count, { ...ONE_V_ONE, poolingPhase: phase });
+      for (const state of states) expectOneByeAndEveryoneSeated(state);
+      expect(distinct(states.map((state) => state.byes[0][0]))).toBeGreaterThanOrEqual(10);
+      expect(distinct(states.map((state) => opponentOf(state, 'P2')))).toBeGreaterThanOrEqual(10);
+    },
+  );
 
   it('31 teams of two: the same, by team key', () => {
     const states = overSeeds(31, { ...ONE_V_ONE, gameFormat: 'team-2v2', poolingPhase: 'qual-table' });

@@ -257,14 +257,16 @@ describe('the byes of a redraw do not follow the roster order', () => {
     ['swiss', SWISS_FIXED],
     ['qualification table', HEAD_TO_HEAD_TABLE_FIXED],
   ] as const)(
-    "%s, 36 + 1 during Round 1: Round 2's bye is never the joiner and goes round the field, and a second joiner fits",
+    "%s, 36 + 1 during Round 1: the joiner gets no bye in a round left, Round 2's goes round the field, a second joiner fits",
     (_name, setup) => {
       const byes = Array.from({ length: 40 }, (_, index) => {
         const joined = join(build(36, setup, index + 1));
         expectEveryRoundLeftSeatsTheRoster(joined);
         const [bye, ...more] = byeOf(joined, 1);
         expect(more).toEqual([]);
-        expect(bye).not.toBe('Late');
+        const byesLeft = fixedLeft(joined).flatMap(({ index: roundIndex }) => byeOf(joined, roundIndex));
+        expect(byesLeft).toHaveLength(fixedLeft(joined).length);
+        expect(byesLeft).not.toContain('Late');
         const twice = join(joined, 'Later');
         expectEveryRoundLeftSeatsTheRoster(twice);
         expect(byeOf(twice, 1)).toEqual([]);
