@@ -6,6 +6,25 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## A rename after the bracket is entered keeps the player in the bracket (2026-12-22)
+
+**Context.** Found by the review of G2, older than it. The exit order stored when a Custom bracket is entered (`standingsExitOrder`) kept a renamed player's old name, and a graph save replays the entry from it: the next save dropped the player from the bracket, even with the graph unchanged, and was refused once the drawn round had scores. Individual formats only (a team keeps its id).
+
+**What else the stale name did.** Previous and Next Round into a round whose units waited since the entry (R1C after R1) dropped the player too; a best of a place BY POOLING PLACE read no place for it; after a corrected pooling score its Through or Out mark could sit on the wrong row; a level player was missing from the box of a save that splits a tie.
+
+**What was built.**
+- `renameInSchedule` reaches the exit order, and two more it missed: `wbFinalistName` (a rename during a race Grand Final lost that finalist's wins, so the race never ended) and the tie-break notes stored in `qualTable` and `groupStandings` (nothing reads them today).
+- `renameInRemovalRecords` (new `removal-record.ts`, with the fingerprint helpers moved out of `removal-undo.ts` to avoid an import cycle): what a removal keeps for its undo follows a rename. Before, renaming a room-mate of the removed player made the undo unavailable, and with a round drawn ahead the undo brought the old name back.
+- `renameChecked` (`consistency.ts`) searches the whole state for the old name, so a forgotten new field fails a test without a list to keep up. `expectConsistent` checks the exit order and `wbFinalistName` as well.
+
+**The organiser's decision (2026-12-22): tournaments where the rename already happened are repaired by hand** (rename back to the old name, then to the new one again; tested, `docs/rules.md`). Rejected: an automatic repair from the seed stored with each bracket seat. It found every routed unit in the tests, but would be kept for the few tournaments running at the deploy, and can't recover players out at the exit or brackets entered before 2026-11-21.
+
+**Testing performed.** Tests written first and seen failing. `rename-exit-order.test.ts`: 31, 37 and 43 players, from a table and from a group stage (places 2 and 10 keep their seat on an unchanged save; the save with scores is accepted; the pooling place), a re-draw one round later, and the repair by hand. Also `waterfall-live-edit-ties.test.ts` (the level run under the new name, 31, 37, 43), `past-room-corrections.test.ts` (marks, 43), `finals.test.ts` (both finalists), `removal-undo.test.ts` (37, a fixed draw of 43, a record read back from the database), `rename-unit.test.ts`. ESLint, Prettier and types clean on the changed files; low-effort code review: no important issues. No live check: the tests run the same functions the buttons call.
+
+Full suite: passed on `78986958` (444 files, 10,881 tests), run in two shards with `--exclude "plans/**" --exclude "**/.claude/**"`, both exit 0. Three earlier runs of the same code failed only on 5-second timeouts under load (`RoundOverrideList`, `UnevenWinsFinal` and `CopyPlayers.render.test.tsx`, under 2 s a test on their own); shard 1 passed once it ran by itself.
+
+**Out of scope.** A renamed team member's earlier name in the member history (`memberChanges`, `membersWhoLeftAfterPlaying`): it records who held a slot, and no replay reads it as a unit.
+
 ## G2: a live graph edit says when it splits a tie, Copy settings moves only the copied pictures (2026-12-22)
 
 **Context.** The backlog's G2, four entries, built from an approved plan in one stage. The fourth entry, "A `COLUMN` number holds a round back in dependency play, and the Bracket doesn't say why", was already built with K1 (from `dependencyPlayVersion` 2 a `COLUMN` is layout only; in an older tournament the line under Next Round names the held round, `next-round-line.ts`), so it only leaves the backlog.
