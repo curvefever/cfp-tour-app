@@ -7,7 +7,7 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **G10**, **G2**, then **G4**'s small ones.
+1. **G2**, then **G4**'s small ones.
 2. **H4**, then **H1**.
 3. **E6**, then **E4**.
 4. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
@@ -75,7 +75,6 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 - **G4. Ideas for the graph editor:**
   - **To do — The small ones**: every validation problem at once (`validateAndOrderWaterfallGraph` reports the first); rank-order seating inside a destination, or a band routed to a given room; the qualification table drawn as a node; a warning for a round no one reaches (`docs/rules.md`, "A short entry round").
   - **Idea — The big ones, for a scoping session with the organiser first**: named saved templates; a starter wizard (a shape and a count in, a graph that adds up out); a drag-and-drop canvas.
-- **G10. Gap — The fair cut in more Custom bracket rounds** (`waterfall-fair-cut.ts`). It covers Custom bracket rounds of one boundary; a round whose rooms have lines of their own, or more than one boundary, keeps fixed places whatever the rooms hold, mostly in hand-written graphs. A round with a BEST line (among them the full-room layered level rounds that send on the best of a place) is the parked "A best of a place read as the fair cut".
 
 ### H. Safety on a tournament day, and the tournament's lifecycle (`live-sync.ts`, `tournaments/`, the permission check)
 - **H1. To do on request — Several admins at once**: lift the limits in `docs/platform.md`, "Sync and persistence" (Next Round can advance without a score still on its way; the last Setup save wins; the rules text is sent when its box is left).

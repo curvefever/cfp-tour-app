@@ -6,6 +6,26 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## G10: the fair cut stays with rounds of one boundary (decided, not built; 2026-12-22)
+
+**Context.** Planner session, first item of the work queue. G10 asked for the fair cut in the Custom bracket rounds it leaves out: more than one boundary in every room (1-3 to the Final, 4-7 to a second chance, 8th out), or rooms with lines of their own. A round with a BEST line was never part of it (parked).
+
+**The organiser's decision (2026-12-22): don't build it.** Those rounds keep fixed places, an accepted limit now in `docs/rules.md` ("Waterfall bracket", "Rooms of different sizes"). G10 leaves the backlog and the work queue.
+
+**What it rests on** (a temporary test, not kept).
+- *Brackets the app writes*, 8 to 64 registered after a qualification table (FFA, 1v1, 2v2v2, 3v3v3, 2v2v2v2; layered and upper and lower, where one can be generated): every round of two or more rooms has one boundary or a BEST line. The ladder (FFA at 24, 31 and 37) has one room per round.
+- *The three stored tournaments the tests keep*: every Custom bracket round of two or more rooms has one boundary.
+- *The two Setup examples*: "16 players, second chance" has one round of three bands, the 32-player spreadsheet one round whose rooms have lines of their own. Both declare equal rooms, so it takes an absentee, a withdrawal or a short entry to matter.
+- *The size of the effect*, the 16-player example with one absent (8+7): the top 3 go to the Final from both rooms, 3 of 8 (38%) against 3 of 7 (43%), and only the room of 8 has a player out.
+
+**Considered and not built.**
+- *The same lines in every room*: one cut per boundary. The 4th of the 8 and the 3rd of the 7 would race for the last Final spot, the two last places to stay in. A round could hold two races and two sets of tie cards, through the router, the exit bands, the projected slots, the race boxes, the follow box, Rankings and the schedule picture.
+- *Lines of their own as well*: the app would override numbers typed per room on purpose, and rooms that lead to different rounds (the spreadsheet example) need a further rule.
+
+**Testing performed.** Docs only, no checks. Full suite: not run (no code changed).
+
+**Out of scope.** The parked "A best of a place read as the fair cut".
+
 ## I1d: one settings picture in several boxes, averages that read apart (2026-12-22)
 
 **Context.** The fourth and last plan of I1; with it I1 leaves the backlog and the work queue. Two stages: 1 (settings pictures, `ea361313` + `bc65797b`) and 2 (averages, docs, close-out). Nothing changes who advances, who is ranked where, or what is stored in a tournament's shape.
