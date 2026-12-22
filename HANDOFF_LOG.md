@@ -45,7 +45,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 **Live check of the scroll** (test site, `02d990eb`, the same draft at 390 px, two rounds added for the problem lines and then deleted). Tapping the line about one opens it with the editor's top at the header's bottom edge (97 px), also when it is already open; picking the Final in the round list leaves the page where it was.
 
-Full suite: not run yet (the build changes `src/domain/`; the final review runs it).
+**Final review (2026-12-22).** Full suite: passed on `02d990eb` (445 files, 10,937 tests), run in two shards, one after the other, with `--exclude "plans/**" --exclude "**/.claude/**"`. Shard 1 exited 0. Shard 2 first had two render tests over their 5-second limit (`RoundOverrideList` and `UnevenWinsFinal.render.test.tsx`), and exited 0 when run again by itself. An earlier unsharded run also had two time out (`RoundOverrideList` and `CopyPlayers.render.test.tsx`). ESLint, Prettier and types are clean on every source and test file the build changed.
 
 **Out of scope.** A seating setting per round, or a room letter as a destination; any drawing of the graph inside the editor, and G4's big ones (templates, wizard, canvas); listing several mistakes in graph text that can't be read as a table (the editor can't write such text); the one-message alerts of Generate, Confirm & Start and the live Save; the uneven-wins entries (G1).
 
