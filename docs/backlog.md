@@ -68,6 +68,8 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 - **G3. To do — Double elimination after a pooling phase, entering by place**: the top qualifiers into the Winners bracket, the lower ones straight into the Losers bracket (today every qualifier enters the Winners bracket; in head to head the two-level layered bracket already covers it). Raised on test tournament `1793550672870`, whose double-elimination columns were also found poorly organised: to look at with the organiser. Touches `double-elimination.ts`, `double-elimination-shared-final.ts`, `seedFromPoolingExit`.
 - **G4. Ideas for the graph editor:**
   - **Idea — The big ones, for a scoping session with the organiser first**: named saved templates; a starter wizard (a shape and a count in, a graph that adds up out); a drag-and-drop canvas.
+- **Gap — "Send it only 8" to a round that declares fewer.** A round declaring 6 places and sent 8 is told "send it only 8": the numbers are right, "only" is wrong (`waterfall-graph-messages.ts`; `waterfall-short-entry.test.ts` pins "declares 16 … send it only 17").
+- **Gap — A badge counts places, not players.** A later round fed by a short entry round shows the places routed to it ("4 / 4") while the empty-seats note says only 1 player arrives.
 
 ### H. Safety on a tournament day, and the tournament's lifecycle (`live-sync.ts`, `tournaments/`, the permission check)
 - **H1. To do on request — Several admins at once**: lift the limits in `docs/platform.md`, "Sync and persistence" (Next Round can advance without a score still on its way; the last Setup save wins; the rules text is sent when its box is left).
