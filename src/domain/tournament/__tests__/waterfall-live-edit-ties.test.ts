@@ -7,7 +7,7 @@ import {
   selectGroupExit,
 } from '../advancement';
 import { generateTournament } from '../generation';
-import { correctPastRoom } from '../past-room-corrections';
+import { correctPastRoom, redrawAfterCorrection } from '../past-room-corrections';
 import { setPointsByHand } from '../points-by-hand';
 import { createTournamentRuntime } from '../runtime';
 import { resolveTournamentTie } from '../score-edits';
@@ -36,6 +36,8 @@ Y: 1-4->Final, 5-8->eliminated
 const OLD_LINE = 'Qual: 1-8->X, 9-16->Y';
 /** Keeps places 1 and 2 in X and moves 3 and 4 to Y. */
 const SPLITTING_LINE = 'Qual: 1-2,5-10->X, 3-4,11-16->Y';
+/** Keeps place 1 in X and moves 2 and 3 to Y. */
+const SPLIT_AFTER_FIRST = 'Qual: 1,4-10->X, 2-3,11-16->Y';
 
 /** Each room's scores by seat. */
 type ScoresOf = (room: number, seats: number) => number[];
@@ -102,12 +104,53 @@ function edited(state: TournamentState, text: string) {
   return result;
 }
 
+/** The places of each run a save of this line reports. */
+const reportedPlaces = (state: TournamentState, line: string, from = OLD_LINE) =>
+  edited(state, textWith(state, line, from)).splitTies.map((run) => run.map((unit) => unit.place));
+
+/** The state with the unit's score in the qualification round typed again, as a correction of that past room. */
+function correctScore(state: TournamentState, name: string, value: number): TournamentState {
+  const entries = state.assignments[0] ?? [];
+  const room = entries.find((entry) => entry.name === name)!.room!;
+  const position = entries.filter((entry) => entry.room === room).findIndex((entry) => entry.name === name);
+  const [key] = scoreKeysForPosition({ roundIndex: 0, room, position, numGames: 1, teamSize: undefined });
+  const correction = correctPastRoom(state, { roundIndex: 0, room, scores: { [key]: value } }, 1);
+  if (correction.status !== 'done') throw new Error(correction.message);
+  return correction.state;
+}
+
+/** The bracket entered again from the corrected qualification round. */
+function redrawn(state: TournamentState): TournamentState {
+  const result = redrawAfterCorrection(state);
+  if (result.status !== 'redrawn') throw new Error(result.status);
+  return result.state;
+}
+
+/** The first unit seated in the room of the qualification round. */
+const firstSeatOf = (state: TournamentState, room: number) =>
+  (state.assignments[0] ?? []).find((entry) => entry.room === room)!.name;
+
+/** The tournament as one that entered its bracket before the level runs were stored holds it. */
+function storedBeforeLevelRuns(state: TournamentState): TournamentState {
+  return {
+    ...state,
+    rounds: state.rounds.map((round) =>
+      round.standingsExitOrder
+        ? {
+            ...round,
+            standingsExitOrder: round.standingsExitOrder.map(({ name, roomShare }) => ({ name, roomShare })),
+          }
+        : round,
+    ),
+  };
+}
+
 describe('a graph save that splits level units after the bracket is entered', () => {
   it('reports the run with places and destinations, and routes by the stored order (31 units)', () => {
     const state = entered(31);
     const [first, second, third] = tableOf(state);
-    const table = computeQualificationStandings(state);
-    expect(new Set(table.slice(0, 3).map((entry) => `${entry.totalFP}/${entry.roomShare}`)).size).toBe(1);
+    const stored = state.rounds[0].standingsExitOrder!;
+    expect(stored.slice(0, 4).map((entry) => entry.levelRun)).toEqual([0, 0, 0, undefined]);
 
     const result = edited(state, textWith(state, SPLITTING_LINE));
 
@@ -160,22 +203,66 @@ describe('a graph save that splits level units after the bracket is entered', ()
   it('reads what was level at the exit, not a pooling score or point corrected since', () => {
     const state = entered(31);
     const [first, second, third] = tableOf(state);
-    const seat = (state.assignments[0] ?? []).find((entry) => entry.name === first)!;
-    const [key] = scoreKeysForPosition({
-      roundIndex: 0,
-      room: seat.room!,
-      position: 0,
-      numGames: 1,
-      teamSize: undefined,
+    const corrected = setPointsByHand(correctScore(state, first, 101), 0, second, {
+      points: 1,
+      reason: 'late',
     });
-    const correction = correctPastRoom(state, { roundIndex: 0, room: seat.room!, scores: { [key]: 101 } }, 1);
-    if (correction.status !== 'done') throw new Error(correction.message);
-    const corrected = setPointsByHand(correction.state, 0, second, { points: 1, reason: 'late' });
     expect(tableOf(corrected).slice(0, 3)).not.toEqual([first, second, third]);
 
     const result = edited(corrected, textWith(corrected, SPLITTING_LINE));
 
     expect(result.splitTies.map((run) => run.map((unit) => unit.name))).toEqual([[first, second, third]]);
+  });
+
+  it('knows a point set before the entry and cleared since', () => {
+    const before = scoredQual(31);
+    const third = tableOf(before)[2];
+    const penalised = setPointsByHand(before, 0, third, { points: 9, reason: 'late' });
+    const cleared = setPointsByHand(pressNextRound(settleTies(penalised)), 0, third, null);
+
+    expect(reportedPlaces(cleared, SPLIT_AFTER_FIRST)).toEqual([[1, 2]]);
+  });
+
+  it('keeps a room tie decided at the exit, though a later correction breaks it', () => {
+    const before = scoredQual(31, (room) => {
+      if (room === 1) return [100, 100, 59, 53, 37, 24, 18, 10];
+      return room === 4 ? levelWinners(4) : [100, 100 - room, 59 + room, 53, 37, 24, 18, 10];
+    });
+    const [winner, other] = (before.assignments[0] ?? [])
+      .filter((entry) => entry.room === 1)
+      .map((entry) => entry.name);
+    const roomTie = Object.keys(getAllColumnTies(before)).find((key) => key.startsWith('r0-rm1'))!;
+    const state = pressNextRound(settleTies(resolveTournamentTie(before, roomTie, other)));
+
+    expect(reportedPlaces(correctScore(state, winner, 90), SPLIT_AFTER_FIRST)).toEqual([[1, 2, 3]]);
+  });
+
+  it('reads the corrected table once the bracket is entered again: a tie the correction ended', () => {
+    const state = entered(31);
+    const again = redrawn(correctScore(state, tableOf(state)[0], 101));
+
+    // The corrected winner is alone in 1st; 2nd and 3rd are still level and stay together in Y.
+    expect(reportedPlaces(again, SPLIT_AFTER_FIRST)).toEqual([]);
+  });
+
+  it('reads the corrected table once the bracket is entered again: a tie the correction made', () => {
+    const state = entered(31, (room) =>
+      room === 1 ? [101, 71, 59, 53, 37, 24, 18, 10] : levelWinners(room),
+    );
+    const again = redrawn(correctScore(state, firstSeatOf(state, 1), 100));
+
+    expect(reportedPlaces(again, SPLIT_AFTER_FIRST)).toEqual([[1, 2, 3]]);
+  });
+
+  it('lists none for a tournament that entered its bracket before the level units were stored', () => {
+    const state = entered(31);
+    const text = textWith(state, SPLITTING_LINE);
+    const old = edited(storedBeforeLevelRuns(state), text);
+
+    expect(old.splitTies).toEqual([]);
+    const seated = (saved: TournamentState) =>
+      saved.assignments.map((entries) => (entries ?? []).map((entry) => entry.name).sort());
+    expect(seated(old.state)).toEqual(seated(edited(state, text).state));
   });
 
   it('leaves out a run the old line already cut and the organiser decided (37 units)', () => {
@@ -285,12 +372,23 @@ function scoreGroupRound(state: TournamentState): TournamentState {
   return { ...state, scores };
 }
 
+/** The group stage played out and the bracket entered. */
+function enteredGroups(count: number): TournamentState {
+  let state = groupStage(count);
+  while (state.rounds[state.curRound + 1]?.isGroupStage) state = pressNextRound(scoreGroupRound(state));
+  return pressNextRound(settleTies(scoreGroupRound(state)));
+}
+
+const exitNameAt = (state: TournamentState, place: number) =>
+  state.rounds.find((round) => round.standingsRoutes)!.standingsExitOrder![place - 1].name;
+
+const OLD_GROUPS_LINE = 'Groups: 1-8->R1, 9-16->R1C';
+/** Splits the 2nds (places 12 to 16), and sends the 11th, a 1st, with the 12th. */
+const SPLITTING_GROUPS_LINE = 'Groups: 1-6,11-12->R1, 7-10,13-16->R1C';
+
 describe('a Groups line split after the bracket is entered (43 teams, fair cut)', () => {
   it('reports level units of one group place, not a 1st level with the 2nds', () => {
-    let state = groupStage(43);
-    while (state.rounds[state.curRound + 1]?.isGroupStage) state = pressNextRound(scoreGroupRound(state));
-    state = pressNextRound(settleTies(scoreGroupRound(state)));
-    const exit = state.rounds.find((round) => round.standingsRoutes)!.standingsExitOrder!;
+    const state = enteredGroups(43);
     const standings = Object.values(computeGroupStandings(state)).flat();
     const record = (name: string) => {
       const entry = standings.find((candidate) => candidate.name === name)!;
@@ -298,15 +396,12 @@ describe('a Groups line split after the bracket is entered (43 teams, fair cut)'
     };
     const through = selectGroupExit(state, computeGroupStandings(state)).throughByGroup;
     const placeInGroup = (name: string) => 1 + through.find((group) => group.includes(name))!.indexOf(name);
-    const at = (place: number) => exit[place - 1].name;
+    const at = (place: number) => exitNameAt(state, place);
     // The 11th is the circle group's 1st, level with every 2nd that went through.
     expect([11, 12, 16].map((place) => placeInGroup(at(place)))).toEqual([1, 2, 2]);
     expect(new Set([11, 12, 16].map((place) => record(at(place)))).size).toBe(1);
 
-    const result = edited(
-      state,
-      textWith(state, 'Groups: 1-6,11-12->R1, 7-10,13-16->R1C', 'Groups: 1-8->R1, 9-16->R1C'),
-    );
+    const result = edited(state, textWith(state, SPLITTING_GROUPS_LINE, OLD_GROUPS_LINE));
 
     expect(result.splitTies).toEqual([
       [12, 13, 14, 15, 16].map((place) => ({
@@ -315,5 +410,13 @@ describe('a Groups line split after the bracket is entered (43 teams, fair cut)'
         destination: place === 12 ? 'R1' : 'R1C',
       })),
     ]);
+  });
+
+  // Either withdrawal moves a 2nd up to 1st of its group today; the run stored at the entry does not follow.
+  it.each([1, 11])('still reports the 2nds after the 1st at place %i withdraws', (place) => {
+    const state = enteredGroups(43);
+    const left = removeRosterUnit(state, exitNameAt(state, place));
+
+    expect(reportedPlaces(left, SPLITTING_GROUPS_LINE, OLD_GROUPS_LINE)).toEqual([[12, 13, 14, 15, 16]]);
   });
 });

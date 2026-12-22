@@ -1,4 +1,9 @@
-import { computeGroupStandings, orderedGroupExit, orderedQualificationTable } from './advancement';
+import {
+  computeGroupStandings,
+  levelExitRuns,
+  orderedGroupExit,
+  orderedQualificationTable,
+} from './advancement';
 import { routeStandings, routeWaterfallRound } from './bracket-replay';
 import {
   cloneForTransition,
@@ -138,6 +143,21 @@ function standingsExitOf(state: TournamentState, round: TournamentRound): Tourna
   return ordered;
 }
 
+/** The exit order as the standings round stores it: each unit's room share and, where no result orders it, its level run. */
+function storedExitOrder(
+  state: TournamentState,
+  ordered: TournamentStanding[],
+): NonNullable<TournamentRound['standingsExitOrder']> {
+  const runOf = new Map(
+    levelExitRuns(state).flatMap((names, run) => names.map((name) => [name, run] as const)),
+  );
+  return ordered.map(({ name, roomShare }) => {
+    const levelRun = runOf.get(name);
+    // A unit in no run gets no field: the database refuses an undefined one.
+    return { name, roomShare: roomShare ?? 0, ...(levelRun === undefined ? {} : { levelRun }) };
+  });
+}
+
 /**
  * The pooling exit of a waterfall graph with a Qual or Groups source: the
  * ordered qualification table (or group exit order) is routed through the last
@@ -170,13 +190,7 @@ export function advanceFromStandings(
       state: input,
     };
   }
-  state.rounds[roundIndex] = {
-    ...round,
-    standingsExitOrder: ordered.map((standing) => ({
-      name: standing.name,
-      roomShare: standing.roomShare ?? 0,
-    })),
-  };
+  state.rounds[roundIndex] = { ...round, standingsExitOrder: storedExitOrder(state, ordered) };
   const entered = enterNextWaterfallColumn(
     input,
     state,

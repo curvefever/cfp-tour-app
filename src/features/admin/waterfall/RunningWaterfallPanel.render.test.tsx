@@ -118,14 +118,17 @@ describe('saving a running graph that splits level units', () => {
 });
 
 describe('the status box of a running graph', () => {
-  it('shows nothing for a valid graph until it is edited, and never "Ready to generate."', () => {
+  it('shows no box for a valid graph until it is edited, and never "Ready to generate."', () => {
     open(entered('1-8->X, 9-16->Y'));
+    // The box sits above this heading: with no box, not even an empty one, nothing does.
+    const aboveTheRoutes = () => screen.getByText('Where everyone goes').previousElementSibling;
+    expect(aboveTheRoutes()).toBeNull();
     expect(screen.queryByText('Ready to generate.')).toBeNull();
     expect(screen.queryByText('The graph adds up.')).toBeNull();
     expect(screen.queryByText('Next thing to fix')).toBeNull();
 
     press('Edit graph');
-    expect(screen.getByText('The graph adds up.')).toBeTruthy();
+    expect(aboveTheRoutes()?.textContent).toBe('The graph adds up.');
     expect(screen.queryByText('Ready to generate.')).toBeNull();
   });
 

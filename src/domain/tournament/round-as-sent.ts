@@ -1,4 +1,4 @@
-import { withoutPointsByHandAfterExit, withoutRoundPointsByHand } from './hand-points';
+import { withoutRoundPointsByHand } from './hand-points';
 import { roundKeyPrefix } from './scoring';
 import type { RoundAsSent, TournamentState } from './types';
 
@@ -64,28 +64,6 @@ export function asSent(state: TournamentState): TournamentState {
     tieResolutions = replacingRound(tieResolutions, roundIndex, sent.tieResolutions ?? {});
   }
   return { ...state, scores, absences, tieResolutions };
-}
-
-/** Puts a corrected value back to what it was: no `before` is no value. */
-function putBack<Value>(record: Record<string, Value>, key: string, before: Value | undefined): void {
-  if (before === undefined) delete record[key];
-  else record[key] = before;
-}
-
-/**
- * The state with the pooling rounds' scores, answers and points by hand as the bracket was entered with them. A
- * pooling round keeps no snapshot: every correction made after the exit (`afterExit`) is taken back from what it
- * recorded, newest first, so the earliest `before` stands.
- */
-export function asAtPoolingExit(state: TournamentState): TournamentState {
-  const scores = { ...state.scores };
-  const absences = { ...state.absences };
-  const since = (state.scoreCorrections ?? []).filter((correction) => correction.afterExit);
-  for (const correction of since.reverse()) {
-    for (const { key, before } of correction.changes ?? []) putBack(scores, key, before);
-    for (const { key, before } of correction.answers ?? []) putBack(absences, key, before);
-  }
-  return { ...state, scores, absences, pointsByHand: withoutPointsByHandAfterExit(state) };
 }
 
 /** The state without the snapshots of these rounds: they are sent on again from their current values. */

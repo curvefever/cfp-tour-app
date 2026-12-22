@@ -1,9 +1,8 @@
-import { isGroupBandKey, isGroupCutoffKey, levelExitRuns } from './advancement';
+import { isGroupBandKey, isGroupCutoffKey } from './advancement';
 import { bestPlaceTieKey } from './best-place';
 import { groupsLineExit, isGroupExitCutoffKey } from './group-exit';
 import { unitLabelPluralLower } from './formats';
-import { poolingPlaces } from './pooling-place';
-import { asAtPoolingExit } from './round-as-sent';
+import { rosterKeys } from './roster';
 import { plainRoundName } from './round-name';
 import type { TournamentRound, TournamentState } from './types';
 
@@ -86,6 +85,21 @@ export interface SplitTieUnit {
 }
 
 /**
+ * Each level run stored with the exit order, with its units' places. A unit that has left the roster is not listed, and
+ * neither is one that took a seat by a swap: it finished level with nobody.
+ */
+function levelRunsAtExit(state: TournamentState): Array<Array<{ name: string; place: number }>> {
+  const exitOrder = state.rounds.find((round) => round.standingsRoutes)?.standingsExitOrder ?? [];
+  const roster = new Set(rosterKeys(state.players));
+  const runs = new Map<number, Array<{ name: string; place: number }>>();
+  exitOrder.forEach(({ name, levelRun }, index) => {
+    if (levelRun === undefined || !roster.has(name)) return;
+    runs.set(levelRun, [...(runs.get(levelRun) ?? []), { name, place: index + 1 }]);
+  });
+  return [...runs.values()];
+}
+
+/**
  * The runs of units level at the pooling exit that the old line sent to one destination and the new one splits: the
  * stored exit order alone then decides who goes where, and the organiser was never asked. A run the old line already
  * split was put to the organiser as a tie, so it is not listed. Units in place order.
@@ -97,19 +111,12 @@ export function splitTies(
   editedRounds: readonly TournamentRound[],
 ): SplitTieUnit[][] {
   if (!before || !after) return [];
-  const placeOf = poolingPlaces(state);
   const destinationsOf = (routes: typeof after, places: number[]) =>
     places.map((place) => routes[place - 1] ?? 'eliminated');
   const labelOf = (destination: number | 'eliminated') =>
     destination === 'eliminated' ? null : plainRoundName(editedRounds[destination]);
 
-  return levelExitRuns(asAtPoolingExit(state)).flatMap((run) => {
-    const units = run
-      .flatMap((name) => {
-        const place = placeOf(name);
-        return place === undefined ? [] : [{ name, place }];
-      })
-      .sort((first, second) => first.place - second.place);
+  return levelRunsAtExit(state).flatMap((units) => {
     const places = units.map((unit) => unit.place);
     const sentAfter = destinationsOf(after, places);
     if (new Set(destinationsOf(before, places)).size !== 1 || new Set(sentAfter).size < 2) return [];

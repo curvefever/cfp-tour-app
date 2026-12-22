@@ -67,16 +67,6 @@ export function correctedAfterExit(state: TournamentState): boolean {
   );
 }
 
-/** The values set before the bracket was entered; what one of them was before a later change is not stored. */
-export function withoutPointsByHandAfterExit(state: TournamentState): TournamentState['pointsByHand'] {
-  return Object.fromEntries(
-    Object.entries(state.pointsByHand ?? {}).map(([round, values]) => [
-      round,
-      Object.fromEntries(Object.entries(values).filter(([, hand]) => !hand.afterExit)),
-    ]),
-  );
-}
-
 /** The state with the round's values dropped: its draw is gone (a re-draw or a discard), so are the points set for its units. */
 export function withoutRoundPointsByHand(state: TournamentState, roundIndex: number): TournamentState {
   const key = pointsByHandKey(roundIndex);
