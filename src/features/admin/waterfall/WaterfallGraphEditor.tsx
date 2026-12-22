@@ -9,6 +9,7 @@ import {
   type StandingsSourceKind,
 } from '../../../domain/tournament/waterfall-graph-text';
 import { validateAndOrderWaterfallGraph } from '../../../domain/tournament/waterfall-graph-check';
+import { shortRoundsOf } from '../../../domain/tournament/waterfall-bracket';
 import {
   addWaterfallRound,
   assignWaterfallSlots,
@@ -364,6 +365,7 @@ function DraftEditor({
               Rounds
             </div>
             <WaterfallRoundList
+              addsUp={status.ok}
               currentRoundLabels={currentRoundLabels}
               draft={draft}
               entrantCount={entrantCount}
@@ -405,6 +407,7 @@ function DraftEditor({
             draft={draft}
             entrantCount={entrantCount}
             okText={okText}
+            onSelect={select}
             standingsSource={standingsSource}
             status={status}
           />
@@ -457,14 +460,16 @@ export function WaterfallGraphEditor({
   );
   const raw = useMemo(() => parseWaterfallGraph(text, { allowIncomplete: true }), [text]);
   const status = useMemo<GraphStatus>(() => {
-    if (!raw.ok) return { ok: false, error: raw.error };
+    if (!raw.ok) return { ok: false, problems: [{ message: raw.error }] };
     const validated = validateAndOrderWaterfallGraph(raw.value, {
       roomSize: stableRoomSize,
       entrantCount: entrantCount ?? undefined,
       standingsSource,
       standingsKind,
     });
-    return validated.ok ? { ok: true } : { ok: false, error: validated.error };
+    return validated.ok
+      ? { ok: true, shortRounds: shortRoundsOf(validated.value) }
+      : { ok: false, problems: validated.problems };
   }, [raw, stableRoomSize, entrantCount, standingsSource, standingsKind]);
   // A Qual or Groups line left over from another pooling phase: the table below ignores it, and writing the graph back drops it.
   const hasStrayQualLine = !standingsSource && raw.ok && raw.value.qualBands !== null;

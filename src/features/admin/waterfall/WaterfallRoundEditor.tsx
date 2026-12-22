@@ -694,6 +694,9 @@ export function WaterfallRoundEditor({
   /** This round is in play: its Match select works though the round is locked. */
   matchEditable?: boolean;
 }) {
+  // Only where the advice can be followed: a round that can still change, whose rooms share arrivals, in a
+  // tournament played in columns.
+  const showsSeatingHelp = Boolean(actions && columns) && !locked && !round.isFinal && roomCountOf(round) > 1;
   return (
     <div>
       {actions && !locked ? (
@@ -712,6 +715,12 @@ export function WaterfallRoundEditor({
           round={round}
         />
       )}
+      {showsSeatingHelp ? (
+        <p className='mt-2 text-sm text-muted'>
+          Players who arrive here are spread evenly over the rooms. To send places to a given room, make each
+          room its own round in the same column.
+        </p>
+      ) : null}
       {round.isFinal ? (
         <div className='mt-3 rounded-lg bg-surface-low p-4'>
           <b>Final</b>

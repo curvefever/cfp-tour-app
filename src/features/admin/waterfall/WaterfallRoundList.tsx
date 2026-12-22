@@ -23,6 +23,7 @@ export function WaterfallRoundList({
   draft,
   intake,
   entrantCount,
+  addsUp,
   selected,
   onSelect,
   lockedRounds,
@@ -33,6 +34,8 @@ export function WaterfallRoundList({
   draft: WaterfallDraft;
   intake: WaterfallIntake;
   entrantCount: number | null;
+  /** The graph passes its checks, so a round short of its places is no mistake. */
+  addsUp: boolean;
   selected: string;
   onSelect: (label: string) => void;
   lockedRounds?: ReadonlySet<string>;
@@ -49,7 +52,7 @@ export function WaterfallRoundList({
   const renderRound = (label: string) => {
     const round = draft.rounds.find((candidate) => candidate.label === label);
     if (!round) return null;
-    const badge = roundIntakeBadge(round, intake, entrantCount);
+    const badge = roundIntakeBadge(round, intake, entrantCount, addsUp);
     const isCurrent = currentRoundLabels?.has(label) ?? false;
     const isLocked = lockedRounds?.has(label) && !isCurrent;
     return (

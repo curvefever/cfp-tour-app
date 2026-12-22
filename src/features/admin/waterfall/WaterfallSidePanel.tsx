@@ -1,14 +1,27 @@
+import type { GraphProblem } from '../../../domain/tournament/waterfall-parse-result';
+import { QUAL_LABEL } from '../../../domain/tournament/waterfall-graph-text';
 import {
   roomCountOf,
   waterfallFlowEdges,
   type WaterfallDraft,
 } from '../../../domain/tournament/waterfall-draft';
 import { Alert } from '../../../components/ui';
-import { describeFlowEdge, destinationColor, destinationName, sourceName } from './waterfall-format';
+import { plural } from '../setup/plural';
+import {
+  describeFlowEdge,
+  destinationColor,
+  destinationName,
+  emptySeatsNote,
+  sourceName,
+  type ShortRound,
+} from './waterfall-format';
 
-export type GraphStatus = { ok: true } | { ok: false; error: string };
+export type GraphStatus = { ok: true; shortRounds: ShortRound[] } | { ok: false; problems: GraphProblem[] };
 
 interface StatusProps {
+  draft: WaterfallDraft;
+  /** Opens a round, or the standings entry (`Qual`), in the editor. */
+  onSelect: (label: string) => void;
   status: GraphStatus;
   entrantCount: number | null;
   /** The graph is fed by a qualification table or a group stage, so `entrantCount` is the registered head count. */
@@ -17,8 +30,31 @@ interface StatusProps {
   okText?: string | null;
 }
 
+/** One mistake of the graph: a button that opens its round when the editor has an entry for it, else plain text. */
+function ProblemLine({
+  problem: { message, round },
+  draft,
+  onSelect,
+}: Pick<StatusProps, 'draft' | 'onSelect'> & { problem: GraphProblem }) {
+  const target = round === QUAL_LABEL && draft.qualRoutes === null ? undefined : round;
+  if (target === undefined) return <li>{message}</li>;
+  return (
+    <li>
+      <button
+        className='w-full cursor-pointer text-left underline underline-offset-2 hover:no-underline max-[700px]:min-h-11'
+        onClick={() => onSelect(target)}
+        type='button'
+      >
+        {message}
+      </button>
+    </li>
+  );
+}
+
 function GraphStatusBox({
   status,
+  draft,
+  onSelect,
   entrantCount,
   standingsSource,
   okText = 'Ready to generate.',
@@ -26,8 +62,12 @@ function GraphStatusBox({
   if (!status.ok) {
     return (
       <Alert tone='danger'>
-        <b>Next thing to fix</b>
-        <span className='mt-1 block text-xs'>{status.error}</span>
+        <b>{plural(status.problems.length, 'thing')} to fix</b>
+        <ul className='mt-1 space-y-1.5 text-xs'>
+          {status.problems.map((problem, index) => (
+            <ProblemLine draft={draft} key={index} onSelect={onSelect} problem={problem} />
+          ))}
+        </ul>
       </Alert>
     );
   }
@@ -35,6 +75,9 @@ function GraphStatusBox({
   return (
     <Alert tone='success'>
       <b>{okText}</b>
+      {status.shortRounds.length > 0 ? (
+        <span className='mt-1 block text-xs'>{emptySeatsNote(status.shortRounds)}</span>
+      ) : null}
       {entrantCount === null ? (
         <span className='mt-1 block text-xs'>
           {standingsSource
@@ -46,7 +89,8 @@ function GraphStatusBox({
   );
 }
 
-export function WaterfallSidePanel({ draft, ...statusProps }: StatusProps & { draft: WaterfallDraft }) {
+export function WaterfallSidePanel(statusProps: StatusProps) {
+  const { draft } = statusProps;
   const edges = waterfallFlowEdges(draft);
   const roomsOfRound = (label: string) => {
     const round = draft.rounds.find((candidate) => candidate.label === label);

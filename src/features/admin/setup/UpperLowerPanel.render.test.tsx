@@ -176,7 +176,7 @@ describe('"Adjust rounds by hand"', () => {
       />,
     );
     expect(screen.getByText('Ready to generate.')).toBeTruthy();
-    expect(screen.queryByText('Next thing to fix')).toBeNull();
+    expect(screen.queryByText(/ to fix$/)).toBeNull();
   });
 });
 

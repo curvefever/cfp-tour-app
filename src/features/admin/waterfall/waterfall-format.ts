@@ -1,5 +1,6 @@
 import { ordinal } from '../../../lib/ordinal';
 import type { QualTableKind } from '../../../domain/tournament/qual-table-kind';
+import type { shortRoundsOf } from '../../../domain/tournament/waterfall-bracket';
 import {
   ELIMINATED,
   QUAL_LABEL,
@@ -45,6 +46,18 @@ export function roomSizesSummary(roomSizes: number[]): string {
   return allEqual(roomSizes)
     ? `${roomSizes.length} rooms × ${roomSizes[0]}`
     : `${roomSizes.join(' + ')} players`;
+}
+
+/** A round generation draws smaller than the graph declares it. */
+export type ShortRound = ReturnType<typeof shortRoundsOf>[number];
+
+/** "Some rooms will have empty seats: R1 8 + 8 + 7 instead of 3 × 8, X 1 instead of 4." A one-room round is its number. */
+export function emptySeatsNote(shortRounds: readonly ShortRound[]): string {
+  const sizesText = (sizes: number[]) => (sizes.length === 1 ? String(sizes[0]) : roomSizesLabel(sizes));
+  const rounds = shortRounds.map(
+    ({ label, declared, rooms }) => `${label} ${sizesText(rooms)} instead of ${sizesText(declared)}`,
+  );
+  return `Some rooms will have empty seats: ${rounds.join(', ')}.`;
 }
 
 /** The "Players per room" field of a round: the one size when every room has it, else one size per room ("8, 8, 7"). */
@@ -196,18 +209,22 @@ export interface RoundIntakeBadge {
 
 /**
  * "receives / needs" for one round. The starting round is compared with the
- * players entering the bracket, which may not be known yet.
+ * players entering the bracket, which may not be known yet. A mismatch is a
+ * mistake only while the graph does not add up: a graph that does may have
+ * rooms with empty seats.
  */
 export function roundIntakeBadge(
   round: WaterfallDraftRound,
   intake: WaterfallIntake,
   entrantCount: number | null,
+  addsUp: boolean,
 ): RoundIntakeBadge {
   const needs = seatsOf(round);
+  const mismatch = addsUp ? 'neutral' : 'bad';
   if (intake.startingRound === round.label) {
     if (entrantCount === null) return { text: String(needs), state: 'neutral' };
-    return { text: `${entrantCount} / ${needs}`, state: entrantCount === needs ? 'ok' : 'bad' };
+    return { text: `${entrantCount} / ${needs}`, state: entrantCount === needs ? 'ok' : mismatch };
   }
   const receives = intake.incoming[round.label] ?? 0;
-  return { text: `${receives} / ${needs}`, state: receives === needs ? 'ok' : 'bad' };
+  return { text: `${receives} / ${needs}`, state: receives === needs ? 'ok' : mismatch };
 }

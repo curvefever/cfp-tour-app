@@ -125,7 +125,7 @@ describe('the status box of a running graph', () => {
     expect(aboveTheRoutes()).toBeNull();
     expect(screen.queryByText('Ready to generate.')).toBeNull();
     expect(screen.queryByText('The graph adds up.')).toBeNull();
-    expect(screen.queryByText('Next thing to fix')).toBeNull();
+    expect(screen.queryByText(/ to fix$/)).toBeNull();
 
     press('Edit graph');
     expect(aboveTheRoutes()?.textContent).toBe('The graph adds up.');
@@ -135,6 +135,6 @@ describe('the status box of a running graph', () => {
   it('shows the error of a graph that routes more places than are left, before any edit', () => {
     const start = buildQualWaterfall(37, ALL_ROUTED_GRAPHS[37]);
     open(removeRosterUnit(start, 'P37'));
-    expect(screen.getByText('Next thing to fix')).toBeTruthy();
+    expect(screen.getByText(/ to fix$/)).toBeTruthy();
   });
 });
