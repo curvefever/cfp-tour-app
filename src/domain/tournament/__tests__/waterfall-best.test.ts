@@ -151,7 +151,7 @@ describe('what a BEST line adds to the ordered graph', () => {
   });
 
   it('refuses a wrong declared size', () => {
-    expect(refusal(EXAMPLE.replace('1 OF 6', '2 OF 6'))).toContain('send it only 17');
+    expect(refusal(EXAMPLE.replace('1 OF 6', '2 OF 6'))).toContain('send it 17 —');
   });
 
   it('lets a round send on only through its BEST route (its rooms send nobody on)', () => {

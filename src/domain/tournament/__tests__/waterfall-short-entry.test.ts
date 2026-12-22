@@ -167,7 +167,7 @@ B.B: 1-2->Final
   it('keeps refusing a round that is routed more than it declares', () => {
     const result = validated(lineOnly('1-16->A, 17-33->B'), 33);
     expect(result.ok ? '' : result.error).toContain(
-      'Round "B" declares 16 places but its routing bands send it only 17',
+      'Round "B" declares 16 places but its routing bands send it 17 —',
     );
   });
 });

@@ -208,19 +208,23 @@ export interface RoundIntakeBadge {
 }
 
 /**
- * "receives / needs" for one round. The starting round is compared with the
- * players entering the bracket, which may not be known yet. A mismatch is a
- * mistake only while the graph does not add up: a graph that does may have
- * rooms with empty seats.
+ * "receives / needs" for one round. `shortRounds` is null while the graph has mistakes: the badge then counts the
+ * places routed to the round, and a mismatch is one of them. A graph that adds up may have rooms with empty seats,
+ * and such a round counts the players who arrive, as the note under the graph does. The starting round is compared
+ * with the players entering the bracket, which may not be known yet.
  */
 export function roundIntakeBadge(
   round: WaterfallDraftRound,
   intake: WaterfallIntake,
   entrantCount: number | null,
-  addsUp: boolean,
+  shortRounds: readonly ShortRound[] | null,
 ): RoundIntakeBadge {
   const needs = seatsOf(round);
-  const mismatch = addsUp ? 'neutral' : 'bad';
+  const short = shortRounds?.find(({ label }) => label === round.label);
+  if (short) {
+    return { text: `${seatsOf({ roomSizes: short.rooms })} / ${needs}`, state: 'neutral' };
+  }
+  const mismatch = shortRounds ? 'neutral' : 'bad';
   if (intake.startingRound === round.label) {
     if (entrantCount === null) return { text: String(needs), state: 'neutral' };
     return { text: `${entrantCount} / ${needs}`, state: entrantCount === needs ? 'ok' : mismatch };

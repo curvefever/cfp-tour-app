@@ -245,6 +245,12 @@ describe('the Custom bracket panel and a short entry round', () => {
     expect(screen.getByText('37 / 40').className).toContain('bg-surface-hover');
   });
 
+  it('counts the players who arrive in the badge of a later short round, as the note does', () => {
+    qualPanel(fiveRooms(37), 37);
+    expect(emptySeats()).toContain('X 1 instead of 4');
+    expect(screen.getByText('1 / 4').className).toContain('bg-surface-hover');
+  });
+
   it('shows the badge red while the graph does not add up', () => {
     qualPanel(fiveRooms(37, 10), 37);
     expect(screen.getByText('1 thing to fix')).toBeTruthy();
@@ -252,10 +258,17 @@ describe('the Custom bracket panel and a short entry round', () => {
     expect(emptySeats()).toBeNull();
   });
 
+  it('counts the routed places while the graph does not add up', () => {
+    qualPanel(fiveRooms(37, 10), 37);
+    expect(screen.getByText('4 / 4').className).toContain('bg-success-soft');
+    expect(screen.queryByText('1 / 4')).toBeNull();
+  });
+
   it('shows no note when every room is full', () => {
     qualPanel(fiveRooms(40), 40);
     expect(screen.getByText('Ready to generate.')).toBeTruthy();
     expect(emptySeats()).toBeNull();
+    expect(screen.getByText('4 / 4').className).toContain('bg-success-soft');
   });
 });
 

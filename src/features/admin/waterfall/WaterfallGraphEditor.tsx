@@ -379,7 +379,6 @@ function DraftEditor({
               Rounds
             </div>
             <WaterfallRoundList
-              addsUp={status.ok}
               currentRoundLabels={currentRoundLabels}
               draft={draft}
               entrantCount={entrantCount}
@@ -387,6 +386,7 @@ function DraftEditor({
               lockedRounds={lockedRounds}
               onSelect={select}
               selected={qualSelected ? QUAL_LABEL : round.label}
+              shortRounds={status.ok ? status.shortRounds : null}
               showColumns={showColumns}
               startedColumns={startedColumns}
             />

@@ -59,7 +59,7 @@ export function wrongSourceLineMessage(line: StandingsSourceKind, kind: Standing
 
 /** A round whose declared places differ from what the routing sends into it. */
 export function declaredPlacesMismatchMessage(label: string, declared: number, incoming: number): string {
-  return `Round "${label}" declares ${declared} places but its routing bands send it only ${incoming} — a round's declared size must exactly match what routes into it.`;
+  return `Round "${label}" declares ${declared} places but its routing bands send it ${incoming < declared ? 'only ' : ''}${incoming} — a round's declared size must exactly match what routes into it.`;
 }
 
 /** The starting round's declared places against the head count entering the bracket phase. */
