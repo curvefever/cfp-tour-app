@@ -547,10 +547,13 @@ function checkWinsBands(checked: CheckedAfterStandingsSource): Step<CheckedAfter
 
   const winsRounds = winsRoundsOf(roundLines);
   const winsBands = winsBandsOf(graph);
+  // With an entry round nothing was reported as unfed, though `unfed` holds that round.
+  const reportedUnfed = checked.entryLabel === null ? checked.unfed : new Set<string>();
   const winsChecked = checkWinsRounds(
     winsRounds,
     winsBands,
     [...best.values()].map((line) => line.destinationKey),
+    reportedUnfed,
   );
   const problems = winsChecked.ok ? [] : [{ message: winsChecked.error, round: winsChecked.round }];
   return goOn({ ...checked, winsRounds, winsBands }, problems);

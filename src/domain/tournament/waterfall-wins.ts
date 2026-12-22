@@ -171,9 +171,14 @@ function refuseBestInto(
     : NO_REFUSAL;
 }
 
-/** A WINS round that the bands do not feed with two units. */
-function refuseNotTwoBands(rounds: WinsRound[], bands: WinsBand[]): WaterfallParseResult<null> {
-  for (const round of rounds.filter((candidate) => candidate.wins)) {
+/** A WINS round that the bands do not feed with two units, unless it is already reported as fed by nothing. */
+function refuseNotTwoBands(
+  rounds: WinsRound[],
+  bands: WinsBand[],
+  reportedUnfed: ReadonlySet<string>,
+): WaterfallParseResult<null> {
+  const unlisted = rounds.filter((round) => round.wins && !reportedUnfed.has(round.label.toLowerCase()));
+  for (const round of unlisted) {
     const fed = bands.filter((band) => band.destination === round.label.toLowerCase()).length;
     if (fed !== 2) {
       return refuse(
@@ -187,12 +192,14 @@ function refuseNotTwoBands(rounds: WinsRound[], bands: WinsBand[]): WaterfallPar
 
 /**
  * The checks of a graph's WINS rounds and bands that need nothing but the lines themselves, in order. `bestDestinations`
- * are the lower-case labels the BEST lines send to.
+ * are the lower-case labels the BEST lines send to; `reportedUnfed` those of the rounds already reported as having
+ * nothing routing into them.
  */
 export function checkWinsRounds(
   rounds: WinsRound[],
   bands: WinsBand[],
   bestDestinations: string[],
+  reportedUnfed: ReadonlySet<string>,
 ): WaterfallParseResult<null> {
   const labels = new Map(rounds.map((round) => [round.label.toLowerCase(), round.label]));
   const labelOf = (key: string) => labels.get(key) ?? key;
@@ -203,7 +210,7 @@ export function checkWinsRounds(
     () => refuseSeveralUnits(rounds, bands, labelOf),
     () => refuseSameSourceTwice(rounds, bands, labelOf),
     () => refuseBestInto(rounds, bestDestinations, labelOf),
-    () => refuseNotTwoBands(rounds, bands),
+    () => refuseNotTwoBands(rounds, bands, reportedUnfed),
   ];
   for (const check of checks) {
     const result = check();

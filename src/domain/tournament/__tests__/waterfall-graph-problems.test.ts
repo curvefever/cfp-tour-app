@@ -112,8 +112,8 @@ describe('the checks that report every round, and go on', () => {
 
 describe('the other mistakes that do not stop the list', () => {
   it('names a missing Final once, without the rounds that send nobody on', () => {
-    const problems = problemsOf(['R1 = 2x4', 'R2 = 4'], ['R1.A: 1-2->R2', 'R1.B: 1-2->R2']);
-    expect(problems).toEqual([says(undefined, 'No round is marked FINAL')]);
+    const problems = problemsOf(['R1 = 2x4', 'R2 = 6'], ['R1.A: 1-2->R2', 'R1.B: 1-2->R2']);
+    expect(problems).toEqual([says(undefined, 'No round is marked FINAL'), says('R2', 'declares 6 places')]);
   });
 
   it('goes on after two Finals', () => {
@@ -160,6 +160,36 @@ describe('the other mistakes that do not stop the list', () => {
     ]);
   });
 
+  it('does not list a WINS round that nothing feeds a second time for its two units', () => {
+    const withQual = { standingsSource: true };
+    expect(problemsOf(['R1 = 2x4', 'Final = 2 FINAL WINS'], ['Qual: 1-8->R1'], withQual)).toEqual([
+      says('Final', 'has nothing routing into it'),
+      says('R1', 'sends nobody on'),
+    ]);
+    const severalStarts = problemsOf(
+      ['R1 = 4', 'R2 = 2 WINS', 'Final = 8 FINAL'],
+      ['R1: 1-4->Final', 'R2: 1-2->Final'],
+    );
+    expect(severalStarts).toEqual([
+      says(undefined, 'More than one round has no incoming routes (R1, R2)'),
+      says('Final', 'declares 8 places'),
+    ]);
+  });
+
+  it('still lists a WINS mistake of another round beside an unfed one', () => {
+    const problems = problemsOf(
+      ['R1 = 2x4', 'Semi = 2 WINS', 'Final = 2 FINAL WINS'],
+      ['Qual: 1-8->R1', 'R1.A: 1->Final'],
+      { standingsSource: true },
+    );
+    expect(problems).toEqual([
+      says('Semi', 'has nothing routing into it'),
+      says('Final', 'plays WINS, so its two units must each come by a band (it has 1)'),
+      says('Semi', 'sends nobody on'),
+      says('Final', 'declares 2 places'),
+    ]);
+  });
+
   it('lists the head count under the starting round, then the columns', () => {
     const problems = problemsOf(['R1 = 2x4', 'Final = 4 FINAL COLUMN 1'], R1_ROUTES, { entrantCount: 10 });
     expect(problems).toEqual([
@@ -174,6 +204,48 @@ describe('the other mistakes that do not stop the list', () => {
       entrantCount: 7,
     });
     expect(problems).toEqual([says(QUAL_LABEL, 'only 7 players are registered')]);
+  });
+});
+
+describe('the round a refusal is about', () => {
+  /** Two semi-finals of one column whose winners meet in a Final that plays WINS. */
+  const SEMIS = ['R1 = 2x2', 'Semi A = 2', 'Semi B = 2', 'Final = 2 FINAL WINS'];
+  const SEMI_ROUTES = ['R1.A: 1->Semi A, 2->Semi B', 'R1.B: 1->Semi A, 2->Semi B', 'Semi B: 1->Final'];
+
+  it('names the round given a WINS value out of range', () => {
+    const problems = problemsOf(SEMIS, [...SEMI_ROUTES, 'Semi A: 1->Final WINS 10']);
+    expect(problems).toEqual([says('Final', 'WINS 10 is out of range')]);
+  });
+
+  it('names the WINS round a BEST line sends into', () => {
+    const problems = problemsOf(
+      ['R1 = 2x2', 'Semi A = 2', 'Final = 2 FINAL WINS'],
+      [
+        'R1.A: 1->Semi A, 2->eliminated',
+        'R1.B: 1->Semi A, 2->eliminated',
+        'R1.BEST: 1 OF 2->Final',
+        'Semi A: 1->Final',
+      ],
+    );
+    expect(problems).toEqual([says('Final', 'A BEST line sends units into "Final"')]);
+  });
+
+  it('names the WINS round that is not fed by two bands', () => {
+    const problems = problemsOf(['R1 = 2 WINS', 'Final = 2 FINAL'], ['R1: 1->Final']);
+    expect(problems).toEqual([says('R1', 'it has 0'), says('Final', 'declares 2 places')]);
+  });
+
+  it('names the round whose two finalists qualify in the same column', () => {
+    const problems = problemsOf(SEMIS, [...SEMI_ROUTES, 'Semi A: 1->Final']);
+    expect(problems).toEqual([says('Final', 'both finalists qualify in the same column')]);
+  });
+
+  it('names the round given another column than the one it has started in', () => {
+    const problems = problemsOf(['R1 = 2x4 COLUMN 2', 'Final = 4 FINAL'], R1_ROUTES, {
+      fixedPrefix: ['R1'],
+      fixedColumns: [1],
+    });
+    expect(problems).toEqual([says('R1', 'has already started in column 1')]);
   });
 });
 
