@@ -8,6 +8,7 @@ import {
 } from '../../../e2e/screens/fixtures';
 import { withSeededRandom } from '../../domain/tournament/__tests__/seeded-random';
 import { computeRankings } from '../../domain/tournament/rankings';
+import { CURRENT_RULES_VERSION } from '../../domain/tournament/rule-versions';
 import { createDefaultSetup, createDefaultTournamentState } from '../../domain/tournament/state-defaults';
 import { advanceTournamentRound } from '../../domain/tournament/transitions';
 import type { TournamentState } from '../../domain/tournament/types';
@@ -61,7 +62,13 @@ describe('parseTournamentFile', () => {
     ['a later file version', textWith({ version: 2 }), NEWER],
     [
       'later rules, whatever else it holds',
-      textWith({ tournament: { ...state, gameFormat: 'new', gamemodeConfig: { rulesVersion: 2 } } }),
+      textWith({
+        tournament: {
+          ...state,
+          gameFormat: 'new',
+          gamemodeConfig: { rulesVersion: CURRENT_RULES_VERSION + 1 },
+        },
+      }),
       NEWER,
     ],
     ['no file version', textWith({ version: undefined }), DAMAGED],

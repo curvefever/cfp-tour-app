@@ -8,6 +8,7 @@ import {
 } from '../../../e2e/screens/fixtures';
 import { STALE_DRAW_MESSAGE } from '../../domain/tournament/pre-start-roster';
 import { tournamentWinners } from '../../domain/tournament/rankings';
+import { CURRENT_RULES_VERSION } from '../../domain/tournament/rule-versions';
 import { createDefaultSetup, createDefaultTournamentState } from '../../domain/tournament/state-defaults';
 import {
   FAKE_SERVER_NOW,
@@ -107,20 +108,38 @@ describe('tournament lifecycle server functions', () => {
     expect(fakeFirebaseValue(`${paths.tournament}/lifecycle/status`)).toBe('finished');
   });
 
-  it('stores a test run on the test site even when the call says it is not one', async () => {
-    resetFakeFirebase();
-    await createTournament({
-      data: {
-        tournamentId: 'new-cup',
-        state: createDefaultTournamentState(),
-        setup: createDefaultSetup(),
-        testRun: false,
-      },
-    });
+  describe('createTournament', () => {
     const paths = testPaths('new-cup');
-    expect(fakeFirebaseValue(`${paths.tournament}/lifecycle/testRun`)).toBe(true);
-    expect(fakeFirebaseValue(`${paths.index}/testRun`)).toBe(true);
-    expect(fakeFirebaseValue(`${paths.tournament}/lifecycle/createdAt`)).toBe(FAKE_SERVER_NOW);
+    const create = () =>
+      createTournament({
+        data: {
+          tournamentId: 'new-cup',
+          state: createDefaultTournamentState(),
+          setup: createDefaultSetup(),
+          testRun: false,
+        },
+      });
+
+    beforeEach(() => resetFakeFirebase());
+
+    it('stores a test run on the test site even when the call says it is not one', async () => {
+      await create();
+      expect(fakeFirebaseValue(`${paths.tournament}/lifecycle/testRun`)).toBe(true);
+      expect(fakeFirebaseValue(`${paths.index}/testRun`)).toBe(true);
+      expect(fakeFirebaseValue(`${paths.tournament}/lifecycle/createdAt`)).toBe(FAKE_SERVER_NOW);
+    });
+
+    it('stores a tournament that has not started', async () => {
+      await create();
+      expect(fakeFirebaseValue(`${paths.tournament}/started`)).toBe(false);
+      expect(fakeFirebaseValue(`${paths.index}/started`)).toBe(false);
+    });
+
+    it('refuses an id that already holds a tournament and writes nothing', async () => {
+      resetFakeFirebase({ [`${paths.tournament}/lifecycle`]: { status: 'draft' } });
+      await expect(create()).rejects.toThrow('A tournament with this ID already exists.');
+      expect(fakeFirebaseWrites()).toBe(0);
+    });
   });
 });
 
@@ -195,19 +214,24 @@ describe('importTournament', () => {
     expect(stored(`${paths.tournament}/adminProof`)).toBeNull();
   });
 
-  it('follows the call for a test run on production, not the file', async () => {
-    site.host = 'tournaments.curvefever.pro';
-    await importCall({ lifecycle: { status: 'published', testRun: true, createdAt: 1, finishedAt: null } });
-    const production = getTournamentPaths('copy-cup', site.host);
-    expect(stored(`${production.tournament}/lifecycle/testRun`)).toBe(false);
-    expect(stored(`${production.index}/testRun`)).toBe(false);
-  });
+  it.each([true, false])(
+    'follows the call for a test run on production, not the file (ticked: %s)',
+    async (testRun) => {
+      site.host = 'tournaments.curvefever.pro';
+      const lifecycle = { status: 'published', testRun: !testRun, createdAt: 1, finishedAt: null };
+      await importCall({ lifecycle }, { testRun });
+      const production = getTournamentPaths('copy-cup', site.host);
+      expect(stored(`${production.tournament}/lifecycle/testRun`)).toBe(testRun);
+      expect(stored(`${production.index}/testRun`)).toBe(testRun);
+    },
+  );
 
   const state = loadedState(played);
   const rounds = state.rounds.length;
 
   it.each<[string, Record<string, unknown>]>([
     ['an unknown game format', { gameFormat: 'chess' }],
+    ['a game format named like a built-in', { gameFormat: 'toString' }],
     ['rounds that are not a list', { rounds: {} }],
     ['assignments that are not a list', { assignments: 'none' }],
     ['scores that are not a record', { scores: [] }],
@@ -232,7 +256,7 @@ describe('importTournament', () => {
   });
 
   it('refuses a tournament with newer rules than the site knows', async () => {
-    const gamemodeConfig = { ...state.gamemodeConfig, rulesVersion: 2 };
+    const gamemodeConfig = { ...state.gamemodeConfig, rulesVersion: CURRENT_RULES_VERSION + 1 };
     await expect(importCall({ gamemodeConfig })).rejects.toThrow(NEWER_FILE_MESSAGE);
     expect(fakeFirebaseWrites()).toBe(0);
   });

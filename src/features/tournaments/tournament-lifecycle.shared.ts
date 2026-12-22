@@ -1,8 +1,8 @@
-import { getGameFormat } from '../../domain/tournament/formats';
+import { GAME_FORMATS } from '../../domain/tournament/formats';
 import { computeRankings } from '../../domain/tournament/rankings';
 import { CURRENT_RULES_VERSION } from '../../domain/tournament/rule-versions';
 import { createDefaultSetup } from '../../domain/tournament/state-defaults';
-import type { GameFormatKey, PersistedSetup, TournamentState } from '../../domain/tournament/types';
+import type { PersistedSetup, TournamentState } from '../../domain/tournament/types';
 import { normalizeLiveTournamentState } from '../../lib/persistence/live-state';
 import { cleanPatchPaths, isValidPathSegment, validateTournamentId } from '../sync/tournament-write.shared';
 import { MAX_SUMMARY_TEXT_LENGTH } from './tournament-summary';
@@ -97,7 +97,8 @@ function hasReadableRounds({ rounds, assignments, scores, curRound }: Record<str
 }
 
 function hasReadableDescription({ gameFormat, title, info }: Record<string, unknown>): boolean {
-  if (typeof gameFormat !== 'string' || !getGameFormat(gameFormat as GameFormatKey)) return false;
+  // Own keys only: a plain object also answers to `toString` and `constructor`.
+  if (typeof gameFormat !== 'string' || !Object.hasOwn(GAME_FORMATS, gameFormat)) return false;
   if (typeof title !== 'string' || title.length > MAX_SUMMARY_TEXT_LENGTH) return false;
   if (info === undefined) return true;
   if (!isRecord(info)) return false;
