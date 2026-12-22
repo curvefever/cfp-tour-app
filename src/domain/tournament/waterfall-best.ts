@@ -212,21 +212,38 @@ const BEST_CHECKS: BestCheck[] = [
   restToSameRound,
 ];
 
+/** Why a BEST line is refused: the message, and the label the line is written under. */
+export interface BestRefusal {
+  message: string;
+  label: string;
+}
+
+function firstRefusal(line: RawBestLine, lines: RawBestLine[], context: BestContext): string | null {
+  for (const check of BEST_CHECKS) {
+    const message = check(line, lines, context);
+    if (message) return message;
+  }
+  return null;
+}
+
 /**
- * Checks every BEST line against the graph read so far. Returns the lines keyed by their round (lower case) with
- * the destination and the rest resolved, or the first refusal, which names the round.
+ * Checks every BEST line against the graph read so far. Returns the lines that pass, keyed by their round (lower
+ * case) with the destination and the rest resolved, and the first refusal of every other line, which names the
+ * round. Lines refused with the same message (two BEST lines of one round) are one mistake.
  */
 export function resolveBestLines(
   lines: RawBestLine[],
   context: BestContext,
-): WaterfallParseResult<Map<string, ResolvedBest>> {
-  const resolved = new Map<string, ResolvedBest>();
+): { best: Map<string, ResolvedBest>; refusals: BestRefusal[] } {
+  const best = new Map<string, ResolvedBest>();
+  const refusals = new Map<string, BestRefusal>();
   for (const line of lines) {
-    for (const check of BEST_CHECKS) {
-      const message = check(line, lines, context);
-      if (message) return refuse(message);
+    const message = firstRefusal(line, lines, context);
+    if (message) {
+      refusals.set(message, { message, label: line.label });
+      continue;
     }
-    resolved.set(line.label.toLowerCase(), {
+    best.set(line.label.toLowerCase(), {
       place: line.place,
       count: line.count,
       destinationKey: line.destinationLabel.toLowerCase(),
@@ -234,7 +251,7 @@ export function resolveBestLines(
       ...(line.byPoolingPlace ? { byPoolingPlace: true as const } : {}),
     });
   }
-  return { ok: true, value: resolved };
+  return { best, refusals: [...refusals.values()] };
 }
 
 /** Makes the BEST destinations edges of the graph, so ordering, columns and "something feeds this round" see them. */

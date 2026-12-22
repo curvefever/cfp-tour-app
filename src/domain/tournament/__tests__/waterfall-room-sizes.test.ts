@@ -190,7 +190,7 @@ describe('the live "Edit graph"', () => {
       ...built,
       gamemodeConfig: { ...built.gamemodeConfig, roomSize: FFA_STORED_BEFORE },
     };
-    expect(applyWaterfallGraphEdit(stored, NINE)).toEqual({
+    expect(applyWaterfallGraphEdit(stored, NINE)).toMatchObject({
       ok: false,
       error: 'Round "Semi" declares a room of size 9, outside this format\'s allowed room size (6-8).',
     });

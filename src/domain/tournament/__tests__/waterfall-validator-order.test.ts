@@ -4,9 +4,10 @@ import { parseWaterfallGraph } from '../waterfall-graph-text';
 import { validateAndOrderWaterfallGraph } from '../waterfall-graph-check';
 
 /**
- * Which refusal the organiser sees when a Custom bracket graph breaks two rules is the order of the checks in
- * `validateAndOrderWaterfallGraph` (cleanup audit C3-1). Each check is broken alone first (its own message), then
- * two checks that follow each other in the function are broken in one graph: the earlier one's message must come out.
+ * Which refusal the organiser sees first when a Custom bracket graph breaks two rules is the order of the checks in
+ * `validateAndOrderWaterfallGraph` (cleanup audit C3-1): `error`, the first of `problems`. Each check is broken alone
+ * first (its own message), then two checks that follow each other in the function are broken in one graph: the earlier
+ * one's message must come first. What is listed after it is `waterfall-graph-problems.test.ts`.
  *
  * The order today, with the rule numbers of the code's comments: the line the graph has against the line the
  * tournament wants; 1 (room sizes); 2 (the FINAL); ROUTES naming an undeclared round; 3 to 5 round by round (the
@@ -36,7 +37,9 @@ function refusal(text: string, options: Options = {}): string | null {
     entrantCount: 8,
     ...options,
   });
-  return result.ok ? null : result.error;
+  if (result.ok) return null;
+  expect(result.problems[0].message).toBe(result.error);
+  return result.error;
 }
 
 const graph = (rounds: string[], routes: string[]) =>

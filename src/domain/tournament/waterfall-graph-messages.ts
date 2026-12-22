@@ -66,3 +66,15 @@ export function declaredPlacesMismatchMessage(label: string, declared: number, i
 export function entryPlacesMismatchMessage(label: string, declared: number, entering: number): string {
   return `The starting round "${label}" declares ${declared} places, but ${entering} come into this bracket phase — these must match exactly.`;
 }
+
+/**
+ * A round that too few reach because short rooms before it lack the places it takes: nobody (`arrivals` 0), or only
+ * one into the Final.
+ */
+export function unreachedRoundMessage(label: string, arrivals: number): string {
+  const reaching =
+    arrivals === 0
+      ? `Nobody would reach round "${label}"`
+      : `Only ${arrivals} would reach the Final "${label}", which needs at least 2`;
+  return `${reaching} — the rooms that feed it are drawn too small to have the places it takes. Route other places into it, or declare smaller rooms.`;
+}

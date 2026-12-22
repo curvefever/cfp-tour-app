@@ -746,7 +746,7 @@ R2: 1-4->Final, 5-8->eliminated
       entrantCount: 24,
       standingsSource: false,
     });
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       ok: false,
       error:
         'The Qual line routes the qualification table, but this tournament has no qualification table — remove the Qual line.',

@@ -17,6 +17,7 @@ import { createDefaultTournamentState } from '../state-defaults';
 import type { OrderedWaterfallGraph, RoomSize, RoundAssignment, TournamentState } from '../types';
 import { parseWaterfallGraph } from '../waterfall-graph-text';
 import { validateAndOrderWaterfallGraph } from '../waterfall-graph-check';
+import type { WaterfallParseResult } from '../waterfall-parse-result';
 import { waterfallBracketPhase } from '../waterfall-bracket';
 import {
   parseWaterfallDraft,
@@ -62,7 +63,7 @@ Semi B: ${options.semiB ?? '1->Final'}
 `;
 }
 
-function validate(text: string, entrantCount = 8): ReturnType<typeof validateAndOrderWaterfallGraph> {
+function validate(text: string, entrantCount = 8): WaterfallParseResult<OrderedWaterfallGraph> {
   const parsed = parseWaterfallGraph(text);
   if (!parsed.ok) return parsed;
   return validateAndOrderWaterfallGraph(parsed.value, { roomSize: ANY_ROOM_SIZE, entrantCount });

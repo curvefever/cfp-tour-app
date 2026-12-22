@@ -48,8 +48,9 @@ export interface ResolvedWinTarget {
   wins: number;
 }
 
-function refuse<T>(error: string): WaterfallParseResult<T> {
-  return { ok: false, error };
+/** `round` is given by the refusals whose message names one round. */
+function refuse<T>(error: string, round?: string): WaterfallParseResult<T> {
+  return { ok: false, error, round };
 }
 
 /**
@@ -86,7 +87,7 @@ function refuseWrongShape(rounds: WinsRound[]): WaterfallParseResult<null> {
     (round) => round.wins && (round.roomSizes.length !== 1 || round.roomSizes[0] !== 2),
   );
   return wrong
-    ? refuse(`Round "${wrong.label}" plays WINS, which needs one room of two players.`)
+    ? refuse(`Round "${wrong.label}" plays WINS, which needs one room of two players.`, wrong.label)
     : NO_REFUSAL;
 }
 
@@ -113,6 +114,7 @@ function refuseOutOfRange(bands: WinsBand[], labelOf: (key: string) => string): 
   return wrong
     ? refuse(
         `Round "${labelOf(wrong.destination)}": WINS ${wrong.wins} is out of range -- a target is a whole number from ${MIN_WIN_TARGET} to ${MAX_WIN_TARGET}.`,
+        labelOf(wrong.destination),
       )
     : NO_REFUSAL;
 }
@@ -164,6 +166,7 @@ function refuseBestInto(
   return into
     ? refuse(
         `A BEST line sends units into "${labelOf(into)}", which plays WINS -- a WINS round takes its two units by bands.`,
+        labelOf(into),
       )
     : NO_REFUSAL;
 }
@@ -175,6 +178,7 @@ function refuseNotTwoBands(rounds: WinsRound[], bands: WinsBand[]): WaterfallPar
     if (fed !== 2) {
       return refuse(
         `Round "${round.label}" plays WINS, so its two units must each come by a band (it has ${fed}).`,
+        round.label,
       );
     }
   }
@@ -212,7 +216,7 @@ export function checkWinsRounds(
 function refuseSameColumn(label: string, typed: Array<number | null>): WaterfallParseResult<null> {
   return typed.every((wins) => wins !== null)
     ? NO_REFUSAL
-    : refuse(`${label}: both finalists qualify in the same column, so type the wins each one needs.`);
+    : refuse(`${label}: both finalists qualify in the same column, so type the wins each one needs.`, label);
 }
 
 /** The default of the unit that arrives in `column` against one arriving in `other`: 1 for the earlier, 2 for the later. */

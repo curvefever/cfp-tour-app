@@ -108,13 +108,13 @@ export function assignWaterfallColumns(
     const after = latest === null ? 0 : columns[latest];
     const started = fixed?.[index];
     if (started !== undefined && round.column !== null && round.column !== started) {
-      return err(`Round "${round.label}" has already started in column ${started}.`);
+      const error = `Round "${round.label}" has already started in column ${started}.`;
+      return { ok: false, error, round: round.label };
     }
     const chosen = started ?? round.column;
     if (chosen !== null && chosen <= after) {
-      return err(
-        `Round "${round.label}" can't be in column ${chosen}: round "${rounds[latest as number].label}" routes into it and is in column ${after}.`,
-      );
+      const error = `Round "${round.label}" can't be in column ${chosen}: round "${rounds[latest as number].label}" routes into it and is in column ${after}.`;
+      return { ok: false, error, round: round.label };
     }
     if (started === undefined && chosen !== null && chosen < firstOpenColumn) {
       return err(`Column ${chosen} has already started -- choose column ${firstOpenColumn} or later.`);

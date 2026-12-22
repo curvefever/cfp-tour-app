@@ -4,6 +4,7 @@ import { roundsInPlay } from '../round-columns';
 import type { RoomSize, TournamentState } from '../types';
 import { parseWaterfallGraph } from '../waterfall-graph-text';
 import { validateAndOrderWaterfallGraph } from '../waterfall-graph-check';
+import { shortRoundsOf } from '../waterfall-bracket';
 import { applyWaterfallGraphEdit } from '../waterfall-live-edit';
 import { canGoBack, goBack } from '../go-back';
 import { isRoundScored } from '../waterfall-steps';
@@ -18,7 +19,7 @@ import {
   pressed,
   scoreRound,
 } from './dependency-play-fixtures';
-import { withDependencyPlay } from './qual-waterfall';
+import { buildQualWaterfall, withDependencyPlay } from './qual-waterfall';
 import { UPPER_LOWER_GRAPH } from './upper-lower-graph';
 
 /**
@@ -243,5 +244,143 @@ describe('Previous and the graph save at every press', () => {
       saves += 1;
     }
     expect(saves).toBeGreaterThan(2);
+  });
+});
+
+/** The organiser's FFA rooms with the last resorts: a match of 4 can be declared. */
+const LAST_RESORTS: RoomSize = { ...FFA, lastResort: [5, 9, 4, 10] };
+const ROOMS = 'ABCDEFG';
+
+/** The Semi of R1's top fours, by the number of R1 rooms, and how many of each of its rooms go on to the Final. */
+const SEMIS: Record<number, { size: string; on: number[] }> = {
+  4: { size: '2x8', on: [4, 4] },
+  5: { size: '7+7+6', on: [3, 3, 2] },
+  6: { size: '3x8', on: [3, 3, 2] },
+  7: { size: '4x7', on: [2, 2, 2, 2] },
+};
+
+/**
+ * R1 in rooms of 8 for everyone registered, its top fours to a Semi and the 8th of four of its rooms to a match X:
+ * the last four rooms, or the first four. The last rooms are the ones drawn a seat short, so X may get nobody.
+ */
+function lastPlacesGraph(registered: number, from: 'last' | 'first' = 'last', match = ['X = 4 RANKING']) {
+  const rooms = Math.ceil(registered / 8);
+  const toMatch = (room: number) => (from === 'last' ? room >= rooms - 4 : room < 4);
+  const { size, on } = SEMIS[rooms];
+  return [
+    'ROUNDS:',
+    `R1 = ${rooms}x8`,
+    ...match,
+    `Semi = ${size}`,
+    'Final = 8 FINAL',
+    '',
+    'ROUTES:',
+    `Qual: 1-${registered}->R1`,
+    ...Array.from(
+      { length: rooms },
+      (_, room) => `R1.${ROOMS[room]}: 1-4->Semi${toMatch(room) ? ', 8->X' : ''}`,
+    ),
+    ...on.map((count, room) => `Semi.${ROOMS[room]}: 1-${count}->Final`),
+    '',
+  ].join('\n');
+}
+
+function checkedWith(text: string, entrantCount: number, roomSize: RoomSize) {
+  const parsed = parseWaterfallGraph(text);
+  if (!parsed.ok) throw new Error(parsed.error);
+  return validateAndOrderWaterfallGraph(parsed.value, { roomSize, entrantCount, standingsSource: true });
+}
+
+const nobodyReaches = (label: string) =>
+  `Nobody would reach round "${label}" — the rooms that feed it are drawn too small to have the places it takes. Route other places into it, or declare smaller rooms.`;
+
+describe('a round nobody reaches', () => {
+  it.each([
+    { registered: 31, entry: [8, 8, 8, 7], match: 3 },
+    { registered: 37, entry: [8, 8, 7, 7, 7], match: 1 },
+    { registered: 53, entry: [8, 8, 8, 8, 7, 7, 7], match: 1 },
+  ])(
+    'accepts $registered registered, and lists the rounds drawn short',
+    ({ registered, entry: rooms, match }) => {
+      const result = checkedWith(lastPlacesGraph(registered), registered, LAST_RESORTS);
+      if (!result.ok) throw new Error(result.error);
+      expect(shortRoundsOf(result.value)).toEqual([
+        { label: 'R1', declared: rooms.map(() => 8), rooms },
+        { label: 'X', declared: [4], rooms: [match] },
+      ]);
+    },
+  );
+
+  it.each([36, 43])('refuses %i registered, where no room that feeds X has an 8th place', (registered) => {
+    const result = checkedWith(lastPlacesGraph(registered), registered, LAST_RESORTS);
+    expect(result).toEqual({
+      ok: false,
+      error: nobodyReaches('X'),
+      problems: [{ message: nobodyReaches('X'), round: 'X' }],
+    });
+  });
+
+  it('names the first unreached round only, not the rounds it feeds', () => {
+    const chain = lastPlacesGraph(36, 'last', ['X = 4', 'Y = 4 RANKING']).replace(
+      'ROUTES:\n',
+      'ROUTES:\nX: 1-4->Y\n',
+    );
+    const result = checkedWith(chain, 36, LAST_RESORTS);
+    expect(result.ok ? [] : result.problems).toEqual([{ message: nobodyReaches('X'), round: 'X' }]);
+  });
+
+  it('lists no short round for a full graph', () => {
+    const result = checkedWith(lastPlacesGraph(40), 40, LAST_RESORTS);
+    expect(result.ok && shortRoundsOf(result.value)).toEqual([]);
+  });
+
+  const TEAMS: RoomSize = { min: 3, ideal: 4, max: 4 };
+  const teamGraph = (registered: number) => `
+ROUNDS:
+R1 = 4x4
+Semi = 2x4
+X = 3
+Final = 4 FINAL
+
+ROUTES:
+Qual: 1-${registered}->R1
+R1.A: 1-2->Semi
+R1.B: 1-2->Semi, 4->X
+R1.C: 1-2->Semi, 4->X
+R1.D: 1-2->Semi, 4->X
+Semi.A: 1-2->Final
+Semi.B: 1->Final
+X: 1->Final
+`;
+
+  it('refuses it in rooms of teams: 13 teams leave one room of four only', () => {
+    const result = checkedWith(teamGraph(13), 13, TEAMS);
+    expect(result.ok ? '' : result.error).toBe(nobodyReaches('X'));
+    expect(checkedWith(teamGraph(14), 14, TEAMS).ok).toBe(true);
+  });
+
+  it('refuses a Final that only one unit would reach', () => {
+    const graph = `
+ROUNDS:
+R1 = 3x8
+Final = 2 FINAL
+
+ROUTES:
+Qual: 1-22->R1
+R1.A: 8->Final
+R1.B: 8->Final
+`;
+    const result = checkedWith(graph, 22, { min: 2, ideal: 8, max: 8 });
+    expect(result.ok ? '' : result.error).toBe(
+      'Only 1 would reach the Final "Final", which needs at least 2 — the rooms that feed it are drawn too small to have the places it takes. Route other places into it, or declare smaller rooms.',
+    );
+  });
+
+  it('refuses a live edit that would make one, with the same message', () => {
+    const state = buildQualWaterfall(36, lastPlacesGraph(36, 'first'), {}, { columns: true });
+    const unchanged = applyWaterfallGraphEdit(state, lastPlacesGraph(36, 'first'));
+    expect(unchanged.ok ? '' : unchanged.error).toBe('');
+    const edited = applyWaterfallGraphEdit(state, lastPlacesGraph(36));
+    expect(edited.ok ? '' : edited.error).toBe(nobodyReaches('X'));
   });
 });

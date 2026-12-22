@@ -50,9 +50,14 @@ export function declaredWaterfallRooms(round: TournamentRound): number[] {
   return round.declaredRooms ?? round.rooms;
 }
 
+const seatsOf = (rooms: number[]) => rooms.reduce((total, size) => total + size, 0);
+
 export function declaredWaterfallSeats(round: TournamentRound): number {
-  return declaredWaterfallRooms(round).reduce((total, size) => total + size, 0);
+  return seatsOf(declaredWaterfallRooms(round));
 }
+
+/** The fewest units a round can be played with: a Final needs two. */
+export const minimumPool = (isFinal: boolean) => (isFinal ? 2 : 1);
 
 /**
  * Takes `missing` seats out of the declared rooms, one at a time out of the last of the largest rooms, so rooms
@@ -89,8 +94,8 @@ export function fitWaterfallRound(
   gameFormat?: GameFormatKey,
 ): TournamentRound | { error: string } {
   const declared = declaredWaterfallRooms(round);
-  const seats = declared.reduce((total, size) => total + size, 0);
-  const minimum = round.isFinal ? 2 : 1;
+  const seats = seatsOf(declared);
+  const minimum = minimumPool(round.isFinal);
   if (poolSize < minimum) {
     const label = plainRoundName(round);
     const reaching = poolSize <= 0 ? 'Nobody' : `Only ${unitCount(poolSize, gameFormat)}`;
@@ -205,16 +210,25 @@ function absoluteWinTargets(
   }));
 }
 
+/** How many units the standings line routes to each round of the graph. */
+function lineArrivalsOf(graph: OrderedWaterfallGraph): number[] {
+  const arrivals = graph.rounds.map(() => 0);
+  for (const destination of graph.qualRoutes ?? []) {
+    if (destination !== 'eliminated') arrivals[destination] += 1;
+  }
+  return arrivals;
+}
+
 /** True when a round fed only by the standings line is routed fewer units than it declares seats. */
 function hasShortEntryRound(graph: OrderedWaterfallGraph, lineArrivals: number[]): boolean {
   const fedByRound = new Set([
     ...graph.routes.flatMap((rooms) => rooms.flat()),
     ...bestDestinations(graph.best),
   ]);
-  return graph.rounds.some((roundSpec, index) => {
-    const seats = roundSpec.roomSizes.reduce((total, size) => total + size, 0);
-    return lineArrivals[index] > 0 && !fedByRound.has(index) && lineArrivals[index] < seats;
-  });
+  return graph.rounds.some(
+    (roundSpec, index) =>
+      lineArrivals[index] > 0 && !fedByRound.has(index) && lineArrivals[index] < seatsOf(roundSpec.roomSizes),
+  );
 }
 
 /** The BEST route's units move from the round the rest go to into the chosen round, in the tally of arrivals. */
@@ -230,29 +244,68 @@ function countBestArrivals(
   if (rest !== 'eliminated') arrivals[rest] -= chosen;
 }
 
+/** Adds to the tally what a round drawn at `rooms` sends on: a rank past a short room's last place doesn't exist. */
+function countRoundArrivals(
+  arrivals: number[],
+  graph: OrderedWaterfallGraph,
+  index: number,
+  rooms: number[],
+): void {
+  const routes = graph.routes[index] ?? [];
+  rooms.forEach((size, room) => {
+    for (const destination of (routes[room] ?? []).slice(0, size)) {
+      if (destination !== 'eliminated') arrivals[destination] += 1;
+    }
+  });
+  countBestArrivals(arrivals, graph.best?.[index], routes, rooms);
+}
+
+/** What a round of a graph receives at generation, and the rooms it is drawn in. */
+export interface WaterfallRoundDraw {
+  arrivals: number;
+  rooms: number[];
+}
+
 /**
- * Draws a graph whose entry round arrives short (see `arrivesShort`) at the sizes that really arrive. The rounds are
- * walked in play order: what a round receives is the line's ranks routed to it, then every earlier room's ranks by
- * destination, only up to the size the room really has (a rank past a short room's last place doesn't exist).
- * Every round goes through `fitWaterfallRound`, so `rooms`, `players`, `advTotal` and `declaredRooms` are right from
- * the start. A graph with no short round returns `rounds` as they are. A round nothing reaches keeps its declared
- * shape and sends nobody on.
+ * Every round of a graph as generation draws it, in play order. Without a short entry round (see `arrivesShort`)
+ * every round receives the seats it declares. With one, the rounds are walked in play order: what a round receives
+ * is the line's ranks routed to it, then every earlier room's ranks by destination, only up to the size the room
+ * really has. A round too few reach (see `minimumPool`) keeps its declared rooms and sends nobody on.
+ */
+export function waterfallRoundDraws(graph: OrderedWaterfallGraph): WaterfallRoundDraw[] {
+  const arrivals = lineArrivalsOf(graph);
+  if (!hasShortEntryRound(graph, arrivals)) {
+    return graph.rounds.map(({ roomSizes }) => ({ arrivals: seatsOf(roomSizes), rooms: roomSizes }));
+  }
+  return graph.rounds.map(({ roomSizes, isFinal }, index) => {
+    const arriving = arrivals[index];
+    if (arriving < minimumPool(isFinal)) return { arrivals: arriving, rooms: roomSizes };
+    const rooms = removeSeatsFromLastRooms(roomSizes, seatsOf(roomSizes) - arriving);
+    countRoundArrivals(arrivals, graph, index, rooms);
+    return { arrivals: arriving, rooms };
+  });
+}
+
+/** The rounds generation draws smaller than the graph declares them, in play order. */
+export function shortRoundsOf(
+  graph: OrderedWaterfallGraph,
+): Array<{ label: string; declared: number[]; rooms: number[] }> {
+  const draws = waterfallRoundDraws(graph);
+  return graph.rounds.flatMap(({ label, roomSizes }, index) => {
+    const { rooms } = draws[index];
+    return seatsOf(rooms) < seatsOf(roomSizes) ? [{ label, declared: roomSizes, rooms }] : [];
+  });
+}
+
+/**
+ * `rounds` (the graph's, in its order) at the sizes that really arrive (`waterfallRoundDraws`), each through
+ * `fitWaterfallRound`, so `rooms`, `players`, `advTotal` and `declaredRooms` are right from the start. A round too
+ * few reach keeps its declared shape.
  */
 function withShortEntryFitted(graph: OrderedWaterfallGraph, rounds: TournamentRound[]): TournamentRound[] {
-  const arrivals = graph.rounds.map(() => 0);
-  for (const destination of graph.qualRoutes ?? []) {
-    if (destination !== 'eliminated') arrivals[destination] += 1;
-  }
-  if (!hasShortEntryRound(graph, arrivals)) return rounds;
+  const draws = waterfallRoundDraws(graph);
   return rounds.map((round, index) => {
-    const fitted = fitWaterfallRound(round, arrivals[index]);
-    if ('error' in fitted) return round;
-    fitted.rooms.forEach((size, room) => {
-      for (const destination of (graph.routes[index]?.[room] ?? []).slice(0, size)) {
-        if (destination !== 'eliminated') arrivals[destination] += 1;
-      }
-    });
-    countBestArrivals(arrivals, graph.best?.[index], graph.routes[index] ?? [], fitted.rooms);
-    return fitted;
+    const fitted = fitWaterfallRound(round, draws[index].arrivals);
+    return 'error' in fitted ? round : fitted;
   });
 }

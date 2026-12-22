@@ -1,6 +1,12 @@
 import type { OrderedWaterfallGraph, RoomSize } from './types';
-import { addBestEdges, applyBestSeats, resolveBestLines, type ResolvedBest } from './waterfall-best';
-import { removeSeatsFromLastRooms } from './waterfall-bracket';
+import {
+  addBestEdges,
+  applyBestSeats,
+  resolveBestLines,
+  type BestRefusal,
+  type ResolvedBest,
+} from './waterfall-best';
+import { minimumPool, removeSeatsFromLastRooms, waterfallRoundDraws } from './waterfall-bracket';
 import {
   assignWaterfallColumns,
   buildOrderedGraph,
@@ -10,6 +16,7 @@ import {
 } from './waterfall-graph-order';
 import {
   ELIMINATED,
+  QUAL_LABEL,
   SOURCE_LINE,
   err,
   expandRankTokens,
@@ -33,17 +40,19 @@ import {
   roomLetterMissingMessage,
   roomOutOfRangeMessage,
   standingsRankOutOfRangeMessage,
+  unreachedRoundMessage,
   wrongSourceLineMessage,
 } from './waterfall-graph-messages';
-import type { WaterfallParseResult } from './waterfall-parse-result';
+import type { GraphProblem, WaterfallGraphResult, WaterfallParseResult } from './waterfall-parse-result';
 import { isDeclarableRoomSize, refusedRoomSizeMessage } from './waterfall-room-sizes';
 import { checkWinsRounds, resolveWinTargets, type WinsBand, type WinsRound } from './waterfall-wins';
 
 /**
  * The checks of a Custom bracket graph. `validateAndOrderWaterfallGraph` refuses a parsed graph that breaks a rule,
- * with the message of the first check it fails, and otherwise returns the ordered graph (`waterfall-graph-order.ts`).
- * It is a chain of steps that each stop at their own refusal. The checks run in the order of those steps, which is not
- * the order of the rule numbers in their comments; `waterfall-validator-order.test.ts` pins it.
+ * with every mistake it can still tell (`problems`, and `error`, the first of them), and otherwise returns the ordered
+ * graph (`waterfall-graph-order.ts`). It is a chain of steps, each handing the next what it read and the problems it
+ * found; a step stops the chain when what follows would be a guess. The checks run in the order of those steps, which
+ * is not the order of the rule numbers in their comments; `waterfall-validator-order.test.ts` pins it.
  */
 
 /** Builds one room's per-rank destination-label array from its route line's bands; a rank no band covers is eliminated. Bands must not overlap. */
@@ -104,24 +113,6 @@ function buildQualDestinations(
   return ok(Array.from({ length }, (_, index) => destinations[index] ?? ELIMINATED));
 }
 
-/** The one round nothing routes into, or an error when there is none or more than one. */
-function findEntryLabel(
-  labels: string[],
-  inDegree: Map<string, number>,
-  roundByLabel: Map<string, RawRoundLine>,
-): WaterfallParseResult<string> {
-  const entryCandidates = labels.filter((label) => (inDegree.get(label) ?? 0) === 0);
-  if (entryCandidates.length === 0) {
-    return err('The routing table has a cycle -- no round has zero incoming routes to start from.');
-  }
-  if (entryCandidates.length > 1) {
-    return err(
-      `More than one round has no incoming routes (${entryCandidates.map((label) => roundByLabel.get(label)!.label).join(', ')}) -- there must be exactly one starting round.`,
-    );
-  }
-  return ok(entryCandidates[0]);
-}
-
 function allEliminated(roomSize: number): string[] {
   return Array.from({ length: roomSize }, () => ELIMINATED);
 }
@@ -178,8 +169,8 @@ interface CheckOptions {
 }
 
 /**
- * What the checks start from. Each step below returns the context with what it read added, or the refusal. A step that
- * only checks returns the context it was given. Keys of the maps are round names in lower case.
+ * What the checks start from. Each step below returns a `Step`: the context with what it read added, and the problems it
+ * found. A step that only checks returns the context it was given. Keys of the maps are round names in lower case.
  */
 interface CheckInput {
   graph: RawWaterfallGraph;
@@ -218,6 +209,8 @@ interface CheckedAfterStandingsSource extends CheckedAfterEdges {
   entryLabel: string | null;
   /** The rounds the standings line sends to. */
   qualDestinations: Set<string>;
+  /** The rounds with nothing feeding them: their declared places are not counted too. */
+  unfed: Set<string>;
 }
 
 interface CheckedAfterWins extends CheckedAfterStandingsSource {
@@ -231,48 +224,82 @@ interface CheckedAfterFixedPrefix extends CheckedAfterWins {
 }
 
 interface CheckedAfterRouteWalk extends CheckedAfterFixedPrefix {
-  /** Every round, each after the rounds that route into it, the played ones first. */
-  topoOrder: string[];
+  /** Every round, each after the rounds that route into it, the played ones first; null with a cycle. */
+  topoOrder: string[] | null;
 }
 
-/** The line the graph has against the one the tournament wants, then rule 1. */
-function checkSourceLineAndRoomSizes(input: CheckInput): WaterfallParseResult<CheckedAfterRoomSizes> {
+interface Ordering {
+  topoOrder: string[];
+  columnOf: Map<string, number>;
+}
+
+interface CheckedAfterColumns extends CheckedAfterRouteWalk {
+  /** Null when the rounds have no order (a cycle) or their columns were refused. */
+  ordering: Ordering | null;
+}
+
+/** What a step hands to the next: what it read (null stops the checks) and the problems it found. */
+interface Step<T> {
+  checked: T | null;
+  problems: GraphProblem[];
+}
+
+function goOn<T>(checked: T, problems: GraphProblem[] = []): Step<T> {
+  return { checked, problems };
+}
+
+function stop<T>(...problems: GraphProblem[]): Step<T> {
+  return { checked: null, problems };
+}
+
+/** Runs `next` on what `step` read and lists its problems after the step's; nothing runs after a step that stopped. */
+function andThen<T, U>(step: Step<T>, next: (checked: T) => Step<U>): Step<U> {
+  if (step.checked === null) return stop(...step.problems);
+  const following = next(step.checked);
+  return { checked: following.checked, problems: [...step.problems, ...following.problems] };
+}
+
+/** The line the graph has against the one the tournament wants, then rule 1, for every round. */
+function checkSourceLineAndRoomSizes(input: CheckInput): Step<CheckedAfterRoomSizes> {
   const { graph, options } = input;
   const { roundLines } = graph;
   const { roomSize, standingsSource } = options;
   const kind: StandingsSourceKind | null = standingsSource ? (options.standingsKind ?? 'qual') : null;
 
   if (graph.standingsKind !== null && graph.standingsKind !== kind) {
-    return err(wrongSourceLineMessage(graph.standingsKind, kind));
+    return stop({ message: wrongSourceLineMessage(graph.standingsKind, kind), round: QUAL_LABEL });
   }
 
   // Rule 1: every declared room size must be one of the format's own: normal, or a last resort.
-  for (const round of roundLines) {
+  const problems = roundLines.flatMap((round) => {
     const refused = round.roomSizes.find((size) => !isDeclarableRoomSize(size, roomSize));
-    if (refused !== undefined) return err(refusedRoomSizeMessage(round.label, refused, roomSize));
-  }
+    return refused === undefined
+      ? []
+      : [{ message: refusedRoomSizeMessage(round.label, refused, roomSize), round: round.label }];
+  });
 
   const roundByLabel = new Map(roundLines.map((round) => [round.label.toLowerCase(), round]));
-  return ok({ ...input, kind, roundByLabel });
+  return goOn({ ...input, kind, roundByLabel }, problems);
 }
 
-function checkOneFinal(checked: CheckedAfterRoomSizes): WaterfallParseResult<CheckedAfterRoomSizes> {
+function checkOneFinal(checked: CheckedAfterRoomSizes): Step<CheckedAfterRoomSizes> {
   const { roundLines } = checked.graph;
 
   // Rule 2: exactly one FINAL round, with no outgoing line.
   const finalRounds = roundLines.filter((round) => round.isFinal);
   if (finalRounds.length === 0) {
-    return err('No round is marked FINAL -- exactly one round must end with "FINAL".');
+    return goOn(checked, [
+      { message: 'No round is marked FINAL -- exactly one round must end with "FINAL".' },
+    ]);
   }
   if (finalRounds.length > 1) {
-    return err(
-      `More than one round is marked FINAL (${finalRounds.map((round) => round.label).join(', ')}) -- exactly one is allowed.`,
-    );
+    const message = `More than one round is marked FINAL (${finalRounds.map((round) => round.label).join(', ')}) -- exactly one is allowed.`;
+    return goOn(checked, [{ message }]);
   }
-  return ok(checked);
+  return goOn(checked);
 }
 
-function groupRouteLines(checked: CheckedAfterRoomSizes): WaterfallParseResult<CheckedAfterRouteLines> {
+function groupRouteLines(checked: CheckedAfterRoomSizes): Step<CheckedAfterRouteLines> {
   const { routeLines } = checked.graph;
   const { roundByLabel } = checked;
 
@@ -280,11 +307,11 @@ function groupRouteLines(checked: CheckedAfterRoomSizes): WaterfallParseResult<C
   for (const route of routeLines) {
     const key = route.label.toLowerCase();
     if (!roundByLabel.has(key)) {
-      return err(undeclaredRoundMessage(route.label));
+      return stop({ message: undeclaredRoundMessage(route.label) });
     }
     routesByLabel.set(key, [...(routesByLabel.get(key) ?? []), route]);
   }
-  return ok({ ...checked, routesByLabel });
+  return goOn({ ...checked, routesByLabel });
 }
 
 /** Rule 3 for a round of one room, with its bands (rule 4): the destination label of every rank. */
@@ -366,7 +393,23 @@ function checkBandDestinations(
   return ok(null);
 }
 
-function readRoomBands(checked: CheckedAfterRouteLines): WaterfallParseResult<CheckedAfterRoomBands> {
+/** Rules 3 to 5 for one round: per room, the destination label of every rank; none for a Final, which routes nothing. */
+function roundBands(
+  round: RawRoundLine,
+  routes: RawRouteLine[],
+  roundByLabel: Map<string, RawRoundLine>,
+): WaterfallParseResult<string[][] | null> {
+  if (round.isFinal) {
+    return routes.length > 0 ? err(finalRoutedMessage(round.label)) : ok(null);
+  }
+  const rooms =
+    round.roomSizes.length === 1 ? singleRoomBands(round, routes) : severalRoomBands(round, routes);
+  if (!rooms.ok) return rooms;
+  const destinationsChecked = checkBandDestinations(round, rooms.value, roundByLabel);
+  return destinationsChecked.ok ? rooms : destinationsChecked;
+}
+
+function readRoomBands(checked: CheckedAfterRouteLines): Step<CheckedAfterRoomBands> {
   const { roundLines } = checked.graph;
   const { roundByLabel, routesByLabel } = checked;
 
@@ -375,25 +418,22 @@ function readRoomBands(checked: CheckedAfterRouteLines): WaterfallParseResult<Ch
   const roomBandsByLabel = new Map<string, string[][]>();
   for (const round of roundLines) {
     const key = round.label.toLowerCase();
-    const routes = routesByLabel.get(key) ?? [];
-    if (round.isFinal) {
-      if (routes.length > 0) {
-        return err(finalRoutedMessage(round.label));
-      }
-      continue;
-    }
-    const rooms =
-      round.roomSizes.length === 1 ? singleRoomBands(round, routes) : severalRoomBands(round, routes);
-    if (!rooms.ok) return rooms;
-    const destinationsChecked = checkBandDestinations(round, rooms.value, roundByLabel);
-    if (!destinationsChecked.ok) return destinationsChecked;
-    roomBandsByLabel.set(key, rooms.value);
+    const bands = roundBands(round, routesByLabel.get(key) ?? [], roundByLabel);
+    if (!bands.ok) return stop({ message: bands.error, round: round.label });
+    if (bands.value) roomBandsByLabel.set(key, bands.value);
   }
-  return ok({ ...checked, roomBandsByLabel });
+  return goOn({ ...checked, roomBandsByLabel });
+}
+
+/** A BEST refusal under the round its line is written for, as declared (`Qual` for a line on the Qual or Groups line). */
+function bestProblem({ message, label }: BestRefusal, roundByLabel: Map<string, RawRoundLine>): GraphProblem {
+  const key = label.toLowerCase();
+  const onSourceLine = Object.values(SOURCE_LINE).some((name) => name.toLowerCase() === key);
+  return { message, round: onSourceLine ? QUAL_LABEL : roundByLabel.get(key)?.label };
 }
 
 /** The edges between the rounds, the BEST lines' among them, with each round's seats and in-degree. */
-function readEdges(checked: CheckedAfterRoomBands): WaterfallParseResult<CheckedAfterEdges> {
+function readEdges(checked: CheckedAfterRoomBands): Step<CheckedAfterEdges> {
   const { graph, roundByLabel, roomBandsByLabel } = checked;
   const { roundLines } = graph;
 
@@ -410,14 +450,14 @@ function readEdges(checked: CheckedAfterRoomBands): WaterfallParseResult<Checked
   }
   // The BEST lines are checked here, against the rooms' lines read above, and their destinations become edges of
   // the graph, so the order, the columns and "something feeds this round" see them.
-  const best = resolveBestLines(graph.bestLines, {
+  const { best, refusals } = resolveBestLines(graph.bestLines, {
     rounds: roundByLabel,
     roomDestinations: roomBandsByLabel,
     routedInto: destinationsByLabel,
     hasPoolingExit: checked.kind !== null,
   });
-  if (!best.ok) return best;
-  addBestEdges(destinationsByLabel, best.value);
+  if (refusals.length > 0) return stop(...refusals.map((refusal) => bestProblem(refusal, roundByLabel)));
+  addBestEdges(destinationsByLabel, best);
   const labels = roundLines.map((round) => round.label.toLowerCase());
   const totalByLabel = new Map(
     roundLines.map((round) => [
@@ -431,50 +471,77 @@ function readEdges(checked: CheckedAfterRoomBands): WaterfallParseResult<Checked
       inDegree.set(destination, (inDegree.get(destination) ?? 0) + 1);
     }
   }
-  return ok({ ...checked, destinationsByLabel, best: best.value, labels, totalByLabel, inDegree });
+  return goOn({ ...checked, destinationsByLabel, best, labels, totalByLabel, inDegree });
 }
 
-/** The Qual or Groups line, or the entry round: what feeds the first rounds. Adds the line's edges to `inDegree`. */
-function readStandingsSource(checked: CheckedAfterEdges): WaterfallParseResult<CheckedAfterStandingsSource> {
-  const { graph, kind, roundByLabel, labels, totalByLabel, inDegree } = checked;
-  const { standingsSource } = checked.options;
+/** What feeds the first rounds: the standings line's ranks, or else the entry round. Adds the line's edges to `inDegree`. */
+function withStandingsSource(
+  checked: CheckedAfterEdges,
+  qualLabels: string[] | null,
+  entryLabel: string | null,
+): CheckedAfterStandingsSource {
+  const { labels, inDegree } = checked;
+  const qualDestinations = new Set(nonEliminatedLabels(qualLabels ?? []));
+  for (const destination of qualDestinations) {
+    inDegree.set(destination, (inDegree.get(destination) ?? 0) + 1);
+  }
+  const unfed = new Set(labels.filter((label) => (inDegree.get(label) ?? 0) === 0));
+  return { ...checked, qualLabels, entryLabel, qualDestinations, unfed };
+}
+
+/** Every round nothing feeds, in a graph with a Qual source. */
+function unfedRoundProblems(checked: CheckedAfterStandingsSource): GraphProblem[] {
+  if (!checked.qualLabels) return [];
+  const sourceRank = SOURCE_RANK[checked.kind ?? 'qual'];
+  return [...checked.unfed].map((key) => {
+    const { label } = checked.roundByLabel.get(key) as RawRoundLine;
+    const message = `Round "${label}" has nothing routing into it -- send it a ${sourceRank} or route another round into it.`;
+    return { message, round: label };
+  });
+}
+
+/**
+ * A graph without a Qual line: the one round nothing routes into is where everyone starts. With several, none is taken
+ * as the entry round and all of them stay unfed.
+ */
+function readEntryRound(checked: CheckedAfterEdges): Step<CheckedAfterStandingsSource> {
+  const { labels, inDegree, roundByLabel, totalByLabel } = checked;
+  const candidates = labels.filter((label) => (inDegree.get(label) ?? 0) === 0);
+  if (candidates.length === 0) {
+    return stop({
+      message: 'The routing table has a cycle -- no round has zero incoming routes to start from.',
+    });
+  }
+  if (candidates.length > 1) {
+    const names = candidates.map((label) => roundByLabel.get(label)!.label).join(', ');
+    const message = `More than one round has no incoming routes (${names}) -- there must be exactly one starting round.`;
+    return goOn(withStandingsSource(checked, null, null), [{ message }]);
+  }
+  const [entry] = candidates;
+  if (!checked.options.standingsSource) return goOn(withStandingsSource(checked, null, entry));
+  const everyone = Array.from({ length: totalByLabel.get(entry) as number }, () => entry);
+  return goOn(withStandingsSource(checked, everyone, null));
+}
+
+/** The Qual or Groups line, or the entry round: what feeds the first rounds. */
+function readStandingsSource(checked: CheckedAfterEdges): Step<CheckedAfterStandingsSource> {
+  const { graph, kind, roundByLabel } = checked;
 
   // The Qual source: the Qual line as written, or, for a qualification-table
   // graph without one, the older "everyone entering the bracket goes to the
   // entry round" reading. Only a graph with no Qual source at all has an
   // entry round (entryLabel) to special-case below.
-  let qualLabels: string[] | null = null;
-  let entryLabel: string | null = null;
-  if (kind !== null && graph.qualBands) {
-    const built = buildQualDestinations(graph.qualBands, roundByLabel, kind);
-    if (!built.ok) return built;
-    qualLabels = built.value;
-  } else {
-    const entry = findEntryLabel(labels, inDegree, roundByLabel);
-    if (!entry.ok) return entry;
-    if (standingsSource) {
-      qualLabels = Array.from({ length: totalByLabel.get(entry.value) as number }, () => entry.value);
-    } else {
-      entryLabel = entry.value;
-    }
+  if (kind === null || !graph.qualBands) {
+    return andThen(readEntryRound(checked), (read) => goOn(read, unfedRoundProblems(read)));
   }
-  const qualDestinations = new Set(nonEliminatedLabels(qualLabels ?? []));
-  for (const destination of qualDestinations) {
-    inDegree.set(destination, (inDegree.get(destination) ?? 0) + 1);
-  }
-  if (qualLabels) {
-    const unfed = labels.find((label) => (inDegree.get(label) ?? 0) === 0);
-    if (unfed) {
-      return err(
-        `Round "${roundByLabel.get(unfed)!.label}" has nothing routing into it -- send it a ${SOURCE_RANK[kind ?? 'qual']} or route another round into it.`,
-      );
-    }
-  }
-  return ok({ ...checked, qualLabels, entryLabel, qualDestinations });
+  const built = buildQualDestinations(graph.qualBands, roundByLabel, kind);
+  if (!built.ok) return stop({ message: built.error, round: QUAL_LABEL });
+  const read = withStandingsSource(checked, built.value, null);
+  return goOn(read, unfedRoundProblems(read));
 }
 
 /** The checks of the WINS rounds (`waterfall-wins.ts`). */
-function checkWinsBands(checked: CheckedAfterStandingsSource): WaterfallParseResult<CheckedAfterWins> {
+function checkWinsBands(checked: CheckedAfterStandingsSource): Step<CheckedAfterWins> {
   const { graph, best } = checked;
   const { roundLines } = graph;
 
@@ -485,12 +552,12 @@ function checkWinsBands(checked: CheckedAfterStandingsSource): WaterfallParseRes
     winsBands,
     [...best.values()].map((line) => line.destinationKey),
   );
-  if (!winsChecked.ok) return winsChecked;
-  return ok({ ...checked, winsRounds, winsBands });
+  const problems = winsChecked.ok ? [] : [{ message: winsChecked.error, round: winsChecked.round }];
+  return goOn({ ...checked, winsRounds, winsBands }, problems);
 }
 
 /** A live edit's played rounds are still declared and depend only on rounds played before them. */
-function checkFixedPrefix(checked: CheckedAfterWins): WaterfallParseResult<CheckedAfterFixedPrefix> {
+function checkFixedPrefix(checked: CheckedAfterWins): Step<CheckedAfterFixedPrefix> {
   const { roundByLabel, destinationsByLabel, entryLabel } = checked;
   const { fixedPrefix } = checked.options;
 
@@ -498,15 +565,15 @@ function checkFixedPrefix(checked: CheckedAfterWins): WaterfallParseResult<Check
   if (fixedPrefixLower.length > 0) {
     for (const [index, label] of fixedPrefixLower.entries()) {
       if (!roundByLabel.has(label)) {
-        return err(
-          `Round "${(fixedPrefix as string[])[index]}" has already been played, but this graph no longer declares it -- a played round's label can't change.`,
-        );
+        return stop({
+          message: `Round "${(fixedPrefix as string[])[index]}" has already been played, but this graph no longer declares it -- a played round's label can't change.`,
+        });
       }
     }
     if (entryLabel !== null && fixedPrefixLower[0] !== entryLabel) {
-      return err(
-        `Round "${(fixedPrefix as string[])[0]}" is supposed to be the entry round (it's played first), but "${roundByLabel.get(entryLabel)!.label}" is the round nothing routes into now -- the entry round can't change.`,
-      );
+      return stop({
+        message: `Round "${(fixedPrefix as string[])[0]}" is supposed to be the entry round (it's played first), but "${roundByLabel.get(entryLabel)!.label}" is the round nothing routes into now -- the entry round can't change.`,
+      });
     }
     // A prefix round must depend only on earlier prefix rounds -- never on a
     // round outside the prefix (not yet played) or a prefix round that comes
@@ -520,22 +587,22 @@ function checkFixedPrefix(checked: CheckedAfterWins): WaterfallParseResult<Check
         const destLabel = roundByLabel.get(destination)!.label;
         const sourcePos = prefixPosition.get(source);
         if (sourcePos === undefined) {
-          return err(
-            `Round "${destLabel}" has already been played, but round "${sourceLabel}", which hasn't been played yet, routes into it -- a played round's line-up can't depend on a round that hasn't happened.`,
-          );
+          return stop({
+            message: `Round "${destLabel}" has already been played, but round "${sourceLabel}", which hasn't been played yet, routes into it -- a played round's line-up can't depend on a round that hasn't happened.`,
+          });
         }
         if (sourcePos >= destPos) {
-          return err(
-            `Round "${destLabel}" has already been played, but round "${sourceLabel}" is played after it -- a played round's line-up can't depend on a round played later.`,
-          );
+          return stop({
+            message: `Round "${destLabel}" has already been played, but round "${sourceLabel}" is played after it -- a played round's line-up can't depend on a round played later.`,
+          });
         }
       }
     }
   }
-  return ok({ ...checked, fixedPrefixLower });
+  return goOn({ ...checked, fixedPrefixLower });
 }
 
-function walkRoutes(checked: CheckedAfterFixedPrefix): WaterfallParseResult<CheckedAfterRouteWalk> {
+function walkRoutes(checked: CheckedAfterFixedPrefix): Step<CheckedAfterRouteWalk> {
   const { roundByLabel, destinationsByLabel, labels, inDegree } = checked;
   const { entryLabel, qualDestinations, fixedPrefixLower } = checked;
 
@@ -576,44 +643,50 @@ function walkRoutes(checked: CheckedAfterFixedPrefix): WaterfallParseResult<Chec
   }
   if (topoOrder.length !== labels.length) {
     const stuck = labels.filter((label) => !topoOrder.includes(label));
-    return err(
-      `The routing table has a cycle involving: ${stuck.map((label) => roundByLabel.get(label)!.label).join(', ')}.`,
-    );
+    const message = `The routing table has a cycle involving: ${stuck.map((label) => roundByLabel.get(label)!.label).join(', ')}.`;
+    return goOn({ ...checked, topoOrder: null }, [{ message }]);
   }
-  return ok({ ...checked, topoOrder });
+  return goOn({ ...checked, topoOrder });
 }
 
-function checkRoundsSendOn(checked: CheckedAfterRouteWalk): WaterfallParseResult<CheckedAfterRouteWalk> {
+/** Rule 10 for one round: a RANKING round that routes ranks on, or another round (not the Final) that sends nobody on. */
+function sendingProblem(
+  round: RawRoundLine,
+  checked: CheckedAfterRouteWalk,
+  hasFinal: boolean,
+): GraphProblem | null {
+  const key = round.label.toLowerCase();
+  const rooms = checked.roomBandsByLabel.get(key) ?? [];
+  const sendsNobody =
+    !checked.best.has(key) && rooms.every((destinations) => nonEliminatedLabels(destinations).length === 0);
+  if (round.isRanking && !sendsNobody) {
+    const message = `Round "${round.label}" is marked RANKING but routes ranks on -- a ranking match sends nobody on.`;
+    return { message, round: round.label };
+  }
+  // With no round marked FINAL, the one that sends nobody on may well be it.
+  if (hasFinal && !round.isFinal && !round.isRanking && sendsNobody) {
+    const message = `Round "${round.label}" sends nobody on -- route at least one rank to a later round, or make it the Final.`;
+    return { message, round: round.label };
+  }
+  return null;
+}
+
+function checkRoundsSendOn(checked: CheckedAfterRouteWalk): Step<CheckedAfterRouteWalk> {
   const { roundLines } = checked.graph;
-  const { roomBandsByLabel, best } = checked;
 
   // Rule 10: a non-Final round must send at least one rank on, so a round
   // whose route was forgotten (every rank eliminated) fails loudly, and a
   // RANKING round (a placement match) sends nobody on. Checked after the
   // feeding, entry and cycle checks, which name the earlier mistake.
-  for (const round of roundLines) {
-    const rooms = roomBandsByLabel.get(round.label.toLowerCase()) ?? [];
-    const sendsNobody =
-      !best.has(round.label.toLowerCase()) &&
-      rooms.every((destinations) => nonEliminatedLabels(destinations).length === 0);
-    if (round.isRanking && !sendsNobody) {
-      return err(
-        `Round "${round.label}" is marked RANKING but routes ranks on -- a ranking match sends nobody on.`,
-      );
-    }
-    if (!round.isFinal && !round.isRanking && sendsNobody) {
-      return err(
-        `Round "${round.label}" sends nobody on -- route at least one rank to a later round, or make it the Final.`,
-      );
-    }
-  }
-  return ok(checked);
+  const hasFinal = roundLines.some((round) => round.isFinal);
+  const problems = roundLines.flatMap((round) => sendingProblem(round, checked, hasFinal) ?? []);
+  return goOn(checked, problems);
 }
 
-function checkDeclaredTotals(checked: CheckedAfterRouteWalk): WaterfallParseResult<CheckedAfterRouteWalk> {
+function checkDeclaredTotals(checked: CheckedAfterRouteWalk): Step<CheckedAfterRouteWalk> {
   const { roundLines } = checked.graph;
   const { roomSize } = checked.options;
-  const { labels, roomBandsByLabel, totalByLabel, qualLabels, entryLabel, best } = checked;
+  const { labels, roomBandsByLabel, totalByLabel, qualLabels, entryLabel, best, unfed } = checked;
 
   // Rule 7: every round's declared total (except the entry round of a graph
   // with no Qual source) must exactly equal what routes into it, checked
@@ -632,21 +705,21 @@ function checkDeclaredTotals(checked: CheckedAfterRouteWalk): WaterfallParseResu
   }
   applyBestSeats(incomingCountByLabel, best);
   const lineIncomingByLabel = countByLabel(nonEliminatedLabels(qualLabels ?? []));
-  for (const round of roundLines) {
+  const problems = roundLines.flatMap((round) => {
     const key = round.label.toLowerCase();
-    if (key === entryLabel) continue;
+    if (key === entryLabel || unfed.has(key)) return [];
     const total = totalByLabel.get(key) as number;
     const incoming = incomingCountByLabel.get(key) ?? 0;
     const fedOnlyByLine = incoming > 0 && incoming === (lineIncomingByLabel.get(key) ?? 0);
-    if (fedOnlyByLine && arrivesShort(round.roomSizes, incoming, roomSize.min)) continue;
-    if (incoming !== total) {
-      return err(declaredPlacesMismatchMessage(round.label, total, incoming));
+    if (incoming === total || (fedOnlyByLine && arrivesShort(round.roomSizes, incoming, roomSize.min))) {
+      return [];
     }
-  }
-  return ok(checked);
+    return [{ message: declaredPlacesMismatchMessage(round.label, total, incoming), round: round.label }];
+  });
+  return goOn(checked, problems);
 }
 
-function checkHeadCount(checked: CheckedAfterRouteWalk): WaterfallParseResult<CheckedAfterRouteWalk> {
+function checkHeadCount(checked: CheckedAfterRouteWalk): Step<CheckedAfterRouteWalk> {
   const { entrantCount } = checked.options;
   const { kind, roundByLabel, totalByLabel, qualLabels, entryLabel } = checked;
 
@@ -655,28 +728,25 @@ function checkHeadCount(checked: CheckedAfterRouteWalk): WaterfallParseResult<Ch
   // with one, the highest routed qualification rank must be reachable.
   if (qualLabels) {
     if (entrantCount !== undefined && qualLabels.length > entrantCount) {
-      return err(
-        `The graph sends ${SOURCE_RANK[kind ?? 'qual']} ${qualLabels.length} on, but only ${entrantCount} players are registered -- route fewer ranks or wait for more registrations.`,
-      );
+      const message = `The graph sends ${SOURCE_RANK[kind ?? 'qual']} ${qualLabels.length} on, but only ${entrantCount} players are registered -- route fewer ranks or wait for more registrations.`;
+      return goOn(checked, [{ message, round: QUAL_LABEL }]);
     }
   } else if (entryLabel !== null) {
     const entryRound = roundByLabel.get(entryLabel) as RawRoundLine;
     const entryTotal = totalByLabel.get(entryLabel) as number;
     if (entrantCount !== undefined && entryTotal !== entrantCount) {
-      return err(entryPlacesMismatchMessage(entryRound.label, entryTotal, entrantCount));
+      const message = entryPlacesMismatchMessage(entryRound.label, entryTotal, entrantCount);
+      return goOn(checked, [{ message, round: entryRound.label }]);
     }
   }
-  return ok(checked);
+  return goOn(checked);
 }
 
-/** The columns, the play order and the win targets of a graph that passed every check, as the ordered graph. */
-function orderCheckedGraph(checked: CheckedAfterRouteWalk): WaterfallParseResult<OrderedWaterfallGraph> {
-  const { options, roundByLabel, roomBandsByLabel, destinationsByLabel, best } = checked;
-  const { qualLabels, winsRounds, winsBands, fixedPrefixLower, topoOrder } = checked;
+/** The column of every round, when the rounds have an order. */
+function placeColumns(checked: CheckedAfterRouteWalk): Step<CheckedAfterColumns> {
+  const { options, roundByLabel, destinationsByLabel, topoOrder } = checked;
+  if (topoOrder === null) return goOn({ ...checked, ordering: null });
 
-  // Columns, then the play order: the fixed prefix as given, the other rounds column by column
-  // (the routing walk's order within a column) -- still a valid topological order, since a round's column is
-  // always later than its feeders'.
   const feeders = topoFeeders(topoOrder, destinationsByLabel);
   const columns = assignWaterfallColumns(
     topoOrder.map((label, index) => ({
@@ -686,10 +756,25 @@ function orderCheckedGraph(checked: CheckedAfterRouteWalk): WaterfallParseResult
     })),
     { fixed: options.fixedColumns, firstOpenColumn: options.firstOpenColumn },
   );
-  if (!columns.ok) return columns;
+  if (!columns.ok) {
+    return goOn({ ...checked, ordering: null }, [{ message: columns.error, round: columns.round }]);
+  }
   const columnOf = new Map(topoOrder.map((label, index) => [label, columns.value[index]]));
+  return goOn({ ...checked, ordering: { topoOrder, columnOf } });
+}
+
+/** The play order and the win targets of a graph that passed every check, as the ordered graph. */
+function orderCheckedGraph(
+  checked: CheckedAfterColumns,
+  { topoOrder, columnOf }: Ordering,
+): WaterfallParseResult<OrderedWaterfallGraph> {
+  const { roundByLabel, roomBandsByLabel, best } = checked;
+  const { qualLabels, winsRounds, winsBands, fixedPrefixLower } = checked;
+
   const winTargets = resolveWinTargets(winsRounds, winsBands, columnOf);
   if (!winTargets.ok) return winTargets;
+  // The play order: the fixed prefix as given, the other rounds column by column -- still a valid topological
+  // order, since a round's column is always later than its feeders'.
   // Array.sort is stable: rounds of one column keep their order in the routing walk (today's order), except
   // that RANKING rounds come first, so the units they send out rank below the column's other eliminations.
   const isRankingRound = (label: string) => (roundByLabel.get(label) as RawRoundLine).isRanking === true;
@@ -715,33 +800,49 @@ function orderCheckedGraph(checked: CheckedAfterRouteWalk): WaterfallParseResult
   );
 }
 
+/**
+ * The first round in play order too few reach to be played: nobody, or under 2 for the Final. The tournament would
+ * block there. Only the first is named: the rounds it feeds are usually empty because of it.
+ */
+function findUnreachedRound(graph: OrderedWaterfallGraph): GraphProblem | null {
+  const draws = waterfallRoundDraws(graph);
+  const index = graph.rounds.findIndex(
+    (round, position) => draws[position].arrivals < minimumPool(round.isFinal),
+  );
+  if (index === -1) return null;
+  const { label } = graph.rounds[index];
+  return { message: unreachedRoundMessage(label, draws[index].arrivals), round: label };
+}
+
+/** Every step up to the columns, in the order their problems are listed. */
+function checkGraph(graph: RawWaterfallGraph, options: CheckOptions): Step<CheckedAfterColumns> {
+  const sized = checkSourceLineAndRoomSizes({ graph, options });
+  const withFinal = andThen(sized, checkOneFinal);
+  const routed = andThen(withFinal, groupRouteLines);
+  const banded = andThen(routed, readRoomBands);
+  const edged = andThen(banded, readEdges);
+  const fed = andThen(edged, readStandingsSource);
+  const winsRead = andThen(fed, checkWinsBands);
+  const prefixed = andThen(winsRead, checkFixedPrefix);
+  const walked = andThen(prefixed, walkRoutes);
+  const sending = andThen(walked, checkRoundsSendOn);
+  const totalled = andThen(sending, checkDeclaredTotals);
+  const counted = andThen(totalled, checkHeadCount);
+  return andThen(counted, placeColumns);
+}
+
+function refused(problems: GraphProblem[]): WaterfallGraphResult<OrderedWaterfallGraph> {
+  return { ok: false, error: problems[0].message, problems };
+}
+
 export function validateAndOrderWaterfallGraph(
   graph: RawWaterfallGraph,
   options: CheckOptions,
-): WaterfallParseResult<OrderedWaterfallGraph> {
-  const sized = checkSourceLineAndRoomSizes({ graph, options });
-  if (!sized.ok) return sized;
-  const withFinal = checkOneFinal(sized.value);
-  if (!withFinal.ok) return withFinal;
-  const routed = groupRouteLines(withFinal.value);
-  if (!routed.ok) return routed;
-  const banded = readRoomBands(routed.value);
-  if (!banded.ok) return banded;
-  const edged = readEdges(banded.value);
-  if (!edged.ok) return edged;
-  const fed = readStandingsSource(edged.value);
-  if (!fed.ok) return fed;
-  const winsRead = checkWinsBands(fed.value);
-  if (!winsRead.ok) return winsRead;
-  const prefixed = checkFixedPrefix(winsRead.value);
-  if (!prefixed.ok) return prefixed;
-  const walked = walkRoutes(prefixed.value);
-  if (!walked.ok) return walked;
-  const sending = checkRoundsSendOn(walked.value);
-  if (!sending.ok) return sending;
-  const totalled = checkDeclaredTotals(sending.value);
-  if (!totalled.ok) return totalled;
-  const counted = checkHeadCount(totalled.value);
-  if (!counted.ok) return counted;
-  return orderCheckedGraph(counted.value);
+): WaterfallGraphResult<OrderedWaterfallGraph> {
+  const { checked, problems } = checkGraph(graph, options);
+  if (problems.length > 0 || !checked?.ordering) return refused(problems);
+  const ordered = orderCheckedGraph(checked, checked.ordering);
+  if (!ordered.ok) return refused([{ message: ordered.error, round: ordered.round }]);
+  const unreached = findUnreachedRound(ordered.value);
+  return unreached ? refused([unreached]) : ordered;
 }
