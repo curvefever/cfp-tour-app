@@ -78,6 +78,7 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 - **H11. Gap: two older screen glitches with several admins**: a change carried by Start can briefly leave the screen when an older snapshot arrives during the call; a dismissed re-draw offer is written back by another admin's open tab.
 - **H12. Decision pending — should the "Not saved" notice stay in view while scrolling?** It sits at the top with the other banners.
 - **H13. Gap: the individual reserves box may stop locking** if it disappears under the cursor when another admin changes the format: no blur is sent, so the app still counts this admin as in it (`RosterPanel.tsx`, `useTextLock`). *Read in the code, not tested.*
+- **H14. Gap — Text typed before a box is disabled can be dropped** (rules text and notes, `useDraftText.ts`, `enter`). An admin types in the box when another admin finishes the tournament, then reopens it; if the browser sent no blur when the box was disabled, the text counts as unchanged on the next entry and is discarded on leaving. Reproduced in the test environment only: Chromium sends the blur, Firefox and Safari not checked. Tried in the review: `entered.current ??= draft` fixes it.
 - **H3. To do — "Unofficial" tournaments, and admins limited to them**: a visible, listed mark for a tournament outside the official tour; later, a role below Tour Host with admin rights on Unofficial tournaments only, checked per tournament on the server (`requireTourAdminPermission`). With it, "Login tokens" under "Waiting on CFP".
 
 ### I. Screens and texts
