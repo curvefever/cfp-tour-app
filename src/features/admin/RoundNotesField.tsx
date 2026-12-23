@@ -12,8 +12,10 @@ import { createDefaultInfo } from '../../domain/tournament/state-defaults';
 import type { TournamentInfo } from '../../domain/tournament/types';
 import { Alert } from '../../components/ui';
 import { RoundNoteLines } from '../bracket/RoundSettingsBand';
+import { EditAnywayButton } from '../presence/EditAnywayButton';
 import { EditingTag } from '../presence/EditingTag';
-import { ROUND_NOTE_CONTROL_PREFIX } from '../presence/presence.shared';
+import { fieldOfControl, ROUND_NOTE_CONTROL_PREFIX } from '../presence/presence.shared';
+import { useTextLock } from '../presence/useTextLock';
 import { MAX_NOTE_PICTURES, notePictureCount, notePicturesOf } from '../tournaments/note-pictures.shared';
 import { useTournamentApp } from '../tournament/TournamentProvider';
 import { NotePictureControl } from './NotePictureControl';
@@ -22,7 +24,7 @@ import { NoteTextarea } from './NoteTextarea';
 const HELP =
   "Shown under each round's title on the Bracket. **bold** works; a new line starts a new line. A round of several games has a box per game; a picture opens full size when clicked and can be used in several boxes.";
 
-/** A settings box: its text, saved when the box is left, and its picture. A failed picture change shows under the box. */
+/** A settings box: its text, saved when the box is left, and its picture. Who else is in it, and a failed picture change, show under the box. */
 function NoteBox({
   id,
   note,
@@ -41,6 +43,8 @@ function NoteBox({
   title: string;
 }) {
   const [error, setError] = useState('');
+  const { readOnly } = useTournamentApp();
+  const lock = useTextLock(id);
   // `relative`: the picture picker opens against the whole box.
   return (
     <div className='relative min-w-0 flex-1'>
@@ -48,6 +52,7 @@ function NoteBox({
         <NoteTextarea
           className='min-w-30 flex-1 px-2 py-1.5 placeholder:text-xs placeholder:leading-[22px]'
           id={id}
+          lock={lock}
           note={note}
           onSave={onSave}
         />
@@ -59,6 +64,10 @@ function NoteBox({
           slot={slot}
           title={title}
         />
+      </div>
+      <div className='flex flex-wrap items-center gap-2 not-empty:mt-1'>
+        <EditingTag className='ml-0' field={fieldOfControl(id) ?? ''} />
+        {readOnly ? null : <EditAnywayButton lock={lock} />}
       </div>
       {error ? (
         <Alert className='mt-1' tone='danger'>
@@ -133,7 +142,7 @@ function picturesUsed(info: TournamentInfo | undefined): number {
 
 /**
  * The settings of every round of the generated schedule, one compact one-line card each, with a line per game inside the card of a round of
- * several games; who else is in any of them shows on the group's title.
+ * several games; who else is in a box shows under it.
  */
 export function RoundNotesField() {
   const { state } = useTournamentApp();
@@ -141,10 +150,7 @@ export function RoundNotesField() {
   return (
     <div className='flex flex-col gap-2.5'>
       <div>
-        <div className='text-sm font-bold'>
-          Round settings
-          <EditingTag field='info.roundNotes' />
-        </div>
+        <div className='text-sm font-bold'>Round settings</div>
         <p className='mt-1 text-[13px] text-muted'>{HELP}</p>
       </div>
       {rows.length > 0 ? (

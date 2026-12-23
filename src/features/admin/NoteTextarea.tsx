@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cn, Textarea } from '../../components/ui';
+import type { TextLock } from '../presence/useTextLock';
 import { useTournamentApp } from '../tournament/TournamentProvider';
 
 /** The most characters a settings note holds, a round's or a game's. */
@@ -17,15 +18,18 @@ function useAutoGrow(value: string) {
   return box;
 }
 
-/** One settings note: a one-line box that grows with the text. It is saved when the box is left, like the rules text. */
+/** One settings note: a one-line box that grows with the text. It is saved when the box is left, like the rules text, and shut while another admin is in it. */
 export function NoteTextarea({
   className,
   id,
+  lock,
   note,
   onSave,
 }: {
   className?: string;
   id: string;
+  /** Who else is in this box (`useTextLock`). */
+  lock: TextLock;
   /** The stored text. */
   note: string;
   onSave: (text: string) => void;
@@ -44,13 +48,17 @@ export function NoteTextarea({
   return (
     <Textarea
       className={cn('min-h-8.5 resize-none overflow-hidden py-1 text-sm leading-5', className)}
-      disabled={readOnly}
+      disabled={readOnly || Boolean(lock.lockedBy)}
       id={id}
       maxLength={MAX_NOTE_LENGTH}
-      onBlur={save}
+      onBlur={() => {
+        lock.onBlur();
+        save();
+      }}
       onChange={(event) => setDraft(event.target.value)}
       onFocus={() => {
         focused.current = true;
+        lock.onFocus();
       }}
       placeholder='No specific settings'
       ref={box}

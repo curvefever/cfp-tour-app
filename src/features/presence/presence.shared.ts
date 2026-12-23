@@ -94,7 +94,10 @@ const CONTROL_FIELDS: Record<string, string> = {
   'cfg-teams-per-room': 'gameFormat',
 };
 
-/** Every round settings textarea has an id with this prefix and stands for the one `info.roundNotes` field. */
+/**
+ * Every round settings textarea has an id with this prefix, then its round's number on screen and, for a game's box,
+ * the game: each box is a field of its own (`info.roundNotes.3`, `info.roundNotes.3.g2`).
+ */
 export const ROUND_NOTE_CONTROL_PREFIX = 'info-round-note-';
 
 /** Every round override select has an id with this prefix and stands for the one `matchOverrides` setting. */
@@ -110,9 +113,28 @@ export function fieldOfControl(controlId: string | null | undefined): string | n
   if (!controlId) return null;
   const named = CONTROL_FIELDS[controlId];
   if (named) return named;
-  if (controlId.startsWith(ROUND_NOTE_CONTROL_PREFIX)) return 'info.roundNotes';
+  if (controlId.startsWith(ROUND_NOTE_CONTROL_PREFIX)) {
+    return ['info.roundNotes', ...controlId.slice(ROUND_NOTE_CONTROL_PREFIX.length).split('-')].join('.');
+  }
   if (controlId.startsWith(MATCH_OVERRIDE_CONTROL_PREFIX)) return 'matchOverrides';
   if (!controlId.startsWith('cfg-')) return null;
   const key = controlId.slice(4).replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase());
   return SETUP_KEYS.has(key) ? key : null;
+}
+
+/** The field the score boxes of a room stand for: who is typing is announced per room, not per box. */
+export function scoreRoomField(roundIndex: number, room: number): string {
+  return `scores.r${roundIndex}.rm${room}`;
+}
+
+/** The field the Final's score boxes stand for. */
+export const FINAL_SCORES_FIELD = 'scores.final';
+
+/** The attribute by which a control names its own presence field, for one whose id names none (a score box). */
+export const PRESENCE_FIELD_ATTRIBUTE = 'data-presence-field';
+
+/** The presence field of an element: the one it names itself, else the one its id stands for (`fieldOfControl`). */
+export function fieldOfElement(element: Element | null | undefined): string | null {
+  if (!element) return null;
+  return element.getAttribute(PRESENCE_FIELD_ATTRIBUTE) ?? fieldOfControl(element.id);
 }

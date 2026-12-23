@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { createDefaultInfo } from '../../domain/tournament/state-defaults';
 import { Alert, SectionPanel, Textarea } from '../../components/ui';
+import { EditAnywayButton } from '../presence/EditAnywayButton';
 import { PresenceField } from '../presence/PresenceField';
+import { useTextLock } from '../presence/useTextLock';
 import { imageFiles, readClipboardImages } from '../info/clipboard-images';
 import { shrinkImageFile } from '../info/image-shrink';
 import { ScreenshotThumb } from '../info/ScreenshotThumb';
@@ -20,6 +22,7 @@ export function RulesTextField() {
   const stored = state.info?.rulesText ?? '';
   const [draft, setDraft] = useState(stored);
   const focused = useRef(false);
+  const lock = useTextLock('info-rules-text');
   useEffect(() => {
     if (!focused.current) setDraft(stored);
   }, [stored]);
@@ -32,18 +35,27 @@ export function RulesTextField() {
     }));
   }
   return (
-    <PresenceField className='mb-0' label='Rules for this tournament' htmlFor='info-rules-text'>
+    <PresenceField
+      className='mb-0'
+      label='Rules for this tournament'
+      labelAction={readOnly || !lock.lockedBy ? null : <EditAnywayButton lock={lock} />}
+      htmlFor='info-rules-text'
+    >
       <Textarea
         className='text-sm leading-normal'
         id='info-rules-text'
-        disabled={readOnly}
+        disabled={readOnly || Boolean(lock.lockedBy)}
         value={draft}
         placeholder='Specific rules, shown on the Info tab…'
         onChange={(event) => setDraft(event.target.value)}
         onFocus={() => {
           focused.current = true;
+          lock.onFocus();
         }}
-        onBlur={save}
+        onBlur={() => {
+          lock.onBlur();
+          save();
+        }}
       />
       <p className='mt-1.5 text-[13px] text-muted'>{FORMATTING_HINT}</p>
     </PresenceField>

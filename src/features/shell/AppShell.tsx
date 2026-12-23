@@ -13,6 +13,7 @@ import { RankingsView } from '../rankings/RankingsView';
 import { StandingsView } from '../standings/StandingsView';
 import { TournamentsView } from '../tournaments/TournamentsView';
 import { UNAVAILABLE_DETAIL, UNAVAILABLE_NOTICE } from '../tournaments/visit';
+import { PresenceProvider } from '../presence/PresenceProvider';
 import { NotSavedNotice } from '../tournament/NotSavedNotice';
 import { useTournamentApp } from '../tournament/TournamentProvider';
 import { NewVersionBanner } from '../version/NewVersionBanner';
@@ -67,6 +68,8 @@ export function AppShell() {
     nowMs: Date.now(),
   });
   const tabs = visibleTabs(tabContext);
+  // Who types where is for admins only: a viewer, or an admin viewing as one, subscribes to nothing and sends nothing.
+  const presenceId = app.unlocked && !app.spectating ? (app.state.tournamentId ?? '') : '';
   const activeTab = effectiveTab(app.activeTab, tabContext);
 
   return (
@@ -105,61 +108,63 @@ export function AppShell() {
         className={cn(PAGE_BOX, 'py-5 max-[700px]:py-3.5')}
         data-hydrated={app.hydrated ? 'true' : 'false'}
       >
-        {activeTab === 'tournaments' ? (
-          <section id='view-tournaments'>
+        <PresenceProvider tournamentId={presenceId}>
+          {activeTab === 'tournaments' ? (
+            <section id='view-tournaments'>
+              <TabContent>
+                {app.visitNotice ? (
+                  <Alert
+                    className='mb-6.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-4.5 py-3.5 text-base'
+                    role='status'
+                    tone='warning'
+                  >
+                    <span className='font-bold text-cfp-orange-text'>{app.visitNotice}</span>
+                    {app.visitNotice === UNAVAILABLE_NOTICE ? (
+                      <span className='text-foreground'>{UNAVAILABLE_DETAIL}</span>
+                    ) : null}
+                    <button className='ml-auto cursor-pointer underline' onClick={app.dismissVisitNotice}>
+                      Dismiss
+                    </button>
+                  </Alert>
+                ) : null}
+                <TournamentsView onLogIn={() => setLoginOpen(true)} />
+              </TabContent>
+            </section>
+          ) : null}
+          {activeTab === 'info' ? (
+            <section id='view-info'>
+              <TabContent>
+                <InfoView />
+              </TabContent>
+            </section>
+          ) : null}
+          {activeTab === 'admin' ? (
+            <section id='view-admin'>
+              <TabContent>
+                {app.state.tournamentId ? <LoadedTournamentAdmin /> : <AdminTournamentList />}
+              </TabContent>
+            </section>
+          ) : null}
+          {activeTab === 'standings' ? (
+            <section id='view-standings'>
+              <TabContent>
+                <StandingsView />
+              </TabContent>
+            </section>
+          ) : null}
+          <section id='view-bracket' hidden={activeTab !== 'bracket'}>
             <TabContent>
-              {app.visitNotice ? (
-                <Alert
-                  className='mb-6.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-4.5 py-3.5 text-base'
-                  role='status'
-                  tone='warning'
-                >
-                  <span className='font-bold text-cfp-orange-text'>{app.visitNotice}</span>
-                  {app.visitNotice === UNAVAILABLE_NOTICE ? (
-                    <span className='text-foreground'>{UNAVAILABLE_DETAIL}</span>
-                  ) : null}
-                  <button className='ml-auto cursor-pointer underline' onClick={app.dismissVisitNotice}>
-                    Dismiss
-                  </button>
-                </Alert>
-              ) : null}
-              <TournamentsView onLogIn={() => setLoginOpen(true)} />
+              <BracketView />
             </TabContent>
           </section>
-        ) : null}
-        {activeTab === 'info' ? (
-          <section id='view-info'>
-            <TabContent>
-              <InfoView />
-            </TabContent>
-          </section>
-        ) : null}
-        {activeTab === 'admin' ? (
-          <section id='view-admin'>
-            <TabContent>
-              {app.state.tournamentId ? <LoadedTournamentAdmin /> : <AdminTournamentList />}
-            </TabContent>
-          </section>
-        ) : null}
-        {activeTab === 'standings' ? (
-          <section id='view-standings'>
-            <TabContent>
-              <StandingsView />
-            </TabContent>
-          </section>
-        ) : null}
-        <section id='view-bracket' hidden={activeTab !== 'bracket'}>
-          <TabContent>
-            <BracketView />
-          </TabContent>
-        </section>
-        {activeTab === 'rankings' ? (
-          <section id='view-rankings'>
-            <TabContent>
-              <RankingsView />
-            </TabContent>
-          </section>
-        ) : null}
+          {activeTab === 'rankings' ? (
+            <section id='view-rankings'>
+              <TabContent>
+                <RankingsView />
+              </TabContent>
+            </section>
+          ) : null}
+        </PresenceProvider>
       </main>
       {signedInViewer && ['connecting', 'waiting', 'unavailable'].includes(app.syncStatus.kind) ? (
         <div role='status'>

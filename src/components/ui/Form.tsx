@@ -48,17 +48,30 @@ export function Field({
   className,
   htmlFor,
   label,
+  labelAction,
 }: {
   children: ReactNode;
   className?: string;
   htmlFor?: string;
   label: ReactNode;
+  /** A control beside the label, outside it (so it is no part of the field's name). */
+  labelAction?: ReactNode;
 }) {
+  const labelElement = (
+    <label className='mb-1 block text-sm font-bold' htmlFor={htmlFor}>
+      {label}
+    </label>
+  );
   return (
     <div className={cn('mb-3', className)}>
-      <label className='mb-1 block text-sm font-bold' htmlFor={htmlFor}>
-        {label}
-      </label>
+      {labelAction ? (
+        <div className='flex flex-wrap items-center gap-x-2'>
+          {labelElement}
+          {labelAction}
+        </div>
+      ) : (
+        labelElement
+      )}
       {children}
     </div>
   );

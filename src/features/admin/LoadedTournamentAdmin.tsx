@@ -1,5 +1,4 @@
 import { Alert, PageHeading } from '../../components/ui';
-import { PresenceProvider } from '../presence/PresenceProvider';
 import { useTournamentApp } from '../tournament/TournamentProvider';
 import { useTournamentTitle } from '../tournament/useTournamentTitle';
 import { isDraft } from '../tournaments/tournament-lifecycle';
@@ -38,14 +37,12 @@ export function LoadedTournamentAdmin() {
         </Alert>
       ) : null}
       {kind === 'connecting' || kind === 'waiting' || kind === 'unavailable' ? null : (
-        <PresenceProvider tournamentId={app.state.tournamentId ?? ''}>
-          <div className='flex flex-col gap-5'>
-            {app.state.started ? <SyncStatusLine /> : null}
-            <TournamentStatusPanel />
-            {shareable ? <CopyViewerLink className='min-[700px]:hidden max-[700px]:w-full' /> : null}
-            {app.state.started ? <RunningAdmin /> : <SetupView />}
-          </div>
-        </PresenceProvider>
+        <div className='flex flex-col gap-5'>
+          {app.state.started ? <SyncStatusLine /> : null}
+          <TournamentStatusPanel />
+          {shareable ? <CopyViewerLink className='min-[700px]:hidden max-[700px]:w-full' /> : null}
+          {app.state.started ? <RunningAdmin /> : <SetupView />}
+        </div>
       )}
     </div>
   );

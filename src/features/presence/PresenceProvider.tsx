@@ -12,7 +12,7 @@ import {
 import { useAuth } from '../auth/AuthProvider';
 import { subscribePresence, subscribeServerClockOffset } from '../sync/firebase-client';
 import { PresenceSender } from './presence-sender';
-import { activeEditors, fieldOfControl, type PresenceMap } from './presence.shared';
+import { activeEditors, fieldOfElement, type PresenceMap } from './presence.shared';
 import { setSetupPresence } from './presence.server-fns';
 
 const CLOCK_TICK_MS = 5000;
@@ -29,6 +29,12 @@ const PresenceContext = createContext<PresenceContextValue>(NO_EDITORS);
 /** Who else is in which field; nobody outside a `PresenceProvider`. */
 export function usePresence(): PresenceContextValue {
   return useContext(PresenceContext);
+}
+
+/** The names of the other admins in `field`, undefined when nobody is (or for no field). */
+export function useEditorsOf(field: string | null | undefined): string[] | undefined {
+  const { editors } = usePresence();
+  return field ? editors[field] : undefined;
 }
 
 /** The other admins who are in each field of the tournament, kept current; the age of an announcement is read on the database clock. */
@@ -57,7 +63,7 @@ function useEditors(tournamentId: string): Record<string, string[]> {
 }
 
 function fieldInFocus(): string | null {
-  return fieldOfControl(document.activeElement?.id);
+  return fieldOfElement(document.activeElement);
 }
 
 /** Announces the field this admin is in, and withdraws it when they leave it, hide the tab or close it. */
@@ -83,20 +89,21 @@ function usePresenceSender(tournamentId: string) {
     };
   }, [tournamentId]);
   const onFocus = useCallback((event: FocusEvent) => {
-    const field = fieldOfControl((event.target as HTMLElement).id);
+    const field = fieldOfElement(event.target);
     if (field) sender.current?.enter(field);
   }, []);
   const onBlur = useCallback((event: FocusEvent) => {
-    const field = fieldOfControl((event.target as HTMLElement).id);
+    const field = fieldOfElement(event.target);
     if (field) sender.current?.leave(field);
   }, []);
   return { onFocus, onBlur };
 }
 
 /**
- * Around the admin screen of a loaded tournament: the focus of every form control inside it is announced to the
- * other admins, and the announcements of theirs are shown as tags (see `PresenceField`). Presence is only shown:
- * it never goes through the tournament's or the Setup form's sync.
+ * Around the tabs, for an admin on a loaded tournament (`tournamentId` is '' otherwise, and nothing is subscribed
+ * or sent): the focus of every form control inside it is announced to the other admins, and the announcements of
+ * theirs are shown as tags (see `PresenceField`, `RoomEditingTag`) and shut the long texts (`useTextLock`).
+ * Presence never goes through the tournament's or the Setup form's sync.
  */
 export function PresenceProvider({ tournamentId, children }: { tournamentId: string; children: ReactNode }) {
   const editors = useEditors(tournamentId);

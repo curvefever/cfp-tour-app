@@ -13,6 +13,9 @@ import { roundMatchTag } from '../tournament/components/match-format-tag';
 import { scoredTeamSize } from '../../domain/tournament/scoring';
 import type { TournamentRound, TournamentState } from '../../domain/tournament/types';
 import { cn, roomHeaderClassName } from '../../components/ui';
+import { scoreRoomField } from '../presence/presence.shared';
+import { useEditorsOf } from '../presence/PresenceProvider';
+import { RoomEditingTag } from '../presence/RoomEditingTag';
 import { ExitIcon } from '../tournament/components/ExitIcon';
 import { type ExitLine, poolingExitLines, roomExitLines } from '../tournament/components/exit-lines';
 import { GamesHeader } from './GameScores';
@@ -104,6 +107,7 @@ export function RoomFrame({
   lines = [],
   matchTag,
   note,
+  presenceField,
   scroll,
   title,
 }: {
@@ -115,6 +119,8 @@ export function RoomFrame({
   matchTag?: string;
   /** A line under the title: the places a ranking room decides. */
   note?: string;
+  /** The presence field of the room's score boxes: who else is typing in them shows before `corner`. */
+  presenceField?: string;
   /** The rows have game cells wider than the card: it scrolls them sideways (where `layout` says), the names fixed on the left; the points column's width, for the pinned end. */
   scroll?: { layout: RowLayout; points: number };
   /** Where the room's places go: shown by the arrow icon at the right of the header (no icon without lines). */
@@ -122,6 +128,14 @@ export function RoomFrame({
   /** Null for the one room of a Custom bracket round: no header, the round's title bar carries its name and its arrow. */
   title: string | null;
 }) {
+  const editors = useEditorsOf(presenceField);
+  const controls =
+    editors || corner ? (
+      <>
+        {editors ? <RoomEditingTag names={editors} /> : null}
+        {corner}
+      </>
+    ) : null;
   return (
     <div className='relative rounded-xs bg-surface outline-2 outline-cfp-game-frame'>
       {title === null ? null : (
@@ -143,12 +157,17 @@ export function RoomFrame({
             </span>
           ) : null}
           <span className='flex-1' />
-          {corner ? <span className='flex items-center gap-1.5 pr-1.5'>{corner}</span> : null}
+          {controls ? (
+            // With a name in it, this span gives up its width first, so the name is cut and the title stays whole.
+            <span className={cn('flex items-center gap-1.5 pr-1.5', editors && 'min-w-0 shrink-[100]')}>
+              {controls}
+            </span>
+          ) : null}
           <ExitIcon label={`Where players go from ${title}`} lines={lines} />
         </div>
       )}
-      {title === null && corner ? (
-        <div className='flex items-center justify-end gap-1.5 px-3 pt-1.5 text-foreground'>{corner}</div>
+      {title === null && controls ? (
+        <div className='flex items-center justify-end gap-1.5 px-3 pt-1.5 text-foreground'>{controls}</div>
       ) : null}
       {note ? <div className='px-3 pt-1.5 pb-0.5 text-xs font-bold text-muted'>{note}</div> : null}
       {scroll ? (
@@ -291,6 +310,7 @@ export function RoomCard({
       lines={lines}
       matchTag={roundMatchTag(state, roundIndex)}
       note={placesNote}
+      presenceField={scoreRoomField(roundIndex, room)}
       scroll={gameColumns ? { layout, points: points ? pointsWidth(resultCodes !== null) : 0 } : undefined}
       title={namesItsRooms(round) ? title : null}
     >

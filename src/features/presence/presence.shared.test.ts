@@ -3,7 +3,10 @@ import {
   PRESENCE_STALE_MS,
   activeEditors,
   editingText,
+  FINAL_SCORES_FIELD,
   fieldOfControl,
+  fieldOfElement,
+  scoreRoomField,
   parsePresence,
   presenceKey,
   presenceName,
@@ -94,10 +97,12 @@ describe('fieldOfControl', () => {
     expect(fieldOfControl('info-rules-text')).toBe('info.rulesText');
   });
 
-  it('maps every round settings textarea, game boxes included, onto the one roundNotes field', () => {
-    expect(fieldOfControl('info-round-note-0')).toBe('info.roundNotes');
-    expect(fieldOfControl('info-round-note-7')).toBe('info.roundNotes');
-    expect(fieldOfControl('info-round-note-3-g2')).toBe('info.roundNotes');
+  it('gives each round settings box, game boxes included, a field of its own that the server accepts', () => {
+    const fields = ['info-round-note-0', 'info-round-note-3', 'info-round-note-3-g2'].map(fieldOfControl);
+    expect(fields).toEqual(['info.roundNotes.0', 'info.roundNotes.3', 'info.roundNotes.3.g2']);
+    for (const field of fields) {
+      expect(validatePresenceInput({ tournamentId: 't1', field }).field).toBe(field);
+    }
   });
 
   it('maps no other info- id', () => {
@@ -163,5 +168,25 @@ describe('validatePresenceInput', () => {
     expect(() => validatePresenceInput(null as unknown as { tournamentId: string; field: null })).toThrow(
       'Invalid presence',
     );
+  });
+});
+
+describe('the score boxes', () => {
+  it('stand for their room, or for the Final, in fields the server accepts', () => {
+    expect(scoreRoomField(2, 1)).toBe('scores.r2.rm1');
+    expect(FINAL_SCORES_FIELD).toBe('scores.final');
+    for (const field of [scoreRoomField(12, 27), FINAL_SCORES_FIELD]) {
+      expect(validatePresenceInput({ tournamentId: 't1', field }).field).toBe(field);
+    }
+  });
+
+  it('name their field themselves, before anything their id says', () => {
+    const element = (id: string, field?: string) =>
+      ({ id, getAttribute: () => field ?? null }) as unknown as Element;
+    expect(fieldOfElement(element('', 'scores.r2.rm1'))).toBe('scores.r2.rm1');
+    expect(fieldOfElement(element('cfg-title', 'scores.final'))).toBe('scores.final');
+    expect(fieldOfElement(element('cfg-title'))).toBe('title');
+    expect(fieldOfElement(element(''))).toBeNull();
+    expect(fieldOfElement(null)).toBeNull();
   });
 });

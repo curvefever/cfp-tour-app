@@ -7,16 +7,15 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **H1**.
-2. **F13**.
-3. **E4**.
-4. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
-5. **A2**, once bundle B is done.
-6. **I3b**, the full Setup rework, then **I5**.
-7. **J4**.
-8. **G3**, then **G1**.
-9. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
-10. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
+1. **F13**.
+2. **E4**.
+3. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
+4. **A2**, once bundle B is done.
+5. **I3b**, the full Setup rework, then **I5**.
+6. **J4**.
+7. **G3**, then **G1**.
+8. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
+9. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
 **Later, bigger or unclear:** I4, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
 
@@ -71,7 +70,13 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
   - **Idea — The big ones, for a scoping session with the organiser first**: named saved templates; a starter wizard (a shape and a count in, a graph that adds up out); a drag-and-drop canvas.
 
 ### H. Safety on a tournament day, and the tournament's lifecycle (`live-sync.ts`, `tournaments/`, the permission check)
-- **H1. To do on request — Several admins at once**: lift the limits in `docs/platform.md`, "Sync and persistence" (Next Round can advance without a score still on its way; the last Setup save wins; the rules text is sent when its box is left).
+- **H6. Gap: a correction saved by another admin while a ✎ box is open is overwritten.** Saving the box for the same room replaces it without a warning. The box can stay open for minutes. Idea, not tried: send only the scores changed in the box. *Read in the code, not tested.*
+- **H7. Gap: a typed score can vanish without a word** when, while someone is in its box, another admin renames that player or finishes the tournament. For the rename, a small fix: save it for the new name, as a waiting score does.
+- **H8. Gap: an undo can be dropped.** An admin sets a value, the write is stored but its answer is lost, and they set it back before the next snapshot: nothing is sent, and the snapshot brings the undone value back, with no message (`live-sync.ts`, `push` with an empty patch).
+- **H9. Gap: a team member swapped out and back while someone types in their box** is reported as not saved. *Read in the code, not tested.*
+- **H10. Gap: deleting a tournament can unload the one opened meanwhile** (`changeStatus`, `useStatusActions.ts`, when the delete finishes after another tournament is loaded). *Read in the code, not tested.*
+- **H11. Gap: two older screen glitches with several admins**: a change carried by Start can briefly leave the screen when an older snapshot arrives during the call; a dismissed re-draw offer is written back by another admin's open tab.
+- **H12. Decision pending — should the "Not saved" notice stay in view while scrolling?** It sits at the top with the other banners.
 - **H3. To do — "Unofficial" tournaments, and admins limited to them**: a visible, listed mark for a tournament outside the official tour; later, a role below Tour Host with admin rights on Unofficial tournaments only, checked per tournament on the server (`requireTourAdminPermission`). With it, "Login tokens" under "Waiting on CFP".
 
 ### I. Screens and texts
@@ -83,6 +88,7 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 
 ### J. Tests and code health
 - **J4. To do if wanted — A pass on long screen components**, after I3b: `DraftEditor`, `BracketRounds`, `BracketView`, `WaterfallGraphEditor`, `RunningWaterfallPanel`, `ManageRoster`, `AppShell`, `RoomRow`, `waterfall-draft.ts` and `layered-search.ts`'s `createBracketSearch`.
+- **J6. Gap: tests missing around the several-admins build**: a score box focused but not typed in; the "round never opened" reason through the provider; the "Not saved" notice being for admins only; two notes with the same time and different text; the ✎ line when a later report adds it.
 
 ## Parked
 Not built unless the organiser brings it back.

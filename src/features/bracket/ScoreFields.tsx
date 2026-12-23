@@ -5,6 +5,7 @@ import { scoreKey } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
 import { CommitScoreInput, ScoreInput, cn } from '../../components/ui';
 import { useLostBoxReport, useScoreWriter } from './ScoreDraftContext';
+import { scoreRoomField } from '../presence/presence.shared';
 import { handOversOfPath } from '../sync/score-seats';
 import type { RowLayoutClasses } from './game-columns';
 import { DefenderShield } from '../tournament/components/DefenderShield';
@@ -117,6 +118,7 @@ export function BracketScoreInput({
       step={1}
       value={String(state.scores[scoreKey] ?? '')}
       data-key={scoreKey}
+      data-presence-field={scoreRoomField(roundIndex, room)}
       onCommit={(value) => writeState((current) => withScore(current, value))}
       onDiscard={(draft) => reportLost?.(state, withScore(state, draft))}
     />

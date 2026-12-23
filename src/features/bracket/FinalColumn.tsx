@@ -9,6 +9,7 @@ import { seedOrder } from '../../domain/tournament/room-seed-order';
 import { scoredTeamSize } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
 import { Button, ButtonRow } from '../../components/ui';
+import { FINAL_SCORES_FIELD } from '../presence/presence.shared';
 import { useTournamentApp } from '../tournament/TournamentProvider';
 import { GamesHeader } from './GameScores';
 import { FinalRow } from './FinalRow';
@@ -170,6 +171,7 @@ export function FinalColumn({
       ) : null}
       <RoomFrame
         matchTag={roundMatchTag(state, roundIndex)}
+        presenceField={FINAL_SCORES_FIELD}
         title={namesItsRooms(round) ? roomTitle(round, 0) : null}
       >
         <div className={scrollableCardClass}>

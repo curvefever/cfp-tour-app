@@ -1,10 +1,14 @@
 import { PRESENCE_REPEAT_MS } from './presence.shared';
 
+/** How long leaving a field waits before it is announced, so going on to another box of the same field sends nothing. */
+export const PRESENCE_LEAVE_DELAY_MS = 300;
+
 export type SendPresence = (tournamentId: string, field: string | null) => Promise<unknown>;
 
 /**
- * Tells the database which field of a tournament's Setup this admin is in: once on entering it, again every
- * `PRESENCE_REPEAT_MS` while they stay, and `null` on leaving. Nothing else is sent. The calls go one after the
+ * Tells the database which field of a tournament this admin is in: once on entering it, again every
+ * `PRESENCE_REPEAT_MS` while they stay, and `null` `PRESENCE_LEAVE_DELAY_MS` after they left it (at once when the
+ * tab is hidden or the tournament unloaded). Nothing else is sent. The calls go one after the
  * other, so an older one can never land after a newer one, and a failed call is dropped (the others' tags
  * simply fade after `PRESENCE_STALE_MS`).
  */
@@ -12,6 +16,7 @@ export class PresenceSender {
   private field: string | null = null;
   private announced = false;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private leaving: ReturnType<typeof setTimeout> | null = null;
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -23,6 +28,8 @@ export class PresenceSender {
   ) {}
 
   enter(field: string): void {
+    // Back in the field before its leaving was announced: nothing has changed for the others.
+    if (this.cancelLeaving() && this.field === field) return;
     this.field = field;
     this.announce();
     this.startRepeating();
@@ -30,29 +37,41 @@ export class PresenceSender {
 
   /** The admin left `field`; a field they already left for another one is ignored. */
   leave(field: string): void {
-    if (this.field !== field) return;
-    this.field = null;
-    this.stopRepeating();
-    this.clear();
+    if (this.field !== field || this.leaving) return;
+    this.leaving = setTimeout(() => this.end(), PRESENCE_LEAVE_DELAY_MS);
   }
 
   /** The tab is hidden or closing: the announcement is withdrawn, and resumes with `show` if the field is still the admin's. */
   hide(): void {
+    if (this.leaving) return this.end();
     this.stopRepeating();
     this.clear();
   }
 
   show(): void {
-    if (!this.field) return;
+    if (!this.field || this.leaving) return;
     this.announce();
     this.startRepeating();
   }
 
   /** The tournament is unloaded or switched. */
   dispose(): void {
+    this.end();
+  }
+
+  private end(): void {
+    this.cancelLeaving();
     this.field = null;
     this.stopRepeating();
     this.clear();
+  }
+
+  /** Whether a leaving was waiting to be announced; it no longer is. */
+  private cancelLeaving(): boolean {
+    if (!this.leaving) return false;
+    clearTimeout(this.leaving);
+    this.leaving = null;
+    return true;
   }
 
   private announce(): void {

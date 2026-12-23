@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PresenceSender } from './presence-sender';
+import { PRESENCE_LEAVE_DELAY_MS, PresenceSender } from './presence-sender';
 import { PRESENCE_REPEAT_MS } from './presence.shared';
 
 describe('PresenceSender', () => {
@@ -29,6 +29,54 @@ describe('PresenceSender', () => {
     await vi.advanceTimersByTimeAsync(PRESENCE_REPEAT_MS * 3);
     expect(send).toHaveBeenCalledTimes(4);
     expect(send.mock.calls.every(([, field]) => field === 'roster')).toBe(true);
+  });
+
+  it('goes from box to box of one field with one call', async () => {
+    const { send, sender } = setup();
+    for (let box = 0; box < 4; box += 1) {
+      sender.enter('scores.r2.rm1');
+      sender.leave('scores.r2.rm1');
+      await vi.advanceTimersByTimeAsync(PRESENCE_LEAVE_DELAY_MS - 1);
+    }
+    sender.enter('scores.r2.rm1');
+    await vi.advanceTimersByTimeAsync(PRESENCE_LEAVE_DELAY_MS * 2);
+    expect(send.mock.calls).toEqual([['t1', 'scores.r2.rm1']]);
+  });
+
+  it('goes on to another field with one call, without withdrawing first', async () => {
+    const { send, sender } = setup();
+    sender.enter('scores.r2.rm1');
+    sender.leave('scores.r2.rm1');
+    sender.enter('scores.r2.rm2');
+    await vi.advanceTimersByTimeAsync(PRESENCE_LEAVE_DELAY_MS * 2);
+    expect(send.mock.calls).toEqual([
+      ['t1', 'scores.r2.rm1'],
+      ['t1', 'scores.r2.rm2'],
+    ]);
+  });
+
+  it('withdraws a left field only after the delay, and at once when the tab is hidden', async () => {
+    const { send, sender } = setup();
+    sender.enter('roster');
+    sender.leave('roster');
+    await vi.advanceTimersByTimeAsync(PRESENCE_LEAVE_DELAY_MS - 1);
+    expect(send).toHaveBeenCalledTimes(1);
+    sender.hide();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(send.mock.calls.at(-1)).toEqual(['t1', null]);
+    sender.show();
+    await vi.advanceTimersByTimeAsync(PRESENCE_REPEAT_MS);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not announce again a field being left when the tab is shown', async () => {
+    const { send, sender } = setup();
+    sender.enter('roster');
+    sender.hide();
+    sender.leave('roster');
+    sender.show();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
   it('clears on leaving and stops repeating', async () => {
@@ -132,7 +180,7 @@ describe('PresenceSender', () => {
     const sender = new PresenceSender('t1', send);
     sender.enter('roster');
     sender.leave('roster');
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(PRESENCE_LEAVE_DELAY_MS);
     expect(send).toHaveBeenCalledTimes(1);
     release();
     await vi.advanceTimersByTimeAsync(0);

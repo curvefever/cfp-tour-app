@@ -22,12 +22,18 @@ import { authOf, settle, type AppRole } from './test-app';
 /** The state of the two fakes, which the mocked `firebase-client` hands to the provider. */
 const hooks = vi.hoisted(() => ({
   setupTransport: null as import('../features/sync/setup-sync').SetupTransport | null,
+  presence: null as ((presence: import('../features/presence/presence.shared').PresenceMap) => void) | null,
 }));
 
 vi.mock('../features/sync/firebase-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../features/sync/firebase-client')>()),
   getFirebaseSetupTransport: () => hooks.setupTransport,
-  subscribePresence: () => () => {},
+  subscribePresence: (_tournamentId: string, receive: NonNullable<typeof hooks.presence>) => {
+    hooks.presence = receive;
+    return () => {
+      hooks.presence = null;
+    };
+  },
   subscribeServerClockOffset: () => () => {},
   fetchTournamentOnce: () => Promise.reject(new Error('The test has no database to read.')),
   fetchSetupOnce: vi.fn(() => Promise.reject(new Error('The test has no database to read.'))),
@@ -76,6 +82,19 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
+
+/** Whether the app has asked to be told who else is in which field. */
+export function presenceSubscribed(): boolean {
+  return hooks.presence !== null;
+}
+
+/** Puts these admins in these fields, as their announcements arriving now would. */
+export function pushPresence(admins: Array<[name: string, field: string]>): void {
+  const receive = hooks.presence;
+  if (!receive) throw new Error('Presence is not subscribed.');
+  const at = Date.now();
+  act(() => receive(Object.fromEntries(admins.map(([name, field]) => [name, { name, field, at }]))));
+}
 
 /** How long the sync coordinator waits after a change before it sends the patch (`delayMs` in `live-sync.ts`). */
 const SYNC_DELAY_MS = 400;
@@ -210,6 +229,7 @@ afterEach(() => {
   delete window.__CURVE_TOUR_INDEX__;
   delete window.__CURVE_TOUR_SYNC_TRANSPORT__;
   hooks.setupTransport = null;
+  hooks.presence = null;
   // As in the render sweep: a page that logs an error fails its test. Last, so the cleanup always runs.
   expect(logged).toEqual([]);
 });
