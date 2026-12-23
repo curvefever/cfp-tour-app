@@ -30,7 +30,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 - eslint, prettier and typecheck on the changed files: clean. `vitest related`: 106 files, 1889 tests passed.
 - Screenshots on the `ffa37-quarters` fixture at 1280 and 390 px (screens project, temporary admin change and spec, both removed): the recap line, "Back to draft" on a started draft and on a published tournament, the spectator view's Rankings. No live check, no e2e (the plan lists neither).
 
-Full suite: (the final reviewer fills this in).
+Full suite: passed on `01eed8d6` (449 files, 11,096 tests), run at the final review as three `--shard` thirds at the same time (`--maxWorkers=2` each), all exit 0.
 
 **Out of scope.**
 - What "Back to draft" does, and its name.
