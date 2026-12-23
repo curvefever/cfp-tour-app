@@ -22,7 +22,7 @@ import {
   type WaterfallBracketConfig,
 } from './waterfall-bracket';
 import { applyMatchFormats, type MatchFormatConfig } from './round-match-formats';
-import { hasAppWrittenMark } from './rule-versions';
+import { countsMeetings, hasAppWrittenMark } from './rule-versions';
 import type { PoolingPhaseKey, RoomSize, ScheduleLogicKey, TournamentGroup, TournamentRound } from './types';
 
 interface TournamentProgression {
@@ -90,7 +90,8 @@ function buildPoolingPhase(
     case 'qual-table': {
       const result = qualificationTablePoolingPhase(input.config, input.format);
       if (input.format.drawPublication === 'fixed') {
-        const fixed = buildFixedRoomSchedule(input.roster, result.rounds);
+        const counted = countsMeetings({ gamemodeConfig: input.format });
+        const fixed = buildFixedRoomSchedule(input.roster, result.rounds, counted);
         result.rounds = result.rounds.map((round, index) => ({
           ...round,
           fixedRoomAssignments: fixed.rounds[index],

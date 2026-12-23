@@ -1,4 +1,4 @@
-import { storedBeforeRulesVersion } from '../rule-versions';
+import { CURRENT_RULES_VERSION, storedBeforeRulesVersion } from '../rule-versions';
 import { describe, expect, it } from 'vitest';
 import { computeGroupStandings, hasPendingTies } from '../advancement';
 import { detectTieBreaks } from '../room-ties';
@@ -340,7 +340,7 @@ describe('generating with match results', () => {
       scoring: 'match-results',
       matchResultPoints: [3, 2, 1, 0],
       tieMargin: 100,
-      rulesVersion: 1,
+      rulesVersion: CURRENT_RULES_VERSION,
     });
     expect(result.state.settings).toMatchObject({ matchResultPoints: '3, 2, 1, 0', tieMargin: '' });
   });

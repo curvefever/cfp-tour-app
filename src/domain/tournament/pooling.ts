@@ -11,6 +11,7 @@ import type {
   RoomSize,
   RoundAssignment,
   RoundRobinMode,
+  RulesVersion,
   TournamentGroup,
   TournamentRound,
   TournamentState,
@@ -57,6 +58,8 @@ export interface PoolingFormatConfig {
   nonCountingRounds: number;
   /** Only meaningful for qual-table/Swiss -- see fixed-draws.ts and schedule-generation.ts's buildPoolingPhase. */
   drawPublication?: DrawPublicationKey;
+  /** The rules the tournament plays: a published qualification table counts meetings from version 2 (`countsMeetings`). */
+  rulesVersion?: RulesVersion;
 }
 
 export interface PoolingPhaseResult {

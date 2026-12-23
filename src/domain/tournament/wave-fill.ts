@@ -15,6 +15,10 @@ import { roomPairKey } from './room-history';
  * comfortable margin. Tunable, but keep this derivation in mind: raising K
  * much further risks letting recency override the base repeat-count
  * priority, which is not the intent.
+ *
+ * The derivation is for repeats that count 1 each. With counted meetings
+ * (`RoomChoiceWeights.meetings`) a third meeting costs more than a second on
+ * purpose, and recency still only decides between equal counts.
  */
 export const RECENCY_REPEAT_WEIGHT_K = 0.1;
 
@@ -32,6 +36,15 @@ export interface RoomChoiceWeights {
   targetRoundIndex: number;
   diversityWeight: number;
   balanceWeight: number;
+  /** How often each pair met, and how much of the meetings past the first counts: 1 in full, 0 not at all. Without it every repeat counts 1. */
+  meetings?: { counts: ReadonlyMap<string, number>; weight: number };
+}
+
+/** How many repeats one more meeting of the pair `key` is: 1, plus the weighted meetings past its first. */
+function repeatsOf(key: string, meetings: RoomChoiceWeights['meetings']): number {
+  if (!meetings) return 1;
+  const met = Math.max(1, meetings.counts.get(key) ?? 1);
+  return 1 + (met - 1) * meetings.weight;
 }
 
 /**
@@ -48,11 +61,12 @@ export function roomChoiceCost(
 ): number {
   let repeatScore = 0;
   for (const existing of roomMembersSoFar.get(room) ?? []) {
-    const lastRound = options.roomHistory[roomPairKey(member.name, existing)];
+    const key = roomPairKey(member.name, existing);
+    const lastRound = options.roomHistory[key];
     // A meeting at or after the round being drawn is a stale or planned entry (e.g. a
     // re-draw of an already drawn round), not a past repeat; roundsAgo would be 0 or negative.
     if (lastRound === undefined || lastRound >= options.targetRoundIndex) continue;
-    repeatScore += recencyWeight(options.targetRoundIndex - lastRound);
+    repeatScore += repeatsOf(key, options.meetings) * recencyWeight(options.targetRoundIndex - lastRound);
   }
   const balanceCost = Math.abs((roomBalanceSoFar.get(room) ?? 0) + member.tierRank - mean);
   return options.diversityWeight * repeatScore + options.balanceWeight * balanceCost;
@@ -82,13 +96,7 @@ export function assignWaveToRooms(
   roomNumbers: number[],
   roomMembersSoFar: Map<number, string[]>,
   roomBalanceSoFar: Map<number, number>,
-  options: {
-    roomHistory: Record<string, number>;
-    targetRoundIndex: number;
-    allRoomNumbers: number[];
-    diversityWeight: number;
-    balanceWeight: number;
-  },
+  options: RoomChoiceWeights & { allRoomNumbers: number[] },
 ): Array<{ name: string; room: number }> {
   if (members.length !== roomNumbers.length) {
     throw new Error(
@@ -216,17 +224,10 @@ export function inPoolOrder<T extends { name: string }>(
  * assignWaveToRooms. The balance mean is taken over `roomNumbers` only. `roomSizes` is indexed by
  * room number - 1.
  */
-export function fillRoomsByWaves(options: {
-  members: WaveMember[];
-  roomNumbers: number[];
-  roomSizes: number[];
-  roomHistory: Record<string, number>;
-  targetRoundIndex: number;
-  diversityWeight: number;
-  balanceWeight: number;
-}): Array<{ name: string; room: number }> {
-  const { members, roomNumbers, roomSizes, roomHistory, targetRoundIndex, diversityWeight, balanceWeight } =
-    options;
+export function fillRoomsByWaves(
+  options: RoomChoiceWeights & { members: WaveMember[]; roomNumbers: number[]; roomSizes: number[] },
+): Array<{ name: string; room: number }> {
+  const { members, roomNumbers, roomSizes, ...weights } = options;
   const maxWave = Math.max(0, ...roomNumbers.map((room) => roomSizes[room - 1]));
   const roomMembersSoFar = new Map<number, string[]>(roomNumbers.map((room) => [room, []]));
   const roomBalanceSoFar = new Map<number, number>(roomNumbers.map((room) => [room, 0]));
@@ -238,11 +239,8 @@ export function fillRoomsByWaves(options: {
     cursor += waveRooms.length;
     if (waveMembers.length === 0) continue;
     const assigned = assignWaveToRooms(waveMembers, waveRooms, roomMembersSoFar, roomBalanceSoFar, {
-      roomHistory,
-      targetRoundIndex,
+      ...weights,
       allRoomNumbers: roomNumbers,
-      diversityWeight,
-      balanceWeight,
     });
     for (const { name, room } of assigned) {
       roomMembersSoFar.set(room, [...(roomMembersSoFar.get(room) ?? []), name]);

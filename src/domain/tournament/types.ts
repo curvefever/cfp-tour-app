@@ -23,7 +23,7 @@ export type ScoringSystemKey = 'fairpoints' | 'positional-points' | 'match-resul
 export type PointsVersion = 2 | 3 | 4 | 5 | 6 | 7;
 
 /** The rules a tournament plays, raised by one per rule change (`rule-versions.ts`). */
-export type RulesVersion = 1;
+export type RulesVersion = 1 | 2;
 
 /** The result of one game of a head-to-head match under match-result scoring: Win, Tie Win, Tie Loss, Loss, or Tie (equal scores). */
 export type MatchResultCode = 'W' | 'TW' | 'TL' | 'L' | 'T';
@@ -534,7 +534,7 @@ export interface MaterializedGamemodeConfig {
   matchResultPoints?: [number, number, number, number];
   /** Match-result scoring only: the most points a game can be won by and still be a Tie win (or lost by and still be a Tie loss). */
   tieMargin?: number;
-  /** Which rules the tournament plays, raised by one per rule change (`rule-versions.ts`). Generation writes it. With it, the stamps below (`pointsVersion`, `cutVersion`, `dependencyPlayVersion`, `roomSizeCutVersion`, `bestPickSeedVersion`, `groupAverageVersion`, `absenceVersion`, `vacantSlotVersion`) are not read. Version 1 reads as `pointsVersion` 7, `absenceVersion` 6, `vacantSlotVersion` 1, `dependencyPlayVersion` 2, `roomSizeCutVersion` 1, `bestPickSeedVersion` 1, `cutVersion` 2 and `groupAverageVersion` 2. */
+  /** Which rules the tournament plays, raised by one per rule change (`rule-versions.ts`). Generation writes it. With it, the stamps below (`pointsVersion`, `cutVersion`, `dependencyPlayVersion`, `roomSizeCutVersion`, `bestPickSeedVersion`, `groupAverageVersion`, `absenceVersion`, `vacantSlotVersion`) are not read. Version 1 reads as `pointsVersion` 7, `absenceVersion` 6, `vacantSlotVersion` 1, `dependencyPlayVersion` 2, `roomSizeCutVersion` 1, `bestPickSeedVersion` 1, `cutVersion` 2 and `groupAverageVersion` 2. Version 2 adds counted meetings in the room draws (`countsMeetings`). */
   rulesVersion?: RulesVersion;
   /** Which points rule the tournament scores with. Absent = the earlier rule (Standard = largest room size down to 1, a Custom table read place by place, whatever the room size); 2 = the new Standard tables, with a smaller room reading the table scaled to its size (scoring.ts); 3 = a room larger than the table's largest reads it scaled too. Generation no longer writes it; a tournament stored before the rules version keeps the points of its own version. Stored tournaments only: a tournament with `rulesVersion` reads this rule from it. */
   pointsVersion?: PointsVersion;

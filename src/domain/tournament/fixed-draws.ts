@@ -1,7 +1,7 @@
 import { circleMethodSchedule } from './pooling';
 import { selectPoolingBye } from './pooling-exit-draw';
-import { fillRoomsByWaves, type WaveMember } from './wave-fill';
-import { recordRoomHistory } from './room-history';
+import { fillRoomsByWaves, type RoomChoiceWeights, type WaveMember } from './wave-fill';
+import { meetingCounts, recordRoomHistory } from './room-history';
 import {
   countSmallerRoomSeats,
   smallerRoomSeatWeight,
@@ -98,24 +98,20 @@ function fillFixedRooms(
   members: WaveMember[],
   roomNumbers: number[],
   roomSizes: number[],
-  roomHistory: Record<string, number>,
-  roundIndex: number,
+  weights: RoomChoiceWeights,
 ): RoundAssignment[] {
-  return fillRoomsByWaves({
-    members,
-    roomNumbers,
-    roomSizes,
-    roomHistory,
-    targetRoundIndex: roundIndex,
-    diversityWeight: 1,
-    balanceWeight: 0,
-  }).map(({ name, room }) => ({ name, room, isLucky: false }));
+  return fillRoomsByWaves({ ...weights, members, roomNumbers, roomSizes }).map(({ name, room }) => ({
+    name,
+    room,
+    isLucky: false,
+  }));
 }
 
 /**
  * The rooms of one fixed round for the units in `pool`, who have no tier to tell them apart: a round with mixed room
  * sizes fills its smaller rooms apart, by the units with the fewest smaller-room seats so far
- * (`smallerSeats`, smaller-room-seats.ts), the units in `lastForSmaller` after every other.
+ * (`smallerSeats`, smaller-room-seats.ts), the units in `lastForSmaller` after every other. With `counts` (how often each
+ * pair met) a repeat costs more the more often the pair has met, in full: a published draw has no results to weigh it against.
  */
 export function fixedRoomLineUp(
   pool: string[],
@@ -124,19 +120,26 @@ export function fixedRoomLineUp(
   smallerSeats: Record<string, number>,
   lastForSmaller: ReadonlySet<string>,
   roundIndex: number,
+  counts?: ReadonlyMap<string, number>,
 ): RoundAssignment[] {
   const allRoomNumbers = roomSizes.map((_, index) => index + 1);
   const members = pool.map((name) => ({ name, tierRank: 0 }));
+  const weights = {
+    roomHistory,
+    targetRoundIndex: roundIndex,
+    diversityWeight: 1,
+    balanceWeight: 0,
+    meetings: counts && { counts, weight: 1 },
+  };
   const split = splitForSmallerRooms(members, roomSizes, smallerSeats, lastForSmaller);
-  if (!split) return fillFixedRooms(members, allRoomNumbers, roomSizes, roomHistory, roundIndex);
+  if (!split) return fillFixedRooms(members, allRoomNumbers, roomSizes, weights);
   return [
-    ...fillFixedRooms(split.small, split.smallRooms, roomSizes, roomHistory, roundIndex),
+    ...fillFixedRooms(split.small, split.smallRooms, roomSizes, weights),
     ...fillFixedRooms(
       split.large,
       allRoomNumbers.filter((room) => !split.smallRooms.includes(room)),
       roomSizes,
-      roomHistory,
-      roundIndex,
+      weights,
     ),
   ];
 }
@@ -152,6 +155,7 @@ export function fixedRoomLineUp(
  * tieredSeed already sets for the adaptive path, not exceeding it. Byes are
  * picked purely structurally via selectPoolingBye (fewest-byes-so-far),
  * exactly as the live path does.
+ * With `countsRepeats` (`countsMeetings`) a repeat also counts how often the pair met in the rounds built so far.
  *
  * Known, accepted limitation: this is a greedy, no-lookahead search, same as
  * tieredSeed already is -- it can be forced into an avoidable-looking repeat
@@ -162,6 +166,7 @@ export function fixedRoomLineUp(
 export function buildFixedRoomSchedule(
   roster: string[],
   rounds: ReadonlyArray<Pick<TournamentRound, 'rooms' | 'byeCount'> & SeatWeightRound>,
+  countsRepeats = false,
 ): FixedRoomScheduleResult {
   let roomHistory: Record<string, number> = {};
   const poolingByeCounts: Record<string, number> = {};
@@ -172,7 +177,16 @@ export function buildFixedRoomSchedule(
     // Nobody is a late joiner at generation, so none go last.
     const { pool, byes } = takeFixedByes(roster, round.byeCount, poolingByeCounts, new Set());
     const smallerSeats = countSmallerRoomSeats(result, seatWeights);
-    const rooms = fixedRoomLineUp(pool, round.rooms, roomHistory, smallerSeats, new Set(), roundIndex);
+    const counts = countsRepeats ? meetingCounts({ assignments: result }, roundIndex - 1) : undefined;
+    const rooms = fixedRoomLineUp(
+      pool,
+      round.rooms,
+      roomHistory,
+      smallerSeats,
+      new Set(),
+      roundIndex,
+      counts,
+    );
     const roundAssignments = [...rooms, ...byes];
     result.push(roundAssignments);
     roomHistory = recordRoomHistory(roomHistory, roundAssignments, roundIndex);

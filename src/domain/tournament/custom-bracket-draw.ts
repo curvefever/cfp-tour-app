@@ -124,6 +124,8 @@ export function drawCustomBracketPool(options: {
   pool: PendingBracketSeed[];
   roomSizes: number[];
   roomHistory: Record<string, number>;
+  /** How often each pair met; the Bracket's preview has none to give. */
+  meetingCounts?: ReadonlyMap<string, number>;
   rounds: TournamentRound[];
   targetRoundIndex: number;
   seedingOverride?: SeedingOverride;
@@ -142,6 +144,7 @@ export function drawCustomBracketPool(options: {
     pool: everyUnitHasSeed(pool) ? onOneScale(pool) : pool,
     roomSizes,
     roomHistory: options.roomHistory,
+    meetingCounts: options.meetingCounts,
     rounds: options.rounds,
     targetRoundIndex: options.targetRoundIndex,
     seedingOverride,

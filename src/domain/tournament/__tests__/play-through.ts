@@ -32,6 +32,11 @@ export interface SweepConfig {
   teams: boolean;
 }
 
+/** The state as a tournament at rules version 1 plays it: for tests whose literal draws were captured before meetings were counted. A published draw is made at generation, so it keeps the counting it was made with. */
+export function withRulesVersion1(state: TournamentState): TournamentState {
+  return { ...state, gamemodeConfig: { ...state.gamemodeConfig, rulesVersion: 1 } };
+}
+
 /** The state as a tournament stored before the scaled-points rule scores it (no `pointsVersion`): for tests of the earlier rule, or ones whose expectations were captured under it. */
 export function withEarlierPointsRule(state: TournamentState): TournamentState {
   const { pointsVersion: _pointsVersion, ...gamemodeConfig } = storedBeforeRulesVersion(state.gamemodeConfig);

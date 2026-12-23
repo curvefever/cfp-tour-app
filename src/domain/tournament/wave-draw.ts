@@ -3,7 +3,8 @@ import { isStandingsCutoffRound } from './cutoff-rounds';
 import { lateJoinersOf } from './late-joiners';
 import { likelyAbsentees } from './likely-absentees';
 import { isPoolingRound } from './pooling';
-import { pairsLikelyAbsentees } from './rule-versions';
+import { meetingCounts } from './room-history';
+import { countsMeetings, pairsLikelyAbsentees } from './rule-versions';
 import { candidateName, type SeedCandidate } from './seeding';
 import {
   isFullFieldRound,
@@ -12,7 +13,13 @@ import {
   splitForSmallerRooms,
   spreadsSmallerRoomSeats,
 } from './smaller-room-seats';
-import { fillRoomsByWaves, inPoolOrder, placeLikelyAbsentees, type WaveMember } from './wave-fill';
+import {
+  fillRoomsByWaves,
+  inPoolOrder,
+  placeLikelyAbsentees,
+  type RoomChoiceWeights,
+  type WaveMember,
+} from './wave-fill';
 import type { PendingBracketSeed, RoundAssignment, TournamentRound, TournamentState } from './types';
 
 /** The room draw: the tiers and weights of a reseed, the overrides, and the draw of a round from who advances or from a bracket pool. */
@@ -170,14 +177,6 @@ function randomRoomAssignmentAround(
   return [...drawn, ...absentees].sort((first, second) => (first.room ?? 0) - (second.room ?? 0));
 }
 
-/** The weights a draw's room choices are costed with: the tournament's room history, and how much repeats and tiers count. */
-interface DrawWeights {
-  roomHistory: Record<string, number>;
-  targetRoundIndex: number;
-  diversityWeight: number;
-  balanceWeight: number;
-}
-
 /** What the two main draws (`tieredSeed`, `tieredBracketSeed`) differ in; `drawRooms` does the rest. */
 interface RoomDraw {
   /** The candidates by name, in the order they came. */
@@ -186,6 +185,8 @@ interface RoomDraw {
   roomSizes: number[];
   targetRoundIndex: number;
   roomHistory: Record<string, number>;
+  /** How often each pair met (`meetingCounts`); without it every repeat counts the same. */
+  meetingCounts?: ReadonlyMap<string, number>;
   seedingOverride?: SeedingOverride;
   /** The units likely to be absent: placed first, one to a room. */
   likelyAbsent: ReadonlySet<string>;
@@ -200,9 +201,23 @@ interface RoomDraw {
   fillRest: (
     rest: WaveMember[],
     seatsLeft: number[],
-    weights: DrawWeights,
+    weights: RoomChoiceWeights,
     pool: WaveMember[],
   ) => Array<{ name: string; room: number }>;
+}
+
+/**
+ * How much repeats and tiers count in a draw, and the meetings past a pair's first (`RoomChoiceWeights.meetings`): an
+ * override has its own weights and counts the meetings in full; else all three follow the progress toward the end.
+ */
+function drawPriorities(seedingOverride: 'diversity' | 'balance' | undefined, progress: () => number) {
+  if (seedingOverride) return { ...SEEDING_OVERRIDE_WEIGHTS[seedingOverride], meetingsWeight: 1 };
+  const reached = progress();
+  return {
+    diversityWeight: lerp(DIVERSITY_PRIORITY_WEIGHT_AT_WARMUP, DIVERSITY_PRIORITY_WEIGHT_AT_SEMIS, reached),
+    balanceWeight: lerp(BALANCE_PRIORITY_WEIGHT_AT_WARMUP, BALANCE_PRIORITY_WEIGHT_AT_SEMIS, reached),
+    meetingsWeight: 1 - reached,
+  };
 }
 
 /**
@@ -217,18 +232,14 @@ function drawRooms(draw: RoomDraw): RoundAssignment[] {
     return randomRoomAssignmentAround(names, roomSizes, `${targetRoundIndex}`, isLuckyByName, likelyAbsent);
   }
 
-  let diversityWeight: number;
-  let balanceWeight: number;
-  if (seedingOverride === 'diversity' || seedingOverride === 'balance') {
-    ({ diversityWeight, balanceWeight } = SEEDING_OVERRIDE_WEIGHTS[seedingOverride]);
-  } else {
-    const progress = draw.progress();
-    diversityWeight = lerp(DIVERSITY_PRIORITY_WEIGHT_AT_WARMUP, DIVERSITY_PRIORITY_WEIGHT_AT_SEMIS, progress);
-    balanceWeight = lerp(BALANCE_PRIORITY_WEIGHT_AT_WARMUP, BALANCE_PRIORITY_WEIGHT_AT_SEMIS, progress);
-  }
-
+  const { meetingsWeight, ...priorities } = drawPriorities(seedingOverride, draw.progress);
   const members = draw.members();
-  const weights = { roomHistory, targetRoundIndex, diversityWeight, balanceWeight };
+  const weights = {
+    roomHistory,
+    targetRoundIndex,
+    ...priorities,
+    meetings: draw.meetingCounts && { counts: draw.meetingCounts, weight: meetingsWeight },
+  };
   // The likely absentees go first, one to a room; everyone else is drawn into the seats that are left.
   const { placed, seatsLeft, rest } = placeLikelyAbsentees(
     members,
@@ -277,6 +288,7 @@ export function tieredSeed(options: {
       roomSizes: nextRound.rooms,
       targetRoundIndex,
       roomHistory: state.roomHistory,
+      meetingCounts: countsMeetings(state) ? meetingCounts(state, roundIndex) : undefined,
       seedingOverride,
       likelyAbsent: likelyAbsentees(state, targetRoundIndex),
       pairAbsentees: seedingPairsAbsentees(state, nextRound, targetRoundIndex),
@@ -369,6 +381,8 @@ export function tieredBracketSeed(options: {
   pool: PendingBracketSeed[];
   roomSizes: number[];
   roomHistory: Record<string, number>;
+  /** How often each pair met (`meetingCounts`), for a tournament that counts meetings (`countsMeetings`). */
+  meetingCounts?: ReadonlyMap<string, number>;
   rounds: TournamentRound[];
   targetRoundIndex: number;
   seedingOverride?: SeedingOverride;
@@ -384,6 +398,7 @@ export function tieredBracketSeed(options: {
       roomSizes,
       targetRoundIndex,
       roomHistory,
+      meetingCounts: options.meetingCounts,
       seedingOverride,
       likelyAbsent: options.likelyAbsent ?? new Set<string>(),
       isLuckyByName: new Map(pool.map((entry) => [entry.name, Boolean(entry.isLucky)])),

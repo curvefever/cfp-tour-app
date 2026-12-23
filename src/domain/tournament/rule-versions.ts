@@ -29,8 +29,11 @@ type WithConfig = Pick<TournamentState, 'gamemodeConfig'>;
 /** The same, for the callers (`round-columns.ts`, `bracket.ts`) that also take a state with no config at all. */
 type WithOptionalConfig = Partial<WithConfig>;
 
+/** For a rule that also reads the settings a schedule is built from, before they are part of a state (`schedule-generation.ts`). */
+type WithSettings = { gamemodeConfig?: Partial<GamemodeConfig> };
+
 /** The rules a new tournament plays. Raise it, and `RulesVersion`, with each rule change. */
-export const CURRENT_RULES_VERSION: RulesVersion = 1;
+export const CURRENT_RULES_VERSION: RulesVersion = 2;
 
 /** The stamps a tournament stored before the rules version holds for rules version 1: the written definition of version 1. */
 const RULE_STAMPS_OF_VERSION_1 = {
@@ -46,8 +49,8 @@ const RULE_STAMPS_OF_VERSION_1 = {
 
 /**
  * The config as a tournament stored before the rules version would hold it, with the same rules: `rulesVersion` taken
- * off and version 1's eight stamps written instead. A config without `rulesVersion` comes back unchanged. For tests and
- * fixtures that model an older tournament from a newly generated one.
+ * off and version 1's eight stamps written instead, so the rules of later versions are gone with it. A config without
+ * `rulesVersion` comes back unchanged. For tests and fixtures that model an older tournament from a newly generated one.
  */
 export function storedBeforeRulesVersion(gamemodeConfig: GamemodeConfig): GamemodeConfig {
   if (gamemodeConfig.rulesVersion === undefined) return gamemodeConfig;
@@ -57,7 +60,7 @@ export function storedBeforeRulesVersion(gamemodeConfig: GamemodeConfig): Gamemo
 
 /** A rule that came with rules version `since`; a tournament stored before the rules version reads `stored` from its own stamps instead. */
 function hasRule(
-  state: WithOptionalConfig,
+  state: WithSettings,
   since: RulesVersion,
   stored: (config: Partial<GamemodeConfig>) => boolean,
 ): boolean {
@@ -152,6 +155,11 @@ export function comparesBySize(state: WithOptionalConfig): boolean {
  */
 export function seedsBestLosersLast(state: WithOptionalConfig): boolean {
   return hasRule(state, 1, (c) => c.bestPickSeedVersion === 1);
+}
+
+/** Rules version 2: a room draw charges a repeat by how often the pair has met, in full during pooling and less the nearer the draw is to the end. Earlier: every repeat costs the same, however often the pair met. */
+export function countsMeetings(state: WithSettings): boolean {
+  return hasRule(state, 2, () => false);
 }
 
 /** `absenceVersion` 1 or more: a typed 0 asks whether the unit was absent. Earlier: no questions, no marks, no per-player weighting. */

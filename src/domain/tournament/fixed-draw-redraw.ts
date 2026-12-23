@@ -4,6 +4,7 @@ import { refitPoolingRound } from './pooling';
 import { firstRoundLeft } from './redraw';
 import { meetingCounts, recordRoomHistory } from './room-history';
 import { rosterKeys } from './roster';
+import { countsMeetings } from './rule-versions';
 import { countSmallerRoomSeats, smallerRoomSeatWeight } from './smaller-room-seats';
 import { closestPairing, type Pair } from './swiss-closest-pairing';
 import type { RoundAssignment, TournamentRound, TournamentState } from './types';
@@ -68,6 +69,8 @@ interface DrawSoFar {
   lineUps: RoundAssignment[][];
   roomHistory: Record<string, number>;
   poolingByeCounts: Record<string, number>;
+  /** Whether a repeat costs more the more often the pair has met (`countsMeetings`). */
+  readonly countsRepeats: boolean;
 }
 
 /** One round left drawn again for `roster` (`redrawOrder`): byes first (a joiner only when nobody else is left). */
@@ -89,6 +92,9 @@ function drawRound(
         countSmallerRoomSeats(soFar.lineUps, seatWeights),
         spare,
         roundIndex,
+        soFar.countsRepeats
+          ? meetingCounts({ assignments: soFar.lineUps }, soFar.lineUps.length - 1)
+          : undefined,
       );
   return [...rooms, ...byes];
 }
@@ -109,7 +115,11 @@ export function redrawFixedRoundsLeft(state: TournamentState): TournamentState {
   const roster = redrawOrder(state, first - 1);
   const seatWeights = state.rounds.map(smallerRoomSeatWeight);
   const reached = rebuildFixedDrawHistory(state.rounds.slice(0, first), state.assignments, first - 1);
-  const soFar: DrawSoFar = { lineUps: state.assignments.slice(0, first), ...reached };
+  const soFar: DrawSoFar = {
+    lineUps: state.assignments.slice(0, first),
+    ...reached,
+    countsRepeats: countsMeetings(state),
+  };
   let spare = joinersOf(state, first - 1);
   const rounds = [...state.rounds];
   for (const index of left) {

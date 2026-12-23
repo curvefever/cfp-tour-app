@@ -19,6 +19,7 @@ import {
   type Places,
   type SpreadKind,
 } from './spread-play';
+import { withRulesVersion1 } from './play-through';
 
 const repeat = (size: number, times: number) => Array.from({ length: times }, () => size);
 
@@ -285,7 +286,7 @@ describe('the spread of smaller-room seats over the counted pooling rounds', () 
 
 describe('rounds the spread does not touch are drawn as before', () => {
   it('a counted round whose rooms are all one size (12 teams, 3 rooms of 4)', () => {
-    const { state } = playToRound(startSpread(spreadConfig('2v2v2v2', 12)), 3);
+    const { state } = playToRound(withRulesVersion1(startSpread(spreadConfig('2v2v2v2', 12))), 3);
     expect(state.assignments.slice(1).map(roomsOf)).toEqual([
       [
         ['t12', 't3', 't5', 't1'],

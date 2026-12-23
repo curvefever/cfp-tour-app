@@ -7,7 +7,8 @@ import { fitRoundToPool } from './room-distribution';
 import { unitCount } from './formats';
 import { plainRoundName } from './round-name';
 import { type SeedCandidate } from './seeding';
-import { recordRoomHistory } from './room-history';
+import { meetingCounts, recordRoomHistory } from './room-history';
+import { countsMeetings } from './rule-versions';
 import type {
   GameFormatKey,
   PendingBracketSeed,
@@ -187,6 +188,7 @@ export function seedRoundFromPendingPool(
     pool,
     roomSizes: state.rounds[roundIndex].rooms,
     roomHistory: state.roomHistory,
+    meetingCounts: countsMeetings(state) ? meetingCounts(state, roundIndex - 1) : undefined,
     rounds: state.rounds,
     targetRoundIndex: roundIndex,
     seedingOverride: options.seedingOverride,

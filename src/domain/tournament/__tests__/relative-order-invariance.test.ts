@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { recordRoomHistory } from '../room-history';
 import type { RoundAssignment, TournamentState } from '../types';
-import { withEarlierPointsRule } from './play-through';
+import { withEarlierPointsRule, withRulesVersion1 } from './play-through';
 import { buildQualWaterfall } from './qual-waterfall';
 import { advanceScored, roomsOf, spreadConfig, startSpread, type SpreadKind } from './spread-play';
 
@@ -54,7 +54,7 @@ function inOrder(state: TournamentState): TournamentState {
 
 describe('rooms of one size are drawn as before the relative order (captured from 4fc0129)', () => {
   it('FFA 32 (rooms of 8), pooling none, Rounds 1-3', () => {
-    expect(drawsOf(startSpread(config('ffa', 32, 'none'))).slice(0, 3)).toEqual(FFA_32);
+    expect(drawsOf(withRulesVersion1(startSpread(config('ffa', 32, 'none')))).slice(0, 3)).toEqual(FFA_32);
   });
 
   it('2v2v2v2 16 (rooms of 4), pooling none, Rounds 1-3', () => {
