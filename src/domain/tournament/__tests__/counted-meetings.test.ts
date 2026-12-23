@@ -100,13 +100,33 @@ const PAST_ROOMS = [
   ],
 ];
 
+/** A with C in rounds 1 and 2, then with D in rounds 3 and 4: two meetings each, as long as round 4 is counted. */
+const TWICE_EACH = [
+  [
+    ['A', 'C'],
+    ['B', 'D'],
+  ],
+  [
+    ['A', 'C'],
+    ['B', 'D'],
+  ],
+  [
+    ['A', 'D'],
+    ['B', 'C'],
+  ],
+  [
+    ['A', 'D'],
+    ['B', 'C'],
+  ],
+];
+
 function lineUp(rooms: string[][]): RoundAssignment[] {
   return rooms.flatMap((names, index) => names.map((name) => ({ name, room: index + 1, isLucky: false })));
 }
 
 /** The state before the draw of round 5, round 4 scored (the first of each room wins), with the given rounds. */
-function metOften(rulesVersion: 1 | 2, rounds: TournamentRound[]): TournamentState {
-  const assignments = PAST_ROOMS.map(lineUp);
+function metOften(rulesVersion: 1 | 2, rounds: TournamentRound[], pastRooms = PAST_ROOMS): TournamentState {
+  const assignments = pastRooms.map(lineUp);
   const base = createDefaultTournamentState({ confirmedCount: 4, players: ['A', 'B', 'C', 'D'] });
   const state: TournamentState = {
     ...base,
@@ -137,6 +157,12 @@ const INTO_SEMIS = [
 ];
 /** Rounds 1-5 all without elimination: progress 0. */
 const IN_POOLING = [1, 2, 3, 4, 5].map(() => round({ isNoElim: true }));
+/** Round 5 is the first draw of a double elimination side of two rounds. */
+const FIRST_OF_SIDE = [
+  ...[1, 2, 3, 4].map(() => round()),
+  round({ bracket: 'winners' }),
+  round({ bracket: 'winners' }),
+];
 
 function partners(seeded: RoundAssignment[]): string[] {
   return [1, 2]
@@ -150,10 +176,10 @@ function partners(seeded: RoundAssignment[]): string[] {
     .sort();
 }
 
-function drawRound5(rulesVersion: 1 | 2, rounds: TournamentRound[]): string[] {
+function drawRound5(rulesVersion: 1 | 2, rounds: TournamentRound[], seedingOverride?: 'diversity'): string[] {
   const state = metOften(rulesVersion, rounds);
   const advancing = ['A', 'B', 'C', 'D'].map((name) => ({ name }));
-  return partners(tieredSeed({ state, roundIndex: 3, advancing }).seeded);
+  return partners(tieredSeed({ state, roundIndex: 3, advancing, seedingOverride }).seeded);
 }
 
 describe('the count fades as the tournament nears its end', () => {
@@ -167,9 +193,14 @@ describe('the count fades as the tournament nears its end', () => {
     expect(drawRound5(2, INTO_SEMIS)).toEqual(['AD', 'BC']);
   });
 
+  it('counts in full under a diversity override, even into the Semis', () => {
+    expect(drawRound5(1, INTO_SEMIS, 'diversity')).toEqual(['AD', 'BC']);
+    expect(drawRound5(2, INTO_SEMIS, 'diversity')).toEqual(['AC', 'BD']);
+  });
+
   /** The same pool, drawn as round 5 by the path of double elimination and Custom brackets. */
-  function drawFromPool(rulesVersion: 1 | 2, rounds: TournamentRound[]): string[] {
-    const state = metOften(rulesVersion, rounds);
+  function drawFromPool(rulesVersion: 1 | 2, rounds: TournamentRound[], pastRooms = PAST_ROOMS): string[] {
+    const state = metOften(rulesVersion, rounds, pastRooms);
     state.pendingBracketSeeds = {
       4: ['A', 'B', 'C', 'D'].map((name, index) => ({
         name,
@@ -184,11 +215,15 @@ describe('the count fades as the tournament nears its end', () => {
 
   it('counts in full in the first draw of a double elimination side, and not in the draw into its last round', () => {
     const early = IN_POOLING.map((entry) => ({ ...entry, isNoElim: false }));
-    const firstOfSide = [...early.slice(0, 4), round({ bracket: 'winners' }), round({ bracket: 'winners' })];
     const lastOfSide = [...early.slice(0, 3), round({ bracket: 'winners' }), round({ bracket: 'winners' })];
-    expect(drawFromPool(2, firstOfSide)).toEqual(['AC', 'BD']);
-    expect(drawFromPool(1, firstOfSide)).toEqual(['AD', 'BC']);
+    expect(drawFromPool(2, FIRST_OF_SIDE)).toEqual(['AC', 'BD']);
+    expect(drawFromPool(1, FIRST_OF_SIDE)).toEqual(['AD', 'BC']);
     expect(drawFromPool(2, lastOfSide)).toEqual(['AD', 'BC']);
+  });
+
+  it('counts the round just played in a pool draw', () => {
+    // Without round 4, A has met D once and C twice: D would join A again.
+    expect(drawFromPool(2, FIRST_OF_SIDE, TWICE_EACH)).toEqual(['AC', 'BD']);
   });
 });
 
