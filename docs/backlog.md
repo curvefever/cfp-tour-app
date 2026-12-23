@@ -8,14 +8,15 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
 1. **H1**.
-2. **E4**.
-3. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
-4. **A2**, once bundle B is done.
-5. **I3b**, the full Setup rework, then **I5**.
-6. **J4**.
-7. **G3**, then **G1**.
-8. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
-9. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
+2. **F13**.
+3. **E4**.
+4. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
+5. **A2**, once bundle B is done.
+6. **I3b**, the full Setup rework, then **I5**.
+7. **J4**.
+8. **G3**, then **G1**.
+9. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
+10. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
 **Later, bigger or unclear:** I4, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
 
