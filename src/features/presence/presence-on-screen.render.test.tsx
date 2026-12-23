@@ -77,6 +77,23 @@ describe('who is typing in a room', () => {
     expect(announced()).toEqual([first, second, null]);
   });
 
+  it("shows on the Final's header", async () => {
+    const view = await open(fixtureOf('ffa37-final-complete'), 'Bracket');
+    pushPresence([['Alex', 'scores.final']]);
+    const card = view.getByRole('note', { name: 'Alex is editing' }).closest('.outline-2') as HTMLElement;
+    expect(within(card).getByRole('heading').textContent).toBe('Final');
+  });
+
+  it('shows in the strip above the rows of a one-room round without a header', async () => {
+    const view = await open(fixtureOf('upper-lower-37'), 'Bracket');
+    // One admin per round's first room, each under a name of their own.
+    pushPresence(Array.from({ length: 30 }, (_, round) => [`Admin ${round}`, `scores.r${round}.rm1`]));
+    const headerless = view
+      .getAllByRole('note')
+      .filter((note) => !(note.closest('.outline-2') as HTMLElement).querySelector('h3'));
+    expect(headerless.length).toBeGreaterThan(0);
+  });
+
   it('subscribes to nothing for a viewer', async () => {
     const view = await open(quarters, 'Bracket', 'viewer');
     expect(presenceSubscribed()).toBe(false);
