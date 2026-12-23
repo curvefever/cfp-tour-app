@@ -15,3 +15,10 @@ export function useScoreWriter(): ScoreWriter {
   const app = useTournamentApp();
   return draft ?? app.updateState;
 }
+
+/** Who is told of a box that goes with a typed score in it: nobody inside a draft, which is not the tournament. */
+export function useLostBoxReport() {
+  const draft = useContext(ScoreDraftContext);
+  const app = useTournamentApp();
+  return draft ? undefined : app.reportLostBox;
+}

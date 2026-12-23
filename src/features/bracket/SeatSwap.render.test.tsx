@@ -46,6 +46,8 @@ const fixtureOf = (state: TournamentState): FixtureTournament => ({
 });
 
 let latest: TournamentState;
+/** The last change the screen handed over. */
+let handed: unknown;
 
 function Harness({ initial, role }: { initial: TournamentState; role: AppRole }) {
   const [state, setState] = useState(initial);
@@ -57,8 +59,10 @@ function Harness({ initial, role }: { initial: TournamentState; role: AppRole })
         value={{
           ...base,
           state,
-          updateState: (updater) =>
-            setState((current) => (typeof updater === 'function' ? updater(current) : updater)),
+          updateState: (updater) => {
+            handed = updater;
+            setState((current) => (typeof updater === 'function' ? updater(current) : updater));
+          },
         }}
       >
         <BracketView />
@@ -240,6 +244,25 @@ describe('picking two units', () => {
     expect(
       screen.getByRole('button', { name: `Pick ${first} for a swap` }).getAttribute('aria-pressed'),
     ).toBe('false');
+  });
+
+  it('hands over a swap that can be run again once another admin has typed a score', () => {
+    const state = ffa37();
+    show(state);
+    fireEvent.click(toggles()[0]);
+    const [first, second] = [unitsIn(state, 1, 1)[0], unitsIn(state, 1, 3)[0]];
+    const before = latest;
+    fireEvent.click(screen.getByRole('button', { name: `Pick ${first} for a swap` }));
+    fireEvent.click(screen.getByRole('button', { name: `Swap ${first} with ${second}` }));
+    const key = `${roomKeyPrefix(1, 2)}p0`;
+
+    const again = (handed as (current: TournamentState) => TournamentState)({
+      ...before,
+      scores: { ...before.scores, [key]: 9 },
+    });
+
+    expect(again.scores[key]).toBe(9);
+    expect(roomOf(again, 1, first)).toBe(3);
   });
 
   it('puts each swapped unit in the other unit room card', () => {

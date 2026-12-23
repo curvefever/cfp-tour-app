@@ -76,6 +76,8 @@ function scoredRoomsOneAndThree(state: TournamentState): TournamentState {
 }
 
 let latest: TournamentState;
+/** The last change the screen handed over. */
+let handed: unknown;
 
 function Harness({
   initial,
@@ -95,8 +97,10 @@ function Harness({
         ...base,
         state,
         readOnly: readOnly ?? false,
-        updateState: (updater) =>
-          setState((current) => (typeof updater === 'function' ? updater(current) : updater)),
+        updateState: (updater) => {
+          handed = updater;
+          setState((current) => (typeof updater === 'function' ? updater(current) : updater));
+        },
       }}
     >
       <StandingsView />
@@ -183,6 +187,19 @@ describe('picking two units', () => {
     expect(latest.groups[1].members[2]).toBe(a.members[1]);
     expect(confirm).not.toHaveBeenCalled();
     expect(screen.queryAllByRole('button', { pressed: true })).toHaveLength(1);
+  });
+
+  it('hands over a swap that can be run again on a newer tournament', () => {
+    show(state);
+    fireEvent.click(toggle()!);
+    const before = latest;
+    fireEvent.click(unitButton(a.members[1]));
+    fireEvent.click(unitButton(b.members[2]));
+
+    const again = (handed as (current: TournamentState) => TournamentState)({ ...before, title: 'Theirs' });
+
+    expect(again.title).toBe('Theirs');
+    expect(again.groups[0].members[1]).toBe(b.members[2]);
   });
 
   it('unmarks a unit clicked twice', () => {

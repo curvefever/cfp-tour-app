@@ -102,6 +102,8 @@ export class SyncCoordinator {
   private tournamentId: string | null = null;
   /** The state last known to be stored in Firebase; `null` while nothing is known to be stored there. */
   private base: TournamentState | null = null;
+  /** What `base` was before the newest snapshot replaced it. */
+  private previousBase: TournamentState | null = null;
   private remoteReceivedSincePush = false;
   private readonly pending = new PendingEdits();
   /**
@@ -139,6 +141,7 @@ export class SyncCoordinator {
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.base = null;
+    this.previousBase = null;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     // Edits still waiting belong to the tournament left behind.
@@ -169,6 +172,11 @@ export class SyncCoordinator {
   /** The state last known to be stored in Firebase; `null` until the first snapshot has arrived. */
   storedState(): TournamentState | null {
     return this.base;
+  }
+
+  /** What was stored before the newest snapshot: what a box now leaving the screen was drawn from. */
+  storedBefore(): TournamentState | null {
+    return this.previousBase;
   }
 
   /**
@@ -371,6 +379,7 @@ export class SyncCoordinator {
   private adopt(stored: TournamentState): void {
     const rebased = this.mode === 'writer' ? this.rebase(stored) : null;
     const next = rebased?.state ?? mergeRemote(this.current, stored);
+    this.previousBase = this.base;
     this.base = stored;
     this.current = next;
     this.onRemote(next);

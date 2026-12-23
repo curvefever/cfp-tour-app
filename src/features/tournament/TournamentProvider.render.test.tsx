@@ -12,6 +12,11 @@ import {
   storedState,
   type FixtureTournament,
 } from '../../../e2e/screens/fixtures';
+import { scoreCurrentRound } from '../../domain/tournament/__tests__/play-through';
+import { parseScoreKey } from '../../domain/tournament/scoring';
+import { swapSeats } from '../../domain/tournament/seat-swap';
+import { advanceTournamentRound } from '../../domain/tournament/transitions';
+import type { TournamentState } from '../../domain/tournament/types';
 import { WRITE_ID_PATTERN } from '../sync/write-kinds';
 import { startTournament } from '../tournaments/tournament-lifecycle.server-fns';
 
@@ -272,5 +277,154 @@ describe('the cached pictures of a browser', () => {
     await settle();
 
     expect(cachedIds()).toEqual(['picSecondNote1', 'picSecondShot1']);
+  });
+});
+
+describe('what was not saved because another admin changed the tournament', () => {
+  const stored = () => loadedState(pooling);
+  /** A snapshot of another admin's write: the stamps it set have changed. */
+  const theirs = (state: TournamentState, stamps: ('draw' | 'scores')[] = ['draw', 'scores']) => ({
+    ...(JSON.parse(JSON.stringify(state)) as TournamentState),
+    revision: Object.fromEntries(stamps.map((stamp) => [stamp, 'another1'])),
+  });
+  const nextRoundOf = (state: TournamentState) => {
+    const result = advanceTournamentRound(scoreCurrentRound(state, 0));
+    if (result.status !== 'advanced') throw new Error('could not move on');
+    return result.state;
+  };
+  const notice = (view: RenderResult) =>
+    view.queryAllByRole('alert').find((alert) => alert.textContent?.includes('ot saved'));
+
+  async function open(fixtures = [pooling]) {
+    const view = renderProviderApp({ fixtures, role: 'admin', address: `?t=${pooling.id}` });
+    await settle();
+    return view;
+  }
+
+  /** A score typed in an empty box of the round in play, the box not left. */
+  function typeAndStay(view: RenderResult) {
+    const box = emptyScoreBox(view);
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '7' } });
+    return box;
+  }
+
+  it('names a score still in its box when its round closes', async () => {
+    const view = await open();
+    const box = typeAndStay(view);
+    expect(box.dataset.key).toBeDefined();
+
+    view.sync.pushRemote(theirs(nextRoundOf(stored())));
+
+    expect(notice(view)?.textContent).toContain('is no longer in play');
+    expect(notice(view)?.textContent).toMatch(/Room [A-Z], Player \d+: 7/);
+    expect(notice(view)?.textContent).toContain('Use ✎ on the room to correct it.');
+    await afterSyncDelay();
+    expect(view.sync.update).not.toHaveBeenCalled();
+  });
+
+  it('keeps a score in its box, without a word, while its round stays in play', async () => {
+    const view = await open();
+    const box = typeAndStay(view);
+
+    view.sync.pushRemote(theirs({ ...stored(), title: 'Renamed Elsewhere Cup' }, []));
+
+    expect(box.isConnected).toBe(true);
+    expect(box.value).toBe('7');
+    expect(notice(view)).toBeUndefined();
+  });
+
+  it('says who plays where changed when the box goes with its player', async () => {
+    const view = await open();
+    const box = typeAndStay(view);
+    const state = stored();
+    const { roundIndex, room, position } = parseScoreKey(box.dataset.key!)!;
+    const seatedIn = (number: number) =>
+      state.assignments[roundIndex].filter((entry) => entry.room === number);
+    const swapped = swapSeats(
+      state,
+      roundIndex,
+      seatedIn(room)[position].name,
+      seatedIn(room === 1 ? 2 : 1)[0].name,
+    );
+    if (!swapped.ok) throw new Error(swapped.error);
+
+    view.sync.pushRemote(theirs(swapped.state));
+
+    expect(notice(view)?.textContent).toContain('another admin changed who plays where');
+    expect(notice(view)?.textContent).toContain(`${seatedIn(room)[position].name}: 7`);
+  });
+
+  it('names a score that was waiting to be sent when its round closed', async () => {
+    const view = await open();
+    fireEvent.blur(typeAndStay(view));
+
+    view.sync.pushRemote(theirs(nextRoundOf(stored())));
+
+    expect(notice(view)?.textContent).toMatch(/Room [A-Z], Player \d+: 7/);
+  });
+
+  it('is gone once dismissed', async () => {
+    const view = await open();
+    typeAndStay(view);
+    view.sync.pushRemote(theirs(nextRoundOf(stored())));
+
+    fireEvent.click(within(notice(view)!).getByRole('button', { name: 'Dismiss' }));
+
+    expect(notice(view)).toBeUndefined();
+  });
+
+  it('is gone once another tournament is loaded', async () => {
+    const view = await open([pooling, quarters]);
+    typeAndStay(view);
+    view.sync.pushRemote(theirs(nextRoundOf(stored())));
+    expect(notice(view)).toBeDefined();
+
+    fireEvent.click(tabButton(view, 'Tournaments'));
+    fireEvent.click(view.getByRole('button', { name: /Ffa37 Quarters/ }));
+    await settle();
+
+    expect(headingOf(view, 'Ffa37 Quarters').length).toBeGreaterThan(0);
+    expect(notice(view)).toBeUndefined();
+  });
+
+  describe('a Next Round waiting to be sent', () => {
+    /** The round in play fully scored but for its last score, and Next Round pressed. */
+    async function press() {
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const view = await open();
+      const scored = scoreCurrentRound(stored(), 0);
+      const [key] = Object.keys(scored.scores).slice(-1);
+      const { [key]: _last, ...scores } = scored.scores;
+      view.sync.pushRemote(theirs({ ...scored, scores }, ['scores']));
+      fireEvent.click(view.getByRole('button', { name: 'Next Round →' }));
+      return { view, scored };
+    }
+
+    it("is drawn from another admin's last score, without a word", async () => {
+      const { view, scored } = await press();
+
+      view.sync.pushRemote({
+        ...theirs(scored, []),
+        revision: { scores: 'another2' },
+      });
+      await afterSyncDelay();
+
+      const patch = view.sync.update.mock.calls[0][1];
+      const next = scored.curRound + 1;
+      expect(patch.curRound).toBe(next);
+      expect(patch[`assignments/${next}`]).toEqual(nextRoundOf(scored).assignments[next]);
+      expect(notice(view)).toBeUndefined();
+    });
+
+    it('is told as dropped when another admin changed the draw', async () => {
+      const { view, scored } = await press();
+
+      view.sync.pushRemote(theirs(scored, ['draw']));
+
+      expect(notice(view)?.textContent).toContain('Your last change was not saved');
+      await afterSyncDelay();
+      expect(view.sync.update).not.toHaveBeenCalled();
+    });
   });
 });

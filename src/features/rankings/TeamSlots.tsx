@@ -148,7 +148,10 @@ export function TeamMemberRow({
                 window.alert(removed.refusal);
                 return;
               }
-              app.updateState(removed.state);
+              app.updateState((current) => {
+                const again = removeMemberWithNotice(current, team.teamId, memberIndex);
+                return 'refusal' in again ? current : again.state;
+              });
               if (removed.notice) window.alert(removed.notice);
             }}
           >

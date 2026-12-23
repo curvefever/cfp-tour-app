@@ -10,6 +10,7 @@ import { expectedRounds } from '../../domain/tournament/expected-draw';
 import { resolveUnitQuery, unitDisplay } from '../../domain/tournament/roster';
 import { drawnAheadStatus } from '../../domain/tournament/redraw';
 import { redrawAfterCorrection, standingRedrawOffer } from '../../domain/tournament/past-room-corrections';
+import { nextRoundUpdate, redrawUpdate } from './next-round-update';
 import { withoutRedrawOffer } from '../../domain/tournament/round-as-sent';
 import { RedrawOfferNote } from './RedrawOfferNote';
 import { advanceTournamentRound } from '../../domain/tournament/transitions';
@@ -132,14 +133,14 @@ export function BracketView() {
     }
     if (result.status === 'advanced') {
       setMessage('');
-      app.updateState(result.state);
+      app.updateState(nextRoundUpdate(app.state));
     } else if (result.status === 'blocked') setMessage(result.message);
   }
   function redrawCorrected() {
     if (planWarning && !window.confirm(`${planWarning} Go on anyway?`)) return;
     const result = redrawAfterCorrection(app.state);
     setMessage(result.status === 'stopped' ? (result.message ?? '') : '');
-    app.updateState(result.state);
+    app.updateState(redrawUpdate(app.state));
   }
   function toggleSettings() {
     saveRoundSettingsShown(window.localStorage, !settingsShown);

@@ -8,6 +8,7 @@ import {
 import type { TournamentState } from '../../../domain/tournament/types';
 import { Alert, Button, ButtonRow, Field, Input } from '../../../components/ui';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
+import { ifAccepted } from '../../tournament/repeatable-update';
 
 type PoolingScope = Extract<AdvancementScope, { kind: 'pooling' }>;
 type BracketScope = Extract<AdvancementScope, { kind: 'bracket' }>;
@@ -43,7 +44,7 @@ function useAdvancementSave() {
       return;
     }
     setError('');
-    app.updateState(result.state);
+    app.updateState(ifAccepted((current) => applyAdvancementEdit(current, input)));
   }
   return { error, save };
 }

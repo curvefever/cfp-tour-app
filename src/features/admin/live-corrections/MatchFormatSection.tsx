@@ -12,6 +12,7 @@ import { Alert, Button, ButtonRow, Field, cn } from '../../../components/ui';
 import { matchFromSelectValue, matchLabelOf, matchSelectValue } from '../setup/format-fields';
 import { MatchSelect } from '../setup/MatchSelect';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
+import { ifAccepted } from '../../tournament/repeatable-update';
 
 type StagePicks = Partial<Record<RoundStage, string>>;
 /** A round's pick by its name: a select value, '' for its stage's format. */
@@ -108,13 +109,14 @@ function MatchFormatFields({ stages, rounds }: { stages: StageMatchEntry[]; roun
   const stageEntry = (stage: RoundStage) => stages.find((entry) => entry.stage === stage) as StageMatchEntry;
 
   function save() {
-    const result = applyStageMatchEdit(
-      app.state,
-      Object.fromEntries(
-        changedStages.map((entry) => [entry.stage, stageMatchOf(entry, stagePicks[entry.stage] as string)]),
-      ),
-      Object.fromEntries(changedRounds.map((entry) => [entry.name, roundMatchOf(roundPicks[entry.name])])),
+    const stageMatches = Object.fromEntries(
+      changedStages.map((entry) => [entry.stage, stageMatchOf(entry, stagePicks[entry.stage] as string)]),
     );
+    const roundMatches = Object.fromEntries(
+      changedRounds.map((entry) => [entry.name, roundMatchOf(roundPicks[entry.name])]),
+    );
+    const apply = (current: TournamentState) => applyStageMatchEdit(current, stageMatches, roundMatches);
+    const result = apply(app.state);
     if (!result.ok) {
       setError(result.error);
       return;
@@ -122,7 +124,7 @@ function MatchFormatFields({ stages, rounds }: { stages: StageMatchEntry[]; roun
     setError('');
     setStagePicks({});
     setRoundPicks({});
-    app.updateState(result.state);
+    app.updateState(ifAccepted(apply));
   }
 
   function stageFormatOf(stage: RoundStage): string {

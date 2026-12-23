@@ -22,9 +22,15 @@ export type Loss = 'closed' | 'seat';
 /** The round a room's score, absence or tie key belongs to (`r2-rm0-p1`, `r2-best`). */
 const ROUND_KEY = /^r(\d+)-/;
 /** A Final's score key: the game, the unit's name, and a team member's slot. */
-const FINAL_KEY = /^game\d+-(.*?)(?:-m(\d+))?$/;
+const FINAL_KEY = /^game(\d+)-(.*?)(?:-m(\d+))?$/;
 
 const finalRound = (state: TournamentState) => state.rounds?.findIndex((round) => round.isFinal) ?? -1;
+
+export function parseFinalKey(key: string) {
+  const [, game, unit, slot] = FINAL_KEY.exec(key) ?? [];
+  if (unit === undefined) return null;
+  return { game: Number(game), unit, slot: slot === undefined ? null : Number(slot) };
+}
 
 export function roundOfPath(state: TournamentState, path: string): number | undefined {
   const [map, key] = path.split('/');
@@ -49,9 +55,9 @@ const finalists = (state: TournamentState) => state.assignments?.[finalRound(sta
 
 /** The Final's keys name their unit, which holds its seat while it is one of the finalists. */
 function finalBox(state: TournamentState, key: string): Box | null {
-  const [, unit, slot] = FINAL_KEY.exec(key) ?? [];
-  if (!finalists(state).some((entry) => entry.name === unit)) return null;
-  return { unit, slot: slot === undefined ? null : Number(slot), round: finalRound(state) };
+  const parsed = parseFinalKey(key);
+  if (!parsed || !finalists(state).some((entry) => entry.name === parsed.unit)) return null;
+  return { unit: parsed.unit, slot: parsed.slot, round: finalRound(state) };
 }
 
 function boxOf(state: TournamentState, path: string): Box | null {
@@ -102,8 +108,8 @@ function holdsSeat(typedOn: TournamentState, state: TournamentState, path: strin
 /** The finalist a Final's score was typed for, when renamed since: it is stored under the name. */
 export function renamedFinalist(typedOn: TournamentState, state: TournamentState, path: string) {
   const [map, key] = path.split('/');
-  if (map !== 'finalScores') return null;
-  const [, was] = FINAL_KEY.exec(key) ?? [];
+  const was = map === 'finalScores' ? parseFinalKey(key)?.unit : undefined;
+  if (was === undefined) return null;
   const now = finalists(state)[finalists(typedOn).findIndex((entry) => entry.name === was)]?.name;
   return now && now !== was && isRename(typedOn, state, was, now) ? { was, now } : null;
 }

@@ -3,6 +3,7 @@ import { unitDisplay } from '../../domain/tournament/roster';
 import { seatSwapProblem, seatSwapRefusal, swapSeats } from '../../domain/tournament/seat-swap';
 import { Alert, Button, cn } from '../../components/ui';
 import { useTournamentApp } from '../tournament/TournamentProvider';
+import { ifAccepted } from '../tournament/repeatable-update';
 import { SEAT_SWAP_HINT, seatSwapConfirmText } from './seat-swap-text';
 
 /**
@@ -51,7 +52,7 @@ export function SeatSwapProvider({ children, editable }: { children: ReactNode; 
       setError(result.error);
       return;
     }
-    app.updateState(result.state);
+    app.updateState(ifAccepted((current) => swapSeats(current, roundIndex, first, second)));
     setPicked(null);
   }
 

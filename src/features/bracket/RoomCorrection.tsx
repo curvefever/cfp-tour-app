@@ -99,23 +99,24 @@ export function RoomCorrection({
   function save() {
     const prefix = roomKeyPrefix(roundIndex, room);
     const standing = detectTieBreaks(roundIndex, draft.rounds[roundIndex], draft);
-    const result = correctPastRoom(
-      app.state,
-      {
-        roundIndex,
-        room,
-        scores: draftScores(state, draft, prefix),
-        answers: draftAnswers(draft, roundIndex, room),
-        pointsByHand: draftHands(draft, roundIndex, room),
-        tieDecisions: Object.values(decisions).filter((decision) => decision.key in standing),
-      },
-      Date.now(),
-    );
+    const correction = {
+      roundIndex,
+      room,
+      scores: draftScores(state, draft, prefix),
+      answers: draftAnswers(draft, roundIndex, room),
+      pointsByHand: draftHands(draft, roundIndex, room),
+      tieDecisions: Object.values(decisions).filter((decision) => decision.key in standing),
+    };
+    const savedAt = Date.now();
+    const result = correctPastRoom(app.state, correction, savedAt);
     if (result.status === 'refused') {
       setMessage(result.message);
       return;
     }
-    app.updateState(result.state);
+    app.updateState((current) => {
+      const again = correctPastRoom(current, correction, savedAt);
+      return again.status === 'refused' ? current : again.state;
+    });
     onClose();
   }
 

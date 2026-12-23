@@ -13,9 +13,11 @@ import { normalizeLiveTournamentState } from '../../lib/persistence/live-state';
 import { saveLiveEnvelope } from '../../lib/persistence/storage';
 import type { useAuth } from '../auth/AuthProvider';
 import { getFirebaseSetupTransport, getFirebaseSyncTransport } from '../sync/firebase-client';
-import { SyncCoordinator, type GivenUpReport, type SyncStatus, type SyncTransport } from '../sync/live-sync';
+import { SyncCoordinator, type SyncStatus, type SyncTransport } from '../sync/live-sync';
+import { lostBoxScores } from '../sync/pending-edits';
 import { SetupSync } from '../sync/setup-sync';
 import { stateDescription } from '../tournaments/tournament-summary';
+import { useNotSaved } from './useNotSaved';
 
 /**
  * The two links to the database: the coordinator of the tournament's state and the one of the Setup form, each created
@@ -52,8 +54,7 @@ export function useTournamentSync({
   isViewerRef: RefObject<boolean>;
 }) {
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({ kind: 'idle' });
-  /** What a newer tournament would not take, the last time that happened. */
-  const [notSaved, setNotSaved] = useState<GivenUpReport | null>(null);
+  const { notSaved, addReport, dismissNotSaved } = useNotSaved(state.tournamentId);
   const sync = useRef<SyncCoordinator | null>(null);
   const setupSync = useRef<SetupSync | null>(null);
 
@@ -62,7 +63,7 @@ export function useTournamentSync({
     const coordinator = new SyncCoordinator(stateRef.current, {
       transport: window.__CURVE_TOUR_SYNC_TRANSPORT__ ?? getFirebaseSyncTransport(),
       onStatus: setSyncStatus,
-      onGivenUp: setNotSaved,
+      onGivenUp: addReport,
       describe: stateDescription,
       onRemote(remote) {
         const next = normalizeLiveTournamentState(remote, runtime.ids);
@@ -80,7 +81,7 @@ export function useTournamentSync({
       coordinator.dispose();
       if (sync.current === coordinator) sync.current = null;
     };
-  }, [activeTabRef, hydrated, isViewerRef, runtime, setState, setupRef, stateRef]);
+  }, [activeTabRef, addReport, hydrated, isViewerRef, runtime, setState, setupRef, stateRef]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -122,5 +123,16 @@ export function useTournamentSync({
     await Promise.all([sync.current?.flush(), setupSync.current?.flush()]);
   }, []);
 
-  return { syncStatus, notSaved, sync, setupSync, flushPending };
+  /** A score box went with a typed score still in it: `next` is `typedOn` with that score. */
+  const reportLostBox = useCallback(
+    (typedOn: TournamentState, next: TournamentState) => {
+      const latest = stateRef.current;
+      if (latest.tournamentId !== typedOn.tournamentId) return;
+      const lateScores = lostBoxScores(typedOn, next, latest, sync.current?.storedBefore() ?? null);
+      if (lateScores.length) addReport({ lateScores, changeDropped: false, state: latest });
+    },
+    [addReport, stateRef],
+  );
+
+  return { syncStatus, notSaved, dismissNotSaved, reportLostBox, sync, setupSync, flushPending };
 }

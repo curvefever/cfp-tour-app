@@ -1,8 +1,8 @@
 import { act, cleanup, render } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, type Mock } from 'vitest';
 import { createDefaultSetup } from '../domain/tournament/state-defaults';
 import { createTournamentRuntime } from '../domain/tournament/runtime';
-import type { ActiveTab } from '../domain/tournament/types';
+import type { ActiveTab, TournamentState } from '../domain/tournament/types';
 import { getAnonymousAuthSnapshot, Role, type AuthSnapshot } from '../features/auth/auth.shared';
 import { AuthProvider } from '../features/auth/AuthProvider';
 import { TournamentContext, type TournamentAppContext } from '../features/tournament/TournamentProvider';
@@ -21,6 +21,12 @@ afterEach(() => {
   cleanup();
   window.history.replaceState(null, '', '/');
 });
+
+/** What the last change handed to a mocked `updateState` as a function makes of `state`. */
+export function lastUpdate(updateState: Mock, state: TournamentState): TournamentState {
+  const update = updateState.mock.calls.at(-1)?.[0] as (current: TournamentState) => TournamentState;
+  return update(state);
+}
 
 /**
  * Lets every promise already in flight settle (a mock that resolves, and what its `.then` chains cause) and React
@@ -83,6 +89,9 @@ export function testAppContext(
     dismissVisitNotice: nothing,
     runtime: createTournamentRuntime(),
     syncStatus: { kind: 'active' },
+    notSaved: [],
+    dismissNotSaved: () => {},
+    reportLostBox: () => {},
     setActiveTab: nothing,
     updateState: nothing,
     updateSetup: nothing,

@@ -24,7 +24,10 @@ export function TournamentPanel({
           type='text'
           placeholder='Unnamed Tournament — click to name'
           value={state.title}
-          onChange={(event) => updateState({ ...state, title: event.target.value })}
+          onChange={(event) => {
+            const title = event.target.value;
+            updateState((current) => ({ ...current, title }));
+          }}
         />
       </PresenceField>
       <ScheduledTimeField id='cfg-scheduled-at' />

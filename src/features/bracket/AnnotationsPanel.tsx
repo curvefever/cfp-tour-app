@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { TournamentAnnotation } from '../../domain/tournament/types';
 import { Button, Textarea, cn } from '../../components/ui';
 import { useTournamentApp } from '../tournament/TournamentProvider';
 import { PanelCloseButton } from './PanelCloseButton';
@@ -73,11 +74,11 @@ export function AnnotationsPanel({ onClose }: { onClose(): void }) {
     setNote('');
   }
 
-  function remove(position: number) {
+  function remove(deleted: TournamentAnnotation) {
     if (!window.confirm('Delete this note? This cannot be undone.')) return;
     app.updateState((current) => ({
       ...current,
-      annotations: removeAnnotation(current.annotations ?? [], position),
+      annotations: removeAnnotation(current.annotations ?? [], deleted),
     }));
   }
 
@@ -107,7 +108,7 @@ export function AnnotationsPanel({ onClose }: { onClose(): void }) {
             <button
               aria-label='Delete note'
               className='size-6.5 shrink-0 cursor-pointer text-sm text-cfp-danger-text'
-              onClick={() => remove(entry.position)}
+              onClick={() => remove(entry)}
               type='button'
             >
               ✕

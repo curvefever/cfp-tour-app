@@ -9,6 +9,7 @@ import { useTournamentIndex, type TournamentIndexState } from '../tournaments/us
 import { useAdminLock } from './useAdminLock';
 import { useBackAndForward } from './useBackAndForward';
 import { useBrowserSave } from './useBrowserSave';
+import type { NotSavedSection } from './not-saved-text';
 import { usePageHistory } from './usePageHistory';
 import { usePageScroll } from './usePageScroll';
 import { useRememberLastView } from './useRememberLastView';
@@ -43,6 +44,11 @@ export interface TournamentAppContext {
   dismissVisitNotice(): void;
   runtime: TournamentRuntime;
   syncStatus: SyncStatus;
+  /** What was not saved because another admin changed the tournament; empty once dismissed. */
+  notSaved: NotSavedSection[];
+  dismissNotSaved(): void;
+  /** A score box went with a typed score still in it: `next` is `typedOn` with that score. */
+  reportLostBox(typedOn: TournamentState, next: TournamentState): void;
   setActiveTab(tab: ActiveTab): void;
   updateState(updater: TournamentState | ((current: TournamentState) => TournamentState)): void;
   updateSetup(updater: PersistedSetup | ((current: PersistedSetup) => PersistedSetup)): void;
@@ -96,18 +102,19 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
   const signedInViewer = !auth.canAdmin;
   const { persist, isViewerRef } = useBrowserSave(signedInViewer);
 
-  const { syncStatus, sync, setupSync, flushPending } = useTournamentSync({
-    auth,
-    hydrated,
-    runtime,
-    state,
-    setState,
-    setSetup,
-    stateRef,
-    setupRef,
-    activeTabRef,
-    isViewerRef,
-  });
+  const { syncStatus, notSaved, dismissNotSaved, reportLostBox, sync, setupSync, flushPending } =
+    useTournamentSync({
+      auth,
+      hydrated,
+      runtime,
+      state,
+      setState,
+      setSetup,
+      stateRef,
+      setupRef,
+      activeTabRef,
+      isViewerRef,
+    });
   useRememberLastView(hydrated, visitResolved, state.tournamentId, activeTab);
   const { record } = usePageHistory(visitResolved);
   const scrollToAfterChange = usePageScroll();
@@ -210,6 +217,9 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
       dismissVisitNotice: () => setVisitNotice(null),
       runtime,
       syncStatus,
+      notSaved,
+      dismissNotSaved,
+      reportLostBox,
       setActiveTab,
       updateState,
       updateSetup,
@@ -253,6 +263,9 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
       startTournamentNow,
       unloadTournament,
       syncStatus,
+      notSaved,
+      dismissNotSaved,
+      reportLostBox,
       setActiveTab,
       setup,
       state,

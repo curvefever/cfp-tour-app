@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createDefaultTournamentState } from '../../domain/tournament/state-defaults';
 import type { TournamentRound, TournamentState } from '../../domain/tournament/types';
 import { marshalForFirebase } from './firebase-marshal';
-import { mergeRemote, PendingEdits, readStored, type Redo } from './pending-edits';
+import { lostBoxScores, mergeRemote, PendingEdits, readStored, type Redo } from './pending-edits';
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -220,5 +220,52 @@ describe('PendingEdits', () => {
       curRound: 2,
       scores: {},
     });
+  });
+});
+
+describe('the score lost with a box that goes before it is left', () => {
+  const round = (numGames = 1) => ({ roundNum: 1, rooms: [2], numGames }) as unknown as TournamentRound;
+  const typedOn = createDefaultTournamentState({
+    players: ['Ana', 'Bo'],
+    rounds: [round(), round()],
+    assignments: [
+      [
+        { name: 'Ana', room: 1 },
+        { name: 'Bo', room: 1 },
+      ],
+      [],
+    ],
+    curRound: 0,
+  });
+  const key = 'r0-rm1-p0';
+  const typed = (value: number | null) => ({ ...typedOn, scores: { [key]: value } });
+  const closed = { ...typedOn, curRound: 1 };
+  const swapped = { ...typedOn, assignments: [[...typedOn.assignments[0]].reverse(), []] };
+  const named = (value: number | null, reason: string) => [{ key, value, reason, unit: 'Ana' }];
+
+  it('is named when its round is no longer in play', () => {
+    expect(lostBoxScores(typedOn, typed(7), closed, typedOn)).toEqual(named(7, 'round-closed'));
+  });
+
+  it('is named when someone else now sits in its seat', () => {
+    expect(lostBoxScores(typedOn, typed(7), swapped, typedOn)).toEqual(named(7, 'seat-changed'));
+  });
+
+  it('says so when its round was opened by a change that was never stored', () => {
+    expect(lostBoxScores(typedOn, typed(7), closed, closed)).toEqual(named(7, 'round-not-opened'));
+  });
+
+  it('is named as emptied', () => {
+    const fiveStored = { ...typed(5), curRound: 1 };
+    expect(lostBoxScores(typed(5), typed(null), fiveStored, typedOn)).toEqual(named(null, 'round-closed'));
+  });
+
+  it('is not named while its seat can still take it, as when the page is left', () => {
+    expect(lostBoxScores(typedOn, typed(7), typedOn, typedOn)).toEqual([]);
+  });
+
+  it('is not named when it is stored all the same, or changes nothing', () => {
+    expect(lostBoxScores(typedOn, typed(7), { ...closed, scores: { [key]: 7 } }, typedOn)).toEqual([]);
+    expect(lostBoxScores(typedOn, typed(null), closed, typedOn)).toEqual([]);
   });
 });

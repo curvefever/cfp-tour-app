@@ -241,6 +241,30 @@ function applyEdit(
   return replayed && lost.size ? keepWhatIsLeft(replayed, state, edit, lost) : replayed;
 }
 
+/** The change from `previous` to `next` as it waits to be saved; null when it changes nothing stored. */
+function pendingEdit(previous: TournamentState, next: TournamentState, redo?: Redo): PendingEdit | null {
+  const patch = buildTournamentPatch(withoutServerOwned(previous), withoutServerOwned(next));
+  const paths = patch ? editedPaths(patch, previous, next) : [];
+  if (!paths.length) return null;
+  const kinds = kindsOf(Object.fromEntries(paths.map((path) => [path, true])));
+  return { paths, kinds, previous, next, redo };
+}
+
+/**
+ * The scores lost with a box that went while a typed score was still in it (`next` is `typedOn` with that score),
+ * judged like a score waiting to be saved: none while its seat in `latest` could still take it, as when the page is
+ * left. `storedBefore` is what was stored before `latest` arrived.
+ */
+export function lostBoxScores(
+  typedOn: TournamentState,
+  next: TournamentState,
+  latest: TournamentState,
+  storedBefore: TournamentState | null,
+): LostScore[] {
+  const edit = pendingEdit(typedOn, next);
+  return edit ? lostScores(edit, lostPaths(edit, latest), latest, storedBefore) : [];
+}
+
 /** The changes made here and not yet known to be stored, in the order they were made. */
 export class PendingEdits {
   private edits: PendingEdit[] = [];
@@ -249,11 +273,8 @@ export class PendingEdits {
     // React may run one updater twice: the second run takes the place of the first.
     const last = this.edits.at(-1);
     if (last && last.previous === previous && last.redo === redo) this.edits.pop();
-    const patch = buildTournamentPatch(withoutServerOwned(previous), withoutServerOwned(next));
-    const paths = patch ? editedPaths(patch, previous, next) : [];
-    if (!paths.length) return;
-    const kinds = kindsOf(Object.fromEntries(paths.map((path) => [path, true])));
-    this.edits.push({ paths, kinds, previous, next, redo });
+    const edit = pendingEdit(previous, next, redo);
+    if (edit) this.edits.push(edit);
   }
 
   all(): PendingEdit[] {

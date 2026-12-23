@@ -13,6 +13,7 @@ import { RankingsView } from '../rankings/RankingsView';
 import { StandingsView } from '../standings/StandingsView';
 import { TournamentsView } from '../tournaments/TournamentsView';
 import { UNAVAILABLE_DETAIL, UNAVAILABLE_NOTICE } from '../tournaments/visit';
+import { NotSavedNotice } from '../tournament/NotSavedNotice';
 import { useTournamentApp } from '../tournament/TournamentProvider';
 import { NewVersionBanner } from '../version/NewVersionBanner';
 import { useLiveBuildCheck } from '../version/useLiveBuildCheck';
@@ -96,6 +97,9 @@ export function AppShell() {
       {signedInAdmin && buildOutdated ? <NewVersionBanner /> : null}
       {signedInAdmin && auth.sessionExpired ? (
         <SessionExpiredBanner onSignIn={() => setLoginOpen(true)} />
+      ) : null}
+      {signedInAdmin && app.notSaved.length ? (
+        <NotSavedNotice onDismiss={app.dismissNotSaved} sections={app.notSaved} />
       ) : null}
       <main
         className={cn(PAGE_BOX, 'py-5 max-[700px]:py-3.5')}

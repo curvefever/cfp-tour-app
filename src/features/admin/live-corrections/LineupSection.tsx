@@ -5,6 +5,7 @@ import { unitDisplay } from '../../../domain/tournament/roster';
 import type { RoundAssignment, TournamentState } from '../../../domain/tournament/types';
 import { Alert, Badge, Button, ButtonRow, Select, cn } from '../../../components/ui';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
+import { ifAccepted } from '../../tournament/repeatable-update';
 import { changedNames, eliminateUnit, eliminatedNames, moveUnit, reinstateUnit } from './lineup-draft';
 
 type Scope = Extract<ReturnType<typeof lineupEditScope>, { ok: true }>;
@@ -130,7 +131,7 @@ function LineupEditor({ scope }: { scope: Scope }) {
       return;
     }
     setError('');
-    app.updateState(result.state);
+    app.updateState(ifAccepted((current) => applyLineupEdit(current, draft)));
   }
 
   function discard() {

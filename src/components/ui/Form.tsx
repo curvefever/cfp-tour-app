@@ -82,17 +82,40 @@ type CommitScoreInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value'
   /** The committed value from state ('' when unset). */
   value: string;
   onCommit: (value: string) => void;
+  /** Told what was typed when the box goes away before it was left, so that nothing was saved. */
+  onDiscard?: (draft: string) => void;
 };
 
 /** A score box that holds what is typed locally and saves it only when the box is left (Tab, Enter or a click elsewhere). */
-export function CommitScoreInput({ value, onCommit, onFocus, onKeyDown, ...props }: CommitScoreInputProps) {
+export function CommitScoreInput({
+  value,
+  onCommit,
+  onDiscard,
+  onFocus,
+  onKeyDown,
+  ...props
+}: CommitScoreInputProps) {
   const [draft, setDraft] = useState(value);
   const focused = useRef(false);
   const dirty = useRef(false);
+  /** The last render's values, for the unmount below. */
+  const latest = useRef({ draft, value, onDiscard });
 
   useEffect(() => {
     if (!focused.current) setDraft(value);
   }, [value]);
+
+  useEffect(() => {
+    latest.current = { draft, value, onDiscard };
+  });
+
+  useEffect(
+    () => () => {
+      const { draft, value, onDiscard } = latest.current;
+      if (dirty.current && draft !== value) onDiscard?.(draft);
+    },
+    [],
+  );
 
   return (
     <ScoreInput

@@ -4,7 +4,7 @@ import { unneededGames } from '../../domain/tournament/match-format';
 import { scoreKey } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
 import { CommitScoreInput, ScoreInput, cn } from '../../components/ui';
-import { useScoreWriter } from './ScoreDraftContext';
+import { useLostBoxReport, useScoreWriter } from './ScoreDraftContext';
 import type { RowLayoutClasses } from './game-columns';
 import { DefenderShield } from '../tournament/components/DefenderShield';
 import { MEMBER_SEPARATOR, NO_BREAK_SPACE } from '../tournament/components/member-line';
@@ -101,6 +101,9 @@ export function BracketScoreInput({
   title?: string;
 }) {
   const writeState = useScoreWriter();
+  const reportLost = useLostBoxReport();
+  const withScore = (current: TournamentState, value: string) =>
+    setRoundScore(current, scoreKey, value, roundIndex, room);
   return (
     <CommitScoreInput
       aria-label={label}
@@ -111,7 +114,8 @@ export function BracketScoreInput({
       step={1}
       value={String(state.scores[scoreKey] ?? '')}
       data-key={scoreKey}
-      onCommit={(value) => writeState((current) => setRoundScore(current, scoreKey, value, roundIndex, room))}
+      onCommit={(value) => writeState((current) => withScore(current, value))}
+      onDiscard={(draft) => reportLost?.(state, withScore(state, draft))}
     />
   );
 }

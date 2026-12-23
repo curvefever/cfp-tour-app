@@ -44,7 +44,12 @@ globalThis.ResizeObserver ??= class {
 
 afterEach(cleanup);
 
-function bracketOf(shown: TournamentState, role: 'admin' | 'viewer', updates: TournamentState[] = []) {
+function bracketOf(
+  shown: TournamentState,
+  role: 'admin' | 'viewer',
+  updates: TournamentState[] = [],
+  handed: ((current: TournamentState) => TournamentState)[] = [],
+) {
   const view = renderApp(
     {
       id: 'room-correction',
@@ -56,7 +61,10 @@ function bracketOf(shown: TournamentState, role: 'admin' | 'viewer', updates: To
       role,
       tab: 'bracket',
       context: {
-        updateState: (value) => updates.push(typeof value === 'function' ? value(shown) : value),
+        updateState: (value) => {
+          if (typeof value === 'function') handed.push(value);
+          updates.push(typeof value === 'function' ? value(shown) : value);
+        },
       },
     },
   );
@@ -149,6 +157,21 @@ describe('the correction box', () => {
     expect(updates[0].scoreCorrections).toHaveLength(1);
     expect(updates[0].scoreCorrections?.[0]).toMatchObject({ round: 0, room: 1 });
     expect(view.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('Save hands over a correction that can be run again on a newer tournament', () => {
+    const updates: TournamentState[] = [];
+    const handed: ((current: TournamentState) => TournamentState)[] = [];
+    const shown = afterFirstRound();
+    const view = bracketOf(shown, 'admin', updates, handed);
+    fireEvent.click(view.getByRole('button', { name: 'Correct Room A of Round 1' }));
+    typeScore(view, 'r0-rm1-p0', '77777');
+    fireEvent.click(view.getByRole('button', { name: 'Save' }));
+
+    const again = handed[0]({ ...shown, scores: { ...shown.scores, 'r1-rm1-p0': 9 } });
+
+    expect(again.scores['r1-rm1-p0']).toBe(9);
+    expect(again.scores['r0-rm1-p0']).toBe(77777);
   });
 
   it('a score typed level with another leaves a tie, which Save will not keep until it is decided', () => {

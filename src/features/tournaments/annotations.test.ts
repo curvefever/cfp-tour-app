@@ -21,13 +21,29 @@ describe('addAnnotation', () => {
 });
 
 describe('removeAnnotation', () => {
-  it('drops the note at the position and keeps the others in order', () => {
+  it('drops the given note and keeps the others in order', () => {
     const notes = [note('a', '1'), note('b', '2'), note('c', '3')];
-    expect(removeAnnotation(notes, 1)).toEqual([note('a', '1'), note('c', '3')]);
+    expect(removeAnnotation(notes, note('b', '2'))).toEqual([note('a', '1'), note('c', '3')]);
   });
 
   it('empties a list of one', () => {
-    expect(removeAnnotation([note('a', '1')], 0)).toEqual([]);
+    expect(removeAnnotation([note('a', '1')], note('a', '1'))).toEqual([]);
+  });
+
+  it('drops the same note once another before it was removed', () => {
+    const listed = [note('a', '1'), note('b', '2'), note('c', '3')];
+    const afterAnother = removeAnnotation(listed, note('a', '1'));
+    expect(removeAnnotation(afterAnother, note('b', '2'))).toEqual([note('c', '3')]);
+  });
+
+  it('drops nothing when the note is gone', () => {
+    const notes = [note('a', '1'), note('c', '3')];
+    expect(removeAnnotation(notes, note('b', '2'))).toEqual(notes);
+  });
+
+  it('tells apart two notes of one moment, and two of one text', () => {
+    const notes = [note('a', '1'), note('b', '1'), note('a', '2')];
+    expect(removeAnnotation(notes, note('a', '2'))).toEqual([note('a', '1'), note('b', '1')]);
   });
 });
 

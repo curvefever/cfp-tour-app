@@ -8,7 +8,7 @@ import { createDefaultSetup, createDefaultTournamentState } from '../../../domai
 import { advanceTournamentRound } from '../../../domain/tournament/transitions';
 import type { TournamentState } from '../../../domain/tournament/types';
 import { scoreCurrentRound } from '../../../domain/tournament/__tests__/play-through';
-import { renderApp } from '../../../test-support/test-app';
+import { lastUpdate, renderApp } from '../../../test-support/test-app';
 
 vi.mock('../../sync/firebase-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../sync/firebase-client')>()),
@@ -74,7 +74,8 @@ afterEach(() => {
 describe('the Match format section of "Correct current round"', () => {
   it('lists the Semis and the Final prefilled, and saves a Best of 3 for the Final', () => {
     const updateState = vi.fn();
-    const view = renderApp(inSemis(), { role: 'admin', tab: 'admin', context: { updateState } });
+    const tournament = inSemis();
+    const view = renderApp(tournament, { role: 'admin', tab: 'admin', context: { updateState } });
     const section = within(view.getByText('Match format').closest('div') as HTMLElement);
     const semis = section.getByLabelText<HTMLSelectElement>('Semis format');
     const finals = section.getByLabelText<HTMLSelectElement>('Final format');
@@ -88,7 +89,7 @@ describe('the Match format section of "Correct current round"', () => {
     expect(save.disabled).toBe(false);
     fireEvent.click(save);
     expect(updateState).toHaveBeenCalledTimes(1);
-    const saved = updateState.mock.calls[0][0] as TournamentState;
+    const saved = lastUpdate(updateState, tournament.state);
     expect(saved.rounds.find((round) => round.isFinal)).toMatchObject({ bestOf: 3, numGames: 3 });
     expect(saved.settings).toMatchObject({ finalsBestOf: '3' });
     expect(consoleError).not.toHaveBeenCalled();
@@ -128,14 +129,15 @@ describe('the Match format section of "Correct current round"', () => {
 
   it('saves a round row as an override, and a stage together with it', () => {
     const updateState = vi.fn();
-    const view = renderApp(inSemis(), { role: 'admin', tab: 'admin', context: { updateState } });
+    const tournament = inSemis();
+    const view = renderApp(tournament, { role: 'admin', tab: 'admin', context: { updateState } });
     const section = within(view.getByText('Match format').closest('div') as HTMLElement);
     const save = section.getByRole<HTMLButtonElement>('button', { name: 'Save match format' });
     fireEvent.change(section.getByLabelText('Semis'), { target: { value: 'bo3' } });
     fireEvent.change(section.getByLabelText('Final format'), { target: { value: 'bo5' } });
     expect(save.disabled).toBe(false);
     fireEvent.click(save);
-    const saved = updateState.mock.calls[0][0] as TournamentState;
+    const saved = lastUpdate(updateState, tournament.state);
     expect(saved.rounds.find((round) => round.isSemis)).toMatchObject({ bestOf: 3, numGames: 3 });
     expect(saved.rounds.find((round) => round.isFinal)).toMatchObject({ bestOf: 5, numGames: 5 });
     expect(saved.gamemodeConfig).toMatchObject({ finalsBestOf: 5, matchOverrides: { Semis: 'BO3' } });

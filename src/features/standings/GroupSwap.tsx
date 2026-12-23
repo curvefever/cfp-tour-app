@@ -4,6 +4,7 @@ import { standingsKind } from '../../domain/tournament/standings-display';
 import type { TournamentState } from '../../domain/tournament/types';
 import { Alert, Button } from '../../components/ui';
 import { useTournamentApp } from '../tournament/TournamentProvider';
+import { ifAccepted } from '../tournament/repeatable-update';
 import { swapConfirmText, swapHint, swapStatus } from './group-swap-text';
 
 /** What a group table needs to make its rows pickable: the unit picked so far and what a click does. */
@@ -49,7 +50,7 @@ export function useGroupSwap() {
       setError(result.error);
       return;
     }
-    app.updateState(result.state);
+    app.updateState(ifAccepted((current) => swapBetweenGroups(current, first, second)));
     setPicked(null);
   }
 

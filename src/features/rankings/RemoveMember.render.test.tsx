@@ -7,7 +7,7 @@ import { generateTournament } from '../../domain/tournament/generation';
 import { createTournamentRuntime } from '../../domain/tournament/runtime';
 import { createDefaultSetup, createDefaultTournamentState } from '../../domain/tournament/state-defaults';
 import type { TournamentState, TournamentTeam } from '../../domain/tournament/types';
-import { renderApp } from '../../test-support/test-app';
+import { lastUpdate, renderApp } from '../../test-support/test-app';
 
 vi.mock('../sync/firebase-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../sync/firebase-client')>()),
@@ -75,20 +75,22 @@ afterEach(() => {
 describe('the Remove member button of Manage teams', () => {
   it('moves the defender mark to the next member and says so', () => {
     const updateState = vi.fn();
-    const view = renderApp(sybTournament(), { role: 'admin', tab: 'rankings', context: { updateState } });
+    const tournament = sybTournament();
+    const view = renderApp(tournament, { role: 'admin', tab: 'rankings', context: { updateState } });
     fireEvent.click(view.getByLabelText('Remove T1a'));
     expect(alert).toHaveBeenCalledWith('T1a was removed. T1b is now the defender of Team 1.');
-    const next = updateState.mock.calls.at(-1)?.[0] as TournamentState;
+    const next = lastUpdate(updateState, tournament.state);
     expect(getDefenderIndex(next, 't1', next.curRound)).toBe(1);
     expect((next.players as TournamentTeam[])[0].members[0]).toBeNull();
   });
 
   it('says nothing when a teammate of the defender is removed', () => {
     const updateState = vi.fn();
-    const view = renderApp(sybTournament(), { role: 'admin', tab: 'rankings', context: { updateState } });
+    const tournament = sybTournament();
+    const view = renderApp(tournament, { role: 'admin', tab: 'rankings', context: { updateState } });
     fireEvent.click(view.getByLabelText('Remove T1c'));
     expect(alert).not.toHaveBeenCalled();
-    const next = updateState.mock.calls.at(-1)?.[0] as TournamentState;
+    const next = lastUpdate(updateState, tournament.state);
     expect(getDefenderIndex(next, 't1', next.curRound)).toBe(0);
   });
 

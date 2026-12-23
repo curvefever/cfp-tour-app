@@ -13,16 +13,19 @@ export function addAnnotation(
   return [...annotations, { text: trimmed, timestamp }];
 }
 
-/** The notes without the one at `position`. */
+/** The notes without `note`, found by its time and text: its place may have changed since it was listed. */
 export function removeAnnotation(
   annotations: readonly TournamentAnnotation[],
-  position: number,
+  note: TournamentAnnotation,
 ): TournamentAnnotation[] {
+  const position = annotations.findIndex(
+    (entry) => entry.timestamp === note.timestamp && entry.text === note.text,
+  );
   return annotations.filter((_, index) => index !== position);
 }
 
 export interface PositionedAnnotation extends TournamentAnnotation {
-  /** Where the note is in the stored list, which is what deleting it needs. */
+  /** Where the note is in the stored list: it tells apart two notes of one moment. */
   position: number;
 }
 
