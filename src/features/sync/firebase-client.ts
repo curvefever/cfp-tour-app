@@ -129,9 +129,8 @@ export function getFirebaseSyncTransport(): SyncTransport | null {
   const db = getFirebaseDatabase();
   if (!db) return null;
   return {
-    update: async (tournamentId, patch, summary) => {
-      await writeTournamentPatch({ data: { tournamentId, patch, ...(summary ? { summary } : {}) } });
-    },
+    update: (tournamentId, patch, stamp, summary) =>
+      writeTournamentPatch({ data: { tournamentId, patch, ...stamp, ...(summary ? { summary } : {}) } }),
     subscribe(tournamentId, onPayload, onError) {
       const rootPath = getTournamentRootPath(
         typeof window === 'undefined' ? undefined : window.location.hostname,

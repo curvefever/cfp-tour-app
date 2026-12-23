@@ -2,7 +2,8 @@
 import { act, fireEvent, within, type RenderResult } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { PAGE_BOX, PAGE_WIDTH } from '../../components/ui';
-import { afterSyncDelay, renderProviderApp, traverseHistory } from '../../test-support/provider-app';
+import { afterSyncDelay, renderProviderApp, STAMP, traverseHistory } from '../../test-support/provider-app';
+import type { PatchOutcome } from '../sync/tournament-write.shared';
 import { settle } from '../../test-support/test-app';
 import { fixtureTournaments, storedState, type FixtureTournament } from '../../../e2e/screens/fixtures';
 import * as firebaseClient from '../sync/firebase-client';
@@ -139,7 +140,7 @@ describe('the Back and Forward buttons', () => {
     await traverseHistory(-1);
 
     expectListOnly(view);
-    expect(view.sync.update).toHaveBeenCalledWith(pooling.id, { [`scores/${box.dataset.key}`]: 9 });
+    expect(view.sync.update).toHaveBeenCalledWith(pooling.id, { [`scores/${box.dataset.key}`]: 9 }, STAMP);
   });
 
   it('to a tournament that is gone show the list with the notice, replacing the entry', async () => {
@@ -224,7 +225,9 @@ describe('the Back and Forward buttons', () => {
       fireEvent.click(view.getByRole('button', { name: /Ffa37 Quarters/ }));
       await settle();
       let release: () => void = () => {};
-      view.sync.update.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
+      view.sync.update.mockImplementationOnce(
+        () => new Promise<PatchOutcome>((resolve) => (release = () => resolve({ status: 'saved' }))),
+      );
       const box = emptyScoreBox(view);
       fireEvent.focus(box);
       fireEvent.change(box, { target: { value: '5' } });
@@ -324,7 +327,9 @@ describe('a score typed while another is being sent', () => {
     fireEvent.click(view.getByRole('button', { name: /Ffa37 Pooling/ }));
     await settle();
     let release: () => void = () => {};
-    view.sync.update.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
+    view.sync.update.mockImplementationOnce(
+      () => new Promise<PatchOutcome>((resolve) => (release = () => resolve({ status: 'saved' }))),
+    );
     const [first, second] = emptyScoreBoxes(view);
     typeScore(first, '9');
     await afterSyncDelay();
@@ -343,7 +348,11 @@ describe('a score typed while another is being sent', () => {
     await settle();
 
     expect(view.sync.update).toHaveBeenCalledTimes(2);
-    expect(view.sync.update).toHaveBeenLastCalledWith(pooling.id, { [`scores/${second.dataset.key}`]: 8 });
+    expect(view.sync.update).toHaveBeenLastCalledWith(
+      pooling.id,
+      { [`scores/${second.dataset.key}`]: 8 },
+      STAMP,
+    );
     expect(headingOf(view, 'Ffa37 Pooling')).toHaveLength(0);
     expect(isCurrent(view, 'Tournaments')).toBe(true);
   });
@@ -356,7 +365,9 @@ describe('a score typed while another is being sent', () => {
       fireEvent.click(view.getByRole('button', { name: /Ffa37 Pooling/ }));
       await settle();
       let release: () => void = () => {};
-      view.sync.update.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
+      view.sync.update.mockImplementationOnce(
+        () => new Promise<PatchOutcome>((resolve) => (release = () => resolve({ status: 'saved' }))),
+      );
       const [first, second] = emptyScoreBoxes(view);
       // Typed and left at once: the flush of the Back or Exit starts the send, not the debounce.
       typeScore(first, '9');
@@ -373,7 +384,11 @@ describe('a score typed while another is being sent', () => {
       await settle();
 
       expect(view.sync.update).toHaveBeenCalledTimes(2);
-      expect(view.sync.update).toHaveBeenLastCalledWith(pooling.id, { [`scores/${second.dataset.key}`]: 8 });
+      expect(view.sync.update).toHaveBeenLastCalledWith(
+        pooling.id,
+        { [`scores/${second.dataset.key}`]: 8 },
+        STAMP,
+      );
       expect(headingOf(view, 'Ffa37 Pooling')).toHaveLength(0);
     },
   );
@@ -463,7 +478,7 @@ describe('the rules for each way of changing page', () => {
   it('Back within the loaded tournament does not wait for a push in flight', async () => {
     const view = renderProviderApp({ fixtures: [pooling], role: 'admin', address: `?t=${pooling.id}` });
     await settle();
-    view.sync.update.mockImplementationOnce(() => new Promise<void>(() => {}));
+    view.sync.update.mockImplementationOnce(() => new Promise<PatchOutcome>(() => {}));
     typeScore(emptyScoreBox(view), '4');
     await afterSyncDelay();
     expect(view.sync.update).toHaveBeenCalledTimes(1);

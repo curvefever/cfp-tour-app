@@ -14,6 +14,7 @@ import {
 } from '../../../e2e/screens/fixtures';
 import { fetchScreenshotOnce, fetchSetupOnce } from '../sync/firebase-client';
 import { marshalForFirebase } from '../sync/firebase-marshal';
+import type { PatchOutcome } from '../sync/tournament-write.shared';
 import { EXPORT_READ_TIMEOUT_MS } from '../tournament/useTournamentTransfer';
 import { parseTournamentFile, type TournamentFile } from '../tournaments/tournament-file';
 
@@ -263,7 +264,9 @@ describe('Export in the status panel', () => {
     });
     await settle();
     let sent: () => void = () => {};
-    view.sync.update.mockReturnValueOnce(new Promise<void>((resolve) => (sent = resolve)));
+    view.sync.update.mockReturnValueOnce(
+      new Promise<PatchOutcome>((resolve) => (sent = () => resolve({ status: 'saved' }))),
+    );
     typeScore(view);
     fireEvent.click(tabButton(view, 'Admin'));
     await pressExport(view);

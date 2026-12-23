@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultSetup, createDefaultTournamentState } from '../../domain/tournament/state-defaults';
 import {
+  loadImportedState,
   validateCreateInput,
   validateStartInput,
   validateTransitionInput,
 } from './tournament-lifecycle.shared';
+
+describe('loadImportedState', () => {
+  it("leaves the original tournament's stamps out of the copy", () => {
+    const state = createDefaultTournamentState({ players: ['A', 'B'] });
+    const loaded = loadImportedState({ ...state, revision: { draw: 'abcd1234' } }, 'copy');
+    expect(loaded).not.toHaveProperty('revision');
+    expect(loaded.players).toEqual(['A', 'B']);
+  });
+});
 
 describe('validateCreateInput', () => {
   const state = createDefaultTournamentState({ players: ['A', 'B'] });

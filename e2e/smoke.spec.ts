@@ -52,7 +52,7 @@ async function serveTournaments(page: Page, tournaments: FixtureTournament[]): P
       ]),
     );
     window.__CURVE_TOUR_SYNC_TRANSPORT__ = {
-      update: () => Promise.resolve(),
+      update: () => Promise.resolve({ status: 'saved' }),
       subscribe(tournamentId, onValue) {
         const entry = fixtures.find((candidate) => candidate.id === tournamentId);
         if (entry) {

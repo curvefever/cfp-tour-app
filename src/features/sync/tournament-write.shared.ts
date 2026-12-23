@@ -1,13 +1,25 @@
 import { UNSTORABLE_NAME_CHARACTERS } from '../../domain/tournament/roster';
 import { createDefaultSetup } from '../../domain/tournament/state-defaults';
+import type { TournamentRevision } from '../../domain/tournament/types';
 import { parseDescriptionFields, type TournamentDescription } from '../tournaments/tournament-summary';
+import { STAMP_NAMES, WRITE_ID_PATTERN } from './write-kinds';
 
 export type TournamentPatchInput = {
   patch: Record<string, unknown>;
   /** The descriptive fields of the tournament's list entry that this patch changes, if any. */
   summary?: Partial<TournamentDescription>;
   tournamentId: string;
+  /** The id of this write, which the stamps it sets will hold. */
+  writeId: string;
+  /** The stamps of the stored tournament this patch was built on. */
+  builtOn: TournamentRevision;
 };
+
+/** What a patch says about itself, besides what it changes. */
+export type PatchStamp = Pick<TournamentPatchInput, 'writeId' | 'builtOn'>;
+
+/** `stale`: something this patch was built on changed meanwhile, and nothing of it was stored. */
+export type PatchOutcome = { status: 'saved' | 'stale' };
 
 export const TOURNAMENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
@@ -22,12 +34,18 @@ export function validateTournamentId(value: unknown): string {
   return tournamentId;
 }
 
-// The id never changes, and the status fields are written only by the lifecycle server functions.
-const PATCH_FORBIDDEN_TOP_LEVEL_KEYS = new Set(['tournamentId', 'lifecycle', 'started']);
+// The id never changes; the status fields are written only by the lifecycle server functions, the stamps only by
+// the server.
+const PATCH_FORBIDDEN_TOP_LEVEL_KEYS = new Set(['tournamentId', 'lifecycle', 'started', 'revision']);
+
+/** The maps of notes inside the info block, written one round at a time. */
+export const NOTE_MAPS: readonly string[] = ['info/roundNotes', 'info/gameNotes'];
 
 function isValidPatchPath(path: string): boolean {
   const segments = path.split('/');
-  if (segments.length < 1 || segments.length > 2) return false;
+  // Only one round of a note map is three steps deep.
+  const isRoundNote = segments.length === 3 && NOTE_MAPS.includes(`${segments[0]}/${segments[1]}`);
+  if (segments.length > 2 && !isRoundNote) return false;
   if (!segments.every(isValidPathSegment)) return false;
   return !PATCH_FORBIDDEN_TOP_LEVEL_KEYS.has(segments[0]);
 }
@@ -60,14 +78,32 @@ export function cleanPatchPaths(patch: unknown): Record<string, unknown> {
   return cleaned;
 }
 
-/** A patch is a set of one- or two-step paths under the tournament, each with its new value (`null` deletes). */
+function validateWriteId(value: unknown): string {
+  if (typeof value !== 'string' || !WRITE_ID_PATTERN.test(value))
+    throw new Error('Invalid tournament update.');
+  return value;
+}
+
+function validateBuiltOn(value: unknown): TournamentRevision {
+  if (!value || typeof value !== 'object') throw new Error('Invalid tournament update.');
+  const builtOn: TournamentRevision = {};
+  for (const name of STAMP_NAMES) {
+    const id = (value as Record<string, unknown>)[name];
+    if (id !== undefined) builtOn[name] = validateWriteId(id);
+  }
+  return builtOn;
+}
+
+/** A patch is a set of paths under the tournament, each with its new value (`null` deletes). */
 export function validatePatchInput(input: TournamentPatchInput): TournamentPatchInput {
   if (!input || typeof input !== 'object') throw new Error('Invalid tournament update.');
   const tournamentId = validateTournamentId(input.tournamentId);
   const patch = cleanPatchPaths(input.patch);
   if (!Object.keys(patch).length) throw new Error('Invalid tournament patch.');
   const summary = input.summary === undefined ? undefined : parseDescriptionFields(input.summary);
-  return summary ? { tournamentId, patch, summary } : { tournamentId, patch };
+  const writeId = validateWriteId(input.writeId);
+  const valid = { tournamentId, patch, writeId, builtOn: validateBuiltOn(input.builtOn) };
+  return summary ? { ...valid, summary } : valid;
 }
 
 export type SetupPatchInput = {

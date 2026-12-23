@@ -42,7 +42,9 @@ export type PictureToSend =
   | { kind: 'settings'; dataUrl: string | null; box: NotePictureBox; reuses: NotePictureBox[] };
 
 export function buildTournamentFile({ state, ...content }: TournamentFileContent): TournamentFile {
-  return { kind: KIND, version: VERSION, tournament: state, ...content };
+  // The stamps belong to the stored tournament, not to a copy of it.
+  const { revision: _revision, ...tournament } = state;
+  return { kind: KIND, version: VERSION, tournament, ...content };
 }
 
 function listedPictures(state: TournamentState) {

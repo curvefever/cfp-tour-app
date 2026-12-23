@@ -136,7 +136,9 @@ export function validateImportInput(input: CreateTournamentInput): CreateTournam
 /** The imported state as the app loads it; refused when its rankings can't be worked out. */
 export function loadImportedState(state: TournamentState, tournamentId: string): TournamentState {
   try {
-    const loaded = normalizeLiveTournamentState(state, { tournamentId: () => tournamentId });
+    const { revision: _revision, ...loaded } = normalizeLiveTournamentState(state, {
+      tournamentId: () => tournamentId,
+    });
     computeRankings(loaded);
     return loaded;
   } catch {

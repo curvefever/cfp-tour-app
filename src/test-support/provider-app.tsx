@@ -6,6 +6,7 @@ import { AppShell } from '../features/shell/AppShell';
 import { setSetupPresence } from '../features/presence/presence.server-fns';
 import type { SyncTransport } from '../features/sync/live-sync';
 import type { SetupTransport } from '../features/sync/setup-sync';
+import type { PatchOutcome } from '../features/sync/tournament-write.shared';
 import { TournamentProvider } from '../features/tournament/TournamentProvider';
 import { TOUR_BUILD_ID } from '../features/version/build-id';
 import { getLiveBuild } from '../features/version/build-id.server-fns';
@@ -81,9 +82,12 @@ const SYNC_DELAY_MS = 400;
 
 type SyncUpdate = Parameters<SyncTransport['update']>;
 
+/** The write id and the stamps each patch of the live tournament goes with, in an expectation of `sync.update`. */
+export const STAMP = expect.objectContaining({ writeId: expect.any(String) }) as unknown;
+
 /** The live tournament as the provider sees the database: serves the fixtures, records every patch sent. */
 export interface FakeSyncTransport extends SyncTransport {
-  update: ReturnType<typeof vi.fn<(...args: SyncUpdate) => Promise<void>>>;
+  update: ReturnType<typeof vi.fn<(...args: SyncUpdate) => Promise<PatchOutcome>>>;
   /** Sends the loaded tournament's subscription a new stored value, as another admin's change would. */
   pushRemote(payload: unknown): void;
 }
@@ -91,7 +95,7 @@ export interface FakeSyncTransport extends SyncTransport {
 function fakeSyncTransport(fixtures: FixtureTournament[]): FakeSyncTransport {
   let onValue: ((payload: unknown) => void) | null = null;
   return {
-    update: vi.fn((..._args: SyncUpdate) => Promise.resolve()),
+    update: vi.fn((..._args: SyncUpdate) => Promise.resolve<PatchOutcome>({ status: 'saved' })),
     subscribe(tournamentId, receive) {
       onValue = receive;
       const known = fixtures.find((fixture) => fixture.id === tournamentId);

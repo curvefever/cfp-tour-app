@@ -3,6 +3,7 @@ import { createDefaultInfo, createDefaultLifecycle } from '../../domain/tourname
 import type { PersistedSetup, TournamentLifecycle, TournamentState } from '../../domain/tournament/types';
 import type { TournamentPaths } from '../sync/firebase-paths';
 import { marshalForFirebase } from '../sync/firebase-marshal';
+import type { StampName } from '../sync/write-kinds';
 import { transitionRefusal, type LifecycleSubject, type TournamentAction } from './tournament-lifecycle';
 import {
   buildTournamentSummary,
@@ -90,6 +91,19 @@ function putPatch(
   patch: Record<string, unknown> | undefined,
 ): void {
   for (const [path, value] of Object.entries(patch ?? {})) updates[`${paths.tournament}/${path}`] = value;
+}
+
+/** The plan with the stamps of what it changes set to the id of this write, in the same update. */
+export function withStamps(
+  plan: UpdatePlan,
+  paths: TournamentPaths,
+  stamps: StampName[],
+  writeId: string,
+): UpdatePlan {
+  if (!plan.ok) return plan;
+  const updates = { ...plan.updates };
+  for (const stamp of stamps) put(updates, `${paths.tournament}/revision/${stamp}`, writeId);
+  return { ok: true, updates };
 }
 
 export function planCreate(options: {

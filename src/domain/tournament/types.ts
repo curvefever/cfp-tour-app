@@ -599,7 +599,16 @@ export interface MaterializedGamemodeConfig {
   grandFinalLbTarget: number;
 }
 
+/** The id of the last write that changed the draw (with the roster), the scores, or the tournament notes. */
+export interface TournamentRevision {
+  draw?: string;
+  scores?: string;
+  notes?: string;
+}
+
 export interface TournamentState {
+  /** Set by the server only (write-kinds.ts); missing on a tournament nothing has stamped yet. */
+  revision?: TournamentRevision;
   title: string;
   players: TournamentRoster;
   reserves: TournamentRoster;

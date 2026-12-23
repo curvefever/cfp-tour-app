@@ -1,19 +1,46 @@
 import { createServerFn } from '@tanstack/react-start';
+import type { TournamentRevision } from '../../domain/tournament/types';
 import { requireTourAdminPermission } from '../auth/server/tour-permissions.server';
-import { applyPlan, requestPaths } from '../tournaments/tournament-store.server';
-import { parseLifecycle, planPatchWrite, planSetupWrite } from '../tournaments/tournament-updates';
-import { readFirebaseOnce } from './firebase-admin.server';
-import { unmarshalFromFirebase } from './firebase-marshal';
-import { validatePatchInput, validateSetupPatchInput } from './tournament-write.shared';
+import { inTournamentOrder } from '../tournaments/tournament-queue.server';
+import { applyPlan, readDecoded, requestPaths } from '../tournaments/tournament-store.server';
+import {
+  parseLifecycle,
+  planPatchWrite,
+  planSetupWrite,
+  withStamps,
+} from '../tournaments/tournament-updates';
+import type { TournamentPaths } from './firebase-paths';
+import {
+  validatePatchInput,
+  validateSetupPatchInput,
+  type PatchOutcome,
+  type TournamentPatchInput,
+} from './tournament-write.shared';
+import { isStale, kindsOf, neededStamps, writtenStamps } from './write-kinds';
+
+/** Stores the patch and its stamps, unless something it was built on changed meanwhile. */
+async function storePatch(paths: TournamentPaths, data: TournamentPatchInput): Promise<PatchOutcome> {
+  const [lifecycle, revision] = await Promise.all([
+    readDecoded(`${paths.tournament}/lifecycle`),
+    readDecoded(`${paths.tournament}/revision`),
+  ]);
+  const status = parseLifecycle(lifecycle)?.status ?? null;
+  const plan = planPatchWrite(paths, status, data.patch, data.summary);
+  // Refused before the stamps are compared: a newer snapshot would not make such a patch storable.
+  if (!plan.ok) throw new Error(plan.message);
+  const kinds = kindsOf(data.patch);
+  const stored = (revision ?? {}) as TournamentRevision;
+  if (isStale(neededStamps(kinds), data.builtOn, stored)) return { status: 'stale' };
+  await applyPlan(withStamps(plan, paths, writtenStamps(kinds), data.writeId));
+  return { status: 'saved' };
+}
 
 export const writeTournamentPatch = createServerFn({ method: 'POST' })
   .inputValidator(validatePatchInput)
-  .handler(async ({ data }): Promise<void> => {
+  .handler(async ({ data }): Promise<PatchOutcome> => {
     await requireTourAdminPermission();
     const paths = requestPaths(data.tournamentId);
-    const stored = unmarshalFromFirebase(await readFirebaseOnce(`${paths.tournament}/lifecycle`));
-    const status = parseLifecycle(stored)?.status ?? null;
-    await applyPlan(planPatchWrite(paths, status, data.patch, data.summary));
+    return inTournamentOrder(paths.tournament, () => storePatch(paths, data));
   });
 
 export const writeSetupPatch = createServerFn({ method: 'POST' })

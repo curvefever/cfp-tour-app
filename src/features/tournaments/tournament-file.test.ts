@@ -51,6 +51,19 @@ function parsed(text: string): TournamentFile {
 }
 
 describe('parseTournamentFile', () => {
+  it("leaves the stored tournament's stamps out of the file", () => {
+    const stamped = { ...state, revision: { draw: 'abcd1234', scores: 'efgh5678' } };
+    const built = buildTournamentFile({
+      state: stamped,
+      setup: createDefaultSetup(),
+      images: {},
+      exportedAt: 7,
+    });
+    expect(built.tournament).not.toHaveProperty('revision');
+    const parsed = parseTournamentFile(JSON.stringify({ ...built, tournament: stamped }));
+    expect(parsed.ok && parsed.file.tournament).not.toHaveProperty('revision');
+  });
+
   it('reads back what was built', () => {
     expect(parsed(JSON.stringify(file))).toEqual(file);
   });

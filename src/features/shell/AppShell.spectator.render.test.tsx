@@ -253,7 +253,7 @@ describe('the provider', () => {
         onValue(storedState(pending));
         return () => {};
       }),
-      update: vi.fn(() => Promise.resolve()),
+      update: vi.fn(() => Promise.resolve({ status: 'saved' as const })),
     };
     window.__CURVE_TOUR_SYNC_TRANSPORT__ = transport;
   });

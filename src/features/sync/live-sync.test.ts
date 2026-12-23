@@ -21,6 +21,17 @@ import {
   type SyncStatus,
   type SyncTransport,
 } from './live-sync';
+import type { PatchOutcome } from './tournament-write.shared';
+
+const SAVED: PatchOutcome = { status: 'saved' };
+/** The write id and the stamps each patch goes with. */
+const STAMP = expect.objectContaining({ writeId: expect.any(String) });
+
+/** The patch of the first score of a tournament: its own path, and the empty map's marker removed. */
+const firstScore = (key: string, value: number) => ({
+  [`scores/${key}`]: value,
+  [`scores/${FIREBASE_EMPTY_OBJECT_SENTINEL_KEY}`]: null,
+});
 
 describe('marshalForFirebase / unmarshalFromFirebase', () => {
   it('round-trips null through nested objects and arrays', () => {
@@ -119,8 +130,8 @@ describe('mergeRemoteWriterState', () => {
 function createDeferredWrite() {
   let resolve!: () => void;
   let reject!: (error: unknown) => void;
-  const promise = new Promise<void>((res, rej) => {
-    resolve = res;
+  const promise = new Promise<PatchOutcome>((res, rej) => {
+    resolve = () => res(SAVED);
     reject = rej;
   });
   return { promise, resolve, reject };
@@ -146,7 +157,7 @@ describe('SyncCoordinator', () => {
 
   function createTransport(overrides: Partial<SyncTransport> = {}): SyncTransport {
     return {
-      update: vi.fn(async () => {}),
+      update: vi.fn(() => Promise.resolve(SAVED)),
       subscribe: vi.fn(() => vi.fn()),
       ...overrides,
     };
@@ -228,7 +239,7 @@ describe('SyncCoordinator', () => {
       handlers.onValue(marshalForFirebase(createDefaultTournamentState()));
       await vi.advanceTimersByTimeAsync(400);
       expect(transport.update).toHaveBeenCalledTimes(1);
-      expect(transport.update).toHaveBeenCalledWith('t1', { scores: { a: 1 } });
+      expect(transport.update).toHaveBeenCalledWith('t1', firstScore('a', 1), STAMP);
     });
 
     it('is a no-op when re-called with the same mode and tournamentId', () => {
@@ -289,7 +300,7 @@ describe('SyncCoordinator', () => {
   describe('in-flight push guard', () => {
     it('coalesces a push scheduled while a write is still in flight, rather than firing concurrently', async () => {
       const deferred = createDeferredWrite();
-      const update = vi.fn().mockReturnValueOnce(deferred.promise).mockResolvedValue(undefined);
+      const update = vi.fn().mockReturnValueOnce(deferred.promise).mockResolvedValue(SAVED);
       const { coordinator } = startWriter(createDefaultTournamentState(), { update });
       const base = createDefaultTournamentState();
       coordinator.updateLocal(base, createDefaultTournamentState({ scores: { a: 1 } }));
@@ -343,7 +354,7 @@ describe('SyncCoordinator', () => {
       coordinator.updateLocal(empty(), createDefaultTournamentState({ curRound: 2 }));
       await vi.advanceTimersByTimeAsync(400);
       expect(transport.update).toHaveBeenCalledTimes(1);
-      expect(transport.update).toHaveBeenCalledWith('t1', { curRound: 2 });
+      expect(transport.update).toHaveBeenCalledWith('t1', { curRound: 2 }, STAMP);
     });
 
     it('sends one score as one path', async () => {
@@ -351,7 +362,7 @@ describe('SyncCoordinator', () => {
       const { coordinator, transport } = startWriter(withScore);
       coordinator.updateLocal(withScore, createDefaultTournamentState({ scores: { a: 1, b: 2 } }));
       await vi.advanceTimersByTimeAsync(400);
-      expect(transport.update).toHaveBeenCalledWith('t1', { 'scores/b': 2 });
+      expect(transport.update).toHaveBeenCalledWith('t1', { 'scores/b': 2 }, STAMP);
     });
 
     it('skips a push when nothing differs from what Firebase holds', async () => {
@@ -369,7 +380,7 @@ describe('SyncCoordinator', () => {
       handlers.onValue(marshalForFirebase(stored));
       coordinator.updateLocal(stored, createDefaultTournamentState({ scores: { a: 1, b: 2 }, curRound: 1 }));
       await vi.advanceTimersByTimeAsync(400);
-      expect(transport.update).toHaveBeenCalledWith('t1', { 'scores/b': 2 });
+      expect(transport.update).toHaveBeenCalledWith('t1', { 'scores/b': 2 }, STAMP);
     });
 
     it('sends nothing after the stored tournament disappears, until it is back', async () => {
@@ -381,7 +392,7 @@ describe('SyncCoordinator', () => {
 
       handlers.onValue(marshalForFirebase(empty()));
       await vi.advanceTimersByTimeAsync(400);
-      expect(transport.update).toHaveBeenCalledWith('t1', { scores: { a: 3 } });
+      expect(transport.update).toHaveBeenCalledWith('t1', firstScore('a', 3), STAMP);
     });
 
     it('keeps its own dirty score when a remote snapshot arrives between two pushes, and still sends it', async () => {
@@ -395,13 +406,13 @@ describe('SyncCoordinator', () => {
       handlers.onValue(marshalForFirebase(createDefaultTournamentState({ scores: { a: 0, z: 9 } })));
       expect(remoteStates.at(-1)?.scores).toEqual({ a: 5, z: 9 });
       await vi.advanceTimersByTimeAsync(400);
-      expect(transport.update).toHaveBeenCalledWith('t1', { 'scores/a': 5 });
+      expect(transport.update).toHaveBeenCalledWith('t1', { 'scores/a': 5 }, STAMP);
     });
 
     it('keeps a snapshot that arrives during a push as the base, so the local value is sent again', async () => {
       const { handlers, transport } = subscribeCapturing();
       const deferred = createDeferredWrite();
-      transport.update = vi.fn().mockReturnValueOnce(deferred.promise).mockResolvedValue(undefined);
+      transport.update = vi.fn().mockReturnValueOnce(deferred.promise).mockResolvedValue(SAVED);
       const start = createDefaultTournamentState({ scores: { a: 0 } });
       const coordinator = new SyncCoordinator(start, { transport, onRemote, onStatus });
       coordinator.configure('writer', 't1');
@@ -417,7 +428,7 @@ describe('SyncCoordinator', () => {
       coordinator.schedulePush();
       await vi.advanceTimersByTimeAsync(400);
       expect(transport.update).toHaveBeenCalledTimes(2);
-      expect(transport.update).toHaveBeenLastCalledWith('t1', { 'scores/a': 5 });
+      expect(transport.update).toHaveBeenLastCalledWith('t1', { 'scores/a': 5 }, STAMP);
     });
 
     it('forgets what it knew of one tournament when it switches to another', async () => {
@@ -431,7 +442,7 @@ describe('SyncCoordinator', () => {
       handlers.onValue(marshalForFirebase(empty()));
       await vi.advanceTimersByTimeAsync(400);
       expect(transport.update).toHaveBeenCalledTimes(1);
-      expect(transport.update).toHaveBeenCalledWith('t2', { scores: { a: 4 } });
+      expect(transport.update).toHaveBeenCalledWith('t2', firstScore('a', 4), STAMP);
     });
 
     it('stops protecting a score that was edited and then put back before the push', async () => {
@@ -463,7 +474,7 @@ describe('SyncCoordinator', () => {
         }),
       );
       await vi.advanceTimersByTimeAsync(400);
-      expect(transport.update).toHaveBeenCalledWith('t1', { curRound: 2 });
+      expect(transport.update).toHaveBeenCalledWith('t1', { curRound: 2 }, STAMP);
 
       handlers.onValue(marshalForFirebase({ ...stored, started: true, curRound: 2 }));
       expect(remoteStates.at(-1)?.started).toBe(true);
@@ -478,12 +489,12 @@ describe('SyncCoordinator', () => {
       handlers.onValue(marshalForFirebase(stored));
       coordinator.updateLocal(stored, createDefaultTournamentState({ title: 'New' }));
       await vi.advanceTimersByTimeAsync(400);
-      expect(transport.update).toHaveBeenLastCalledWith('t1', { title: 'New' }, { title: 'New' });
+      expect(transport.update).toHaveBeenLastCalledWith('t1', { title: 'New' }, STAMP, { title: 'New' });
 
       const renamed = createDefaultTournamentState({ title: 'New' });
       coordinator.updateLocal(renamed, createDefaultTournamentState({ title: 'New', curRound: 1 }));
       await vi.advanceTimersByTimeAsync(400);
-      expect(transport.update).toHaveBeenLastCalledWith('t1', { curRound: 1 });
+      expect(transport.update).toHaveBeenLastCalledWith('t1', { curRound: 1 }, STAMP);
     });
 
     it('sends what is waiting at once on flush, without waiting for the debounce', async () => {
@@ -491,7 +502,7 @@ describe('SyncCoordinator', () => {
       const { coordinator, transport } = startWriter(stored);
       coordinator.updateLocal(stored, createDefaultTournamentState({ scores: { a: 1 } }));
       await coordinator.flush();
-      expect(transport.update).toHaveBeenCalledWith('t1', { scores: { a: 1 } });
+      expect(transport.update).toHaveBeenCalledWith('t1', firstScore('a', 1), STAMP);
       await vi.advanceTimersByTimeAsync(1000);
       expect(transport.update).toHaveBeenCalledTimes(1);
     });
@@ -501,8 +512,10 @@ describe('SyncCoordinator', () => {
       let release: () => void = () => {};
       const update = vi
         .fn<SyncTransport['update']>()
-        .mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)))
-        .mockResolvedValue(undefined);
+        .mockImplementationOnce(
+          () => new Promise<PatchOutcome>((resolve) => (release = () => resolve(SAVED))),
+        )
+        .mockResolvedValue(SAVED);
       const { coordinator } = startWriter(stored, { update });
       const first = createDefaultTournamentState({ scores: { a: 1 } });
       coordinator.updateLocal(stored, first);
@@ -519,7 +532,7 @@ describe('SyncCoordinator', () => {
       release();
       await flushing;
       expect(update).toHaveBeenCalledTimes(2);
-      expect(update).toHaveBeenLastCalledWith('t1', { 'scores/b': 2 });
+      expect(update).toHaveBeenLastCalledWith('t1', { 'scores/b': 2 }, STAMP);
     });
 
     it('sends a score typed during the send that flush itself started, before it ends', async () => {
@@ -527,8 +540,10 @@ describe('SyncCoordinator', () => {
       let release: () => void = () => {};
       const update = vi
         .fn<SyncTransport['update']>()
-        .mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)))
-        .mockResolvedValue(undefined);
+        .mockImplementationOnce(
+          () => new Promise<PatchOutcome>((resolve) => (release = () => resolve(SAVED))),
+        )
+        .mockResolvedValue(SAVED);
       const { coordinator } = startWriter(stored, { update });
       const first = createDefaultTournamentState({ scores: { a: 1 } });
       coordinator.updateLocal(stored, first);
@@ -542,7 +557,7 @@ describe('SyncCoordinator', () => {
       release();
       await flushing;
       expect(update).toHaveBeenCalledTimes(2);
-      expect(update).toHaveBeenLastCalledWith('t1', { 'scores/b': 2 });
+      expect(update).toHaveBeenLastCalledWith('t1', { 'scores/b': 2 }, STAMP);
       expect(flushed).toBe(true);
     });
 
@@ -551,7 +566,7 @@ describe('SyncCoordinator', () => {
       let fail: (error: Error) => void = () => {};
       const update = vi
         .fn<SyncTransport['update']>()
-        .mockImplementation(() => new Promise<void>((_resolve, reject) => (fail = reject)));
+        .mockImplementation(() => new Promise<PatchOutcome>((_resolve, reject) => (fail = reject)));
       const { coordinator } = startWriter(stored, { update });
       const first = createDefaultTournamentState({ scores: { a: 1 } });
       coordinator.updateLocal(stored, first);
@@ -571,7 +586,7 @@ describe('SyncCoordinator', () => {
       const update = vi
         .fn<SyncTransport['update']>()
         .mockRejectedValueOnce(new Error('Your CFP session has expired — sign in again.'))
-        .mockResolvedValue(undefined);
+        .mockResolvedValue(SAVED);
       const { coordinator } = startWriter(stored, { update });
       const typed = createDefaultTournamentState({ scores: { a: 5 } });
       coordinator.updateLocal(stored, typed);
@@ -582,7 +597,7 @@ describe('SyncCoordinator', () => {
       });
 
       await coordinator.flush();
-      expect(update).toHaveBeenLastCalledWith('t1', { scores: { a: 5 } });
+      expect(update).toHaveBeenLastCalledWith('t1', firstScore('a', 5), STAMP);
       expect(statuses.at(-1)).toEqual({ kind: 'active' });
     });
 
@@ -631,7 +646,7 @@ describe('SyncCoordinator', () => {
       handlers.onValue(marshalForFirebase(createDefaultTournamentState({ curRound: 1 })));
       expect(remoteStates.at(-1)?.scores).toEqual({ a: 5 });
       await vi.advanceTimersByTimeAsync(400);
-      expect(transport.update).toHaveBeenCalledWith('t1', { scores: { a: 5 } });
+      expect(transport.update).toHaveBeenCalledWith('t1', firstScore('a', 5), STAMP);
     });
 
     it('never sends the screenshot list of the info block, which only the upload functions write', async () => {
@@ -646,7 +661,7 @@ describe('SyncCoordinator', () => {
       );
       await vi.advanceTimersByTimeAsync(400);
       expect(transport.update).toHaveBeenCalledTimes(1);
-      expect(transport.update).toHaveBeenCalledWith('t1', { 'info/rulesText': 'No pause' });
+      expect(transport.update).toHaveBeenCalledWith('t1', { 'info/rulesText': 'No pause' }, STAMP);
 
       handlers.onValue(
         marshalForFirebase(
@@ -681,7 +696,14 @@ describe('SyncCoordinator', () => {
       );
       await vi.advanceTimersByTimeAsync(400);
       expect(transport.update).toHaveBeenCalledTimes(1);
-      expect(transport.update).toHaveBeenCalledWith('t1', { 'info/gameNotes': { Final: { g1: 'Zap' } } });
+      expect(transport.update).toHaveBeenCalledWith(
+        't1',
+        {
+          'info/gameNotes/Final': { g1: 'Zap' },
+          [`info/gameNotes/${FIREBASE_EMPTY_OBJECT_SENTINEL_KEY}`]: null,
+        },
+        STAMP,
+      );
 
       handlers.onValue(
         marshalForFirebase(
@@ -709,7 +731,7 @@ describe('SyncCoordinator', () => {
       handlers.onValue(marshalForFirebase(createDefaultTournamentState({ title: 'Cup', curRound: 3 })));
       expect(remoteStates.at(-1)).toMatchObject({ title: 'Cup 2', curRound: 3 });
       await vi.advanceTimersByTimeAsync(400);
-      expect(transport.update).toHaveBeenCalledWith('t1', { title: 'Cup 2' });
+      expect(transport.update).toHaveBeenCalledWith('t1', { title: 'Cup 2' }, STAMP);
     });
 
     it('keeps a typed rules text while the screenshot list next to it arrives from the server', () => {
@@ -746,7 +768,7 @@ describe('SyncCoordinator', () => {
       const update = vi
         .fn<SyncTransport['update']>()
         .mockRejectedValueOnce(new Error('offline'))
-        .mockResolvedValue(undefined);
+        .mockResolvedValue(SAVED);
       const { coordinator } = startWriter(empty(), { update });
       coordinator.updateLocal(empty(), createDefaultTournamentState({ curRound: 1 }));
       await vi.advanceTimersByTimeAsync(400);
@@ -754,7 +776,7 @@ describe('SyncCoordinator', () => {
       coordinator.schedulePush();
       await vi.advanceTimersByTimeAsync(400);
       expect(update).toHaveBeenCalledTimes(2);
-      expect(update).toHaveBeenLastCalledWith('t1', { curRound: 1 });
+      expect(update).toHaveBeenLastCalledWith('t1', { curRound: 1 }, STAMP);
     });
   });
 
@@ -768,7 +790,7 @@ describe('SyncCoordinator', () => {
         .fn<SyncTransport['update']>()
         .mockRejectedValueOnce(offline())
         .mockRejectedValueOnce(offline())
-        .mockResolvedValue(undefined);
+        .mockResolvedValue(SAVED);
       const { coordinator } = startWriter(empty(), { update });
       coordinator.updateLocal(empty(), edited(1));
       await vi.advanceTimersByTimeAsync(400);
@@ -780,7 +802,7 @@ describe('SyncCoordinator', () => {
       expect(update).toHaveBeenCalledTimes(2);
       await vi.advanceTimersByTimeAsync(5_000);
       expect(update).toHaveBeenCalledTimes(3);
-      expect(update).toHaveBeenLastCalledWith('t1', { curRound: 1 });
+      expect(update).toHaveBeenLastCalledWith('t1', { curRound: 1 }, STAMP);
       expect(statuses.at(-1)).toEqual({ kind: 'active' });
       await vi.advanceTimersByTimeAsync(60_000);
       expect(update).toHaveBeenCalledTimes(3);
@@ -814,7 +836,7 @@ describe('SyncCoordinator', () => {
       const update = vi
         .fn<SyncTransport['update']>()
         .mockRejectedValueOnce(offline())
-        .mockResolvedValue(undefined);
+        .mockResolvedValue(SAVED);
       const { coordinator } = startWriter(empty(), { update });
       coordinator.updateLocal(empty(), edited(1));
       await vi.advanceTimersByTimeAsync(400);
@@ -823,7 +845,7 @@ describe('SyncCoordinator', () => {
       coordinator.updateLocal(edited(1), edited(2));
       await vi.advanceTimersByTimeAsync(400);
       expect(update).toHaveBeenCalledTimes(2);
-      expect(update).toHaveBeenLastCalledWith('t1', { curRound: 2 });
+      expect(update).toHaveBeenLastCalledWith('t1', { curRound: 2 }, STAMP);
       await vi.advanceTimersByTimeAsync(60_000);
       expect(update).toHaveBeenCalledTimes(2);
     });
@@ -833,7 +855,7 @@ describe('SyncCoordinator', () => {
       const update = vi
         .fn<SyncTransport['update']>()
         .mockReturnValueOnce(held.promise)
-        .mockResolvedValue(undefined);
+        .mockResolvedValue(SAVED);
       const { coordinator } = startWriter(empty(), { update });
       coordinator.updateLocal(empty(), edited(1));
       await vi.advanceTimersByTimeAsync(400);
@@ -845,7 +867,7 @@ describe('SyncCoordinator', () => {
       expect(vi.getTimerCount()).toBe(1);
       await vi.advanceTimersByTimeAsync(2_500);
       expect(update).toHaveBeenCalledTimes(2);
-      expect(update).toHaveBeenLastCalledWith('t1', { curRound: 2 });
+      expect(update).toHaveBeenLastCalledWith('t1', { curRound: 2 }, STAMP);
       await vi.advanceTimersByTimeAsync(20_000);
       expect(update).toHaveBeenCalledTimes(2);
     });
@@ -964,7 +986,7 @@ describe('SyncCoordinator', () => {
 
   describe('dispose', () => {
     it('clears a pending scheduled push and unsubscribes', async () => {
-      const update = vi.fn(async () => {});
+      const update = vi.fn(() => Promise.resolve(SAVED));
       const unsubscribe = vi.fn();
       const handlers: { onValue: (payload: unknown) => void } = { onValue: () => {} };
       const subscribe = vi.fn((_id: string, cb: (payload: unknown) => void) => {

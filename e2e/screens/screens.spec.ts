@@ -51,7 +51,7 @@ async function serve(page: Page, served: ServedPage): Promise<void> {
   await page.addInitScript(({ index, stored, screenshots }) => {
     window.__CURVE_TOUR_INDEX__ = index;
     window.__CURVE_TOUR_SYNC_TRANSPORT__ = {
-      update: () => Promise.resolve(),
+      update: () => Promise.resolve({ status: 'saved' }),
       subscribe(tournamentId, onValue) {
         if (tournamentId in stored) onValue(stored[tournamentId]);
         return () => {};

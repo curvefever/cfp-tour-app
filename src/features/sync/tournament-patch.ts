@@ -1,7 +1,19 @@
-import { isValidPathSegment } from './tournament-write.shared';
-import { marshalForFirebase } from './firebase-marshal';
+import { isValidPathSegment, NOTE_MAPS } from './tournament-write.shared';
+import { FIREBASE_EMPTY_OBJECT_SENTINEL_KEY, marshalForFirebase } from './firebase-marshal';
 
 type TournamentRecord = Record<string, unknown>;
+
+/** The maps two admins can add to at once: filled from empty, they are written entry by entry, never as a whole. */
+const SHARED_MAPS: ReadonlySet<string> = new Set([
+  'scores',
+  'finalScores',
+  'absences',
+  'tieResolutions',
+  'confirmations',
+  'backFromAbsence',
+  'declaredAbsent',
+  ...NOTE_MAPS,
+]);
 
 function isPlainObject(value: unknown): value is TournamentRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -29,6 +41,11 @@ function isNonEmptyArray(value: unknown): value is unknown[] {
   return Array.isArray(value) && value.length > 0;
 }
 
+/** Whether a map holds nothing: it is missing, or has no entry. */
+function isEmptyMap(value: unknown): boolean {
+  return value === undefined || value === null || (isPlainObject(value) && !Object.keys(value).length);
+}
+
 function childKeys(previous: TournamentRecord, next: TournamentRecord): string[] {
   return [...new Set([...Object.keys(previous), ...Object.keys(next)])];
 }
@@ -43,10 +60,21 @@ function diffObjectChildren(
   if (!keys.every(isValidPathSegment)) return null;
   const patch: Record<string, unknown> = {};
   for (const child of keys) {
-    if (isSameValue(previous[child], next[child])) continue;
-    patch[`${key}/${child}`] = next[child] === undefined ? null : marshalForFirebase(next[child]);
+    const path = `${key}/${child}`;
+    if (SHARED_MAPS.has(path)) Object.assign(patch, diffKey(path, previous[child], next[child]));
+    else if (!isSameValue(previous[child], next[child]))
+      patch[path] = next[child] === undefined ? null : marshalForFirebase(next[child]);
   }
   return patch;
+}
+
+/**
+ * The entries of a shared map that held nothing. The marker Firebase holds for an empty map is deleted with them,
+ * since a map that still holds it is read as empty.
+ */
+function fillEmptyMap(key: string, next: TournamentRecord): Record<string, unknown> | null {
+  const entries = diffObjectChildren(key, {}, next);
+  return entries && { ...entries, [`${key}/${FIREBASE_EMPTY_OBJECT_SENTINEL_KEY}`]: null };
 }
 
 function diffArrayItems(key: string, previous: unknown[], next: unknown[]): Record<string, unknown> {
@@ -67,6 +95,9 @@ function diffKey(key: string, previous: unknown, next: unknown): Record<string, 
   if (isNonEmptyArray(previous) && isNonEmptyArray(next) && next.length >= previous.length) {
     return diffArrayItems(key, previous, next);
   }
+  if (SHARED_MAPS.has(key) && isEmptyMap(previous) && isNonEmptyObject(next)) {
+    return fillEmptyMap(key, next) ?? { [key]: marshalForFirebase(next) };
+  }
   // A new key, a type change or an empty side: Firebase keeps a marker object where a value is empty, and a
   // child written under one would leave the marker in place, so the whole key is written.
   return { [key]: marshalForFirebase(next) };
@@ -74,8 +105,8 @@ function diffKey(key: string, previous: unknown, next: unknown): Record<string, 
 
 /**
  * The Firebase multi-path update that turns `previous` into `next`, two levels deep (`scores/<key>`,
- * `assignments/3`), with every value marshalled. `null` when nothing changed. Never holds a path together with
- * one of its children.
+ * `assignments/3`), three for the notes (`info/roundNotes/<round>`), with every value marshalled. `null` when
+ * nothing changed. Never holds a path together with one of its children.
  */
 export function buildTournamentPatch(previous: object, next: object): Record<string, unknown> | null {
   const before = previous as TournamentRecord;

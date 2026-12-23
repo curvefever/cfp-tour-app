@@ -25,7 +25,8 @@ export function serverNow(): number {
   return ServerValue.TIMESTAMP as unknown as number;
 }
 
-async function readDecoded(path: string): Promise<unknown> {
+/** The value at `path` with the database's markers decoded. */
+export async function readDecoded(path: string): Promise<unknown> {
   return unmarshalFromFirebase(await readFirebaseOnce(path));
 }
 

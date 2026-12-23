@@ -10,6 +10,7 @@ import { STALE_DRAW_MESSAGE } from '../../domain/tournament/pre-start-roster';
 import { tournamentWinners } from '../../domain/tournament/rankings';
 import { CURRENT_RULES_VERSION } from '../../domain/tournament/rule-versions';
 import { createDefaultSetup, createDefaultTournamentState } from '../../domain/tournament/state-defaults';
+import type { TournamentRevision } from '../../domain/tournament/types';
 import {
   FAKE_SERVER_NOW,
   fakeFirebaseValue,
@@ -19,6 +20,7 @@ import {
 import { TEST_HOST, testPaths } from '../../test-support/server-test-data';
 import { marshalForFirebase, unmarshalFromFirebase } from '../sync/firebase-marshal';
 import { getTournamentPaths } from '../sync/firebase-paths';
+import { WRITE_ID_PATTERN } from '../sync/write-kinds';
 import { tournamentPhase } from './tournament-lifecycle';
 import {
   createTournament,
@@ -65,6 +67,23 @@ describe('tournament lifecycle server functions', () => {
     site.host = TEST_HOST;
   });
 
+  it('marks the draw and the scores as changed on a start and on a return to draft', async () => {
+    const drawn = fixtureNamed('drawn-ffa-31');
+    const paths = testPaths(drawn.id);
+    const revision = () => fakeFirebaseValue(`${paths.tournament}/revision`) as TournamentRevision;
+    seedFixture(drawn);
+
+    await startTournament({ data: { tournamentId: drawn.id, patch: { curRound: 0 } } });
+    const started = revision();
+    expect(started.draw).toMatch(WRITE_ID_PATTERN);
+    expect(started).toEqual({ draw: started.draw, scores: started.draw });
+
+    await returnTournamentToDraft({ data: { tournamentId: drawn.id } });
+    expect(revision().draw).toMatch(WRITE_ID_PATTERN);
+    expect(revision().draw).not.toBe(started.draw);
+    expect(revision().scores).toBe(revision().draw);
+  });
+
   describe('startTournament', () => {
     const drawn = fixtureNamed('drawn-ffa-31');
     const paths = testPaths(drawn.id);
@@ -78,7 +97,7 @@ describe('tournament lifecycle server functions', () => {
       await expect(start()).rejects.toThrow('This tournament has already started.');
     });
 
-    it('refuses the second of two simultaneous starts at the claim', async () => {
+    it('refuses the second of two simultaneous starts', async () => {
       seedFixture(drawn);
       const results = await Promise.allSettled([start(), start()]);
       expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);

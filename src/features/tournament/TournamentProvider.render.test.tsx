@@ -3,7 +3,7 @@ import { fireEvent, within, type RenderResult } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { downloadBlob } from '../../lib/browser-download';
 import { readExited, readLastView } from '../../lib/persistence/storage';
-import { afterSyncDelay, renderProviderApp } from '../../test-support/provider-app';
+import { afterSyncDelay, renderProviderApp, STAMP } from '../../test-support/provider-app';
 import { IMAGE_DATA_URL } from '../../test-support/server-test-data';
 import { settle } from '../../test-support/test-app';
 import {
@@ -54,7 +54,7 @@ describe('data in and out', () => {
     await afterSyncDelay();
 
     expect(view.sync.update).toHaveBeenCalledTimes(1);
-    expect(view.sync.update).toHaveBeenCalledWith(pooling.id, { [`scores/${box.dataset.key}`]: 7 });
+    expect(view.sync.update).toHaveBeenCalledWith(pooling.id, { [`scores/${box.dataset.key}`]: 7 }, STAMP);
   });
 
   it('an export right after typing a score sends that score first', async () => {
@@ -70,7 +70,7 @@ describe('data in and out', () => {
     fireEvent.click(view.getByRole('button', { name: 'Export' }));
     await settle();
 
-    expect(view.sync.update).toHaveBeenCalledWith(pooling.id, { [`scores/${box.dataset.key}`]: 7 });
+    expect(view.sync.update).toHaveBeenCalledWith(pooling.id, { [`scores/${box.dataset.key}`]: 7 }, STAMP);
     expect(downloadBlob).toHaveBeenCalledTimes(1);
     expect(view.sync.update.mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(downloadBlob).mock.invocationCallOrder[0],
