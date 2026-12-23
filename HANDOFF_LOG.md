@@ -6,6 +6,52 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## H4: export a tournament to a file, and import it as a hidden copy (2026-12-23)
+
+**Context.** A safety net the organiser asked for: an admin saves a tournament to a file, and any admin can later make a new tournament from it, played rounds and scores included. Built in two stages from `plans/2026-12-22-h4-export-import.md`.
+
+**The organiser's decisions (2026-12-22).**
+- An import always makes a new copy under a new id and never touches the original.
+- Every admin can import.
+- The copy arrives as a hidden draft with everything in it. An admin checks it and presses Publish; it then goes on from the same round. A copy made by mistake is deleted like any draft.
+- No editable text of a Custom bracket's graph, in the file or on screen.
+- "Back to draft" stays as it is on an imported, already played draft.
+
+**Planner's calls** (open to correction).
+- Pictures are in the file, so a copy is complete when the original is deleted, and a file from production can be opened on the test site. At most about 15 MB.
+- Pictures are sent one by one after the copy exists, through the upload functions already there, which check size, type and limits.
+- The copy keeps the original's name.
+- "Test run" follows the box beside "New tournament", not the file: a test run can't become a real tournament later.
+- A draft can't be finished: Publish comes first.
+- The file is written from what the browser holds, not from a new read, so a score typed a second ago is in it.
+
+**What was built.**
+- Stage 1: the file (`tournament-file.ts`, pure), the server function `importTournament` with its checks, and a started tournament that is a draft (no Finish, its own status line, no viewer link). A game format named like a built-in property is refused.
+- Stage 2: `useTournamentTransfer.ts` (export and import), wired in `TournamentProvider`; **Export** in `TournamentStatusPanel`, **Import tournament** in `AdminTournamentList`. `SetupSync.hasReceived` says whether the stored Setup has arrived, so the browser's form stands in only then. `loadTournament` can name the tab, so a finished import ends on Admin even when another tab was opened meanwhile.
+
+**Smaller calls in stage 2** (open to correction).
+- The send of what is waiting is waited for 15 s at most, like each read, so the button never stays on "Exporting…".
+- The tournament is taken as the button is pressed, before any wait, so opening another one meanwhile can't mix the two in one file.
+- The pictures are read at the same time, not one after the other, so a lost connection costs 15 s in all.
+
+**Testing.**
+- Stage 1: the round trip (file, text, import on the fake database, read back through the app's loader) on fixtures of 31, 37, 43 and 53 players, a 1v1 group stage of 13 and 13 teams of 2v2, and the same next draw on the copy as on the original with the same random source.
+- Stage 2: `TournamentStatusPanel.render.test.tsx` and `AdminTournamentList.render.test.tsx` (new), an export-after-typing case in `TournamentProvider.render.test.tsx`, and "Test run" ticked and unticked on production for `createTournament`. eslint, prettier and types clean; `vitest related` on the stage's files: 85 files, 1,318 tests passed.
+- Live check: pending.
+- No e2e.
+- Full suite: pending (run at the final review).
+
+**Out of scope.**
+- Automatic backups or exports at set moments: the file is as recent as the last press of Export.
+- Importing over an existing tournament, or merging two.
+- Export for viewers; other formats (spreadsheet, CSV).
+- Editable text of a Custom bracket's graph.
+- Turning a test run into a real tournament, or back.
+- Reading files made by the legacy app.
+- The small leftovers around an imported, already played draft (backlog H5).
+
+---
+
 ## E6: round 1's bye, and a fixed draw, no longer follow the roster order (2026-12-22)
 
 **Context.** With an odd head-to-head field, `drawFirstRound` (`generation-start.ts`) gave round 1's bye to the first unit of the roster and shuffled only the others, so the first name pasted got a free win on every Generate. A fixed draw (`drawPublication: 'fixed'`) read the roster order for everything. Measured before the build (1v1, 31 and 37 units, three Generates each, always the same result):
