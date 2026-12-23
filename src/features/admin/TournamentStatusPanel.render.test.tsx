@@ -254,6 +254,30 @@ describe('Export in the status panel', () => {
     expect(file.setup).toEqual(storedSetup);
   });
 
+  it('saves the tournament Export was pressed on, though another is opened while the send waits', async () => {
+    vi.mocked(fetchSetupOnce).mockResolvedValue(storedSetup);
+    const view = renderProviderApp({
+      fixtures: [ongoing, other],
+      role: 'admin',
+      address: `?t=${ongoing.id}`,
+    });
+    await settle();
+    let sent: () => void = () => {};
+    view.sync.update.mockReturnValueOnce(new Promise<void>((resolve) => (sent = resolve)));
+    typeScore(view);
+    fireEvent.click(tabButton(view, 'Admin'));
+    await pressExport(view);
+    await openOtherTournament(view);
+    expect(downloadBlob).not.toHaveBeenCalled();
+
+    act(() => sent());
+    await settle();
+    await settle();
+
+    const { file } = await savedFile();
+    expect(file.tournament.tournamentId).toBe(ongoing.id);
+  });
+
   it('never takes the Setup form of another tournament opened while it waits', async () => {
     vi.mocked(fetchSetupOnce).mockReturnValue(noAnswer());
     const view = await openAdmin(ongoing, { fixtures: [ongoing, other] });
