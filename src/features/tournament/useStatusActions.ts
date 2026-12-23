@@ -53,6 +53,15 @@ export function useStatusActions({
     [sync],
   );
 
+  /**
+   * Whether this tournament is still the one open: a Start or back to draft answered after another was opened is
+   * ignored, so that neither what it did nor its refusal lands on that one.
+   */
+  const isStillOpen = useCallback(
+    (tournamentId: string) => stateRef.current.tournamentId === tournamentId,
+    [stateRef],
+  );
+
   const startTournamentNow = useCallback(async () => {
     const tournamentId = stateRef.current.tournamentId;
     if (!tournamentId) return 'There is no tournament to start.';
@@ -63,13 +72,14 @@ export function useStatusActions({
         data: { tournamentId, patch: patchTowards(started) ?? { curRound: 0 }, writeId: write?.writeId },
       });
     } catch (error) {
-      return errorText(error);
+      return isStillOpen(tournamentId) ? errorText(error) : null;
     }
+    if (!isStillOpen(tournamentId)) return null;
     write?.saved();
     // Built from the state as it is now: the server has meanwhile written the date it filled in.
     updateState((current) => ({ ...current, curRound: 0, started: true }));
     return null;
-  }, [patchTowards, stateRef, sync, updateState]);
+  }, [isStillOpen, patchTowards, stateRef, sync, updateState]);
 
   const backToDraft = useCallback(async () => {
     const tournamentId = stateRef.current.tournamentId;
@@ -82,13 +92,14 @@ export function useStatusActions({
         data: { tournamentId, writeId: write?.writeId, ...(patch ? { patch } : {}) },
       });
     } catch (error) {
-      return errorText(error);
+      return isStillOpen(tournamentId) ? errorText(error) : null;
     }
+    if (!isStillOpen(tournamentId)) return null;
     write?.saved();
     saveBracketFollow(window.localStorage, null);
     updateState(resetTournamentState);
     return null;
-  }, [patchTowards, stateRef, sync, updateState]);
+  }, [isStillOpen, patchTowards, stateRef, sync, updateState]);
 
   const changeStatus = useCallback(
     async (action: StatusAction) => {

@@ -54,3 +54,43 @@ describe.each([
     expect(saved).not.toHaveBeenCalled();
   });
 });
+
+describe.each([
+  ['Start', startTournament, 'startTournamentNow'],
+  ['back to draft', returnTournamentToDraft, 'backToDraft'],
+] as const)('useStatusActions: %s answered after another tournament was opened', (_name, call, action) => {
+  const played = { ...createDefaultTournamentState({ tournamentId: 't2' }), curRound: 2, started: true };
+
+  /** The hook on one tournament, with another one open by the time the call answers. */
+  function setUpSwitch(answer: () => Promise<void>) {
+    const stateRef = { current: createDefaultTournamentState({ tournamentId: 't1' }) };
+    const saved = vi.fn();
+    const updateState = vi.fn();
+    const coordinator = { storedState: () => null, ownWrite: () => ({ writeId: 'tabwrite', saved }) };
+    vi.mocked(call).mockReset();
+    vi.mocked(call).mockImplementation(() => {
+      stateRef.current = played;
+      return answer();
+    });
+    const { result } = renderHook(() =>
+      useStatusActions({
+        stateRef,
+        sync: { current: coordinator as never },
+        updateState,
+        flushPending: vi.fn(),
+        unloadDeletedTournament: vi.fn(),
+      }),
+    );
+    return { saved, updateState, actions: result.current };
+  }
+
+  it.each([
+    ['stored', () => Promise.resolve()],
+    ['refused', () => Promise.reject(new Error('No.'))],
+  ])('leaves the open one alone when the call is %s', async (_answer, answer) => {
+    const { saved, updateState, actions } = setUpSwitch(answer);
+    expect(await actions[action]()).toBeNull();
+    expect(updateState).not.toHaveBeenCalled();
+    expect(saved).not.toHaveBeenCalled();
+  });
+});

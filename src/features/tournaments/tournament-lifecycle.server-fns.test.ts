@@ -22,6 +22,7 @@ import { marshalForFirebase, unmarshalFromFirebase } from '../sync/firebase-mars
 import { getTournamentPaths } from '../sync/firebase-paths';
 import { writeTournamentPatch } from '../sync/tournament-write.server-fns';
 import { WRITE_ID_PATTERN } from '../sync/write-kinds';
+import { addAnnotation } from './annotations';
 import { tournamentPhase } from './tournament-lifecycle';
 import {
   createTournament,
@@ -97,6 +98,18 @@ describe('tournament lifecycle server functions', () => {
       expect(fakeFirebaseValue(`${paths.tournament}/started`)).toBe(true);
       expect(fakeFirebaseValue(`${paths.index}/started`)).toBe(true);
       await expect(start()).rejects.toThrow('This tournament has already started.');
+    });
+
+    it('marks the notes as changed when the start writes any', async () => {
+      seedFixture(drawn);
+      const annotations = marshalForFirebase(addAnnotation([], 'Late start', '2026-12-23T10:00:00Z'));
+      const data = { tournamentId: drawn.id, patch: { curRound: 0, annotations }, writeId: 'write001' };
+      await startTournament({ data });
+      expect(fakeFirebaseValue(`${paths.tournament}/revision`)).toEqual({
+        draw: 'write001',
+        scores: 'write001',
+        notes: 'write001',
+      });
     });
 
     it('refuses the second of two simultaneous starts', async () => {

@@ -45,7 +45,10 @@ export type SyncStatus =
   | { kind: 'error'; message: string }
   | { kind: 'stale' };
 
-/** One patch as it was sent: the pending changes it carried, and what it wrote. */
+/**
+ * One write of this tab as it was sent: the pending changes it carried, and what it wrote. A Start or back to draft
+ * call lists no paths: only its stamp tells that it was stored.
+ */
 interface SentWrite {
   id: string;
   edits: PendingEdit[];
@@ -98,7 +101,10 @@ export class SyncCoordinator {
   private base: TournamentState | null = null;
   private remoteReceivedSincePush = false;
   private readonly pending = new PendingEdits();
-  /** The writes not answered yet: the one in flight, and those that failed, which may have been stored all the same. */
+  /**
+   * The writes a snapshot may still prove stored: the patch in flight, a Start or back to draft call, and those that
+   * failed, which may have been stored all the same.
+   */
   private unconfirmed: SentWrite[] = [];
   /** The ids of the writes sent for this tournament: a stamp holding one was set from here. */
   private readonly ownIds = new Set<string>();
@@ -194,21 +200,18 @@ export class SyncCoordinator {
    * stamps count as this tab's own. That call carries every change still waiting: call `saved` once it has stored it.
    */
   ownWrite(next: TournamentState): { writeId: string; saved(): void } {
-    const writeId = newWriteId();
     const { base, history } = this;
-    const known = history.known();
-    const carried = this.pending.all();
-    this.ownIds.add(writeId);
+    const sent = this.startWrite([], next);
     const saved = () => {
       // Another tournament is open by now.
       if (history !== this.history) return;
-      history.replace(known, writtenStamps(['draw']), writeId);
-      this.pending.drop(carried);
+      history.replace(sent.known, writtenStamps(['draw']), sent.id);
+      this.pending.drop(sent.edits);
       // Nothing the call wrote may go out again, over what others write after it.
       if (this.base === base) this.base = base && withWritten(base, next);
       else if (this.base) this.adopt(this.base);
     };
-    return { writeId, saved };
+    return { writeId: sent.id, saved };
   }
 
   /** `redo` is the change itself when the screen gave a function, to run again on a newer tournament. */
@@ -255,7 +258,7 @@ export class SyncCoordinator {
       this.unconfirmed = [];
       return 'not-sent';
     }
-    const sent = this.startWrite(patch, stateAtPush);
+    const sent = this.startWrite(Object.keys(patch), stateAtPush);
     const tournamentId = this.tournamentId;
     this.pushInFlight = true;
     this.inFlight = new Promise<void>((resolve) => (settleInFlight = resolve));
@@ -283,11 +286,11 @@ export class SyncCoordinator {
     }
   }
 
-  private startWrite(patch: Record<string, unknown>, state: TournamentState): SentWrite {
+  private startWrite(paths: string[], state: TournamentState): SentWrite {
     const sent = {
       id: newWriteId(),
       edits: this.pending.all(),
-      paths: Object.keys(patch),
+      paths,
       state,
       known: this.history.known(),
     };
@@ -382,13 +385,13 @@ export class SyncCoordinator {
   }
 
   /**
-   * A write whose answer is not in yet was stored when `stored` carries its stamp, or, for one that stamps nothing,
+   * A write whose answer is not in yet was stored when `stored` carries its stamp, or, for a patch that stamps nothing,
    * everything it wrote: its changes must not be applied a second time.
    */
   private settleLanded(stored: TournamentState): void {
     const stamps = new Set(Object.values(stored.revision ?? {}));
     const landed = this.unconfirmed.filter(
-      (write) => stamps.has(write.id) || holds(stored, write.state, write.paths),
+      (write) => stamps.has(write.id) || (write.paths.length > 0 && holds(stored, write.state, write.paths)),
     );
     landed.forEach((write) => this.pending.drop(write.edits));
     this.unconfirmed = this.unconfirmed.filter((write) => !landed.includes(write));
