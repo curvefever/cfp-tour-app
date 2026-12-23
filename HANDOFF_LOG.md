@@ -35,7 +35,7 @@ One commit, `d8d8cc21`:
 ### Testing
 - New `player-names.test.ts` (load with one repeat among 31 and 37 teams, the order of the checks, renames, stored repeats, the reported case); new cases in the member swap, walk-up (31 teams, before and after the start), team swap, unit return (31 teams, 37 players), follow box, drag and drop, Setup load and Players tab tests. Cases that asserted the old rule were changed to the new one.
 - `vitest related` on the changed files: 415 files, 11063 tests passed. Lint, format and types clean. An earlier run also failed one `PointsByHand.render.test.tsx` case, which passed alone and in the next run.
-- Full suite: to be recorded at the review.
+- Full suite: passed on `df04b86f` (463 files, 11497 tests).
 - Live check: not done yet.
 
 ### Out of scope
