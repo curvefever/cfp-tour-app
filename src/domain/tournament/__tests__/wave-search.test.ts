@@ -125,6 +125,21 @@ function everyFill(options: WaveSearchOptions): RoomPlacement[][] {
   return fills;
 }
 
+/** Every fill one swap away: two units of one wave trade rooms. */
+function swapsOf(options: WaveSearchOptions, fill: RoomPlacement[]): RoomPlacement[][] {
+  const roomOf = new Map(fill.map(({ name, room }) => [name, room]));
+  return wavesOf(options).flatMap(({ units }) =>
+    units.flatMap((first, index) =>
+      units.slice(index + 1).map((second) => {
+        const swapped = new Map(roomOf);
+        swapped.set(first.name, roomOf.get(second.name) as number);
+        swapped.set(second.name, roomOf.get(first.name) as number);
+        return fill.map(({ name }) => ({ name, room: swapped.get(name) as number }));
+      }),
+    ),
+  );
+}
+
 const WEIGHTS = [
   [10, 1],
   [5.5, 3.5],
@@ -277,6 +292,8 @@ describe('the search over all waves (improveWaveFill)', () => {
   it.each([
     ['five rooms of 4', [4, 4, 4, 4, 4]],
     ['three rooms of 8', [8, 8, 8]],
+    ['31 teams', [4, 4, 4, 4, 4, 4, 4, 3]],
+    ['31 players', [8, 8, 8, 7]],
   ])('stops at the step limit and then swaps, the same way every time: %s', (_, sizes) => {
     let stopped = 0;
     for (let seed = 1; seed <= 8; seed += 1) {
@@ -288,26 +305,36 @@ describe('the search over all waves (improveWaveFill)', () => {
       expect(costOf(options, searched.fill)).toBeLessThanOrEqual(costOf(options, start) + 1e-9);
       expect(imbalanceOf(options, searched.fill)).toBeLessThanOrEqual(imbalanceOf(options, start) + 1e-9);
       expect(improveWaveFill(start, options)).toEqual(searched);
-      if (searched.steps === SEARCH_STEP_LIMIT) stopped += 1;
+      if (searched.steps < SEARCH_STEP_LIMIT) continue;
+      stopped += 1;
+      // The swaps ran to the end: no two units of a wave can still trade rooms for less at the balance allowed.
+      const cost = costOf(options, searched.fill);
+      const allowed = imbalanceOf(options, start) + 1e-9;
+      const better = swapsOf(options, searched.fill).filter(
+        (fill) => costOf(options, fill) < cost - 1e-6 && imbalanceOf(options, fill) <= allowed,
+      );
+      expect(better).toEqual([]);
     }
     expect(stopped).toBeGreaterThan(0);
   });
 });
 
 describe('the likely absentees (tieredBracketSeed)', () => {
-  const SIZES = [4, 4, 4, 4];
   const OVERRIDES: Array<SeedingOverride | undefined> = [undefined, 'diversity', 'balance'];
 
-  it('sit where they sit without the search, and the whole rooms are never less balanced', () => {
-    let changed = 0;
+  it.each([
+    ['four rooms of 4', [4, 4, 4, 4], OVERRIDES],
+    ['31 players', [8, 8, 8, 7], [undefined, 'diversity'] as const],
+  ])('sit where they sit without the search, in rooms never less balanced: %s', (_, sizes, mustChange) => {
+    const changed = new Set<SeedingOverride | undefined>();
     for (let seed = 1; seed <= 30; seed += 1) {
-      const { members, roomHistory } = randomCase(SIZES, seed);
+      const { members, roomHistory } = randomCase(sizes, seed);
       const pool: PendingBracketSeed[] = members.map((member) => ({ ...member, pct: 1, isLucky: false }));
       const likelyAbsent = new Set([members[1].name, members[6].name, members[13].name]);
       const draw = (searchWholeDraw: boolean) =>
         tieredBracketSeed({
           pool,
-          roomSizes: SIZES,
+          roomSizes: sizes,
           roomHistory,
           rounds: [],
           targetRoundIndex: TARGET_ROUND,
@@ -315,7 +342,7 @@ describe('the likely absentees (tieredBracketSeed)', () => {
           likelyAbsent,
           searchWholeDraw,
         }).seeded;
-      const whole = { members, roomNumbers: [1, 2, 3, 4] } as WaveSearchOptions;
+      const whole = { members, roomNumbers: sizes.map((_size, index) => index + 1) } as WaveSearchOptions;
       const seats = (seeded: RoundAssignment[]) => seeded as RoomPlacement[];
       const absentees = (seeded: RoundAssignment[]) => seeded.filter((entry) => likelyAbsent.has(entry.name));
       const plain = draw(false);
@@ -324,9 +351,10 @@ describe('the likely absentees (tieredBracketSeed)', () => {
       expect(imbalanceOf(whole, seats(searched))).toBeLessThanOrEqual(
         imbalanceOf(whole, seats(plain)) + 1e-9,
       );
-      if (JSON.stringify(plain) !== JSON.stringify(searched)) changed += 1;
+      if (JSON.stringify(plain) !== JSON.stringify(searched)) changed.add(OVERRIDES[seed % OVERRIDES.length]);
     }
-    expect(changed).toBeGreaterThan(0);
+    // Under each of these overrides the search moves someone, so none of them skips it.
+    expect([...changed]).toEqual(expect.arrayContaining([...mustChange]));
   });
 });
 
