@@ -1,11 +1,11 @@
 import { anonymousFinalsProgressState, isPlainFinalFullyScored } from '../../domain/tournament/finals';
-import { connectAnonymousFinalist, setFinalScore } from '../../domain/tournament/score-edits';
+import { connectAnonymousFinalist } from '../../domain/tournament/score-edits';
 import { unitDisplay } from '../../domain/tournament/roster';
 import type { TournamentRound, TournamentState } from '../../domain/tournament/types';
-import { Button, CommitScoreInput, cn } from '../../components/ui';
+import { Button, cn } from '../../components/ui';
 import { useTournamentApp } from '../tournament/TournamentProvider';
 import { roomRowClass, rowSurfaceClasses } from '../tournament/components/result-row';
-import { compactScoreClass } from './ScoreFields';
+import { FinalScoreInput } from './FinalScoreInput';
 import { phoneFullWidthClass } from './phone-box';
 
 /**
@@ -66,17 +66,7 @@ export function AnonymousFinalCard({
           {editable && !entry.connected && anonymousGames.includes(activeTab) ? (
             <div className='mt-1 flex flex-wrap items-center gap-1.5'>
               <span className='text-[13px] text-muted'>G{activeTab}</span>
-              <CommitScoreInput
-                className={compactScoreClass}
-                min='0'
-                step={1}
-                value={String(state.finalScores[`game${activeTab}-${entry.alias}`] ?? '')}
-                onCommit={(value) =>
-                  app.updateState((current) =>
-                    setFinalScore(current, `game${activeTab}-${entry.alias}`, value),
-                  )
-                }
-              />
+              <FinalScoreInput scoreKey={`game${activeTab}-${entry.alias}`} state={state} />
             </div>
           ) : null}
           {editable && !entry.connected && readyToConnect ? (

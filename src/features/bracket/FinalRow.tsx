@@ -1,30 +1,15 @@
 import { unitDisplay } from '../../domain/tournament/roster';
 import { winsBoxTitle, winsText } from './room-row-inputs';
-import { setFinalScore } from '../../domain/tournament/score-edits';
 import { finalScoreKey, scoredMemberSlots } from '../../domain/tournament/scoring';
 import type { TournamentState, TournamentTeam } from '../../domain/tournament/types';
-import { CommitScoreInput, ScoreInput, cn } from '../../components/ui';
-import { useTournamentApp } from '../tournament/TournamentProvider';
+import { ScoreInput, cn } from '../../components/ui';
 import { roomRowClass, rowSurfaceClasses } from '../tournament/components/result-row';
+import { FinalScoreInput } from './FinalScoreInput';
 import { ManualMarker } from './RowMarks';
 import { MemberLabel, TeamMembers, TeamScoreFields, compactScoreClass } from './ScoreFields';
 import type { GameColumn } from '../../domain/tournament/game-columns';
 import { stickyEndClass, stickyLeadClass } from './game-columns';
 import { GameCells } from './GameScores';
-
-/** The Final's score input for one unit that takes a single score per game. */
-function FinalUnitScoreInput({ state, scoreKey }: { state: TournamentState; scoreKey: string }) {
-  const app = useTournamentApp();
-  return (
-    <CommitScoreInput
-      className={compactScoreClass}
-      min='0'
-      step={1}
-      value={String(state.finalScores[scoreKey] ?? '')}
-      onCommit={(value) => app.updateState((current) => setFinalScore(current, scoreKey, value))}
-    />
-  );
-}
 
 /**
  * The score inputs of one unit for the game being entered: one per member when every member takes a score (Sum of
@@ -47,7 +32,6 @@ function FinalScoreEntry({
   state: TournamentState;
   team: TournamentTeam | undefined;
 }) {
-  const app = useTournamentApp();
   const defenderSlot = everyMemberHasBox ? undefined : slots[0];
   return (
     <div className='mt-1 flex flex-wrap items-center gap-1.5'>
@@ -69,13 +53,7 @@ function FinalScoreEntry({
                   roundIndex={roundIndex}
                   state={state}
                 />
-                <CommitScoreInput
-                  className={compactScoreClass}
-                  min='0'
-                  step={1}
-                  value={String(state.finalScores[key] ?? '')}
-                  onCommit={(value) => app.updateState((current) => setFinalScore(current, key, value))}
-                />
+                <FinalScoreInput scoreKey={key} state={state} />
               </label>
             );
           })}
@@ -83,7 +61,7 @@ function FinalScoreEntry({
       ) : defenderSlot !== undefined && !team?.members?.[defenderSlot] ? (
         <ScoreInput className={compactScoreClass} disabled placeholder='—' />
       ) : (
-        <FinalUnitScoreInput scoreKey={finalScoreKey(activeTab, name, defenderSlot)} state={state} />
+        <FinalScoreInput scoreKey={finalScoreKey(activeTab, name, defenderSlot)} state={state} />
       )}
     </div>
   );

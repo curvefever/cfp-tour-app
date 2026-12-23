@@ -349,6 +349,13 @@ describe('a corrected room', () => {
     expect(view.getByRole('button', { name: 'Keep the draw' })).toBeTruthy();
   });
 
+  it('Re-draw hands over a change that is run on a newer tournament', () => {
+    const handed: ((current: TournamentState) => TournamentState)[] = [];
+    fireEvent.click(bracketOf(result, 'admin', [], handed).getByRole('button', { name: /^Re-draw / }));
+
+    expect(handed[0]({ ...result, title: 'Theirs' }).title).toBe('Theirs');
+  });
+
   it('Re-draw presses Previous and Next Round, and Keep the draw only drops the offer', () => {
     const updates: TournamentState[] = [];
     const redrawn = redrawAfterCorrection(result);

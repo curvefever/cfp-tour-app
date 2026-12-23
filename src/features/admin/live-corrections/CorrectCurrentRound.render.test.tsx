@@ -53,8 +53,9 @@ function openAdmin() {
   const tournament = inQualification();
   const view = renderApp(tournament, { role: 'admin', tab: 'admin', context: { updateState } });
   const state = loadedState(tournament);
-  /** What the change handed over makes of the tournament once another admin has renamed it. */
-  const onNewer = () => lastUpdate(updateState, { ...state, title: 'Theirs' });
+  /** What the change handed over makes of a newer tournament: the one shown, renamed by another admin. */
+  const onNewer = (theirs: TournamentState = { ...state, title: 'Theirs' }) =>
+    lastUpdate(updateState, theirs);
   return { view, state, onNewer };
 }
 
@@ -73,10 +74,12 @@ describe('the live corrections hand over a change that can be run again', () => 
 
     expect(again.title).toBe('Theirs');
     expect(again.assignments[0].find((entry) => entry.name === first)!.room).toBe(2);
+    const marked: TournamentState = { ...state, absences: { 'r0-rm1-p0': 'absent' } };
+    expect(onNewer(marked)).toBe(marked);
   });
 
   it('for the advancement', () => {
-    const { view, onNewer } = openAdmin();
+    const { view, state, onNewer } = openAdmin();
     fireEvent.change(view.getByLabelText(/^Advance to bracket/), { target: { value: '16' } });
     fireEvent.click(view.getByRole('button', { name: 'Save advancement' }));
 
@@ -84,5 +87,8 @@ describe('the live corrections hand over a change that can be run again', () => 
 
     expect(again.title).toBe('Theirs');
     expect(again.cfg.qualAdv).toBe(16);
+    // A decision on the cut of the old number, stored meanwhile: the edit would drop it.
+    const decided = { ...state, tieResolutions: { 'qual-cutoff': ['Player 01'] } } as never;
+    expect(onNewer(decided)).toBe(decided);
   });
 });

@@ -96,6 +96,12 @@ const handOvers = (state: TournamentState, { unit, slot, round }: Box) =>
   (state.memberChanges?.[unit] ?? []).filter((change) => change.slot === slot && change.round <= round)
     .length;
 
+/** How often the seat of `path`'s box has changed hands: the box of a new holder is another box. */
+export function handOversOfPath(state: TournamentState, path: string): number {
+  const box = boxOf(state, path);
+  return box ? handOvers(state, box) : 0;
+}
+
 /** Whether whoever a value was typed for in `typedOn` still sits in its box in `state`. */
 function holdsSeat(typedOn: TournamentState, state: TournamentState, path: string): boolean {
   const typed = boxOf(typedOn, path);

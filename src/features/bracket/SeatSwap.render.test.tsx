@@ -11,6 +11,7 @@ import {
   scoreCurrentRound,
   scoreThenPress,
 } from '../../domain/tournament/__tests__/play-through';
+import { newTournamentSetup } from '../../domain/tournament/state-defaults';
 import type { TournamentState } from '../../domain/tournament/types';
 import { loadedState, type FixtureTournament } from '../../../e2e/screens/fixtures';
 import { testAppContext, type AppRole } from '../../test-support/test-app';
@@ -263,6 +264,41 @@ describe('picking two units', () => {
 
     expect(again.scores[key]).toBe(9);
     expect(roomOf(again, 1, first)).toBe(3);
+  });
+
+  it.each([31, 37, 43, 53])(
+    'does not clear a score stored since the press that the admin was not asked about (%i players)',
+    (count) => {
+      const setup = { ...newTournamentSetup(), qualAdv: '16' };
+      const built = buildState({ label: `FFA ${count}`, count, setup, teams: false }) as TournamentState;
+      const state = { ...built, started: true };
+      show(state);
+      fireEvent.click(toggles()[0]);
+      const [first, second] = [unitsIn(state, 0, 1)[0], unitsIn(state, 0, 2)[0]];
+      const before = latest;
+      fireEvent.click(screen.getByRole('button', { name: `Pick ${first} for a swap` }));
+      fireEvent.click(screen.getByRole('button', { name: `Swap ${first} with ${second}` }));
+      const theirs = { ...before, scores: { ...before.scores, [`${roomKeyPrefix(0, 1)}p1`]: 120 } };
+
+      expect((handed as (current: TournamentState) => TournamentState)(theirs)).toBe(theirs);
+    },
+  );
+
+  it('clears only the scores the admin was asked about when the swap is run again', () => {
+    const state = ffa37([1]);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    show(state);
+    fireEvent.click(toggles()[0]);
+    const [first, second] = [unitsIn(state, 1, 1)[0], unitsIn(state, 1, 3)[0]];
+    const before = latest;
+    fireEvent.click(screen.getByRole('button', { name: `Pick ${first} for a swap` }));
+    fireEvent.click(screen.getByRole('button', { name: `Swap ${first} with ${second}` }));
+    const again = handed as (current: TournamentState) => TournamentState;
+    const [asked] = Object.keys(before.scores).filter((key) => key.startsWith(roomKeyPrefix(1, 1)));
+    const changed = { ...before, scores: { ...before.scores, [asked]: 999 } };
+
+    expect(again(before).scores[asked]).toBeUndefined();
+    expect(again(changed)).toBe(changed);
   });
 
   it('puts each swapped unit in the other unit room card', () => {

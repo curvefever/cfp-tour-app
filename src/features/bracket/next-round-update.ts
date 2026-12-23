@@ -1,4 +1,4 @@
-import { redrawAfterCorrection } from '../../domain/tournament/past-room-corrections';
+import { redrawAfterCorrection, standingRedrawOffer } from '../../domain/tournament/past-room-corrections';
 import { advanceTournamentRound } from '../../domain/tournament/transitions';
 import type { TournamentState } from '../../domain/tournament/types';
 
@@ -31,4 +31,7 @@ export const nextRoundUpdate = (pressedOn: TournamentState) =>
   });
 
 export const redrawUpdate = (pressedOn: TournamentState) =>
-  fromWherePressed(pressedOn, (current) => redrawAfterCorrection(current).state);
+  fromWherePressed(pressedOn, (current) =>
+    // Once the drawn round has a score the draw stands: the offer stays, and the press is told as not saved.
+    standingRedrawOffer(current) === null ? current : redrawAfterCorrection(current).state,
+  );

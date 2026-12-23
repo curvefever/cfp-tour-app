@@ -202,6 +202,20 @@ describe('picking two units', () => {
     expect(again.groups[0].members[1]).toBe(b.members[2]);
   });
 
+  it('does not clear a result stored since the press that the admin was not asked about', () => {
+    const unscored = { ...drawn(13), started: true };
+    show(unscored);
+    fireEvent.click(toggle()!);
+    const before = latest;
+    fireEvent.click(unitButton(a.members[1]));
+    fireEvent.click(unitButton(b.members[2]));
+    const room = before.assignments[0].find((entry) => entry.name === a.members[1])!.room!;
+    const key = scoreKeysForPosition({ roundIndex: 0, room, position: 0 })[0];
+    const theirs = { ...before, scores: { ...before.scores, [key]: 30 } };
+
+    expect((handed as (current: TournamentState) => TournamentState)(theirs)).toBe(theirs);
+  });
+
   it('unmarks a unit clicked twice', () => {
     show(state);
     fireEvent.click(toggle()!);

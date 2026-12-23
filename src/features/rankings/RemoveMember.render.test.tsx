@@ -94,6 +94,15 @@ describe('the Remove member button of Manage teams', () => {
     expect(getDefenderIndex(next, 't1', next.curRound)).toBe(0);
   });
 
+  it('hands over a removal that keeps what another admin changed', () => {
+    const updateState = vi.fn();
+    const tournament = sybTournament();
+    const view = renderApp(tournament, { role: 'admin', tab: 'rankings', context: { updateState } });
+    fireEvent.click(view.getByLabelText('Remove T1c'));
+
+    expect(lastUpdate(updateState, { ...tournament.state, title: 'Theirs' }).title).toBe('Theirs');
+  });
+
   it('says when the team has no member left', () => {
     const state = sybTournament().state;
     const team = (state.players as TournamentTeam[])[0];

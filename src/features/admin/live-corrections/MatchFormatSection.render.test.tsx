@@ -145,6 +145,21 @@ describe('the Match format section of "Correct current round"', () => {
     expect(consoleError).not.toHaveBeenCalled();
   });
 
+  it('run again, moves a score stored meanwhile to game 1 but does not drop a tie decision stored meanwhile', () => {
+    const updateState = vi.fn();
+    const semis = inSemis();
+    const view = renderApp(semis, { role: 'admin', tab: 'admin', context: { updateState } });
+    const section = within(view.getByText('Match format').closest('div') as HTMLElement);
+    fireEvent.change(section.getByLabelText('Semis'), { target: { value: '2' } });
+    fireEvent.click(section.getByRole('button', { name: 'Save match format' }));
+    const room = `r${semis.state.curRound}-rm1-`;
+    const scored = { ...semis.state, scores: { ...semis.state.scores, [`${room}p0`]: 9 } };
+    const decided = { ...semis.state, tieResolutions: { [`${room}tie-0`]: ['Player 01'] } } as never;
+
+    expect(lastUpdate(updateState, scored).scores[`${room}p0-g1`]).toBe(9);
+    expect(lastUpdate(updateState, decided)).toBe(decided);
+  });
+
   it('shows the refusal of a round and saves nothing', () => {
     const updateState = vi.fn();
     const semis = inSemis();

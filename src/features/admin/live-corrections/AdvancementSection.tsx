@@ -44,7 +44,7 @@ function useAdvancementSave() {
       return;
     }
     setError('');
-    app.updateState(ifAccepted((current) => applyAdvancementEdit(current, input)));
+    app.updateState(ifAccepted(app.state, (current) => applyAdvancementEdit(current, input)));
   }
   return { error, save };
 }

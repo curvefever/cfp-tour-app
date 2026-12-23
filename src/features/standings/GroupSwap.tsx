@@ -50,7 +50,7 @@ export function useGroupSwap() {
       setError(result.error);
       return;
     }
-    app.updateState(ifAccepted((current) => swapBetweenGroups(current, first, second)));
+    app.updateState(ifAccepted(state, (current) => swapBetweenGroups(current, first, second)));
     setPicked(null);
   }
 

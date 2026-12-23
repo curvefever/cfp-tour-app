@@ -124,7 +124,8 @@ function MatchFormatFields({ stages, rounds }: { stages: StageMatchEntry[]; roun
     setError('');
     setStagePicks({});
     setRoundPicks({});
-    app.updateState(ifAccepted(apply));
+    // A format of more or fewer games moves the scores and absences to other keys.
+    app.updateState(ifAccepted(app.state, apply, ['tieResolutions']));
   }
 
   function stageFormatOf(stage: RoundStage): string {

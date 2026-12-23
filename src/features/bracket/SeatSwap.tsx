@@ -52,7 +52,7 @@ export function SeatSwapProvider({ children, editable }: { children: ReactNode; 
       setError(result.error);
       return;
     }
-    app.updateState(ifAccepted((current) => swapSeats(current, roundIndex, first, second)));
+    app.updateState(ifAccepted(state, (current) => swapSeats(current, roundIndex, first, second)));
     setPicked(null);
   }
 

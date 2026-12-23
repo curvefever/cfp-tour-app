@@ -5,6 +5,7 @@ import { scoreKey } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
 import { CommitScoreInput, ScoreInput, cn } from '../../components/ui';
 import { useLostBoxReport, useScoreWriter } from './ScoreDraftContext';
+import { handOversOfPath } from '../sync/score-seats';
 import type { RowLayoutClasses } from './game-columns';
 import { DefenderShield } from '../tournament/components/DefenderShield';
 import { MEMBER_SEPARATOR, NO_BREAK_SPACE } from '../tournament/components/member-line';
@@ -106,6 +107,8 @@ export function BracketScoreInput({
     setRoundScore(current, scoreKey, value, roundIndex, room);
   return (
     <CommitScoreInput
+      // A new holder of the seat gets an empty box of their own: what was being typed is told as not saved.
+      key={handOversOfPath(state, `scores/${scoreKey}`)}
       aria-label={label}
       className={className}
       disabled={disabled}

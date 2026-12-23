@@ -131,7 +131,7 @@ function LineupEditor({ scope }: { scope: Scope }) {
       return;
     }
     setError('');
-    app.updateState(ifAccepted((current) => applyLineupEdit(current, draft)));
+    app.updateState(ifAccepted(app.state, (current) => applyLineupEdit(current, draft)));
   }
 
   function discard() {
