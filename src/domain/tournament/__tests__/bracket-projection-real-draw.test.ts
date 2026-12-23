@@ -205,7 +205,7 @@ describe('a round fed by several kinds of source is seated by their real tiers',
     ]);
   });
 
-  it('puts a best of a place among the places it sits between: the best 3rd goes in with places 1-2 and 4-6 of three rooms', () => {
+  it('previews a best of a place as the last seed: the best 3rd comes after places 4-6 of three rooms', () => {
     const rooms = ['A', 'B', 'C'].map(
       (room) => `R4.${room}: 1-2->R5, 3->eliminated, 4-6->R5, 7-8->eliminated`,
     );
@@ -226,9 +226,11 @@ describe('a round fed by several kinds of source is seated by their real tiers',
       qualAdv: '24',
       waterfallGraph: graph,
     });
+    // From rules version 2 the pick is the last seed, so it shares the last wave with C6. The rooms' tiers (the place
+    // less 1, the pick 6) total 22 and 23, and each source room splits 3 and 2: the closest totals, the fewest repeats.
     expect(tags(projectedRooms(state, 'R5'))).toEqual([
-      ['R4.A1', 'R4.C1', 'R4.B2', 'R4.A4', 'R4.B4', 'R4.A5', 'R4.C5', 'R4.B6'],
-      ['BEST3', 'R4.B1', 'R4.A2', 'R4.C2', 'R4.C4', 'R4.B5', 'R4.A6', 'R4.C6'],
+      ['R4.A1', 'R4.C1', 'R4.B2', 'R4.A4', 'R4.A5', 'R4.B5', 'R4.B6', 'R4.C6'],
+      ['BEST3', 'R4.B1', 'R4.A2', 'R4.C2', 'R4.B4', 'R4.C4', 'R4.C5', 'R4.A6'],
     ]);
   });
 });

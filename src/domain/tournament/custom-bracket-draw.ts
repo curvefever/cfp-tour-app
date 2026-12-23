@@ -9,8 +9,11 @@
  *     after the tiers of the sources with better seeds, then the balanced draw (`tieredBracketSeed`);
  *  4. otherwise (a unit without a seed: no pooling phase, or a pool pushed before seeds existed, or a seeding
  *     override): the balanced draw on the tiers as they are.
+ * From rules version 2 (`seedsPicksLastInEveryDraw`) rules 3 and 4 also seat the units a BEST line picked after all the
+ * others: the others go on their scale as above, and the picks share one tier after them, in the order of rule 2.
  */
 import { selectGroupExit } from './advancement';
+import { seedsBestLosersLast, seedsPicksLastInEveryDraw } from './rule-versions';
 import { snakeSeed } from './seeding';
 import { seedPoolByStanding } from './pooling-exit-draw';
 import { tieredBracketSeed } from './wave-draw';
@@ -23,6 +26,17 @@ const SEED_LINE_ROOM_SIZE = 2;
 /** Rooms of two, or of two with the short room of a round fitted to a pool one unit short (a room of one). */
 function isSeedLineShape(roomSizes: number[]): boolean {
   return roomSizes.includes(SEED_LINE_ROOM_SIZE) && roomSizes.every((size) => size <= SEED_LINE_ROOM_SIZE);
+}
+
+/**
+ * Whether the draw of a round of these rooms seats the units a BEST line picked after every other arrival: rooms of two
+ * with the seed lines (`seedsBestLosersLast`), any other shape from rules version 2 (`seedsPicksLastInEveryDraw`).
+ */
+export function ranksPicksLast(
+  state: Parameters<typeof seedsBestLosersLast>[0],
+  roomSizes: number[],
+): boolean {
+  return isSeedLineShape(roomSizes) ? seedsBestLosersLast(state) : seedsPicksLastInEveryDraw(state);
 }
 
 /** Every unit of the pool carries a seed (and the pool is not empty). */
@@ -81,6 +95,28 @@ export function onOneScale(pool: PendingBracketSeed[]): PendingBracketSeed[] {
   return pool.map((entry) => ({ ...entry, tierRank: entry.tierRank + (offsets.get(entry.from ?? -1) ?? 0) }));
 }
 
+/** The pool on one scale (rule 3), or as it is when a unit has no seed (rule 4). */
+function onSeededScale(pool: PendingBracketSeed[]): PendingBracketSeed[] {
+  return everyUnitHasSeed(pool) ? onOneScale(pool) : pool;
+}
+
+/**
+ * The pool of the balanced draw with every pick in one tier after the others, which are scaled among themselves.
+ * `tieredBracketSeed` orders a tier by `pct`, so a pick's `pct` is set here to spell out the order of the seed lines
+ * (`bySeedLine`); nothing else reads it. A pool with no pick, or only picks, is scaled as a whole. The pool keeps its own
+ * order, which a 'random' override shuffles.
+ */
+function withPicksAfterTheRest(pool: PendingBracketSeed[]): PendingBracketSeed[] {
+  const others = pool.filter((entry) => entry.pick === undefined);
+  if (others.length === 0 || others.length === pool.length) return onSeededScale(pool);
+  const scaled = new Map(onSeededScale(others).map((entry) => [entry.name, entry]));
+  const tierRank = Math.max(...[...scaled.values()].map((entry) => entry.tierRank)) + 1;
+  const raceOrder = pool.filter((entry) => entry.pick !== undefined).sort(bySeedLine);
+  return pool.map(
+    (entry) => scaled.get(entry.name) ?? { ...entry, tierRank, pct: -raceOrder.indexOf(entry) },
+  );
+}
+
 /** Whether rule 2 (seed lines) draws a pool: no override, a seed on every unit and the shape of rooms of two. */
 export function usesSeedLines(
   pool: PendingBracketSeed[],
@@ -132,6 +168,8 @@ export function drawCustomBracketPool(options: {
   likelyAbsent: ReadonlySet<string>;
   /** Whether the balanced draw looks for the best combination of all its waves (`searchesWholeDraw`). */
   searchWholeDraw: boolean;
+  /** Whether the balanced draw seats the picks after every other arrival (`seedsPicksLastInEveryDraw`). */
+  picksLast: boolean;
   exitDraw?: () => RoundAssignment[];
 }): RoundAssignment[] {
   const { pool, roomSizes, seedingOverride } = options;
@@ -143,7 +181,7 @@ export function drawCustomBracketPool(options: {
     );
   }
   return tieredBracketSeed({
-    pool: everyUnitHasSeed(pool) ? onOneScale(pool) : pool,
+    pool: options.picksLast ? withPicksAfterTheRest(pool) : onSeededScale(pool),
     roomSizes,
     roomHistory: options.roomHistory,
     meetingCounts: options.meetingCounts,

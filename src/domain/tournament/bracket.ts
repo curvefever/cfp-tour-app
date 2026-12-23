@@ -3,7 +3,7 @@ import { isLastGroupStageRound } from './cutoff-rounds';
 import { fairCutShape, fairCutSurvivors, roundCoversFairCut } from './fair-cut';
 import { grandFinalTargets } from './finals';
 import { isWinsRound } from './match-format';
-import { drawCustomBracketPool, usesSeedLines } from './custom-bracket-draw';
+import { drawCustomBracketPool, ranksPicksLast, usesSeedLines } from './custom-bracket-draw';
 import { projectedSeeds } from './projected-seeds';
 import { snakeSeed } from './seeding';
 import { roomPairKey } from './room-history';
@@ -18,7 +18,7 @@ import {
   usesDependencyPlay,
   type ColumnState,
 } from './round-columns';
-import { comparesBySize, searchesWholeDraw } from './rule-versions';
+import { comparesBySize, searchesWholeDraw, seedsPicksLastInEveryDraw } from './rule-versions';
 import { oneBoundaryOf } from './waterfall-fair-cut';
 
 interface BracketRoundLabel {
@@ -294,8 +294,8 @@ export type ProjectedSlotLabel =
       winsNeeded?: number;
     }
   | { kind: 'standings-rank'; rank: number; winsNeeded?: number }
-  /** A unit the source round's "best of a place" will send on: which of the place's units is not known yet. */
-  | { kind: 'best-place'; place: number; sourceRound: number; sourceLabel: string }
+  /** A unit the source round's "best of a place" will send on: which of the place's units is not known yet. `pick`: which of the round's picks the slot is, from 1. */
+  | { kind: 'best-place'; place: number; pick: number; sourceRound: number; sourceLabel: string }
   | { kind: 'lucky' }
   /**
    * A unit at a chance place of a Custom bracket round the fair cut shares: which room's unit is not known until the
@@ -358,9 +358,10 @@ function bestPlaceSlots(
 ): ProjectedSlotLabel[] {
   const best = source.waterfallBest;
   if (!best) return [];
-  return Array.from({ length: best.count }, (): ProjectedSlotLabel => ({
+  return Array.from({ length: best.count }, (_, index): ProjectedSlotLabel => ({
     kind: 'best-place',
     place: best.place,
+    pick: index + 1,
     sourceRound,
     sourceLabel,
   }));
@@ -540,13 +541,17 @@ function realTierRank(slot: ProjectedSlotLabel, standingsPlaces: number[]): numb
   }
 }
 
+/** The seed a pick stands in with: picks are ranked apart from the seeds, so it only makes the pool count as fully seeded. */
+const PICK_PLACEHOLDER_SEED = 0;
+
 /**
  * Places a Custom bracket round's pool by the real draw: `drawCustomBracketPool`, the function the round's transition
- * calls, over stand-in units named in pool order. Each carries the `tierRank`, `seed` and `from` it would arrive with
- * (a slot without a known seed, a best of a place, leaves its pool to the draw without seed lines: a known drift), and
- * the only history is the room it comes from (`roomHistory`: the source round, for every pair from one source room), so
- * the preview matches the real draw whenever the real history adds nothing. Where the seed lines draw the round, every
- * slot from a room names that room (`roomKnown`), since the line makes it known. Returns null when a slot has no real
+ * calls, over stand-in units named in pool order. Each carries the `tierRank`, `seed` and `from` it would arrive with.
+ * A best of a place has no known seed: where the round's draw ranks the picks apart (`ranksPicksLast`) it stands in as
+ * a pick, in the order of its source round's slots; elsewhere it leaves its pool to the draw without seed lines (a
+ * known drift). The only history is the room it comes from (`roomHistory`: the source round, for every pair from one
+ * source room), so the preview matches the real draw whenever the real history adds nothing. Where the seed lines draw
+ * the round, every slot from a room names that room (`roomKnown`), since the line makes it known. Returns null when a slot has no real
  * counterpart or the draw does not fill the declared rooms, and the caller falls back to the approximation.
  */
 function drawPoolAsRealDraw(
@@ -556,8 +561,9 @@ function drawPoolAsRealDraw(
   targetRoundIndex: number,
   sourceIndexOf: ReadonlyMap<ProjectedSlotLabel, number>,
   seedOf: (slot: ProjectedSlotLabel) => number | undefined,
-  searchWholeDraw: boolean,
+  state: Parameters<typeof ranksPicksLast>[0],
 ): ProjectedSlotLabel[][] | null {
+  const ranksPicks = ranksPicksLast(state, roomSizes);
   const standingsRound = rounds.findIndex((round) => round.standingsRoutes);
   const standingsPlaces = pool
     .map(standingsRankOf)
@@ -571,7 +577,8 @@ function drawPoolAsRealDraw(
     if (tierRank === null) return null;
     const name = `s${String(index).padStart(4, '0')}`;
     const sourceIndex = sourceIndexOf.get(slot);
-    const seed = seedOf(slot);
+    const pick = ranksPicks && slot.kind === 'best-place' ? slot.pick : undefined;
+    const seed = pick === undefined ? seedOf(slot) : PICK_PLACEHOLDER_SEED;
     const from = slot.kind === 'standings-rank' ? standingsRound : sourceIndex;
     standIns.push({
       name,
@@ -580,6 +587,7 @@ function drawPoolAsRealDraw(
       pct: 1,
       ...(seed === undefined ? {} : { seed }),
       ...(from === undefined ? {} : { from }),
+      ...(pick === undefined ? {} : { pick }),
     });
     if (slot.kind !== 'waterfall-rank' || sourceIndex === undefined) continue;
     const sourceRoom = `${sourceIndex}:${slot.room}`;
@@ -594,7 +602,8 @@ function drawPoolAsRealDraw(
     rounds,
     targetRoundIndex,
     likelyAbsent: new Set(),
-    searchWholeDraw,
+    searchWholeDraw: searchesWholeDraw(state),
+    picksLast: seedsPicksLastInEveryDraw(state),
   });
   // Each room lists its slots in pool order, as the other placements do.
   const poolIndexesByRoom: number[][] = roomSizes.map(() => []);
@@ -939,7 +948,8 @@ export function projectFutureRoundSlots(
   const labels = bracketRoundLabels({ rounds });
   const result: Record<number, ProjectedSlotLabel[][] | null> = {};
   const unresolved = new Set<number>();
-  // The round index each waterfall slot comes from: the stand-in draw's history and the seed of a room (drawPoolAsRealDraw).
+  // The round index each slot of a waterfall round (a room's line or a best of a place) comes from: the stand-in draw's
+  // history and order of picks, and the seed of a room (drawPoolAsRealDraw).
   const waterfallSourceIndex = new Map<ProjectedSlotLabel, number>();
   const seedOf = projectedSeeds({
     assignments: state.assignments ?? [],
@@ -998,7 +1008,9 @@ export function projectFutureRoundSlots(
         continue;
       }
       if (edge === 'best') {
-        pool.push(...bestPlaceSlots(source, sourceLabel, sourceRound));
+        const picks = bestPlaceSlots(source, sourceLabel, sourceRound);
+        for (const slot of picks) waterfallSourceIndex.set(slot, sourceIndex);
+        pool.push(...picks);
         continue;
       }
       if (edge === 'waterfall') {
@@ -1045,15 +1057,7 @@ export function projectFutureRoundSlots(
     const standingsOnly = predecessors.every(({ edge }) => edge === 'standings');
     const realDraw =
       !standingsOnly && round.isWaterfall
-        ? drawPoolAsRealDraw(
-            pool,
-            round.rooms,
-            rounds,
-            targetIndex,
-            waterfallSourceIndex,
-            seedOf,
-            searchesWholeDraw(state),
-          )
+        ? drawPoolAsRealDraw(pool, round.rooms, rounds, targetIndex, waterfallSourceIndex, seedOf, state)
         : null;
     result[targetIndex] = standingsOnly
       ? snakeStandingsPool(pool, round.rooms)

@@ -167,6 +167,11 @@ export function searchesWholeDraw(state: WithSettings): boolean {
   return hasRule(state, 2, () => false);
 }
 
+/** Rules version 2: a unit a BEST line sends on is seeded after every other arrival whatever the rooms' size. Earlier: only where seed lines draw the round (rooms of two, `seedsBestLosersLast`); in any other draw a pick is seated with the units of its place. */
+export function seedsPicksLastInEveryDraw(state: WithSettings): boolean {
+  return hasRule(state, 2, () => false);
+}
+
 /** `absenceVersion` 1 or more: a typed 0 asks whether the unit was absent. Earlier: no questions, no marks, no per-player weighting. */
 export function usesAbsences(state: WithConfig): boolean {
   return hasRule(state, 1, (c) => (c.absenceVersion ?? 0) >= 1);

@@ -3,7 +3,8 @@
  * the same numbers the real pool carries (`PendingBracketSeed.seed`). A qualification place is its own seed; a unit
  * from a room of an earlier round carries that room's seed, the best seed of the units projected into the room (or,
  * when the earlier round is drawn already, of the seats it holds). A slot nobody can name the seed of (a best of a
- * place) has none, and a pool with one such slot is drawn without seed lines.
+ * place) has none here: where the round's draw seats the picks last (`ranksPicksLast`) the preview's stand-in draw ranks
+ * it apart from the seeds (`drawPoolAsRealDraw`), and elsewhere a pool with such a slot is drawn without seed lines.
  */
 import type { ProjectedSlotLabel } from './bracket';
 import type { RoundAssignment } from './types';

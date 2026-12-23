@@ -176,7 +176,7 @@ export interface RoundAssignment {
   absentBye?: true;
   /** The seed the unit arrived with in a Custom bracket round fed by a pooling phase (`PendingBracketSeed.seed`); its room's seed for the round it feeds. */
   seed?: number;
-  /** A unit that arrived through a BEST line under `bestPickSeedVersion` 1: its rank in the race that picked it, 1 for the first pick (`PendingBracketSeed.pick`). It is seeded after every unit that arrived by its room's line, and listed after them in its room. Absent on every other unit. */
+  /** A unit that arrived through a BEST line under `bestPickSeedVersion` 1: its rank in the race that picked it, 1 for the first pick (`PendingBracketSeed.pick`). It is seeded after every unit that arrived by its room's line (at rules version 1 only where seed lines draw the round, `seedsPicksLastInEveryDraw`), and listed after them in its room. Absent on every other unit. */
   pick?: number;
   /** The game wins this unit needs in a WINS round, taken from the round it came from (`TournamentRound.winTargets`). Absent in every other round. */
   winsNeeded?: number;
@@ -211,7 +211,8 @@ export interface AnonymousFinalist {
  * elimination route and on a pool pushed before they existed.
  * `pick` is written under `bestPickSeedVersion` 1 on a unit a BEST line sent on: its rank in the race that picked it, from 1
  * (the order `bestPlaceChoice` gives), stored here when Next Round makes the pick. A pick is seeded after every unit that
- * arrived by its room's line, the picks among themselves by `from` (the earlier source round first) and then `pick`.
+ * arrived by its room's line, the picks among themselves by `from` (the earlier source round first) and then `pick`: in
+ * every draw from rules version 2, earlier only where seed lines draw the round (rooms of two).
  */
 export interface PendingBracketSeed {
   name: string;
@@ -534,7 +535,7 @@ export interface MaterializedGamemodeConfig {
   matchResultPoints?: [number, number, number, number];
   /** Match-result scoring only: the most points a game can be won by and still be a Tie win (or lost by and still be a Tie loss). */
   tieMargin?: number;
-  /** Which rules the tournament plays, raised by one per rule change (`rule-versions.ts`). Generation writes it. With it, the stamps below (`pointsVersion`, `cutVersion`, `dependencyPlayVersion`, `roomSizeCutVersion`, `bestPickSeedVersion`, `groupAverageVersion`, `absenceVersion`, `vacantSlotVersion`) are not read. Version 1 reads as `pointsVersion` 7, `absenceVersion` 6, `vacantSlotVersion` 1, `dependencyPlayVersion` 2, `roomSizeCutVersion` 1, `bestPickSeedVersion` 1, `cutVersion` 2 and `groupAverageVersion` 2. Version 2 adds counted meetings in the room draws (`countsMeetings`). */
+  /** Which rules the tournament plays, raised by one per rule change (`rule-versions.ts`). Generation writes it. With it, the stamps below (`pointsVersion`, `cutVersion`, `dependencyPlayVersion`, `roomSizeCutVersion`, `bestPickSeedVersion`, `groupAverageVersion`, `absenceVersion`, `vacantSlotVersion`) are not read. Version 1 reads as `pointsVersion` 7, `absenceVersion` 6, `vacantSlotVersion` 1, `dependencyPlayVersion` 2, `roomSizeCutVersion` 1, `bestPickSeedVersion` 1, `cutVersion` 2 and `groupAverageVersion` 2. Version 2 adds counted meetings in the room draws (`countsMeetings`), the search for the best combination of all of a bracket draw's waves (`searchesWholeDraw`) and the units a BEST line picked seeded last in rooms of any size (`seedsPicksLastInEveryDraw`). */
   rulesVersion?: RulesVersion;
   /** Which points rule the tournament scores with. Absent = the earlier rule (Standard = largest room size down to 1, a Custom table read place by place, whatever the room size); 2 = the new Standard tables, with a smaller room reading the table scaled to its size (scoring.ts); 3 = a room larger than the table's largest reads it scaled too. Generation no longer writes it; a tournament stored before the rules version keeps the points of its own version. Stored tournaments only: a tournament with `rulesVersion` reads this rule from it. */
   pointsVersion?: PointsVersion;
@@ -544,7 +545,7 @@ export interface MaterializedGamemodeConfig {
   dependencyPlayVersion?: 1 | 2;
   /** 1 = rooms and groups of different sizes are compared the fair cut's way (`comparesBySize`): a Custom bracket round whose rooms all route one boundary (places 1 to k to one round, the rest to one other or out) shares those seats across rooms of different present sizes by the fair cut, and Rankings order the units a fair cut leaves out by the cut (`waterfall-fair-cut.ts`); units out of a group stage rank by group size, place first within a size (`groupOutOrder`), and the group exit's cross-group ties are one card per level. Absent = fixed places per room, Rankings place first, and one merged group exit tie card. Generation no longer writes it; a hand edit of an app-written graph keeps the rules version. Stored tournaments only: a tournament with `rulesVersion` reads this rule from it. */
   roomSizeCutVersion?: 1;
-  /** 1 = a unit a BEST line sends on (a best loser, a best of a place) is seeded after every other arrival of the round it joins, the picks in the order their race picked them, and listed after the other units of its room (`PendingBracketSeed.pick`, `seedsBestLosersLast`). Absent = a pick carries its source room's seed, level with that room's winner. Generation no longer writes it; a tournament stored before the rules version without it keeps its draws. Stored tournaments only: a tournament with `rulesVersion` reads this rule from it. */
+  /** 1 = a unit a BEST line sends on (a best loser, a best of a place) is seeded after every other arrival of the round it joins where seed lines draw it, the picks in the order their race picked them, and listed after the other units of its room (`PendingBracketSeed.pick`, `seedsBestLosersLast`). Absent = a pick carries its source room's seed, level with that room's winner. Generation no longer writes it; a tournament stored before the rules version without it keeps its draws. Stored tournaments only: a tournament with `rulesVersion` reads this rule from it. */
   bestPickSeedVersion?: 1;
   /** Marks a Custom bracket the app works out itself: the built-in upper and lower bracket (upper-lower.ts). `scheduleLogic` stays 'waterfall-bracket'; this is what `bracketLogicOf` reads. */
   upperLowerVersion?: 1 | 2;
