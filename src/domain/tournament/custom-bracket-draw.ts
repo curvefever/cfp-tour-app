@@ -130,6 +130,8 @@ export function drawCustomBracketPool(options: {
   targetRoundIndex: number;
   seedingOverride?: SeedingOverride;
   likelyAbsent: ReadonlySet<string>;
+  /** Whether the balanced draw looks for the best combination of all its waves (`searchesWholeDraw`). */
+  searchWholeDraw: boolean;
   exitDraw?: () => RoundAssignment[];
 }): RoundAssignment[] {
   const { pool, roomSizes, seedingOverride } = options;
@@ -149,5 +151,6 @@ export function drawCustomBracketPool(options: {
     targetRoundIndex: options.targetRoundIndex,
     seedingOverride,
     likelyAbsent: options.likelyAbsent,
+    searchWholeDraw: options.searchWholeDraw,
   }).seeded;
 }

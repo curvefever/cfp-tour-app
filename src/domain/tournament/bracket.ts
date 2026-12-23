@@ -18,7 +18,7 @@ import {
   usesDependencyPlay,
   type ColumnState,
 } from './round-columns';
-import { comparesBySize } from './rule-versions';
+import { comparesBySize, searchesWholeDraw } from './rule-versions';
 import { oneBoundaryOf } from './waterfall-fair-cut';
 
 interface BracketRoundLabel {
@@ -556,6 +556,7 @@ function drawPoolAsRealDraw(
   targetRoundIndex: number,
   sourceIndexOf: ReadonlyMap<ProjectedSlotLabel, number>,
   seedOf: (slot: ProjectedSlotLabel) => number | undefined,
+  searchWholeDraw: boolean,
 ): ProjectedSlotLabel[][] | null {
   const standingsRound = rounds.findIndex((round) => round.standingsRoutes);
   const standingsPlaces = pool
@@ -593,6 +594,7 @@ function drawPoolAsRealDraw(
     rounds,
     targetRoundIndex,
     likelyAbsent: new Set(),
+    searchWholeDraw,
   });
   // Each room lists its slots in pool order, as the other placements do.
   const poolIndexesByRoom: number[][] = roomSizes.map(() => []);
@@ -1043,7 +1045,15 @@ export function projectFutureRoundSlots(
     const standingsOnly = predecessors.every(({ edge }) => edge === 'standings');
     const realDraw =
       !standingsOnly && round.isWaterfall
-        ? drawPoolAsRealDraw(pool, round.rooms, rounds, targetIndex, waterfallSourceIndex, seedOf)
+        ? drawPoolAsRealDraw(
+            pool,
+            round.rooms,
+            rounds,
+            targetIndex,
+            waterfallSourceIndex,
+            seedOf,
+            searchesWholeDraw(state),
+          )
         : null;
     result[targetIndex] = standingsOnly
       ? snakeStandingsPool(pool, round.rooms)

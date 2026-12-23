@@ -3,6 +3,7 @@ import {
   columnHoldsRound,
   comparesBySize,
   countsMeetings,
+  searchesWholeDraw,
   countsWalkoverAsBye,
   CURRENT_RULES_VERSION,
   forfeitWinIsTieWin,
@@ -261,6 +262,7 @@ describe('the rules version', () => {
       tracksLikelyAbsentees: tracksLikelyAbsentees(state),
       keepsVacatedSlotScores: keepsVacatedSlotScores(state),
       countsMeetings: countsMeetings(state),
+      searchesWholeDraw: searchesWholeDraw(state),
     };
   }
 
@@ -280,25 +282,28 @@ describe('the rules version', () => {
     return { ...state, gamemodeConfig: { ...rest, rulesVersion: 1 } };
   }
 
-  it('version 1 reads as the rules before the rules version: every switch true but columnHoldsRound and the later countsMeetings', () => {
+  it('version 1 reads as the rules before the rules version: every switch true but columnHoldsRound and the later countsMeetings and searchesWholeDraw', () => {
     const state = { ...swiss, gamemodeConfig: { rulesVersion: 1 as const } } as unknown as TournamentState;
     const answers = ruleSwitches(state);
     const off = Object.entries(answers).filter(([, on]) => !on);
-    expect(off.map(([name]) => name)).toEqual(['columnHoldsRound', 'countsMeetings']);
+    expect(off.map(([name]) => name)).toEqual(['columnHoldsRound', 'countsMeetings', 'searchesWholeDraw']);
   });
 
-  it('version 2 adds counted meetings, and is what a new tournament plays', () => {
+  it('version 2 adds counted meetings and the whole-draw search, and is what a new tournament plays', () => {
     const state = generated(37, {});
     expect(CURRENT_RULES_VERSION).toBe(2);
     expect(state.gamemodeConfig.rulesVersion).toBe(2);
     expect(countsMeetings(state)).toBe(true);
     expect(countsMeetings(withRulesVersionOnly(state))).toBe(false);
+    expect(searchesWholeDraw(state)).toBe(true);
+    expect(searchesWholeDraw(withRulesVersionOnly(state))).toBe(false);
   });
 
-  it('a tournament stored before the rules version never counts meetings, one made from a version 2 config included', () => {
+  it('a tournament stored before the rules version has no version 2 rule, one made from a version 2 config included', () => {
     const state = generated(37, {});
     const stored = { ...state, gamemodeConfig: storedBeforeRulesVersion(state.gamemodeConfig) };
     expect(countsMeetings(stored)).toBe(false);
+    expect(searchesWholeDraw(stored)).toBe(false);
   });
 
   it('wins over the stamps, even older ones that are present', () => {

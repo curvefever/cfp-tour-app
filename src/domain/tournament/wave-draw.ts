@@ -18,8 +18,10 @@ import {
   inPoolOrder,
   placeLikelyAbsentees,
   type RoomChoiceWeights,
+  type RoomPlacement,
   type WaveMember,
 } from './wave-fill';
+import { improveWaveFill } from './wave-search';
 import type { PendingBracketSeed, RoundAssignment, TournamentRound, TournamentState } from './types';
 
 /** The room draw: the tiers and weights of a reseed, the overrides, and the draw of a round from who advances or from a bracket pool. */
@@ -203,7 +205,16 @@ interface RoomDraw {
     seatsLeft: number[],
     weights: RoomChoiceWeights,
     pool: WaveMember[],
-  ) => Array<{ name: string; room: number }>;
+    placed: RoomPlacement[],
+  ) => RoomPlacement[];
+}
+
+/** The tier total the `placed` units hold in each of `roomNumbers`. */
+function seatedTierTotals(roomNumbers: number[], placed: RoomPlacement[], pool: WaveMember[]): number[] {
+  const tierOf = new Map(pool.map((member) => [member.name, member.tierRank]));
+  return roomNumbers.map((room) =>
+    placed.reduce((total, unit) => total + (unit.room === room ? (tierOf.get(unit.name) ?? 0) : 0), 0),
+  );
 }
 
 /**
@@ -248,7 +259,7 @@ function drawRooms(draw: RoomDraw): RoundAssignment[] {
     weights,
     draw.pairAbsentees,
   );
-  const drawn = draw.fillRest(rest, seatsLeft, weights, members);
+  const drawn = draw.fillRest(rest, seatsLeft, weights, members, placed);
   return inPoolOrder(placed, drawn, members).map(({ name, room }) => ({
     name,
     room,
@@ -375,7 +386,8 @@ export function doubleEliminationApproachProgress(
  * order buildAdvancementTiers itself produces -- then walks the same
  * capacity-derived wave logic tieredSeed uses, so uneven room sizes (e.g.
  * `[8,8,7,7,7]`) are still respected exactly rather than approximated by a
- * plain room-count bounce.
+ * plain room-count bounce. With `searchWholeDraw` (`searchesWholeDraw`) the waves are then combined at their best
+ * (`improveWaveFill`), the likely absentees staying where they were placed.
  */
 export function tieredBracketSeed(options: {
   pool: PendingBracketSeed[];
@@ -388,6 +400,8 @@ export function tieredBracketSeed(options: {
   seedingOverride?: SeedingOverride;
   /** The units of the pool likely to be absent (`likelyAbsentees`): placed first, one to a room. */
   likelyAbsent?: ReadonlySet<string>;
+  /** Look for the best combination of all the waves (`searchesWholeDraw`). */
+  searchWholeDraw?: boolean;
 }): { seeded: RoundAssignment[] } {
   const { pool, roomSizes, roomHistory, rounds, targetRoundIndex, seedingOverride } = options;
   if (roomSizes.length === 0) return { seeded: [] };
@@ -412,13 +426,14 @@ export function tieredBracketSeed(options: {
         );
         return sorted.map((entry) => ({ name: entry.name, tierRank: entry.tierRank }));
       },
-      fillRest: (rest, seatsLeft, weights) =>
-        fillRoomsByWaves({
-          ...weights,
-          members: rest,
-          roomNumbers: roomSizes.map((_, index) => index + 1),
-          roomSizes: seatsLeft,
-        }),
+      fillRest: (rest, seatsLeft, weights, members, placed) => {
+        const roomNumbers = roomSizes.map((_, index) => index + 1);
+        const fill = { ...weights, members: rest, roomNumbers, roomSizes: seatsLeft };
+        const drawn = fillRoomsByWaves(fill);
+        if (!options.searchWholeDraw) return drawn;
+        const seatedTiers = seatedTierTotals(roomNumbers, placed, members);
+        return improveWaveFill(drawn, { ...fill, seatedTiers }).fill;
+      },
     }),
   };
 }

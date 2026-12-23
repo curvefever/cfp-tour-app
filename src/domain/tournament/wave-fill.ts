@@ -31,6 +31,12 @@ export interface WaveMember {
   tierRank: number;
 }
 
+/** A unit's seat in a draw: its name and its room number. */
+export interface RoomPlacement {
+  name: string;
+  room: number;
+}
+
 export interface RoomChoiceWeights {
   roomHistory: Record<string, number>;
   targetRoundIndex: number;
@@ -218,6 +224,11 @@ export function inPoolOrder<T extends { name: string }>(
   );
 }
 
+/** The rooms of `roomNumbers` still open at depth `wave`: a room of size s takes part in waves 0..s-1. */
+export function roomsOpenAt(roomNumbers: number[], roomSizes: number[], wave: number): number[] {
+  return roomNumbers.filter((room) => roomSizes[room - 1] > wave);
+}
+
 /**
  * Fills `roomNumbers` with `members` (best tier first), one wave at a time: a wave seats one candidate in
  * every room that is still open at that depth (a room of size s takes part in waves 0..s-1), assigned by
@@ -234,7 +245,7 @@ export function fillRoomsByWaves(
   const result: Array<{ name: string; room: number }> = [];
   let cursor = 0;
   for (let wave = 0; wave < maxWave; wave += 1) {
-    const waveRooms = roomNumbers.filter((room) => roomSizes[room - 1] > wave);
+    const waveRooms = roomsOpenAt(roomNumbers, roomSizes, wave);
     const waveMembers = members.slice(cursor, cursor + waveRooms.length);
     cursor += waveRooms.length;
     if (waveMembers.length === 0) continue;

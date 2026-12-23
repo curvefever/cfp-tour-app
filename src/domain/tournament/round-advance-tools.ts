@@ -8,7 +8,7 @@ import { unitCount } from './formats';
 import { plainRoundName } from './round-name';
 import { type SeedCandidate } from './seeding';
 import { meetingCounts, recordRoomHistory } from './room-history';
-import { countsMeetings } from './rule-versions';
+import { countsMeetings, searchesWholeDraw } from './rule-versions';
 import type {
   GameFormatKey,
   PendingBracketSeed,
@@ -193,6 +193,7 @@ export function seedRoundFromPendingPool(
     targetRoundIndex: roundIndex,
     seedingOverride: options.seedingOverride,
     likelyAbsent,
+    searchWholeDraw: searchesWholeDraw(state),
     exitDraw: isFedOnlyByStandings(state.rounds, roundIndex)
       ? () => drawFromPoolingExit({ state, roundIndex, pool, likelyAbsent })
       : undefined,
