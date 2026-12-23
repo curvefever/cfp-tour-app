@@ -1352,6 +1352,41 @@ describe.each([31, 37, 43, 53])('a score cleared after a write that never arrive
   );
 });
 
+describe.each([31, 37, 43, 53])(
+  'a Final score cleared after a write that never arrived (%i players)',
+  (count) => {
+    it('keeps the same score another admin saved, and tells', async () => {
+      let stored = ffa(count);
+      for (let guard = 0; guard < 12 && !stored.rounds[stored.curRound].isFinal; guard += 1)
+        stored = nextRound(stored)(scoreCurrentRound(stored, 0));
+      storeTournament(stored);
+      const [a, b] = [createAdmin(), createAdmin()];
+      const unit = stored.assignments[stored.curRound][0].name;
+      const key = finalScoreKey(1, unit);
+      const score =
+        (value: number | null): Redo =>
+        (current) =>
+          setFinalScore(current, key, value);
+      a.loseNextWrite();
+      a.change(score(7));
+      await a.send();
+      a.change(score(null));
+      await a.send();
+      b.change(score(7));
+      await b.send();
+      a.deliver();
+      await a.send();
+
+      expect(storedTournament().finalScores[key]).toBe(7);
+      expect(a.shown().finalScores[key]).toBe(7);
+      expect(a.outcomes).toEqual([]);
+      expect(a.reports).toEqual([
+        expect.objectContaining({ lateScores: [{ key, value: null, reason: 'set-back', unit }] }),
+      ]);
+    });
+  },
+);
+
 /** Two values of an FFA 37 sent together: the one of `kind`, and a score that stays. */
 function laterSendCase(kind: 'title' | 'score') {
   const { stored, first, second, a } = twoScoresMissing(37);

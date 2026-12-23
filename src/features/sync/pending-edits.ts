@@ -78,11 +78,17 @@ function valueAt(source: unknown, path: string): unknown {
     .reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], source);
 }
 
+/** A value as compared: an emptied Final box holds `''`, which is no score, like a missing entry. */
+function comparedAt(state: TournamentState, path: string): unknown {
+  const value = valueAt(state, path) ?? null;
+  return value === '' && path.startsWith('finalScores/') ? null : value;
+}
+
 /** Whether `stored` already has, at every one of `paths`, what `state` has there. */
 export function holds(stored: TournamentState, state: TournamentState, paths: readonly string[]): boolean {
   const there = withoutServerOwned(stored);
   const here = withoutServerOwned(state);
-  return paths.every((path) => sameStoredValue(valueAt(there, path) ?? null, valueAt(here, path) ?? null));
+  return paths.every((path) => sameStoredValue(comparedAt(there, path), comparedAt(here, path)));
 }
 
 /** `target` with the value at `path` taken from `source`, deleted when `source` has none; copies what it changes. */
