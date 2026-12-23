@@ -2,8 +2,8 @@ import { useCallback, type RefObject } from 'react';
 import { resetTournamentState } from '../../domain/tournament/tournament-resets';
 import type { TournamentState } from '../../domain/tournament/types';
 import { saveBracketFollow } from '../../lib/persistence/storage';
-import { withoutServerOwned, type SyncCoordinator } from '../sync/live-sync';
-import { buildTournamentPatch } from '../sync/tournament-patch';
+import type { SyncCoordinator } from '../sync/live-sync';
+import { buildTournamentPatch, withoutServerOwned } from '../sync/tournament-patch';
 import {
   deleteTournament,
   finishTournament,

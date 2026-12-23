@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { isStale, kindsOf, neededStamps, newWriteId, WRITE_ID_PATTERN, writtenStamps } from './write-kinds';
+import {
+  isStale,
+  kindsOf,
+  knownStamps,
+  neededStamps,
+  newWriteId,
+  WRITE_ID_PATTERN,
+  writtenStamps,
+} from './write-kinds';
 
 const patchOf = (...paths: string[]) => Object.fromEntries(paths.map((path) => [path, 1]));
 
@@ -71,5 +79,17 @@ describe('newWriteId', () => {
     const ids = Array.from({ length: 50 }, newWriteId);
     for (const id of ids) expect(id).toMatch(WRITE_ID_PATTERN);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('knownStamps', () => {
+  it.each([
+    [['free'], []],
+    [['scores'], []],
+    [['notes'], ['notes']],
+    [['draw'], ['draw', 'scores']],
+    [['scores', 'notes'], ['notes']],
+  ] as const)('a saved write of %j leaves %j known', (kinds, stamps) => {
+    expect(knownStamps([...kinds])).toEqual(stamps);
   });
 });

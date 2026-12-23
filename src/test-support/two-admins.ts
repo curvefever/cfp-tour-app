@@ -1,0 +1,109 @@
+import { vi } from 'vitest';
+import { createTournamentRuntime } from '../domain/tournament/runtime';
+import type { TournamentState } from '../domain/tournament/types';
+import { marshalForFirebase } from '../features/sync/firebase-marshal';
+import {
+  SyncCoordinator,
+  type GivenUpReport,
+  type SyncStatus,
+  type SyncTransport,
+} from '../features/sync/live-sync';
+import { readStored, type Redo } from '../features/sync/pending-edits';
+import { writeTournamentPatch } from '../features/sync/tournament-write.server-fns';
+import { normalizeLiveTournamentState } from '../lib/persistence/live-state';
+import { fakeFirebaseValue, resetFakeFirebase } from './fake-firebase';
+import { lifecycleOf, testPaths } from './server-test-data';
+
+/**
+ * Two admins on one tournament: each has a real `SyncCoordinator`, fed as the app feeds it, writing through the real
+ * server function. Nothing is sent until a test says so and no snapshot arrives until it hands one over, so each order
+ * of events is written out. The test file replaces `createServerFn`, the database and the permission check.
+ */
+
+const TOURNAMENT_ID = 'cup';
+const paths = testPaths(TOURNAMENT_ID);
+
+export function storeTournament(state: TournamentState): void {
+  const stored = { ...state, tournamentId: TOURNAMENT_ID, lifecycle: lifecycleOf('published') };
+  resetFakeFirebase({ [paths.tournament]: marshalForFirebase(stored) });
+}
+
+const storedValue = () => fakeFirebaseValue(paths.tournament);
+
+export const storedTournament = () => readStored(storedValue()) as TournamentState;
+
+/** An admin with the stored tournament open. */
+export function createAdmin() {
+  const runtime = createTournamentRuntime();
+  let onValue: (payload: unknown) => void = () => {};
+  let loseAnswer = false;
+  let snapshotFirst = false;
+  const reports: GivenUpReport[] = [];
+  const statuses: SyncStatus[] = [];
+  const outcomes: string[] = [];
+  let shown = normalizeLiveTournamentState(storedTournament(), runtime.ids);
+
+  const transport: SyncTransport = {
+    async update(tournamentId, patch, stamp, summary) {
+      const outcome = await writeTournamentPatch({ data: { tournamentId, patch, summary, ...stamp } });
+      outcomes.push(outcome.status);
+      if (snapshotFirst) {
+        snapshotFirst = false;
+        onValue(storedValue());
+      }
+      if (!loseAnswer) return outcome;
+      loseAnswer = false;
+      throw new Error('The answer was lost.');
+    },
+    subscribe(_tournamentId, receive) {
+      onValue = receive;
+      return () => {};
+    },
+  };
+  const coordinator = new SyncCoordinator(shown, {
+    transport,
+    onStatus: (status) => statuses.push(status),
+    onGivenUp: (report) => reports.push(report),
+    onRemote(remote) {
+      shown = normalizeLiveTournamentState(remote, runtime.ids);
+      coordinator.setCurrent(shown);
+    },
+    // No push goes out by itself.
+    delayMs: 3_600_000,
+  });
+  coordinator.configure('writer', TOURNAMENT_ID);
+  onValue(storedValue());
+
+  function apply(change: Redo, redo?: Redo): void {
+    const next = change(shown);
+    coordinator.updateLocal(shown, next, redo);
+    shown = next;
+  }
+
+  const admin = {
+    reports,
+    statuses,
+    /** What the server answered to each patch. */
+    outcomes,
+    shown: () => shown,
+    /** A change the screen hands over as a function. */
+    change: (redo: Redo) => apply(redo, redo),
+    /** A change the screen hands over as a finished state. */
+    set: (change: Redo) => apply(change),
+    /** The newest stored tournament reaches this admin. */
+    deliver: () => onValue(storedValue()),
+    send: () => coordinator.flush(),
+    /** Sends what was built on an older tournament; the newer one arrives while it waits, and it goes again. */
+    async sendOutdated() {
+      const sending = coordinator.flush();
+      await vi.advanceTimersByTimeAsync(0);
+      admin.deliver();
+      await sending;
+    },
+    loseNextAnswer: () => (loseAnswer = true),
+    /** The snapshot of the next write arrives before its answer. */
+    deliverBeforeAnswer: () => (snapshotFirst = true),
+    dispose: () => coordinator.dispose(),
+  };
+  return admin;
+}

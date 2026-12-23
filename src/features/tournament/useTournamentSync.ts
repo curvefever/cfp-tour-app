@@ -13,7 +13,7 @@ import { normalizeLiveTournamentState } from '../../lib/persistence/live-state';
 import { saveLiveEnvelope } from '../../lib/persistence/storage';
 import type { useAuth } from '../auth/AuthProvider';
 import { getFirebaseSetupTransport, getFirebaseSyncTransport } from '../sync/firebase-client';
-import { SyncCoordinator, type SyncStatus, type SyncTransport } from '../sync/live-sync';
+import { SyncCoordinator, type GivenUpReport, type SyncStatus, type SyncTransport } from '../sync/live-sync';
 import { SetupSync } from '../sync/setup-sync';
 import { stateDescription } from '../tournaments/tournament-summary';
 
@@ -52,6 +52,8 @@ export function useTournamentSync({
   isViewerRef: RefObject<boolean>;
 }) {
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({ kind: 'idle' });
+  /** What a newer tournament would not take, the last time that happened. */
+  const [notSaved, setNotSaved] = useState<GivenUpReport | null>(null);
   const sync = useRef<SyncCoordinator | null>(null);
   const setupSync = useRef<SetupSync | null>(null);
 
@@ -60,6 +62,7 @@ export function useTournamentSync({
     const coordinator = new SyncCoordinator(stateRef.current, {
       transport: window.__CURVE_TOUR_SYNC_TRANSPORT__ ?? getFirebaseSyncTransport(),
       onStatus: setSyncStatus,
+      onGivenUp: setNotSaved,
       describe: stateDescription,
       onRemote(remote) {
         const next = normalizeLiveTournamentState(remote, runtime.ids);
@@ -119,5 +122,5 @@ export function useTournamentSync({
     await Promise.all([sync.current?.flush(), setupSync.current?.flush()]);
   }, []);
 
-  return { syncStatus, sync, setupSync, flushPending };
+  return { syncStatus, notSaved, sync, setupSync, flushPending };
 }

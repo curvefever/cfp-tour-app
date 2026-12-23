@@ -1,7 +1,22 @@
+import type { TournamentState } from '../../domain/tournament/types';
 import { isValidPathSegment, NOTE_MAPS } from './tournament-write.shared';
 import { FIREBASE_EMPTY_OBJECT_SENTINEL_KEY, marshalForFirebase } from './firebase-marshal';
 
 type TournamentRecord = Record<string, unknown>;
+
+// The server owns these: a patch never carries them, and a remote snapshot always wins them.
+const SERVER_OWNED_KEYS = ['tournamentId', 'lifecycle', 'started', 'revision'] as const;
+
+/** The state without the fields only the server writes; a patch is built from states stripped this way. */
+export function withoutServerOwned(state: TournamentState): TournamentState {
+  const copy = { ...state };
+  for (const key of SERVER_OWNED_KEYS) delete copy[key as keyof TournamentState];
+  if (copy.info) {
+    const { screenshots: _screenshots, notePictures: _notePictures, ...info } = copy.info;
+    copy.info = info as TournamentState['info'];
+  }
+  return copy;
+}
 
 /** The maps two admins can add to at once: filled from empty, they are written entry by entry, never as a whole. */
 const SHARED_MAPS: ReadonlySet<string> = new Set([

@@ -16,7 +16,6 @@ import {
   FIREBASE_NULL_SENTINEL_KEY,
   SyncCoordinator,
   marshalForFirebase,
-  mergeRemoteWriterState,
   unmarshalFromFirebase,
   type SyncStatus,
   type SyncTransport,
@@ -59,71 +58,6 @@ describe('marshalForFirebase / unmarshalFromFirebase', () => {
     });
     // Any other truthy sentinel value still counts.
     expect(unmarshalFromFirebase({ [FIREBASE_NULL_SENTINEL_KEY]: 1 })).toBe(null);
-  });
-});
-
-describe('mergeRemoteWriterState', () => {
-  const current = createDefaultTournamentState({
-    scores: { a: 1, b: 2 },
-    finalScores: { x: 5 },
-    curRound: 3,
-  });
-
-  it('returns null for a non-object/array/primitive remote value', () => {
-    expect(mergeRemoteWriterState(current, null, new Set(), new Set())).toBeNull();
-    expect(mergeRemoteWriterState(current, 'nope', new Set(), new Set())).toBeNull();
-    expect(mergeRemoteWriterState(current, [1, 2], new Set(), new Set())).toBeNull();
-  });
-
-  it('keeps a dirty score key at its current value and takes remote for a non-dirty one', () => {
-    const merged = mergeRemoteWriterState(current, { scores: { a: 99, b: 100 } }, new Set(['a']), new Set());
-    expect(merged?.scores).toEqual({ a: 1, b: 100 });
-  });
-
-  it('keeps a dirty finalScore key at its current value and takes remote for a non-dirty one', () => {
-    const merged = mergeRemoteWriterState(current, { finalScores: { x: 999 } }, new Set(), new Set(['x']));
-    expect(merged?.finalScores).toEqual({ x: 5 });
-  });
-
-  it('drops a score key the remote no longer has, unless it was edited here and not yet sent', () => {
-    const merged = mergeRemoteWriterState(current, { scores: {} }, new Set(['a']), new Set());
-    expect(merged?.scores).toEqual({ a: 1 });
-    expect(mergeRemoteWriterState(current, { scores: {} }, new Set(), new Set())?.scores).toEqual({});
-  });
-
-  it('treats a missing remote scores map as empty', () => {
-    const merged = mergeRemoteWriterState(current, { curRound: 0 }, new Set(), new Set());
-    expect(merged?.scores).toEqual({});
-    expect(merged?.finalScores).toEqual({});
-  });
-
-  it('keeps a dirty finalScore key the remote lacks, and drops the others', () => {
-    const merged = mergeRemoteWriterState(
-      createDefaultTournamentState({ finalScores: { x: 5, y: 6 } }),
-      { finalScores: {} },
-      new Set(),
-      new Set(['x']),
-    );
-    expect(merged?.finalScores).toEqual({ x: 5 });
-  });
-
-  it('keeps a score deleted here deleted, even when the remote still has it', () => {
-    const local = createDefaultTournamentState({ scores: { b: 2 } });
-    const merged = mergeRemoteWriterState(local, { scores: { a: 1, b: 2 } }, new Set(['a']), new Set());
-    expect(merged?.scores).toEqual({ b: 2 });
-  });
-
-  it('wholesale-overwrites every non-scores field from remote regardless of dirtiness', () => {
-    // Not a bug: only scores/finalScores get per-key dirty protection. Every other
-    // top-level field is always taken from remote as-is.
-    const merged = mergeRemoteWriterState(
-      current,
-      { curRound: 7, title: 'Remote Title' },
-      new Set(),
-      new Set(),
-    );
-    expect(merged?.curRound).toBe(7);
-    expect(merged?.title).toBe('Remote Title');
   });
 });
 
@@ -806,6 +740,132 @@ describe('SyncCoordinator', () => {
       coordinator.updateLocal(stored, { ...local, curRound: 1 });
       await vi.advanceTimersByTimeAsync(400);
       expect(transport.update).toHaveBeenCalledWith('t1', { curRound: 1 }, STAMP);
+    });
+  });
+
+  describe('a stale answer', () => {
+    const stored = createDefaultTournamentState({ revision: { draw: 'draw0001', scores: 'score001' } });
+    const STALE: PatchOutcome = { status: 'stale' };
+    const next = { ...stored, curRound: 1 };
+    const sendsOnce = () =>
+      vi.fn<SyncTransport['update']>().mockResolvedValueOnce(STALE).mockResolvedValue(SAVED);
+
+    it('is never treated as saved: the change stays and goes out again on the next snapshot', async () => {
+      const update = sendsOnce();
+      const { coordinator, handlers } = startWriter(stored, { update });
+      coordinator.updateLocal(stored, next);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(update).toHaveBeenCalledTimes(1);
+      // No error, and nothing says it is stored.
+      expect(statuses).not.toContainEqual(expect.objectContaining({ kind: 'error' }));
+      expect(coordinator.storedState()?.curRound).toBe(stored.curRound);
+
+      const newer = { ...stored, title: 'Renamed' };
+      handlers.onValue(marshalForFirebase(newer));
+      expect(remoteStates.at(-1)).toMatchObject({ curRound: 1, title: 'Renamed' });
+      await vi.advanceTimersByTimeAsync(400);
+      expect(update).toHaveBeenCalledTimes(2);
+      expect(update).toHaveBeenLastCalledWith('t1', { curRound: 1 }, STAMP);
+    });
+
+    it('goes out again at once when a snapshot arrived during the push', async () => {
+      let answer: (outcome: PatchOutcome) => void = () => {};
+      const update = vi
+        .fn<SyncTransport['update']>()
+        .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+        .mockResolvedValue(SAVED);
+      const { coordinator, handlers } = startWriter(stored, { update });
+      coordinator.updateLocal(stored, next);
+      await vi.advanceTimersByTimeAsync(400);
+      handlers.onValue(marshalForFirebase({ ...stored, title: 'Renamed' }));
+      answer(STALE);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(update).toHaveBeenCalledTimes(2);
+    });
+
+    it('goes out again with the retry when no snapshot comes', async () => {
+      const update = sendsOnce();
+      const { coordinator } = startWriter(stored, { update });
+      coordinator.updateLocal(stored, next);
+      await vi.advanceTimersByTimeAsync(400 + 2_000);
+      expect(update).toHaveBeenCalledTimes(2);
+    });
+
+    it('ends a flush as a failed send when no snapshot comes within 3 s', async () => {
+      const update = vi.fn<SyncTransport['update']>().mockResolvedValue(STALE);
+      const { coordinator } = startWriter(stored, { update });
+      coordinator.updateLocal(stored, next);
+      let done = false;
+      void coordinator.flush().then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(2_999);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(done).toBe(true);
+      expect(statuses.at(-1)).toMatchObject({ kind: 'error' });
+    });
+  });
+
+  describe('pending changes and a newer snapshot', () => {
+    it("keeps my unsent note on one round and another admin's note on a different one", async () => {
+      const withNotes = (roundNotes: Record<string, string>) =>
+        createDefaultTournamentState({
+          info: { scheduledAt: null, rulesText: '', screenshots: [], roundNotes },
+        });
+      const stored = withNotes({ 'Round 3': 'old' });
+      const { coordinator, handlers, transport } = startWriter(stored);
+      coordinator.updateLocal(stored, withNotes({ 'Round 3': 'old', 'Round 1': 'mine' }));
+      handlers.onValue(marshalForFirebase(withNotes({ 'Round 3': 'old', 'Round 2': 'theirs' })));
+      expect(remoteStates.at(-1)?.info?.roundNotes).toEqual({
+        'Round 1': 'mine',
+        'Round 2': 'theirs',
+        'Round 3': 'old',
+      });
+      await vi.advanceTimersByTimeAsync(400);
+      expect(transport.update).toHaveBeenCalledWith('t1', { 'info/roundNotes/Round 1': 'mine' }, STAMP);
+    });
+
+    it('does not run a change again that stamps nothing and is already stored', async () => {
+      const notes = (roundNotes: Record<string, string>) =>
+        createDefaultTournamentState({
+          info: { scheduledAt: null, rulesText: '', screenshots: [], roundNotes },
+        });
+      const stored = notes({ 'Round 1': 'first', 'Round 2': 'second' });
+      /** Moves every note one round on, as a change of the round numbering does. */
+      const shift = (current: typeof stored) => ({
+        ...current,
+        info: {
+          ...current.info!,
+          roundNotes: Object.fromEntries(
+            Object.entries(current.info!.roundNotes!).map(([name, text]) => [
+              `Round ${Number(name.slice(6)) + 1}`,
+              text,
+            ]),
+          ),
+        },
+      });
+      const update = vi.fn<SyncTransport['update']>().mockReturnValue(new Promise(() => {}));
+      const { coordinator, handlers } = startWriter(stored, { update });
+      coordinator.updateLocal(stored, shift(stored), shift);
+      await vi.advanceTimersByTimeAsync(400);
+      handlers.onValue(marshalForFirebase(shift(stored)));
+      expect(remoteStates.at(-1)?.info?.roundNotes).toEqual({ 'Round 2': 'first', 'Round 3': 'second' });
+    });
+
+    it('hands what it could not keep to onGivenUp, with the state now shown', () => {
+      const onGivenUp = vi.fn();
+      const stored = createDefaultTournamentState({ revision: { draw: 'draw0001' } });
+      const { handlers, transport } = subscribeCapturing();
+      const coordinator = new SyncCoordinator(stored, { transport, onRemote, onStatus, onGivenUp });
+      coordinator.configure('writer', 't1');
+      handlers.onValue(marshalForFirebase(stored));
+      coordinator.updateLocal(stored, { ...stored, curRound: 1 });
+      handlers.onValue(marshalForFirebase({ ...stored, curRound: 2, revision: { draw: 'draw0002' } }));
+      expect(onGivenUp).toHaveBeenCalledTimes(1);
+      expect(onGivenUp.mock.calls[0][0]).toMatchObject({
+        lateScores: [],
+        changeDropped: true,
+        state: { curRound: 2 },
+      });
     });
   });
 

@@ -19,7 +19,12 @@ const KIND_RULES: Record<WriteKind, { needs: readonly StampName[]; stamps: reado
 };
 
 /** The maps of answers about a round: one entry is a `scores` change, the map written whole is a `draw` change. */
-const SCORE_MAPS: ReadonlySet<string> = new Set(['scores', 'finalScores', 'absences', 'tieResolutions']);
+export const SCORE_MAPS: ReadonlySet<string> = new Set([
+  'scores',
+  'finalScores',
+  'absences',
+  'tieResolutions',
+]);
 
 function kindOf(path: string): WriteKind {
   const [key, child] = path.split('/');
@@ -43,6 +48,16 @@ export const neededStamps = (kinds: WriteKind[]): StampName[] => stampsOf(kinds,
 
 /** The stamps a patch of these kinds sets. */
 export const writtenStamps = (kinds: WriteKind[]): StampName[] => stampsOf(kinds, 'stamps');
+
+/**
+ * The stamps a saved write leaves known to whoever sent it: those it both needed unchanged and set. The server took it,
+ * so nothing else had moved them. A stamp it set without needing it may hold another admin's write that only a snapshot
+ * shows.
+ */
+export function knownStamps(kinds: WriteKind[]): StampName[] {
+  const needed = neededStamps(kinds);
+  return writtenStamps(kinds).filter((stamp) => needed.includes(stamp));
+}
 
 /** Whether one of the needed stamps changed; a missing, `null` and empty stamp are all "never set". */
 export function isStale(needed: StampName[], builtOn: TournamentRevision, stored: TournamentRevision) {

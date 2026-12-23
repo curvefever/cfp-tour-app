@@ -30,9 +30,10 @@ export function useStoreUpdates({
   const updateState = useCallback(
     (updater: TournamentState | ((current: TournamentState) => TournamentState)) => {
       setState((current) => {
+        const redo = typeof updater === 'function' ? updater : undefined;
         const next = typeof updater === 'function' ? updater(current) : updater;
         persist(next, setup, activeTab);
-        sync.current?.updateLocal(current, next);
+        sync.current?.updateLocal(current, next, redo);
         return next;
       });
     },

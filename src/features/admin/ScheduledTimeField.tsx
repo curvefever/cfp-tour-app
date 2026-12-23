@@ -27,15 +27,13 @@ export function ScheduledTimeField({ id }: { id: string }) {
         type='datetime-local'
         disabled={readOnly}
         value={toDateTimeLocalValue(scheduledAt)}
-        onChange={(event) =>
+        onChange={(event) => {
+          const picked = fromDateTimeLocalValue(event.target.value);
           updateState((current) => ({
             ...current,
-            info: {
-              ...(current.info ?? createDefaultInfo()),
-              scheduledAt: fromDateTimeLocalValue(event.target.value),
-            },
-          }))
-        }
+            info: { ...(current.info ?? createDefaultInfo()), scheduledAt: picked },
+          }));
+        }}
       />
     </PresenceField>
   );

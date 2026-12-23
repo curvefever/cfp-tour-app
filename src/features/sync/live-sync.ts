@@ -1,11 +1,19 @@
-import type { TournamentRevision, TournamentState } from '../../domain/tournament/types';
+import type { TournamentState } from '../../domain/tournament/types';
 import { changedDescription, type TournamentDescription } from '../tournaments/tournament-summary';
 import type { PatchTransport } from './sync-transport';
-import { unmarshalFromFirebase } from './firebase-marshal';
+import {
+  holds,
+  mergeRemote,
+  PendingEdits,
+  readStored,
+  type GivenUp,
+  type PendingEdit,
+  type Redo,
+} from './pending-edits';
 import { PushRetry } from './push-retry';
-import { buildTournamentPatch } from './tournament-patch';
+import { buildTournamentPatch, withoutServerOwned } from './tournament-patch';
 import type { PatchOutcome, PatchStamp } from './tournament-write.shared';
-import { newWriteId } from './write-kinds';
+import { kindsOf, knownStamps, newWriteId } from './write-kinds';
 
 export {
   FIREBASE_EMPTY_ARRAY_SENTINEL_KEY,
@@ -35,94 +43,26 @@ export type SyncStatus =
   | { kind: 'error'; message: string }
   | { kind: 'stale' };
 
-// The server owns these: a patch never carries them, and a remote snapshot always wins them.
-const SERVER_OWNED_KEYS = ['tournamentId', 'lifecycle', 'started', 'revision'] as const;
+/** One patch as it was sent: the pending changes it carried, and what it wrote. */
+interface SentWrite {
+  id: string;
+  edits: PendingEdit[];
+  paths: string[];
+  state: TournamentState;
+}
 
+/** `not-sent`: there was nothing to send, or nothing could be sent yet. */
+type PushResult = PatchOutcome['status'] | 'not-sent' | 'failed';
+
+/** How long a flush waits for the snapshot that a stale patch has to be worked out from again. */
+const SNAPSHOT_WAIT_MS = 3000;
 const STALE_MESSAGE = 'Not saved yet: the tournament changed at the same moment.';
 
-/** The state without the fields only the server writes; a patch is built from states stripped this way. */
-export function withoutServerOwned(state: TournamentState): TournamentState {
-  const copy = { ...state };
-  for (const key of SERVER_OWNED_KEYS) delete copy[key as keyof TournamentState];
-  if (copy.info) {
-    const { screenshots: _screenshots, notePictures: _notePictures, ...info } = copy.info;
-    copy.info = info as TournamentState['info'];
-  }
-  return copy;
-}
-
-function changedKeys(previous: Record<string, unknown>, next: Record<string, unknown>): string[] {
-  const keys = new Set([...Object.keys(previous), ...Object.keys(next)]);
-  return [...keys].filter((key) => previous[key] !== next[key]);
-}
-
-/** The stored tournament as the app reads it (markers decoded). */
-function decodeStoredState(remoteValue: unknown): TournamentState {
-  return { ...(unmarshalFromFirebase(remoteValue) as TournamentState) };
-}
-
-/**
- * The remote map is authoritative: a key it lacks is gone. Only the keys edited here and not yet sent keep their
- * local value (and stay deleted when the local edit was a deletion).
- */
-function overlayDirtyKeys<T>(
-  remote: Record<string, T>,
-  local: Record<string, T>,
-  dirtyKeys: ReadonlySet<string>,
-): Record<string, T> {
-  const merged = { ...remote };
-  for (const key of dirtyKeys) {
-    if (local[key] === undefined) delete merged[key];
-    else merged[key] = local[key];
-  }
-  return merged;
-}
-
-export function mergeRemoteWriterState(
-  current: TournamentState,
-  remoteValue: unknown,
-  dirtyScoreKeys: ReadonlySet<string>,
-  dirtyFinalScoreKeys: ReadonlySet<string>,
-): TournamentState | null {
-  const decoded = unmarshalFromFirebase(remoteValue);
-  if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)) return null;
-  const remote = { ...(decoded as Partial<TournamentState>) };
-  const scores = overlayDirtyKeys(remote.scores ?? {}, current.scores, dirtyScoreKeys);
-  const finalScores = overlayDirtyKeys(remote.finalScores ?? {}, current.finalScores, dirtyFinalScoreKeys);
-  delete remote.scores;
-  delete remote.finalScores;
-  return { ...current, ...remote, scores, finalScores };
-}
-
-/** `target` with the value at `path` taken from `source`, deleted when `source` has none; copies what it changes. */
-function withValueAt(target: unknown, source: unknown, [key, ...rest]: string[]): unknown {
-  const copy: unknown = Array.isArray(target) ? [...target] : { ...(target as object | undefined) };
-  const record = copy as Record<string, unknown>;
-  const value = (source as Record<string, unknown> | undefined)?.[key];
-  if (rest.length) record[key] = withValueAt(record[key], value, rest);
-  else if (value === undefined) delete record[key];
-  else record[key] = value;
-  return copy;
-}
-
-/**
- * `merged` (the stored state with this tab's score edits kept) with every other edit made here and not yet sent
- * laid back over it, so that an echo of an earlier save, or someone else's write elsewhere in the same block (say
- * a screenshot next to the rules text), never takes back what was just typed. `pending` is the patch of those
- * edits; only its paths are used, and the values are read from `local`.
- */
-function keepPendingEdits(
-  merged: TournamentState,
-  local: TournamentState,
-  pending: Record<string, unknown>,
-): TournamentState {
-  let result: unknown = merged;
-  for (const path of Object.keys(pending)) {
-    const segments = path.split('/');
-    if (segments[0] === 'scores' || segments[0] === 'finalScores') continue;
-    result = withValueAt(result, local, segments);
-  }
-  return result as TournamentState;
+/** The state a saved write leaves stored, with the stamps it makes known. */
+function savedState(sent: SentWrite, base: TournamentState, patch: Record<string, unknown>): TournamentState {
+  const revision = { ...base.revision };
+  for (const stamp of knownStamps(kindsOf(patch))) revision[stamp] = sent.id;
+  return { ...sent.state, revision };
 }
 
 export interface SyncCoordinatorOptions {
@@ -132,6 +72,12 @@ export interface SyncCoordinatorOptions {
   delayMs?: number;
   /** The tournament-list fields to keep in step with the state; the changed ones go with each patch. */
   describe?(state: TournamentState): Partial<TournamentDescription>;
+  /** Changes made here that a newer tournament would not take; `state` is the one now shown. */
+  onGivenUp?(report: GivenUpReport): void;
+}
+
+export interface GivenUpReport extends GivenUp {
+  state: TournamentState;
 }
 
 export class SyncCoordinator {
@@ -140,16 +86,19 @@ export class SyncCoordinator {
   private readonly onStatus: (status: SyncStatus) => void;
   private readonly delayMs: number;
   private readonly describe: ((state: TournamentState) => Partial<TournamentDescription>) | undefined;
+  private readonly onGivenUp: ((report: GivenUpReport) => void) | undefined;
   private current: TournamentState;
   private mode: SyncMode = 'writer';
   private tournamentId: string | null = null;
   /** The state last known to be stored in Firebase; `null` while nothing is known to be stored there. */
   private base: TournamentState | null = null;
   private remoteReceivedSincePush = false;
-  /** The stamps of the last snapshot received: what a patch sent now was built on. */
-  private receivedRevision: TournamentRevision = {};
-  private dirtyScores = new Set<string>();
-  private dirtyFinalScores = new Set<string>();
+  private readonly pending = new PendingEdits();
+  /** The writes not answered yet: the one in flight, and those that failed, which may have been stored all the same. */
+  private unconfirmed: SentWrite[] = [];
+  /** The ids of the writes sent for this tournament: a stamp holding one was set from here. */
+  private readonly ownIds = new Set<string>();
+  private readonly snapshotWaiters = new Set<() => void>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private unsubscribe: (() => void) | null = null;
   private pushInFlight = false;
@@ -164,6 +113,7 @@ export class SyncCoordinator {
     this.onStatus = options.onStatus;
     this.delayMs = options.delayMs ?? 400;
     this.describe = options.describe;
+    this.onGivenUp = options.onGivenUp;
   }
 
   configure(mode: SyncMode, tournamentId: string | null): void {
@@ -175,12 +125,12 @@ export class SyncCoordinator {
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.base = null;
-    this.receivedRevision = {};
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     // Edits still waiting belong to the tournament left behind.
-    this.dirtyScores.clear();
-    this.dirtyFinalScores.clear();
+    this.pending.clear();
+    this.unconfirmed = [];
+    this.ownIds.clear();
     if (!tournamentId) {
       this.onStatus({ kind: 'idle' });
       return;
@@ -209,7 +159,8 @@ export class SyncCoordinator {
   /**
    * Sends what is waiting now instead of after the debounce, e.g. before leaving the tournament or signing in again.
    * A push already in flight is waited for first, and what was typed during a send is sent after it, until nothing
-   * is left. A send that fails ends the wait: it leaves its edits for the retry, and typing never keeps it going.
+   * is left. A send that fails ends the wait: it leaves its edits for the retry, and typing never keeps it going. A
+   * stale one is sent again once the newer tournament has arrived, and counts as failed if it does not.
    */
   async flush(): Promise<void> {
     this.retry.reset();
@@ -221,7 +172,10 @@ export class SyncCoordinator {
         continue;
       }
       // A push that failed leaves no timer behind, but its edits are still unsent: `push` finds them in the diff.
-      if (!(await this.push())) return;
+      const result = await this.push();
+      if (result === 'saved') continue;
+      if (result !== 'stale') return;
+      if (!(await this.nextSnapshot())) return this.fail(STALE_MESSAGE);
     }
   }
 
@@ -229,11 +183,11 @@ export class SyncCoordinator {
     this.current = state;
   }
 
-  updateLocal(previous: TournamentState, next: TournamentState): void {
+  /** `redo` is the change itself when the screen gave a function, to run again on a newer tournament. */
+  updateLocal(previous: TournamentState, next: TournamentState, redo?: Redo): void {
     this.retry.reset();
     this.current = next;
-    changedKeys(previous.scores, next.scores).forEach((key) => this.dirtyScores.add(key));
-    changedKeys(previous.finalScores, next.finalScores).forEach((key) => this.dirtyFinalScores.add(key));
+    this.pending.record(previous, next, redo);
     this.schedulePush();
   }
 
@@ -250,61 +204,47 @@ export class SyncCoordinator {
     if (delay !== null) this.timer = setTimeout(() => void this.push(), delay);
   }
 
-  /** True when a patch was sent and accepted; false when nothing was sent or the send failed. */
-  private async push(): Promise<boolean> {
+  private async push(): Promise<PushResult> {
     let settleInFlight: () => void = () => {};
     this.timer = null;
-    if (this.mode === 'viewer' || !this.transport || !this.tournamentId) return false;
+    if (this.mode === 'viewer' || !this.transport || !this.tournamentId) return 'not-sent';
     // Every tournament exists in Firebase before it is edited, so nothing is sent until its first snapshot has
-    // arrived: the edits made meanwhile stay dirty and go out as a patch afterwards.
-    if (!this.base) return false;
+    // arrived: the edits made meanwhile stay pending and go out as a patch afterwards.
+    const base = this.base;
+    if (!base) return 'not-sent';
     if (this.pushInFlight) {
       // A previous push (e.g. a slow or hung write) is still settling — coalesce
       // instead of firing another concurrent request on top of it, so a stalled
       // sync backend can never accumulate an unbounded backlog of open writes.
       this.schedulePush();
-      return false;
+      return 'not-sent';
     }
     const stateAtPush = JSON.parse(JSON.stringify(this.current)) as TournamentState;
-    const pushedScores = Object.fromEntries(
-      [...this.dirtyScores].map((key) => [key, stateAtPush.scores[key]]),
-    );
-    const pushedFinalScores = Object.fromEntries(
-      [...this.dirtyFinalScores].map((key) => [key, stateAtPush.finalScores[key]]),
-    );
-    const patch = buildTournamentPatch(withoutServerOwned(this.base), withoutServerOwned(stateAtPush));
+    const patch = buildTournamentPatch(withoutServerOwned(base), withoutServerOwned(stateAtPush));
     if (!patch) {
       // Nothing differs from what Firebase holds, so no local edit is still waiting to be sent.
-      this.dirtyScores.clear();
-      this.dirtyFinalScores.clear();
-      return false;
+      this.pending.clear();
+      this.unconfirmed = [];
+      return 'not-sent';
     }
+    const sent = this.startWrite(patch, stateAtPush);
     this.pushInFlight = true;
     this.inFlight = new Promise<void>((resolve) => (settleInFlight = resolve));
     this.remoteReceivedSincePush = false;
     try {
       const summary = this.describe
-        ? changedDescription(this.describe(this.base), this.describe(stateAtPush))
+        ? changedDescription(this.describe(base), this.describe(stateAtPush))
         : {};
-      const stamp = { writeId: newWriteId(), builtOn: this.receivedRevision };
+      const stamp = { writeId: sent.id, builtOn: base.revision ?? {} };
       const outcome = Object.keys(summary).length
         ? await this.transport.update(this.tournamentId, patch, stamp, summary)
         : await this.transport.update(this.tournamentId, patch, stamp);
-      // Handled as a failed send: the edits stay unsent and go out again with the retry.
-      if (outcome.status === 'stale') throw new Error(STALE_MESSAGE);
-      // A snapshot that arrived meanwhile is newer than the state this push started from.
-      if (!this.remoteReceivedSincePush) this.base = stateAtPush;
-      for (const [key, value] of Object.entries(pushedScores))
-        if (this.current.scores[key] === value) this.dirtyScores.delete(key);
-      for (const [key, value] of Object.entries(pushedFinalScores))
-        if (this.current.finalScores[key] === value) this.dirtyFinalScores.delete(key);
-      this.retry.reset();
-      this.onStatus({ kind: 'active' });
-      return true;
+      if (outcome.status === 'stale') this.sendAgainLater(sent);
+      else this.confirm(sent, base, patch);
+      return outcome.status;
     } catch (error) {
-      this.onStatus({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
-      this.scheduleRetry();
-      return false;
+      this.fail(error instanceof Error ? error.message : String(error));
+      return 'failed';
     } finally {
       this.pushInFlight = false;
       this.inFlight = null;
@@ -312,32 +252,88 @@ export class SyncCoordinator {
     }
   }
 
+  private startWrite(patch: Record<string, unknown>, state: TournamentState): SentWrite {
+    const sent = { id: newWriteId(), edits: this.pending.all(), paths: Object.keys(patch), state };
+    this.unconfirmed.push(sent);
+    this.ownIds.add(sent.id);
+    return sent;
+  }
+
+  private confirm(sent: SentWrite, base: TournamentState, patch: Record<string, unknown>): void {
+    this.pending.drop(sent.edits);
+    this.unconfirmed = [];
+    // A snapshot that arrived meanwhile is newer than the state this push started from.
+    if (!this.remoteReceivedSincePush) this.base = savedState(sent, base, patch);
+    this.retry.reset();
+    this.onStatus({ kind: 'active' });
+  }
+
+  /** A stale patch stored nothing and is no error: it goes out again once built on the newer tournament. */
+  private sendAgainLater(sent: SentWrite): void {
+    this.unconfirmed = this.unconfirmed.filter((write) => write !== sent);
+    if (!this.remoteReceivedSincePush) return this.scheduleRetry();
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.push(), 0);
+  }
+
+  private fail(message: string): void {
+    this.onStatus({ kind: 'error', message });
+    this.scheduleRetry();
+  }
+
+  /** True once a snapshot newer than the last push has arrived; false when none does in time. */
+  private nextSnapshot(): Promise<boolean> {
+    if (this.remoteReceivedSincePush) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const settle = (arrived: boolean) => {
+        clearTimeout(timeout);
+        this.snapshotWaiters.delete(onSnapshot);
+        resolve(arrived);
+      };
+      const onSnapshot = () => settle(true);
+      const timeout = setTimeout(() => settle(false), SNAPSHOT_WAIT_MS);
+      this.snapshotWaiters.add(onSnapshot);
+    });
+  }
+
   private receive(payload: unknown): void {
     this.retry.reset();
     if (!payload) {
       this.base = null;
-      this.receivedRevision = {};
       this.onStatus({ kind: 'waiting' });
       return;
     }
-    const merged =
-      this.mode === 'viewer'
-        ? mergeRemoteWriterState(this.current, payload, new Set(), new Set())
-        : mergeRemoteWriterState(this.current, payload, this.dirtyScores, this.dirtyFinalScores);
-    if (!merged) return;
-    const pending =
-      this.mode === 'writer' && this.base
-        ? buildTournamentPatch(withoutServerOwned(this.base), withoutServerOwned(this.current))
-        : null;
-    const next = pending ? keepPendingEdits(merged, this.current, pending) : merged;
-    this.base = decodeStoredState(payload);
-    this.receivedRevision = this.base.revision ?? {};
+    const stored = readStored(payload);
+    if (!stored) return;
+    const rebased = this.mode === 'writer' ? this.rebase(stored) : null;
+    const next = rebased?.state ?? mergeRemote(this.current, stored);
+    this.base = stored;
     this.remoteReceivedSincePush = true;
     this.current = next;
     this.onRemote(next);
     this.onStatus({ kind: 'active' });
+    if (rebased && (rebased.lateScores.length || rebased.changeDropped)) this.onGivenUp?.(rebased);
     // Edits made before this first snapshot arrived can go out now.
     this.schedulePush();
+    [...this.snapshotWaiters].forEach((onSnapshot) => onSnapshot());
+  }
+
+  private rebase(stored: TournamentState) {
+    this.settleLanded(stored);
+    return this.pending.rebase(this.current, stored, this.base, this.ownIds);
+  }
+
+  /**
+   * A write whose answer is not in yet was stored when `stored` carries its stamp, or, for one that stamps nothing,
+   * everything it wrote: its changes must not be applied a second time.
+   */
+  private settleLanded(stored: TournamentState): void {
+    const stamps = new Set(Object.values(stored.revision ?? {}));
+    const landed = this.unconfirmed.filter(
+      (write) => stamps.has(write.id) || holds(stored, write.state, write.paths),
+    );
+    landed.forEach((write) => this.pending.drop(write.edits));
+    this.unconfirmed = this.unconfirmed.filter((write) => !landed.includes(write));
   }
 
   dispose(): void {

@@ -21,7 +21,10 @@ export function RunningInfoPanel() {
             <Input
               disabled={readOnly}
               id='cfg-title'
-              onChange={(event) => updateState((current) => ({ ...current, title: event.target.value }))}
+              onChange={(event) => {
+                const title = event.target.value;
+                updateState((current) => ({ ...current, title }));
+              }}
               placeholder='Unnamed Tournament'
               type='text'
               value={state.title}
