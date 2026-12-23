@@ -7,15 +7,14 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **E4**.
-2. **H6**, what the several-admins build left open.
-3. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
-4. **A2**, once bundle B is done.
-5. **I3b**, the full Setup rework, then **I5**.
-6. **J4**.
-7. **G3**, then **G1**.
-8. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
-9. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
+1. **H6**, what the several-admins build left open.
+2. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
+3. **A2**, once bundle B is done.
+4. **I3b**, the full Setup rework, then **I5**.
+5. **J4**.
+6. **G3**, then **G1**.
+7. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
+8. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
 **Later, bigger or unclear:** I4, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
 
@@ -47,14 +46,9 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 ### E. Swiss and draws (`swiss-pairing.ts`, `roomHistory`, the draws of `docs/seeding.md`)
 - **E2. To do — Swiss as a system for the whole tournament**, its standings the result. Today Swiss is a head-to-head pooling phase only. To decide: head to head only or multi-unit rooms (an FFA Swiss has no standard pairing rule); how many rounds a count needs (about log2 of the field finds one unbeaten winner; the first real Swiss, 12 teams, needed all 6: `HANDOFF_LOG.md`, "Audit of the first Swiss on production"); whether a short bracket may follow; Buchholz as a tie-break (a simulation put room share ahead of the Buchholz family on every measure: "The Swiss tie-break compared"). No rematch while a pairing without one exists is already built.
 - **E3. To do — A level per unit, for the draw.** The organiser grades units into levels, typed where the roster is managed (F1 left room for a level column), and the draw uses them: a room or group with one unit of each level, a draft tour, seeds for a Swiss (top half against bottom half in round 1, score groups ordered by seed). Today round 1 is a random shuffle and later draws use results only. To decide: what levels do after round 1, whether round 1's bye (random today) goes by level (chess gives it to the lowest-rated), and whether the roster's order shows and can be changed as a seed (the group stage's snake already reads the loaded order as pots). Evidence: a seed helps only if every round's pairing uses it (`plans/2026-12-12-swiss-vs-groups-seeding-study.md`; `HANDOFF_LOG.md`, "Studies kept only in session memory").
-- **E4. Draw studies with the simulation:**
-  - **Decision pending — Double elimination draw weights.** Its rounds use the generic warm-up and Semis weights (`DIVERSITY_PRIORITY_WEIGHT_*`, `BALANCE_PRIORITY_WEIGHT_*`, `wave-draw.ts`), moved along each side by `doubleEliminationApproachProgress`; the generic curve was confirmed, this per-side curve never was.
-  - **Gap — In FFA and multi-team brackets a best-of-a-place pick is drawn with its source room's seed**, level with the units that made their place outright. Wanted: as in rooms of two, the picks in a tier of their own after the round's other arrivals, in race order (`drawCustomBracketPool`).
-  - **Gap — The structural preview does not follow "best losers are seeded last"** (`projectFutureRoundSlots`). Wanted: the preview gated by `bestPickSeedVersion`, so stored tournaments' previews don't change.
-  - **Decision pending — Searching every wave combination together in small waterfall and double-elimination draws.** `tieredBracketSeed` places one wave at a time and never revisits a choice; scoring every combination with the same cost finds draws it misses (one repeat fewer in tournament `1792339397443`'s Round 5-1). Small rounds only. Low impact; the organiser asked for the details before deciding.
-  - **To do — Review the audit observations of tournament `1792339397443`**: shared points deciding a qualifying cut, a late joiner seeded slightly below the room average, lower-band units playing more rounds to reach the Final (`HANDOFF_LOG.md`, "Audit of tournament 1792339397443").
+- **E4. Ideas about the draws** (`docs/seeding.md`):
   - **Idea — Project single elimination, Semis and double elimination through their real draw**, as the Custom bracket is (`drawPoolAsRealDraw`), instead of the approximation `distributeTierMajorPool`. Needs their history (and a tier for double elimination's `round-edge` slots) first.
-  - **To do — Counting how many times a pair met.** `state.roomHistory` keeps only the last round a pair shared, so in a long FFA pooling a third meeting costs no more than a second (`wave-fill.ts`). A count beside the last round, rebuilt by `rewindRoomHistory` too. FFA draws only: the Swiss counts its own meetings. The simulation shows first whether it changes any draw.
+  - **Idea — The whole-draw search for pooling and single elimination** (`tieredSeed`), which keep the wave-by-wave draw; only bracket draws search (`improveWaveFill`). Not measured.
 
 ### F. The roster (`RankingsRoster.tsx`, `roster-edits.ts`, `reserves.ts`, `confirmations.ts`)
 - **F7. To do — Players confirm their own participation, and the schedule follows confirmations.** Long term, both parts together: (1) generating with confirmed units only (in a team format, every member or enough to play), with a "remove unconfirmed" button; (2) a player confirms themselves, which needs a signed-in account tied to a roster name, a write path that isn't admin-only, and a rule for an unconfirmed player at the deadline. Today only an admin marks a player, and generation reads no confirmation.

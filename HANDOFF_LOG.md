@@ -6,6 +6,71 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## E4: better bracket draws, counted meetings, best losers last everywhere (done — 2026-12-23)
+
+Three changes to who meets whom, for new tournaments only (rules version 2). Plan: `plans/2026-12-23-e4-draws.md`. Before it, `roomHistory` kept only the last round a pair shared, so a 3rd meeting cost a draw no more than a 2nd; double elimination and Custom bracket draws seated one wave at a time and never went back on a choice; and the units a BEST line picks were seeded after the other arrivals only in rooms of two.
+
+### Decided by the organiser (2026-12-23)
+- The whole-draw search applies at every size, in its strict version: never less balanced than the wave-by-wave draw.
+- Meetings are counted, but the growing importance of fairness over variety stays: close to the last rounds, balanced rooms that follow the results matter more than new opponents.
+- The three observations of the audit of tournament `1792339397443` are closed without a change: shared points can decide a qualifying cut (sharing is the admin's choice), a late joiner is seeded in the middle tier (in rooms of 4 slightly below the average), and units that start lower in a Custom bracket play more rounds to reach the Final.
+
+### Calls of the plan (open to correction)
+- The double elimination weights stay as they are: no other curve did measurably better (table below). The backlog's "Decision pending" closes.
+- One new rules version, 2, for all three changes, with one helper per rule (`countsMeetings`, `searchesWholeDraw`, `seedsPicksLastInEveryDraw`).
+- The fade: a pair that met `m` times counts `1 + (m − 1) × (1 − progress)` repeats. Custom bracket rounds have progress 1, so the count changes nothing there.
+- The count is not stored: `meetingCounts` works it out from the line-ups, so nothing is rewound or migrated. The backlog's idea of a stored count beside `roomHistory` is dropped.
+- Published pooling draws count meetings too, in full.
+- The search is limited by a number of steps, never by time, so the same state gives the same draw on every machine.
+- All picks share one tier after the other arrivals, even if a pick's place was better than some of theirs.
+- **The balance rule counts the likely absentees already seated** (added while building stage 2; the reviewer agreed). Measured on the searched units alone, whole rooms could end up less balanced than by the wave fill. Side effect: the rooms without the absentees can end up less balanced than by the wave fill (94 of 3,600 random draws, 14 of the 1,200 with automatic weights); the whole rooms never did.
+
+### Calls of the build, stage 3 (open to correction)
+- One rule, `ranksPicksLast(state, roomSizes)`, says whether a round's draw ranks picks last, for the preview: rooms of two with `seedsBestLosersLast`, any other shape with `seedsPicksLastInEveryDraw`.
+- The picks get their order in the shared tier through `pct`, which `tieredBracketSeed` sorts a tier by and nothing else reads; the pool keeps its own order, so a `random` override shuffles as before.
+- A pool of picks only is drawn as before (there is nothing to rank them after).
+- "Versions 1 and 2 draw rooms of two the same" holds where the seed lines draw them. Rooms of two without seeds, or under a seeding override, go through the balanced draw and follow rule version 2 there.
+
+### Evidence (planner, 2026-12-23)
+Whole tournaments played through a copy of the real engine, made-up strengths, noise 0.7, distinct scores. The scripts are local only (`plans/scratch/e4/`).
+
+| Question | Result |
+|---|---|
+| Counted meetings with the fade, 200 tournaments, FFA 53, 6 rounds: pairs meeting 3+ / 4+ times | 36.2 / 5.5 → 24.0 / 0.7 |
+| The same, FFA 37, 6 rounds | 48.1 / 10.1 → 43.9 / 4.3 (more pairs meet twice: 176 → 198, over 40 tournaments) |
+| Does the table stay as accurate? FFA 53: rank correlation; true top 32 through | 0.915 → 0.916; 28.92 → 28.93 |
+| Published draws, FFA 37, 6 rounds: 3+ / 4+ | 49 / 8 → 47 / 1 |
+| Whole draw, repeat pairs per draw, 2v2v2v2 31, double elimination: early / middle / late | 2.18 → 1.53 / 6.02 → 5.12 / 5.22 → 5.06 |
+| The same, FFA 37 | 29.77 → 28.59 / 28.93 → 27.71 / 25.67 → 25.27 |
+| Gap in real strength between rooms, both changes on, 10,270 draws: change early / middle / late (today 0.250 / 0.196 / 0.159) | +0.0024 ± 0.0032 / −0.0001 ± 0.0034 / −0.0016 ± 0.0030: none measurable |
+| Draws less balanced than the wave fill's | 0 (without the strict rule: up to 11% of early draws) |
+| Whole double elimination, both changes: pairs meeting 2+ / 3+ / 4+ times | 2v2v2v2 31: 53.0 / 13.2 / 3.8 → 48.9 / 11.6 / 3.8. FFA 37: 259 / 111 / 41 → 273 / 108 / 34 |
+| Step limit 50,000: share of the gain of 200,000 steps; time per draw | 92-100%; 95% under 8 ms, slowest 19 ms |
+| Double elimination weights: today's curve, balance sooner, balance later, balance always, variety always (59 to 315 tournaments per case; FFA 37, 53; 2v2v2v2 17, 25, 31, 37) | true top units in the Final, true best unit in the Final and strength gap: no difference that repeats from one case to the next. "Balance always" adds repeats at 31 and 37 teams (+1.3, +2.5 pairs) |
+
+### Parts (independently testable)
+1. **Rules version 2 and counted meetings** (`894fea55`, tests `f6592a57`): `countsMeetings`, `RoomChoiceWeights.meetings` (`wave-fill.ts`), the fade in `wave-draw.ts`, the pool draws, the published schedule and its redraw.
+2. **The whole draw at once** (`a1e3a4cd`, tests `67353fa8`): `wave-search.ts` (new), `searchesWholeDraw`, `tieredBracketSeed` and the preview.
+3. **Best losers last everywhere, and the preview** (`9e99e0d7`): `seedsPicksLastInEveryDraw`, `ranksPicksLast`, the picks' tier in `custom-bracket-draw.ts`, the pick slots of `projectFutureRoundSlots` (`bracket.ts`).
+
+### Testing
+- `counted-meetings.test.ts` (new): what a repeat costs, the fade, six-round qualification tables at awkward counts drawn and published, Previous and the expected draw, a published draw at version 1.
+- `wave-search.test.ts` (new): against trying every combination, the strict rule, the step limit, the likely absentees, whole double elimination tournaments at awkward counts, the preview.
+- `picks-last.test.ts` (new): a hand-made pool (race order, two BEST lines, no seeds, no pick or only picks, a random override); FFA and 2v2v2v2 rounds fed by places and a BEST line at 31, 37, 43 and 53; a tie card's choice; version 1's FFA draw and preview unchanged; rooms of two the same at both versions; the 15-team preview.
+- Changed expectation: `bracket-projection-real-draw.test.ts`, the best of a place is now the last seed (worked out by hand: room totals 22 and 23, 12 repeats, both the fewest possible). Existing tests with literal draws run at rules version 1 with their literals untouched.
+- Stage 3 checks: lint, format and types clean on the changed files; `vitest related` 418 files, 11134 tests passed (run before the last comment and test edits; the covering files rerun after, 73 files, 932 tests). No e2e and no live check, as the plan said.
+- Full suite: pending the final review.
+
+### Out of scope
+- Any change to the weights or curves of the draws.
+- The search for pooling and single elimination draws (`tieredSeed`; an idea in the backlog).
+- Swiss, group stage, Kings Valley, seed lines, and the draw at a pooling exit.
+- Projecting single and double elimination through their real draw (stays in the backlog).
+- Storing meeting counts, or migrating stored tournaments.
+- A warning when shared points decide a cut; a finer seed for late joiners; a note about extra rounds for lower units (closed by the organiser).
+
+---
+
 ## F13: a player is on the roster once (done — 2026-12-23)
 
 In a team format two players could have the same name: loading a roster, renaming a member, adding a walk-up team and swapping in a typed team only checked the team's name. Confirmations, declared absences and back marks are stored by player name, so marking one of the two marked both, and with both in one team declaring one absent made the whole team absent (seen on production: one player listed twice in one team).
