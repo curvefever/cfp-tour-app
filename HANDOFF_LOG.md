@@ -37,7 +37,8 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 **Testing.**
 - Stage 1: the round trip (file, text, import on the fake database, read back through the app's loader) on fixtures of 31, 37, 43 and 53 players, a 1v1 group stage of 13 and 13 teams of 2v2, and the same next draw on the copy as on the original with the same random source.
 - Stage 2: `TournamentStatusPanel.render.test.tsx` and `AdminTournamentList.render.test.tsx` (new), an export-after-typing case in `TournamentProvider.render.test.tsx`, and "Test run" ticked and unticked on production for `createTournament`. eslint, prettier and types clean; `vitest related` on the stage's files: 85 files, 1,318 tests passed.
-- Live check: pending.
+- Live check (test site, 2026-12-23, signed in; one throwaway test run of 37 and its copy, both deleted afterwards): a lobby screenshot and one settings picture in two boxes, two rounds played, 12 scores typed in round 3, the last one right before Export. A file that is not a tournament was refused and added nothing. The import showed "Importing… picture 1 of 2" and "2 of 2", and the copy opened on Admin as a started draft. In the database the copy differed from the original only in `tournamentId`, `lifecycle` and the picture ids; Setup and picture bytes were equal, and the shared picture stayed one. A signed-out headless browser got "This tournament isn't available." Publish, the rest of round 3 and Next Round worked. The built-in browser was not used to save or pick a file: the export was read from the blob passed to `URL.createObjectURL` (the download click swallowed), and the import's file was set on the input by script.
+- Found live, added to backlog H5: the Settings recap of a draft names the "Copy viewer link" button it doesn't have.
 - No e2e.
 - Full suite: pending (run at the final review).
 
