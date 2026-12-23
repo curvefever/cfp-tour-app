@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Badge, Button, PageHeading, SectionPanel } from '../../components/ui';
 import { getTourEnvironment } from '../sync/firebase-paths';
 import { scheduledParts } from '../tournaments/tournament-info';
@@ -46,21 +46,36 @@ function TournamentRow({ summary, onOpen }: { summary: TournamentSummary; onOpen
   );
 }
 
-/** The Admin tab while no tournament is loaded: every draft, published and ongoing tournament, and a way to start a new one. */
+/** The Admin tab while no tournament is loaded: every draft, published and ongoing tournament, and a way to add one. */
 export function AdminTournamentList() {
   const app = useTournamentApp();
   const index = useTournamentIndex();
   const [testRun, setTestRun] = useState(false);
   const [creating, setCreating] = useState(false);
+  /** The Import button's text while a file is being imported; null otherwise. */
+  const [importing, setImporting] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
   const onProduction = getTourEnvironment(window.location.hostname) === 'prod';
   const groups = adminListGroups(index.summaries, Date.now());
+  const busy = creating || importing !== null;
 
   async function createNew() {
     setError('');
     setCreating(true);
     const message = await app.createTournamentRecord(testRun);
     setCreating(false);
+    if (message) setError(message);
+  }
+
+  async function importFile(file: File | undefined) {
+    if (!file) return;
+    setError('');
+    setImporting('Importing…');
+    const message = await app.importTournament(file, testRun, (picture, total) =>
+      setImporting(`Importing… picture ${picture} of ${total}`),
+    );
+    setImporting(null);
     if (message) setError(message);
   }
 
@@ -80,7 +95,22 @@ export function AdminTournamentList() {
                 Test run
               </label>
             ) : null}
-            <Button disabled={creating} onClick={() => void createNew()} variant='primary'>
+            <input
+              accept='.json,application/json'
+              aria-label='Tournament file'
+              className='hidden'
+              onChange={(event) => {
+                void importFile(event.target.files?.[0]);
+                // So that choosing the same file again is a change.
+                event.target.value = '';
+              }}
+              ref={fileInput}
+              type='file'
+            />
+            <Button disabled={busy} onClick={() => fileInput.current?.click()}>
+              {importing ?? 'Import tournament'}
+            </Button>
+            <Button disabled={busy} onClick={() => void createNew()} variant='primary'>
               {creating ? 'Creating…' : 'New tournament'}
             </Button>
           </div>

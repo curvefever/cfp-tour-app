@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, within, type RenderResult } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { downloadBlob } from '../../lib/browser-download';
 import { readExited, readLastView } from '../../lib/persistence/storage';
 import { afterSyncDelay, renderProviderApp } from '../../test-support/provider-app';
 import { IMAGE_DATA_URL } from '../../test-support/server-test-data';
@@ -12,6 +13,11 @@ import {
   type FixtureTournament,
 } from '../../../e2e/screens/fixtures';
 import { startTournament } from '../tournaments/tournament-lifecycle.server-fns';
+
+vi.mock('../../lib/browser-download', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/browser-download')>()),
+  downloadBlob: vi.fn(),
+}));
 
 function fixtureOf(id: string): FixtureTournament {
   return fixtureTournaments().find((fixture) => fixture.id === id) as FixtureTournament;
@@ -49,6 +55,26 @@ describe('data in and out', () => {
 
     expect(view.sync.update).toHaveBeenCalledTimes(1);
     expect(view.sync.update).toHaveBeenCalledWith(pooling.id, { [`scores/${box.dataset.key}`]: 7 });
+  });
+
+  it('an export right after typing a score sends that score first', async () => {
+    const view = renderProviderApp({ fixtures: [pooling], role: 'admin', address: `?t=${pooling.id}` });
+    await settle();
+    const box = emptyScoreBox(view);
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '7' } });
+    fireEvent.blur(box);
+    fireEvent.click(tabButton(view, 'Admin'));
+    expect(view.sync.update).not.toHaveBeenCalled();
+
+    fireEvent.click(view.getByRole('button', { name: 'Export' }));
+    await settle();
+
+    expect(view.sync.update).toHaveBeenCalledWith(pooling.id, { [`scores/${box.dataset.key}`]: 7 });
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
+    expect(view.sync.update.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(downloadBlob).mock.invocationCallOrder[0],
+    );
   });
 
   it('a viewer sends nothing', async () => {

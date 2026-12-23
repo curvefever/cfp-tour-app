@@ -90,11 +90,11 @@ export function useTournamentNavigation({
     [show, stateRef],
   );
 
-  /** Loads the tournament on the tab shown now (a list's "Open", or a tournament just created). */
+  /** Loads the tournament, on the tab shown now unless another is named (a list's "Open", a new or imported one). */
   const loadTournament = useCallback(
-    async (tournamentId: string) => {
+    async (tournamentId: string, tab?: ActiveTab) => {
       await flushPending();
-      show({ tournamentId, tab: activeTabRef.current }, 'push');
+      show({ tournamentId, tab: tab ?? activeTabRef.current }, 'push');
     },
     [activeTabRef, flushPending, show],
   );

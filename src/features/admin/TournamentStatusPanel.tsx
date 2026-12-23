@@ -11,6 +11,7 @@ import { ADMIN_STATUS_PILLS } from '../tournaments/phase-display';
 import { scheduledParts } from '../tournaments/tournament-info';
 import { tournamentPhase } from '../tournaments/tournament-lifecycle';
 import { useTournamentApp } from '../tournament/TournamentProvider';
+import type { ExportOutcome } from '../tournament/useTournamentTransfer';
 import { DeleteTournamentDialog } from './DeleteTournamentDialog';
 import { useStatusAction } from './useStatusAction';
 
@@ -29,12 +30,14 @@ function buttonVariant(action: StatusButton, refused: boolean): 'primary' | 'sec
   return action === 'publish' && !refused ? 'primary' : 'secondary';
 }
 
-/** The status of the loaded tournament: its pill, what it means, and the buttons its status allows. */
+/** The status of the loaded tournament: its pill, what it means, the buttons its status allows, and Export. */
 export function TournamentStatusPanel() {
   const app = useTournamentApp();
   const { state } = app;
   const { working, error, run: runStatusAction } = useStatusAction();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exported, setExported] = useState<ExportOutcome | null>(null);
   const subject = stateSubject(state);
   // A state with no list entry (not loaded, or deleted) has no status to show.
   if (!subject) return null;
@@ -53,6 +56,13 @@ export function TournamentStatusPanel() {
   async function run(action: StatusButton) {
     await runStatusAction(action);
     setConfirmingDelete(false);
+  }
+
+  async function exportFile() {
+    setExported(null);
+    setExporting(true);
+    setExported(await app.exportTournament());
+    setExporting(false);
   }
 
   return (
@@ -88,7 +98,11 @@ export function TournamentStatusPanel() {
             {working === action ? 'Working…' : BUTTON_LABELS[action]}
           </Button>
         ))}
+        <Button className='max-[700px]:w-full' disabled={exporting} onClick={() => void exportFile()}>
+          {exporting ? 'Exporting…' : 'Export'}
+        </Button>
       </div>
+      {exported ? <Alert tone={exported.tone}>{exported.message}</Alert> : null}
       {error ? <Alert tone='danger'>{error}</Alert> : null}
       {confirmingDelete ? (
         <DeleteTournamentDialog

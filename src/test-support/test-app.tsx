@@ -93,6 +93,8 @@ export function testAppContext(
     openTournament: () => Promise.resolve(),
     exitTournament: () => Promise.resolve(),
     createTournamentRecord: resolvesNull,
+    exportTournament: () => Promise.resolve({ tone: 'success', message: 'Exported.' }),
+    importTournament: resolvesNull,
     startTournamentNow: resolvesNull,
     backToDraft: resolvesNull,
     changeStatus: resolvesNull,

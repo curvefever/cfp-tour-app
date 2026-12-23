@@ -110,13 +110,13 @@ describe('tournament lifecycle server functions', () => {
 
   describe('createTournament', () => {
     const paths = testPaths('new-cup');
-    const create = () =>
+    const create = (testRun = false) =>
       createTournament({
         data: {
           tournamentId: 'new-cup',
           state: createDefaultTournamentState(),
           setup: createDefaultSetup(),
-          testRun: false,
+          testRun,
         },
       });
 
@@ -127,6 +127,14 @@ describe('tournament lifecycle server functions', () => {
       expect(fakeFirebaseValue(`${paths.tournament}/lifecycle/testRun`)).toBe(true);
       expect(fakeFirebaseValue(`${paths.index}/testRun`)).toBe(true);
       expect(fakeFirebaseValue(`${paths.tournament}/lifecycle/createdAt`)).toBe(FAKE_SERVER_NOW);
+    });
+
+    it.each([true, false])('follows the call for a test run on production (ticked: %s)', async (testRun) => {
+      site.host = 'tournaments.curvefever.pro';
+      await create(testRun);
+      const production = getTournamentPaths('new-cup', site.host);
+      expect(fakeFirebaseValue(`${production.tournament}/lifecycle/testRun`)).toBe(testRun);
+      expect(fakeFirebaseValue(`${production.index}/testRun`)).toBe(testRun);
     });
 
     it('stores a tournament that has not started', async () => {

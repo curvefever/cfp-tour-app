@@ -29,11 +29,12 @@ vi.mock('../features/sync/firebase-client', async (importOriginal) => ({
   subscribePresence: () => () => {},
   subscribeServerClockOffset: () => () => {},
   fetchTournamentOnce: () => Promise.reject(new Error('The test has no database to read.')),
-  fetchSetupOnce: () => Promise.reject(new Error('The test has no database to read.')),
-  fetchScreenshotOnce: () => Promise.reject(new Error('The test has no database to read.')),
+  fetchSetupOnce: vi.fn(() => Promise.reject(new Error('The test has no database to read.'))),
+  fetchScreenshotOnce: vi.fn(() => Promise.reject(new Error('The test has no database to read.'))),
 }));
 vi.mock('../features/tournaments/tournament-lifecycle.server-fns', () => ({
   createTournament: vi.fn(),
+  importTournament: vi.fn(),
   publishTournament: vi.fn(),
   unpublishTournament: vi.fn(),
   finishTournament: vi.fn(),
@@ -108,12 +109,12 @@ function fakeSyncTransport(fixtures: FixtureTournament[]): FakeSyncTransport {
 }
 
 /** The Setup form as the provider sees the database: serves each fixture's Setup, records every patch sent. */
-function fakeSetupTransport(fixtures: FixtureTournament[]): SetupTransport {
+function fakeSetupTransport(fixtures: FixtureTournament[], answers: boolean): SetupTransport {
   return {
     update: vi.fn(() => Promise.resolve()),
     subscribe(tournamentId, receive) {
       const known = fixtures.find((fixture) => fixture.id === tournamentId);
-      if (known) receive(setupOf(known));
+      if (known && answers) receive(setupOf(known));
       return () => {};
     },
   };
@@ -127,10 +128,13 @@ export interface ProviderAppOptions {
   address?: string;
   /** A visit later in the same browser: what the earlier ones remembered (last view, exited tournament) stays. */
   keepBrowserMemory?: boolean;
+  /** The stored Setup form never arrives, as on a connection that reads nothing. */
+  setupNeverArrives?: boolean;
 }
 
 /** Renders the real provider and app shell for a visit; returns the testing-library result and the two fakes. */
-export function renderProviderApp({ fixtures, role, address = '', keepBrowserMemory }: ProviderAppOptions) {
+export function renderProviderApp(options: ProviderAppOptions) {
+  const { fixtures, role, address = '', keepBrowserMemory, setupNeverArrives } = options;
   if (!keepBrowserMemory) localStorage.clear();
   // The visit is the last entry of the history: earlier tests may have left the position in the middle of it.
   window.history.pushState(null, '', '/');
@@ -140,7 +144,7 @@ export function renderProviderApp({ fixtures, role, address = '', keepBrowserMem
     fixtures.map((fixture) => [fixture.id, fixtureIndexEntry(fixture)]),
   );
   const sync = fakeSyncTransport(fixtures);
-  const setup = fakeSetupTransport(fixtures);
+  const setup = fakeSetupTransport(fixtures, !setupNeverArrives);
   window.__CURVE_TOUR_SYNC_TRANSPORT__ = sync;
   hooks.setupTransport = setup;
   const view = render(

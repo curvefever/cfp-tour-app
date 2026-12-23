@@ -19,7 +19,7 @@ type SetupKey = keyof PersistedSetup;
 const SETUP_KEYS = Object.keys(createDefaultSetup()) as SetupKey[];
 
 /** The stored setup as the app reads it: text fields only, anything missing at its default. */
-function decodeStoredSetup(value: unknown): PersistedSetup {
+export function decodeStoredSetup(value: unknown): PersistedSetup {
   const decoded = unmarshalFromFirebase(value);
   const record = decoded && typeof decoded === 'object' ? (decoded as Record<string, unknown>) : {};
   const setup: Record<string, unknown> = { ...createDefaultSetup() };
@@ -94,6 +94,11 @@ export class SetupSync {
       // A push that failed leaves no timer behind, but its edits are still unsent: `push` finds them in the diff.
       if (!(await this.push())) return;
     }
+  }
+
+  /** True once this tournament's stored setup has arrived: the form then shows it, with the edits made here. */
+  hasReceived(tournamentId: string): boolean {
+    return this.tournamentId === tournamentId && this.base !== null;
   }
 
   /** The form now holds `current`, loaded from this device or from another tournament: nothing is pending. */

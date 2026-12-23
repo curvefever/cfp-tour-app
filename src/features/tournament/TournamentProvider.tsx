@@ -18,6 +18,7 @@ import { useStoreUpdates } from './useStoreUpdates';
 import { useTournamentNavigation } from './useTournamentNavigation';
 import { useTournamentSync } from './useTournamentSync';
 import { useTournamentStore } from './useTournamentStore';
+import { useTournamentTransfer, type ExportOutcome, type PictureProgress } from './useTournamentTransfer';
 import { useTrimPictureCache } from './useTrimPictureCache';
 import { useVisitMemory } from './useVisitMemory';
 
@@ -57,6 +58,10 @@ export interface TournamentAppContext {
   exitTournament(): Promise<void>;
   /** Creates a draft tournament in the database and loads it; resolves with an error message, or null on success. */
   createTournamentRecord(testRun: boolean): Promise<string | null>;
+  /** Saves the loaded tournament as a file on this device; resolves with what to tell the admin. */
+  exportTournament(): Promise<ExportOutcome>;
+  /** Makes a new copy from an exported file and loads it; resolves with what went wrong, or null on success. */
+  importTournament(file: File, testRun: boolean, onPicture: PictureProgress): Promise<string | null>;
   /** Starts the loaded tournament (generated rounds included); resolves with an error message, or null on success. */
   startTournamentNow(): Promise<string | null>;
   /** Sends the loaded tournament back to draft, clearing what was played; resolves with an error message, or null. */
@@ -157,6 +162,14 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
     activeTabRef,
     show,
   });
+  const { exportTournament, importTournament } = useTournamentTransfer({
+    runtime,
+    stateRef,
+    setupRef,
+    setupSync,
+    flushPending,
+    loadTournament,
+  });
   useBackAndForward({
     visitResolved,
     canAdmin: auth.canAdmin,
@@ -204,6 +217,8 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
       openTournament,
       exitTournament,
       createTournamentRecord,
+      exportTournament,
+      importTournament,
       startTournamentNow,
       backToDraft,
       changeStatus,
@@ -215,7 +230,9 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
       changeStatus,
       createTournamentRecord,
       exitTournament,
+      exportTournament,
       hydrated,
+      importTournament,
       access.isViewer,
       access.spectating,
       access.unlocked,
