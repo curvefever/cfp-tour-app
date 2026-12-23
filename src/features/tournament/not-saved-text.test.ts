@@ -119,7 +119,7 @@ describe('a dropped change', () => {
   });
 });
 
-describe('a score lost to a finish or a closed box', () => {
+describe('a score lost to a finish, a failed connection or a closed box', () => {
   const ffa = started(31);
 
   it('says the tournament was finished, and to reopen it', () => {
@@ -128,6 +128,16 @@ describe('a score lost to a finish or a closed box', () => {
         heading: 'Not saved: the tournament was finished before this was saved.',
         lines: ['Room B, P22: 120'],
         footer: 'Reopen the tournament to enter it.',
+      },
+    ]);
+  });
+
+  it('says the connection failed while a score was changed back, and to check it', () => {
+    expect(told(ffa, [lost({ reason: 'set-back', value: null })])).toEqual([
+      {
+        heading: 'Not saved: the connection failed while a score was being changed back.',
+        lines: ['Room B, P22: emptied'],
+        footer: 'Check the score, and enter it again if it is wrong.',
       },
     ]);
   });

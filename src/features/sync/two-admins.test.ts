@@ -1271,15 +1271,172 @@ describe.each(['title', 'score'] as const)('a %s set back after a write whose an
     expect(a.reports).toEqual([]);
   });
 
-  it('keeps the undo while a timer fires before the snapshot', async () => {
-    const context = await setBack('answer');
-    const { a, read, was } = context;
+  it('keeps the undo through the push of the timer and one after it', async () => {
+    const context = setBackCase(kind);
+    const { a, first, back, read, was } = context;
+    a.loseNextAnswer();
+    a.change(first);
+    await a.send();
+    a.change(back);
+    // The timer the change back started does the push.
     await vi.advanceTimersByTimeAsync(3_600_000);
+    await a.send();
     expect(a.outcomes).toEqual(['saved']);
     await settle(context);
 
     expect(read(storedTournament())).toBe(was);
     expect(read(a.shown())).toBe(was);
+  });
+});
+
+/** A score typed into the box of `key`, or the box cleared. */
+function entered(key: string, value: number | null): Redo {
+  const { roundIndex, room } = parseScoreKey(key)!;
+  return (current) => setRoundScore(current, key, value, roundIndex, room);
+}
+
+/** A qualification round of `count` players with its first two scores not stored yet. */
+function twoScoresMissing(count: number) {
+  const scored = scoreCurrentRound(ffa(count), 0);
+  const [first, second] = Object.entries(scored.scores) as [string, number][];
+  const stored = without(without(scored, first[0]), second[0]);
+  storeTournament({ ...stored, title: 'Cup' });
+  return { stored, first, second, a: createAdmin(), b: createAdmin() };
+}
+
+const setBackScore = (stored: TournamentState, key: string, value: number | null) => ({
+  key,
+  value,
+  reason: 'set-back',
+  unit: seatOfPath(stored, `scores/${key}`)!.unit,
+});
+
+describe.each([31, 37, 43, 53])('a score cleared after a write that never arrived (%i players)', (count) => {
+  it.each(['nothing', 'another score, sent after', 'another score, sent with', 'another score, send fails'])(
+    'keeps the same score another admin saved, and tells; typed after the clearing: %s',
+    async (after) => {
+      const { stored, first, second, a, b } = twoScoresMissing(count);
+      const [key, value] = first;
+      a.loseNextWrite();
+      a.change(entered(key, value));
+      await a.send();
+      a.change(entered(key, null));
+      if (after !== 'another score, sent with') await a.send();
+      b.change(entered(key, value));
+      await b.send();
+      if (after !== 'nothing') a.change(entered(...second));
+      if (after === 'another score, send fails') {
+        a.loseNextWrite();
+        await a.send();
+      }
+      if (after === 'another score, sent with') {
+        a.loseNextWrite();
+        await a.send();
+      }
+      a.deliver();
+      await a.send();
+      a.deliver();
+      await a.send();
+
+      expect(storedTournament().scores[key]).toBe(value);
+      expect(a.shown().scores[key]).toBe(value);
+      expect(storedTournament().scores[second[0]]).toBe(after === 'nothing' ? undefined : second[1]);
+      expect(a.outcomes).toEqual(after === 'nothing' ? [] : ['saved']);
+      expect(a.reports).toEqual([
+        expect.objectContaining({
+          lateScores: [setBackScore(stored, key, null)],
+          changeDropped: false,
+        }),
+      ]);
+    },
+  );
+});
+
+/** Two values of an FFA 37 sent together: the one of `kind`, and a score that stays. */
+function laterSendCase(kind: 'title' | 'score') {
+  const { stored, first, second, a } = twoScoresMissing(37);
+  const [key, value] = first;
+  const retitle =
+    (title: string): Redo =>
+    (current) => ({ ...current, title });
+  const own =
+    kind === 'title'
+      ? { sent: retitle('Mine'), back: retitle('Cup'), was: 'Cup', isSent: 'Mine' }
+      : { sent: entered(key, value), back: entered(key, null), was: undefined, isSent: value };
+  return {
+    ...own,
+    stored,
+    a,
+    key,
+    other: second,
+    read: (state: TournamentState) => (kind === 'title' ? state.title : state.scores[key]),
+  };
+}
+
+describe.each(['title', 'score'] as const)('a %s set back, and a later send before the snapshot', (kind) => {
+  const cases = [
+    { values: 'one', order: 'answer first', lose: 'answer' },
+    { values: 'one', order: 'snapshot first', lose: 'answer' },
+    { values: 'two', order: 'answer first', lose: 'answer' },
+    { values: 'two', order: 'snapshot first', lose: 'answer' },
+    { values: 'one', order: 'answer first', lose: 'write' },
+    { values: 'one', order: 'snapshot first', lose: 'write' },
+    { values: 'two', order: 'answer first', lose: 'write' },
+    { values: 'two', order: 'snapshot first', lose: 'write' },
+  ];
+
+  it.each(cases)('$values sent, $lose lost, $order', async ({ values, order, lose }) => {
+    const { a, sent, back, was, isSent, stored, key, other, read } = laterSendCase(kind);
+    if (lose === 'answer') a.loseNextAnswer();
+    else a.loseNextWrite();
+    a.change(sent);
+    if (values === 'two') a.change(entered(...other));
+    await a.send();
+    a.change(back);
+    if (values === 'one') {
+      await a.send();
+      a.change(entered(...other));
+    }
+    if (order === 'snapshot first') a.deliverBeforeAnswer();
+    await a.send();
+    if (order === 'answer first') a.deliver();
+    await a.send();
+
+    const kept = lose === 'answer' ? isSent : was;
+    expect(read(storedTournament())).toBe(kept);
+    expect(read(a.shown())).toBe(kept);
+    expect(storedTournament().scores[other[0]]).toBe(other[1]);
+    expect(a.shown().scores[other[0]]).toBe(other[1]);
+    const told =
+      kind === 'title'
+        ? { lateScores: [], changeDropped: true }
+        : { lateScores: [setBackScore(stored, key, null)], changeDropped: false };
+    expect(a.reports).toEqual(lose === 'answer' ? [expect.objectContaining(told)] : []);
+  });
+});
+
+describe('two scores sent and set back, one replaced by another admin', () => {
+  it('keeps theirs without a word, and tells of the other', async () => {
+    const { stored, first, second, a, b } = twoScoresMissing(37);
+    a.loseNextAnswer();
+    a.change(entered(...first));
+    a.change(entered(...second));
+    await a.send();
+    a.change(entered(first[0], null));
+    a.change(entered(second[0], null));
+    await a.send();
+    b.deliver();
+    b.change(entered(first[0], first[1] + 20));
+    await b.send();
+    a.deliver();
+    await a.send();
+
+    expect(storedTournament().scores[first[0]]).toBe(first[1] + 20);
+    expect(a.shown().scores[first[0]]).toBe(first[1] + 20);
+    expect(a.shown().scores[second[0]]).toBe(second[1]);
+    expect(a.reports).toEqual([
+      expect.objectContaining({ lateScores: [setBackScore(stored, second[0], null)], changeDropped: false }),
+    ]);
   });
 });
 

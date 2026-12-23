@@ -7,6 +7,7 @@ import {
   mergeRemote,
   PendingEdits,
   readStored,
+  SetBacks,
   type GivenUp,
   type PendingEdit,
   type Redo,
@@ -56,10 +57,22 @@ interface SentWrite {
   state: TournamentState;
   /** The stamp values seen when it was sent: those of the stamps it sets are gone once it is saved. */
   known: string[];
+  /** Its send ended in an error: it may have been stored all the same. */
+  failed?: boolean;
 }
 
 /** A Start or back to draft call: it lists no paths. */
 const isStatusCall = (write: SentWrite) => write.paths.length === 0;
+
+/**
+ * Whether what `stored` has of a patch is this tab's: every stamp the patch sets still holds its id. A patch that
+ * stamps nothing has nothing to tell by but what it wrote.
+ */
+function isProvenOurs(write: SentWrite, stored: TournamentState): boolean {
+  const stamps = writtenStamps(kindsOf(Object.fromEntries(write.paths.map((path) => [path, true]))));
+  if (!stamps.length) return holds(stored, write.state, write.paths);
+  return stamps.every((stamp) => stored.revision?.[stamp] === write.id);
+}
 
 /** `not-sent`: there was nothing to send, or nothing could be sent yet. */
 type PushResult = PatchOutcome['status'] | 'not-sent' | 'failed';
@@ -113,6 +126,7 @@ export class SyncCoordinator {
   private unconfirmed: SentWrite[] = [];
   /** The changes that together changed nothing while one of those writes may have stored a part of them. */
   private undone: PendingEdit[] = [];
+  private readonly setBacks = new SetBacks();
   /** Whether the status shows a send that failed. */
   private sendFailed = false;
   /** The ids of the writes sent for this tournament: a stamp holding one was set from here. */
@@ -152,6 +166,7 @@ export class SyncCoordinator {
     this.pending.clear();
     this.unconfirmed = [];
     this.undone = [];
+    this.setBacks.clear();
     this.sendFailed = false;
     this.ownIds.clear();
     this.history = new StampHistory();
@@ -235,6 +250,7 @@ export class SyncCoordinator {
   updateLocal(previous: TournamentState, next: TournamentState, redo?: Redo): void {
     this.retry.reset();
     this.current = next;
+    this.setBacks.forgetChanged(previous, next);
     this.pending.record(previous, next, redo);
     this.schedulePush();
   }
@@ -268,10 +284,12 @@ export class SyncCoordinator {
       return 'not-sent';
     }
     const stateAtPush = JSON.parse(JSON.stringify(this.current)) as TournamentState;
-    const patch = buildTournamentPatch(withoutServerOwned(base), withoutServerOwned(stateAtPush));
-    if (!patch) return this.nothingToSend();
+    const patch = this.patchFor(base, stateAtPush);
+    if (!patch) return this.nothingToSend(base, stateAtPush);
+    this.noteSetBacks(base, stateAtPush);
     const sent = this.startWrite(Object.keys(patch), stateAtPush);
     const tournamentId = this.tournamentId;
+    this.setBacks.sending(sent.id, sent.paths);
     this.pushInFlight = true;
     this.inFlight = new Promise<void>((resolve) => (settleInFlight = resolve));
     this.remoteReceivedSincePush = false;
@@ -289,6 +307,7 @@ export class SyncCoordinator {
       else this.confirm(sent, base, patch);
       return outcome.status;
     } catch (error) {
+      sent.failed = true;
       this.fail(error instanceof Error ? error.message : String(error));
       return 'failed';
     } finally {
@@ -302,8 +321,9 @@ export class SyncCoordinator {
    * Nothing differs from what Firebase is known to hold. While a failed patch may have been stored all the same, what
    * was set back since is kept until the next snapshot tells (`settleLanded`); otherwise nothing is waiting any more.
    */
-  private nothingToSend(): 'not-sent' {
+  private nothingToSend(base: TournamentState, now: TournamentState): 'not-sent' {
     if (this.unconfirmed.some((write) => !isStatusCall(write))) {
+      this.noteSetBacks(base, now);
       this.undone = this.pending.all();
       return 'not-sent';
     }
@@ -311,6 +331,24 @@ export class SyncCoordinator {
     this.unconfirmed = [];
     if (this.sendFailed) this.showActive();
     return 'not-sent';
+  }
+
+  /**
+   * The patch that turns `base` into `now`. While a failed patch may be stored, a write that leaves `base` as it is (an
+   * emptied box that never held a score) is left out: it is a change back, and would remove what another admin saved.
+   */
+  private patchFor(base: TournamentState, now: TournamentState): Record<string, unknown> | null {
+    const patch = buildTournamentPatch(withoutServerOwned(base), withoutServerOwned(now));
+    if (!patch || !this.unconfirmed.some((write) => write.failed)) return patch;
+    for (const path of writtenPaths(patch)) if (holds(base, now, [path])) delete patch[path];
+    return writtenPaths(patch).length ? patch : null;
+  }
+
+  /** Remembers what was set back since a send failed; `now` is what the screen wants instead. */
+  private noteSetBacks(base: TournamentState, now: TournamentState): void {
+    const failed = this.unconfirmed.filter((write) => write.failed);
+    const netted = this.setBacks.note(failed, this.pending.all(), base, now);
+    this.undone = [...new Set([...this.undone, ...netted])];
   }
 
   private startWrite(paths: string[], state: TournamentState): SentWrite {
@@ -340,6 +378,8 @@ export class SyncCoordinator {
       const laidOver = layOver(this.base, writtenPaths(patch), sent.state);
       this.showOwnWrite(savedState({ ...sent, state: laidOver }, this.base, patch));
     }
+    // Only now: what was just laid over is no snapshot to judge a set-back on.
+    this.setBacks.saved(sent.id);
     this.retry.reset();
     this.showActive();
   }
@@ -415,26 +455,35 @@ export class SyncCoordinator {
   }
 
   private rebase(stored: TournamentState) {
-    this.settleLanded(stored);
-    return this.pending.rebase(this.current, stored, this.base, this.ownIds);
+    const setBack = this.settleLanded(stored);
+    const rebased = this.pending.rebase(this.current, stored, this.base, this.ownIds);
+    return {
+      state: rebased.state,
+      lateScores: [...setBack.lateScores, ...rebased.lateScores],
+      changeDropped: setBack.changeDropped || rebased.changeDropped,
+    };
   }
 
   /**
    * A write whose answer is not in yet was stored when `stored` carries its stamp, or, for a patch that stamps nothing,
    * everything it wrote: its changes must not be applied a second time.
    *
-   * When no patch was, the changes that were set back cancel out: applied again, they would write the old value over
-   * what another admin stored meanwhile.
+   * Unless a patch is proven this tab's, the changes that were set back cancel out: applied again, they would write
+   * the old value over what another admin stored meanwhile. Returns the set-back values to tell about.
    */
-  private settleLanded(stored: TournamentState): void {
+  private settleLanded(stored: TournamentState): GivenUp {
+    // A patch in flight may carry the value again: what was set back then goes out after it.
+    if (this.base && !this.pushInFlight) this.noteSetBacks(this.base, this.current);
     const stamps = new Set(Object.values(stored.revision ?? {}));
     const landed = this.unconfirmed.filter(
       (write) => stamps.has(write.id) || (write.paths.length > 0 && holds(stored, write.state, write.paths)),
     );
+    const proven = this.unconfirmed.some((write) => !isStatusCall(write) && isProvenOurs(write, stored));
     landed.forEach((write) => this.pending.drop(write.edits));
-    if (!landed.some((write) => !isStatusCall(write))) this.pending.drop(this.undone);
+    if (!proven) this.pending.drop(this.undone);
     this.undone = [];
     this.unconfirmed = this.unconfirmed.filter((write) => !landed.includes(write));
+    return this.setBacks.judge(stored, new Set(landed.map((write) => write.id)), proven);
   }
 
   dispose(): void {

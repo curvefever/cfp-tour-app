@@ -290,6 +290,11 @@ describe('the score lost with a box that goes before it is left', () => {
     expect(lostBoxScores(typedOn, typed(7), finished, typedOn)).toEqual(named(7, 'finished'));
   });
 
+  it('is not named when the finished tournament holds the value all the same', () => {
+    const lifecycle = { status: 'finished' } as TournamentState['lifecycle'];
+    expect(lostBoxScores(typedOn, typed(7), { ...typed(7), lifecycle }, typedOn)).toEqual([]);
+  });
+
   it('is not named when the newer tournament already holds the value', () => {
     expect(lostBoxScores(typedOn, typed(7), typed(7), typedOn)).toEqual([]);
   });

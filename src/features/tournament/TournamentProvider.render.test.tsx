@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, within, type RenderResult } from '@testing-library/react';
+import { act, fireEvent, within, type RenderResult } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { downloadBlob } from '../../lib/browser-download';
 import { readExited, readLastView } from '../../lib/persistence/storage';
 import { afterSyncDelay, renderProviderApp, STAMP } from '../../test-support/provider-app';
 import { IMAGE_DATA_URL } from '../../test-support/server-test-data';
-import { settle } from '../../test-support/test-app';
+import { renderApp, settle } from '../../test-support/test-app';
 import {
   fixtureTournaments,
   loadedState,
@@ -18,6 +18,7 @@ import { parseScoreKey } from '../../domain/tournament/scoring';
 import { swapSeats } from '../../domain/tournament/seat-swap';
 import { advanceTournamentRound } from '../../domain/tournament/transitions';
 import type { TournamentState } from '../../domain/tournament/types';
+import { signalSessionExpired } from '../auth/session-expired-signal';
 import { WRITE_ID_PATTERN } from '../sync/write-kinds';
 import { startTournament } from '../tournaments/tournament-lifecycle.server-fns';
 
@@ -425,17 +426,26 @@ describe('what was not saved because another admin changed the tournament', () =
     expect(notice(view)?.textContent).not.toContain('is no longer in play');
   });
 
-  it('is shown to admins only', async () => {
+  it('is not shown to a viewer', () => {
+    // The real provider gives a viewer nothing to list, so the list is handed to the shell.
+    const view = renderApp(pooling, {
+      role: 'viewer',
+      tab: 'bracket',
+      context: { notSaved: [{ heading: BOX_CLOSED, lines: ['Room A, Player 1: 7'] }] },
+    });
+
+    expect(notice(view)).toBeUndefined();
+  });
+
+  it('stays for an admin whose login has expired', async () => {
     const view = await open();
     typeAndStay(view);
     view.sync.pushRemote(theirs(nextRoundOf(stored())));
-    expect(notice(view)).toBeDefined();
 
-    fireEvent.click(view.getByRole('button', { name: /^Signed in as/ }));
-    fireEvent.click(view.getByRole('menuitem', { name: 'Sign out' }));
-    await settle();
+    act(() => signalSessionExpired(Date.now()));
 
-    expect(notice(view)).toBeUndefined();
+    expect(view.queryByText(/Your CFP session has expired —/)).not.toBeNull();
+    expect(view.getByText(/is no longer in play/)).toBeDefined();
   });
 
   it('is gone once dismissed', async () => {
