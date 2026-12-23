@@ -6,6 +6,47 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## F13: a player is on the roster once (done — 2026-12-23)
+
+In a team format two players could have the same name: loading a roster, renaming a member, adding a walk-up team and swapping in a typed team only checked the team's name. Confirmations, declared absences and back marks are stored by player name, so marking one of the two marked both, and with both in one team declaring one absent made the whole team absent (seen on production: one player listed twice in one team).
+
+### Decided by the organiser (2026-12-23)
+- A roster load with a repeated player is refused; the message names each repeated player and where they are listed.
+- Only an identical spelling is a repeat: "Ann" and "ann" are two different players everywhere, member swaps included (which ignored capitals).
+- A player is listed once: in a team, in a reserve team or as an individual reserve.
+
+### Calls of the plan (open to correction)
+- Player names are compared with player names, team names with team names: a team may be called like any player.
+- Names are checked when typed. A reserve team already on the bench is not checked again when swapped in or added, so a tournament stored with a repeat is never blocked. Nothing stored is migrated, no rules version.
+- Renaming one of two stored players of the same name keeps the confirmation, declaration and back mark on both.
+- A reserve's name typed in a swap box needs its exact spelling.
+- The follow box still ignores capitals, but an identical spelling wins.
+
+### Calls of the build (open to correction)
+- `typedRosterProblem` takes the typed roster's three lists instead of one merged list: its message has to tell a reserve team from a roster team.
+
+### Parts (independently testable)
+One commit, `d8d8cc21`:
+1. **The check** (`player-names.ts`, new): where a player is listed, the refusal texts, the load check (`typedRosterProblem`, moved from `roster.ts`).
+2. **Where a name is typed**: roster load, member rename (and the marks of a stored repeat), walk-up team, typed team swap, member swap, slot fill, individual reserve.
+3. **Coming back and undo** (`member-swaps.ts`): exact spelling, team names with team names and players with players.
+4. **Follow box** (`resolveUnitQuery`).
+
+### Testing
+- New `player-names.test.ts` (load with one repeat among 31 and 37 teams, the order of the checks, renames, stored repeats, the reported case); new cases in the member swap, walk-up (31 teams, before and after the start), team swap, unit return (31 teams, 37 players), follow box, drag and drop, Setup load and Players tab tests. Cases that asserted the old rule were changed to the new one.
+- `vitest related` on the changed files: 415 files, 11063 tests passed. Lint, format and types clean. An earlier run also failed one `PointsByHand.render.test.tsx` case, which passed alone and in the next run.
+- Full suite: to be recorded at the review.
+- Live check: not done yet.
+
+### Out of scope
+- H15 (a refused player added again is written twice in Setup's roster box). Its duplicate line is a repeated name, which the load already refuses.
+- Repairing or pointing out repeats already stored; the organiser renames one of the two.
+- Two players who really have the same name in the game: one gets another spelling.
+- Members typed beyond the team size, which the load drops without a word, as before.
+- A repeat made by two admins adding different teams at the very same moment, beyond what H1's rules already refuse.
+
+---
+
 ## H1: several admins at once (done — 2026-12-23)
 
 Lifts the limits of running one tournament from several browsers. Reproduced first with the real `SyncCoordinator`, two admins within a fraction of a second: Next Round decided from one score while the second was on its way (stored in the closed round, nobody told); two players added at once, one lost; notes on two rounds, one lost. The server checked where a patch wrote, never what it was built on. The rule now: a change that depends on the whole tournament is stored only if worked out from the latest scores and draw, a score only if the draw it was typed on is still the stored one; otherwise the app works it out again or says it was not saved. Current behaviour: `docs/platform.md`, "Sync and persistence" and "Presence"; `docs/views.md`, Bracket and Setup.

@@ -7,15 +7,14 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **F13**.
-2. **E4**.
-3. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
-4. **A2**, once bundle B is done.
-5. **I3b**, the full Setup rework, then **I5**.
-6. **J4**.
-7. **G3**, then **G1**.
-8. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
-9. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
+1. **E4**.
+2. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
+3. **A2**, once bundle B is done.
+4. **I3b**, the full Setup rework, then **I5**.
+5. **J4**.
+6. **G3**, then **G1**.
+7. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
+8. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
 **Later, bigger or unclear:** I4, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
 
@@ -58,7 +57,6 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 
 ### F. The roster (`RankingsRoster.tsx`, `roster-edits.ts`, `reserves.ts`, `confirmations.ts`)
 - **F7. To do — Players confirm their own participation, and the schedule follows confirmations.** Long term, both parts together: (1) generating with confirmed units only (in a team format, every member or enough to play), with a "remove unconfirmed" button; (2) a player confirms themselves, which needs a signed-in account tied to a roster name, a write path that isn't admin-only, and a rule for an unconfirmed player at the deadline. Today only an admin marks a player, and generation reads no confirmation.
-- **F13. Gap: two players in teams can have the same name.** Loading a roster only refuses repeated team names; renaming a member and adding a walk-up team don't check player names either. A member swap already refuses a name in use (`nameRefusal`, `member-swaps.ts`). Confirmations and declared absences are stored by player name, so marking one of the two marks both: with both in one team, declaring one absent makes the whole team absent. Seen on prod `1797166792425` (hunter50756 listed twice in one team). To do: use the same check in all three places. A team named after one of its players stays allowed.
 
 ### G. Custom bracket editing and double elimination (`waterfall-*.ts`, the graph editor, `double-elimination*.ts`)
 - **G1. Uneven wins:**
