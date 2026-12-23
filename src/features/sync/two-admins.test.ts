@@ -505,7 +505,7 @@ describe.each([31, 37, 43, 53])('a score waiting while another unit takes its se
     [
       'moves the player to another room',
       (current, unit) => {
-        const smallest = current.rounds[current.curRound].rooms!.length;
+        const smallest = current.rounds[current.curRound].rooms.length;
         const result = moveUnitToRoom(current, current.curRound, unit, smallest);
         return result.ok ? result.state : current;
       },
