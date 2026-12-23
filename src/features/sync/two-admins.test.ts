@@ -8,6 +8,7 @@ import { addWalkUpIndividual } from '../../domain/tournament/reserves';
 import { isCurrentRound } from '../../domain/tournament/round-columns';
 import { createTournamentRuntime } from '../../domain/tournament/runtime';
 import { goBack } from '../../domain/tournament/go-back';
+import { moveUnitToRoom } from '../../domain/tournament/lineup-edit';
 import { swapTeamMember } from '../../domain/tournament/member-swaps';
 import { setFinalScore, setRoundScore } from '../../domain/tournament/score-edits';
 import { finalScoreKey, parseScoreKey, scoreKey } from '../../domain/tournament/scoring';
@@ -501,6 +502,14 @@ describe.each([31, 37, 43, 53])('a score waiting while another unit takes its se
       },
     ],
     ['removes the player', (current, unit) => removeRosterUnit(current, unit)],
+    [
+      'moves the player to another room',
+      (current, unit) => {
+        const smallest = current.rounds[current.curRound].rooms!.length;
+        const result = moveUnitToRoom(current, current.curRound, unit, smallest);
+        return result.ok ? result.state : current;
+      },
+    ],
   ];
 
   it.each(changes)(
