@@ -8,7 +8,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ## H4: export a tournament to a file, and import it as a hidden copy (2026-12-23)
 
-**Context.** A safety net the organiser asked for: an admin saves a tournament to a file, and any admin can later make a new tournament from it, played rounds and scores included. Built in two stages from `plans/2026-12-22-h4-export-import.md`.
+**Context.** A safety net the organiser asked for: an admin saves a tournament to a file, and any admin can later make a new tournament from it, played rounds and scores included. Built in two stages.
 
 **The organiser's decisions (2026-12-22).**
 - An import always makes a new copy under a new id and never touches the original.
@@ -42,7 +42,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 - Live check (test site, 2026-12-23, signed in; one throwaway test run of 37 and its copy, both deleted afterwards): a lobby screenshot and one settings picture in two boxes, two rounds played, 12 scores typed in round 3, the last one right before Export. A file that is not a tournament was refused and added nothing. The import showed "Importing… picture 1 of 2" and "2 of 2", and the copy opened on Admin as a started draft. In the database the copy differed from the original only in `tournamentId`, `lifecycle` and the picture ids; Setup and picture bytes were equal, and the shared picture stayed one. A signed-out headless browser got "This tournament isn't available." Publish, the rest of round 3 and Next Round worked. The built-in browser was not used to save or pick a file: the export was read from the blob passed to `URL.createObjectURL` (the download click swallowed), and the import's file was set on the input by script.
 - Found live, added to backlog H5: the Settings recap of a draft names the "Copy viewer link" button it doesn't have.
 - No e2e.
-- Full suite: pending (run at the final review).
+- Full suite: passed on `bcf49aa2` (449 files, 11,073 tests), run at the final review as two `--shard` halves at the same time (`--maxWorkers=3` each), both exit 0.
 
 **Out of scope.**
 - Automatic backups or exports at set moments: the file is as recent as the last press of Export.
