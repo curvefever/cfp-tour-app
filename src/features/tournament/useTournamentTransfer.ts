@@ -32,11 +32,11 @@ export interface ExportOutcome {
 /** Told before each picture of an import is sent: which one, counted from 1, of how many. */
 export type PictureProgress = (picture: number, total: number) => void;
 
-/** The read's answer, or null when it fails or does not answer in time. */
-async function answerInTime<T>(read: Promise<T>): Promise<T | null> {
+/** The read's answer: null when it fails, undefined when no answer comes in time. */
+async function answerInTime<T>(read: Promise<T>): Promise<T | null | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<null>((resolve) => {
-    timer = setTimeout(resolve, EXPORT_READ_TIMEOUT_MS, null);
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(resolve, EXPORT_READ_TIMEOUT_MS, undefined);
   });
   try {
     return await Promise.race([read, late]);
@@ -52,14 +52,18 @@ async function readStoredSetup(tournamentId: string): Promise<PersistedSetup | n
   return stored ? decodeStoredSetup(stored) : null;
 }
 
-/** The pictures that could be read, by id. */
+/**
+ * The pictures that could be read, by id. They are read one by one, so that on a slow connection each has the whole
+ * wait to itself; the first that gets no answer ends the reading, so a lost connection costs that wait only once.
+ */
 async function readPictures(tournamentId: string, imageIds: string[]): Promise<Record<string, string>> {
-  const read = await Promise.all(
-    imageIds.map(async (imageId) => {
-      return [imageId, await answerInTime(fetchScreenshotOnce(tournamentId, imageId))] as const;
-    }),
-  );
-  return Object.fromEntries(read.filter((entry): entry is [string, string] => entry[1] !== null));
+  const read: [string, string][] = [];
+  for (const imageId of imageIds) {
+    const dataUrl = await answerInTime(fetchScreenshotOnce(tournamentId, imageId));
+    if (dataUrl === undefined) break;
+    if (dataUrl !== null) read.push([imageId, dataUrl]);
+  }
+  return Object.fromEntries(read);
 }
 
 /** `<title> - <YYYY-MM-DD HHmm>.json`, in local time, so several exports of a day don't share a name. */

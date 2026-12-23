@@ -32,7 +32,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 **Smaller calls in stage 2** (open to correction).
 - The send of what is waiting is waited for 15 s at most, like each read, so the button never stays on "Exporting…".
 - The tournament is taken as the button is pressed, before any wait, so opening another one meanwhile can't mix the two in one file.
-- The pictures are read at the same time, not one after the other, so a lost connection costs 15 s in all.
+- The pictures are read one after the other, so on a slow connection each has the whole 15 s. The first read that gets no answer ends the reading and the rest count as unread, so a lost connection costs 15 s for all the pictures; a read that answers with an error or no picture doesn't stop the others.
 
 **Testing.**
 - Stage 1: the round trip (file, text, import on the fake database, read back through the app's loader) on fixtures of 31, 37, 43 and 53 players, a 1v1 group stage of 13 and 13 teams of 2v2, and the same next draw on the copy as on the original with the same random source.

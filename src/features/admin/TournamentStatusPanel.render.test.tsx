@@ -34,6 +34,13 @@ const pictured: FixtureTournament = {
   notePictures: { Final: { round: 'picNote00001' } },
 };
 
+const fourPictures: FixtureTournament = {
+  ...ongoing,
+  screenshotIds: ['picShot00001', 'picShot00002', 'picShot00003', 'picShot00004'],
+};
+/** A second tournament, to open while an export of the first still waits. */
+const other = fixtureOf('ffa37-quarters');
+
 /** The Setup form as the database holds it, told apart from the browser's by its tie margin. */
 const storedSetup = { ...setupOf(ongoing), tieMargin: '3' };
 
@@ -61,6 +68,38 @@ function textOf(blob: Blob): Promise<string> {
     reader.onload = () => resolve(reader.result as string);
     reader.readAsText(blob);
   });
+}
+
+const passTime = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+/** A read that never gets an answer. */
+const noAnswer = <T,>() => new Promise<T>(() => {});
+
+/** A connection that answers one picture read at a time, each after `ms`, however many were asked for at once. */
+function oneReadAtATime(ms: number) {
+  let queue = Promise.resolve();
+  return () => {
+    queue = queue.then(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+    return queue.then(() => IMAGE_DATA_URL);
+  };
+}
+
+/** Types 7 into the first empty score box of the bracket; returns that box's score key. */
+function typeScore(view: RenderResult): string {
+  const box = [...view.container.querySelectorAll<HTMLInputElement>('input[data-key]')].find(
+    (input) => input.value === '' && !input.disabled,
+  ) as HTMLInputElement;
+  fireEvent.focus(box);
+  fireEvent.change(box, { target: { value: '7' } });
+  fireEvent.blur(box);
+  return box.dataset.key as string;
+}
+
+async function openOtherTournament(view: RenderResult) {
+  fireEvent.click(tabButton(view, 'Tournaments'));
+  await settle();
+  fireEvent.click(view.getByRole('button', { name: /Ffa37 Quarters/ }));
+  await settle();
 }
 
 /** The one file that was saved: its name, and what an import would read from it. */
@@ -97,12 +136,7 @@ describe('Export in the status panel', () => {
     vi.mocked(fetchScreenshotOnce).mockResolvedValue(IMAGE_DATA_URL);
     const view = renderProviderApp({ fixtures: [pictured], role: 'admin', address: `?t=${pictured.id}` });
     await settle();
-    const box = [...view.container.querySelectorAll<HTMLInputElement>('input[data-key]')].find(
-      (input) => input.value === '' && !input.disabled,
-    ) as HTMLInputElement;
-    fireEvent.focus(box);
-    fireEvent.change(box, { target: { value: '7' } });
-    fireEvent.blur(box);
+    const scoreKey = typeScore(view);
     fireEvent.click(tabButton(view, 'Admin'));
 
     await pressExport(view);
@@ -114,7 +148,7 @@ describe('Export in the status panel', () => {
       ...onScreen,
       // The fixture's time moves with the clock.
       info: { ...onScreen.info, scheduledAt: expect.any(Number) },
-      scores: { ...onScreen.scores, [box.dataset.key as string]: 7 },
+      scores: { ...onScreen.scores, [scoreKey]: 7 },
     });
     expect(file.setup).toEqual(storedSetup);
     expect(file.images).toEqual({ picShot00001: IMAGE_DATA_URL, picNote00001: IMAGE_DATA_URL });
@@ -122,17 +156,48 @@ describe('Export in the status panel', () => {
     expect(view.getByText('Exported.')).toBeTruthy();
   });
 
-  it('saves the file without a picture that cannot be read, and says so', async () => {
-    vi.mocked(fetchScreenshotOnce).mockImplementation((_tournamentId, imageId) =>
-      Promise.resolve(imageId === 'picShot00001' ? IMAGE_DATA_URL : null),
-    );
-    const view = await openAdmin(pictured);
+  it('goes on past a picture that cannot be read, saves the file without it and says so', async () => {
+    vi.mocked(fetchScreenshotOnce).mockImplementation((_tournamentId, imageId) => {
+      if (imageId === 'picShot00001') return Promise.reject(new Error('Permission denied.'));
+      return Promise.resolve(imageId === 'picShot00002' ? null : IMAGE_DATA_URL);
+    });
+    const view = await openAdmin(fourPictures);
 
     await pressExport(view);
 
     const { file } = await savedFile();
-    expect(file.images).toEqual({ picShot00001: IMAGE_DATA_URL });
-    expect(view.getByText('Exported, but 1 of its 2 pictures could not be read.')).toBeTruthy();
+    expect(Object.keys(file.images)).toEqual(['picShot00003', 'picShot00004']);
+    expect(view.getByText('Exported, but 2 of its 4 pictures could not be read.')).toBeTruthy();
+  });
+
+  it('gives every picture of a slow connection the whole wait to itself', async () => {
+    const view = await openAdmin(fourPictures);
+    // Only now: the page reads the pictures it shows too, and those reads must not be in the export's way.
+    vi.mocked(fetchScreenshotOnce).mockImplementation(oneReadAtATime(5_500));
+    await pressExport(view);
+
+    await passTime(4 * 5_500);
+
+    const { file } = await savedFile();
+    expect(Object.keys(file.images)).toEqual(fourPictures.screenshotIds);
+    expect(view.getByText('Exported.')).toBeTruthy();
+  });
+
+  it('stops reading pictures at the first that gets no answer', async () => {
+    const view = await openAdmin(fourPictures);
+    // The page reads the pictures it shows too: only the export's reads are counted.
+    vi.mocked(fetchScreenshotOnce).mockClear();
+    vi.mocked(fetchScreenshotOnce).mockImplementation((_tournamentId, imageId) =>
+      imageId === 'picShot00002' ? noAnswer() : Promise.resolve(IMAGE_DATA_URL),
+    );
+    await pressExport(view);
+
+    await passTime(EXPORT_READ_TIMEOUT_MS);
+
+    const { file } = await savedFile();
+    expect(Object.keys(file.images)).toEqual(['picShot00001']);
+    expect(fetchScreenshotOnce).toHaveBeenCalledTimes(2);
+    expect(view.getByText('Exported, but 3 of its 4 pictures could not be read.')).toBeTruthy();
   });
 
   it("takes the browser's Setup when the stored one cannot be read but has arrived", async () => {
@@ -145,17 +210,59 @@ describe('Export in the status panel', () => {
   });
 
   it('counts a read that does not answer as failed', async () => {
-    vi.mocked(fetchSetupOnce).mockReturnValue(new Promise(() => {}));
+    vi.mocked(fetchSetupOnce).mockReturnValue(noAnswer());
     const view = await openAdmin(ongoing);
     await pressExport(view);
     expect(view.getByRole('button', { name: 'Exporting…' })).toHaveProperty('disabled', true);
     expect(downloadBlob).not.toHaveBeenCalled();
 
-    await act(() => vi.advanceTimersByTimeAsync(EXPORT_READ_TIMEOUT_MS));
+    await passTime(EXPORT_READ_TIMEOUT_MS);
 
     const { file } = await savedFile();
     expect(file.setup).toEqual(setupOf(ongoing));
     expect(exportButton(view)).toHaveProperty('disabled', false);
+  });
+
+  it('does not wait for ever for a send that gets no answer', async () => {
+    const view = renderProviderApp({ fixtures: [ongoing], role: 'admin', address: `?t=${ongoing.id}` });
+    await settle();
+    view.sync.update.mockReturnValue(noAnswer());
+    const scoreKey = typeScore(view);
+    fireEvent.click(tabButton(view, 'Admin'));
+    await pressExport(view);
+    expect(downloadBlob).not.toHaveBeenCalled();
+
+    await passTime(EXPORT_READ_TIMEOUT_MS);
+
+    const { file } = await savedFile();
+    expect(file.tournament.scores[scoreKey]).toBe(7);
+    expect(exportButton(view)).toHaveProperty('disabled', false);
+  });
+
+  it('saves the tournament Export was pressed on, though another is opened while it waits', async () => {
+    let answer: (setup: unknown) => void = () => {};
+    vi.mocked(fetchSetupOnce).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const view = await openAdmin(ongoing, { fixtures: [ongoing, other] });
+    await pressExport(view);
+    await openOtherTournament(view);
+
+    act(() => answer(storedSetup));
+    await settle();
+
+    const { file } = await savedFile();
+    expect(file.tournament.tournamentId).toBe(ongoing.id);
+    expect(file.setup).toEqual(storedSetup);
+  });
+
+  it('never takes the Setup form of another tournament opened while it waits', async () => {
+    vi.mocked(fetchSetupOnce).mockReturnValue(noAnswer());
+    const view = await openAdmin(ongoing, { fixtures: [ongoing, other] });
+    await pressExport(view);
+    await openOtherTournament(view);
+
+    await passTime(EXPORT_READ_TIMEOUT_MS);
+
+    expect(downloadBlob).not.toHaveBeenCalled();
   });
 
   it('saves no file when the Setup form cannot be read at all', async () => {
@@ -170,12 +277,12 @@ describe('Export in the status panel', () => {
   });
 
   it('reads a stored Setup that holds markers for empty values', async () => {
-    vi.mocked(fetchSetupOnce).mockResolvedValue(marshalForFirebase(storedSetup));
+    vi.mocked(fetchSetupOnce).mockResolvedValue(marshalForFirebase({ ...storedSetup, semisOverride: null }));
     const view = await openAdmin(ongoing, { setupNeverArrives: true });
 
     await pressExport(view);
 
     const { file } = await savedFile();
-    expect(file.setup).toEqual(storedSetup);
+    expect(file.setup).toEqual({ ...storedSetup, semisOverride: '' });
   });
 });
