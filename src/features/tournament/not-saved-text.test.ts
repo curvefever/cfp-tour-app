@@ -119,7 +119,35 @@ describe('a dropped change', () => {
   });
 });
 
+describe('a score lost to a finish or a closed box', () => {
+  const ffa = started(31);
+
+  it('says the tournament was finished, and to reopen it', () => {
+    expect(told(ffa, [lost({ reason: 'finished' })])).toEqual([
+      {
+        heading: 'Not saved: the tournament was finished before this was saved.',
+        lines: ['Room B, P22: 120'],
+        footer: 'Reopen the tournament to enter it.',
+      },
+    ]);
+  });
+
+  it('says the box closed, with nothing more to do', () => {
+    expect(told(ffa, [lost({ reason: 'box-closed' })])).toEqual([
+      { heading: 'Not saved: the box closed before the score was saved.', lines: ['Room B, P22: 120'] },
+    ]);
+  });
+});
+
 describe('a second report', () => {
+  it('brings the pointer to ✎ to a heading already shown without it', () => {
+    const next = movedOn(started(53));
+    const [shown] = told(next, [lost({})]);
+    const first = [{ heading: shown.heading, lines: shown.lines }];
+    expect(addSections(first, told(next, [lost({})]))).toEqual([shown]);
+    expect(shown.footer).toBe(CORRECT_IT);
+  });
+
   it('adds its lines under the headings already shown, and repeats none', () => {
     const next = movedOn(started(43));
     const first = told(next, [lost({})], true);

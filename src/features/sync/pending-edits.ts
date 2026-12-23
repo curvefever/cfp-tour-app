@@ -2,7 +2,15 @@ import { sameStoredValue } from '../../domain/tournament/app-written-bracket';
 import { renameIndividual } from '../../domain/tournament/roster-edits';
 import type { TournamentState } from '../../domain/tournament/types';
 import { unmarshalFromFirebase } from './firebase-marshal';
-import { isInPlay, lossOf, renamedFinalist, roundOfPath, seatOfPath, type Loss } from './score-seats';
+import {
+  isFinished,
+  isInPlay,
+  lossOf,
+  renamedFinalist,
+  roundOfPath,
+  seatOfPath,
+  type Loss,
+} from './score-seats';
 import { buildTournamentPatch, withoutServerOwned, writtenPaths } from './tournament-patch';
 import { isStale, kindsOf, SCORE_MAPS, type WriteKind } from './write-kinds';
 
@@ -25,12 +33,17 @@ export interface LostScore {
   /**
    * `round-closed`: another admin moved the tournament on. `seat-changed`: someone else now sits where it was typed.
    * `round-not-opened`: only a change that was not saved had opened its round.
+   * `finished`: the tournament was finished. `box-closed`: its box went away before it was left, although its seat
+   * could still take it.
    */
-  reason: 'round-closed' | 'seat-changed' | 'round-not-opened';
+  reason: 'round-closed' | 'seat-changed' | 'round-not-opened' | 'finished' | 'box-closed';
   /** Who it was typed for: the unit as the draw names it, and the team member for a member's box. */
   unit: string | null;
   member?: string;
 }
+
+/** Why a typed score is lost: its seat cannot take it, or only its box went. */
+type ScoreLoss = Loss | 'box-closed';
 
 /** What could not be kept when a newer tournament arrived. */
 export interface GivenUp {
@@ -173,25 +186,29 @@ function isAllLost(edit: PendingEdit, lost: Map<string, Loss>): boolean {
   return lost.size > 0 && edit.paths.every((path) => lost.has(path) || !VALUE_MAPS.has(path.split('/')[0]));
 }
 
-function lostReason(path: string, loss: Loss, edit: PendingEdit, base: TournamentState | null) {
+function lostReason(path: string, loss: ScoreLoss, edit: PendingEdit, base: TournamentState | null) {
+  if (loss === 'finished' || loss === 'box-closed') return loss;
   if (loss === 'seat') return 'seat-changed';
   const round = roundOfPath(edit.previous, path)!;
   return isInPlay(base ?? edit.previous, round) ? 'round-closed' : 'round-not-opened';
 }
 
-/** The lost scores to name. One of a closed round that is stored anyway is not; one typed for another unit always is. */
+/**
+ * The lost scores to name. One that is stored anyway is not, except one typed for another unit, which always is. A box
+ * that merely closed names whoever sits there now; the others name whom it was typed for.
+ */
 function lostScores(
   edit: PendingEdit,
-  lost: Map<string, Loss>,
+  lost: Map<string, ScoreLoss>,
   stored: TournamentState,
   base: TournamentState | null,
 ): LostScore[] {
   return [...lost].flatMap(([path, loss]) => {
     const [map, key] = path.split('/');
     if (map !== 'scores' && map !== 'finalScores') return [];
-    if (loss === 'closed' && holds(stored, edit.next, [path])) return [];
+    if (loss !== 'seat' && holds(stored, edit.next, [path])) return [];
     const value = edit.next[map][key];
-    const typedFor = seatOfPath(edit.previous, path);
+    const typedFor = seatOfPath(loss === 'box-closed' ? stored : edit.previous, path);
     return [
       {
         key,
@@ -233,7 +250,9 @@ function applyEdit(
     !ownIds.has(stored.revision?.draw ?? '');
   followRenames(edit, state);
   const lost = lostPaths(edit, state);
-  const replayed = isAllLost(edit, lost) ? null : replay(state, edit, drawMoved);
+  // A finished tournament refuses every patch but the notes.
+  const refused = isFinished(stored) && edit.kinds.some((kind) => kind !== 'notes');
+  const replayed = refused || isAllLost(edit, lost) ? null : replay(state, edit, drawMoved);
   const scores = lostScores(edit, lost, stored, base);
   givenUp.lateScores.push(...scores);
   // A change that leaves no score to name is told as dropped, unless what it wanted is stored anyway.
@@ -251,9 +270,9 @@ function pendingEdit(previous: TournamentState, next: TournamentState, redo?: Re
 }
 
 /**
- * The scores lost with a box that went while a typed score was still in it (`next` is `typedOn` with that score),
- * judged like a score waiting to be saved: none while its seat in `latest` could still take it, as when the page is
- * left. `storedBefore` is what was stored before `latest` arrived.
+ * The scores lost with a box that went while a typed score was still in it (`next` is `typedOn` with that score):
+ * judged like a score waiting to be saved, and lost with the box itself when its seat in `latest` could still take
+ * it. None that `latest` already holds. `storedBefore` is what was stored before `latest` arrived.
  */
 export function lostBoxScores(
   typedOn: TournamentState,
@@ -262,7 +281,12 @@ export function lostBoxScores(
   storedBefore: TournamentState | null,
 ): LostScore[] {
   const edit = pendingEdit(typedOn, next);
-  return edit ? lostScores(edit, lostPaths(edit, latest), latest, storedBefore) : [];
+  if (!edit) return [];
+  followRenames(edit, latest);
+  const lost = new Map<string, ScoreLoss>(
+    edit.paths.map((path) => [path, lossOf(path, edit.previous, latest) ?? 'box-closed']),
+  );
+  return lostScores(edit, lost, latest, storedBefore);
 }
 
 /** The changes made here and not yet known to be stored, in the order they were made. */

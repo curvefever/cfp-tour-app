@@ -2,7 +2,11 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDefaultTournamentState } from '../../domain/tournament/state-defaults';
-import { returnTournamentToDraft, startTournament } from '../tournaments/tournament-lifecycle.server-fns';
+import {
+  deleteTournament,
+  returnTournamentToDraft,
+  startTournament,
+} from '../tournaments/tournament-lifecycle.server-fns';
 import { useStatusActions } from './useStatusActions';
 
 vi.mock('../tournaments/tournament-lifecycle.server-fns', () => ({
@@ -92,5 +96,43 @@ describe.each([
     expect(await actions[action]()).toBeNull();
     expect(updateState).not.toHaveBeenCalled();
     expect(saved).not.toHaveBeenCalled();
+  });
+});
+
+describe.each([
+  ['answered', () => Promise.resolve(), null],
+  ['refused', () => Promise.reject(new Error('No.')), 'No.'],
+])('useStatusActions: a delete %s', (_name, answer, shown) => {
+  /** The hook on one tournament; with `opened`, another one is open by the time the delete answers. */
+  async function remove(opened: boolean) {
+    const stateRef = { current: createDefaultTournamentState({ tournamentId: 't1' }) };
+    const unloadDeletedTournament = vi.fn(() => Promise.resolve());
+    vi.mocked(deleteTournament).mockReset();
+    vi.mocked(deleteTournament).mockImplementation(() => {
+      if (opened) stateRef.current = createDefaultTournamentState({ tournamentId: 't2' });
+      return answer();
+    });
+    const { result } = renderHook(() =>
+      useStatusActions({
+        stateRef,
+        sync: { current: null },
+        updateState: vi.fn(),
+        flushPending: vi.fn(() => Promise.resolve()),
+        unloadDeletedTournament,
+      }),
+    );
+    return { text: await result.current.changeStatus('delete'), unloadDeletedTournament };
+  }
+
+  it('unloads the deleted tournament or shows the refusal while it is still open', async () => {
+    const { text, unloadDeletedTournament } = await remove(false);
+    expect(text).toBe(shown);
+    expect(unloadDeletedTournament).toHaveBeenCalledTimes(shown ? 0 : 1);
+  });
+
+  it('leaves another tournament opened meanwhile alone', async () => {
+    const { text, unloadDeletedTournament } = await remove(true);
+    expect(text).toBeNull();
+    expect(unloadDeletedTournament).not.toHaveBeenCalled();
   });
 });

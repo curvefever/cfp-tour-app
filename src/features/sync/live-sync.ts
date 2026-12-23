@@ -111,6 +111,10 @@ export class SyncCoordinator {
    * failed, which may have been stored all the same.
    */
   private unconfirmed: SentWrite[] = [];
+  /** The changes that together changed nothing while one of those writes may have stored a part of them. */
+  private undone: PendingEdit[] = [];
+  /** Whether the status shows a send that failed. */
+  private sendFailed = false;
   /** The ids of the writes sent for this tournament: a stamp holding one was set from here. */
   private readonly ownIds = new Set<string>();
   private history = new StampHistory();
@@ -147,6 +151,8 @@ export class SyncCoordinator {
     // Edits still waiting belong to the tournament left behind.
     this.pending.clear();
     this.unconfirmed = [];
+    this.undone = [];
+    this.sendFailed = false;
     this.ownIds.clear();
     this.history = new StampHistory();
     if (!tournamentId) {
@@ -263,12 +269,7 @@ export class SyncCoordinator {
     }
     const stateAtPush = JSON.parse(JSON.stringify(this.current)) as TournamentState;
     const patch = buildTournamentPatch(withoutServerOwned(base), withoutServerOwned(stateAtPush));
-    if (!patch) {
-      // Nothing differs from what Firebase holds, so no local edit is still waiting to be sent.
-      this.pending.clear();
-      this.unconfirmed = [];
-      return 'not-sent';
-    }
+    if (!patch) return this.nothingToSend();
     const sent = this.startWrite(Object.keys(patch), stateAtPush);
     const tournamentId = this.tournamentId;
     this.pushInFlight = true;
@@ -295,6 +296,21 @@ export class SyncCoordinator {
       this.inFlight = null;
       settleInFlight();
     }
+  }
+
+  /**
+   * Nothing differs from what Firebase is known to hold. While a failed patch may have been stored all the same, what
+   * was set back since is kept until the next snapshot tells (`settleLanded`); otherwise nothing is waiting any more.
+   */
+  private nothingToSend(): 'not-sent' {
+    if (this.unconfirmed.some((write) => !isStatusCall(write))) {
+      this.undone = this.pending.all();
+      return 'not-sent';
+    }
+    this.pending.clear();
+    this.unconfirmed = [];
+    if (this.sendFailed) this.showActive();
+    return 'not-sent';
   }
 
   private startWrite(paths: string[], state: TournamentState): SentWrite {
@@ -325,6 +341,11 @@ export class SyncCoordinator {
       this.showOwnWrite(savedState({ ...sent, state: laidOver }, this.base, patch));
     }
     this.retry.reset();
+    this.showActive();
+  }
+
+  private showActive(): void {
+    this.sendFailed = false;
     this.onStatus({ kind: 'active' });
   }
 
@@ -337,6 +358,7 @@ export class SyncCoordinator {
   }
 
   private fail(message: string): void {
+    this.sendFailed = true;
     this.onStatus({ kind: 'error', message });
     this.scheduleRetry();
   }
@@ -369,7 +391,7 @@ export class SyncCoordinator {
     this.history.see(stored.revision);
     this.adopt(stored);
     this.remoteReceivedSincePush = true;
-    this.onStatus({ kind: 'active' });
+    this.showActive();
     // Edits made before this first snapshot arrived can go out now.
     this.schedulePush();
     [...this.snapshotWaiters].forEach((onSnapshot) => onSnapshot());
@@ -400,6 +422,9 @@ export class SyncCoordinator {
   /**
    * A write whose answer is not in yet was stored when `stored` carries its stamp, or, for a patch that stamps nothing,
    * everything it wrote: its changes must not be applied a second time.
+   *
+   * When no patch was, the changes that were set back cancel out: applied again, they would write the old value over
+   * what another admin stored meanwhile.
    */
   private settleLanded(stored: TournamentState): void {
     const stamps = new Set(Object.values(stored.revision ?? {}));
@@ -407,6 +432,8 @@ export class SyncCoordinator {
       (write) => stamps.has(write.id) || (write.paths.length > 0 && holds(stored, write.state, write.paths)),
     );
     landed.forEach((write) => this.pending.drop(write.edits));
+    if (!landed.some((write) => !isStatusCall(write))) this.pending.drop(this.undone);
+    this.undone = [];
     this.unconfirmed = this.unconfirmed.filter((write) => !landed.includes(write));
   }
 

@@ -41,6 +41,12 @@ describe('removeAnnotation', () => {
     expect(removeAnnotation(notes, note('b', '2'))).toEqual(notes);
   });
 
+  it('leaves the other of two notes of one moment', () => {
+    const notes = [note('a', '1'), note('b', '1')];
+    expect(removeAnnotation(notes, note('a', '1'))).toEqual([note('b', '1')]);
+    expect(removeAnnotation(notes, note('b', '1'))).toEqual([note('a', '1')]);
+  });
+
   it('tells apart two notes of one moment, and two of one text', () => {
     const notes = [note('a', '1'), note('b', '1'), note('a', '2')];
     expect(removeAnnotation(notes, note('a', '2'))).toEqual([note('a', '1'), note('b', '1')]);

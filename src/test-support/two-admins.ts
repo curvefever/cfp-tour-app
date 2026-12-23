@@ -38,6 +38,7 @@ export function createAdmin() {
   const runtime = createTournamentRuntime();
   let onValue: (payload: unknown) => void = () => {};
   let loseAnswer = false;
+  let loseWrite = false;
   let snapshotFirst: (() => unknown) | null = null;
   const reports: GivenUpReport[] = [];
   const statuses: SyncStatus[] = [];
@@ -46,6 +47,10 @@ export function createAdmin() {
 
   const transport: SyncTransport = {
     async update(tournamentId, patch, stamp, summary) {
+      if (loseWrite) {
+        loseWrite = false;
+        throw new Error('The write never arrived.');
+      }
       const outcome = await writeTournamentPatch({ data: { tournamentId, patch, summary, ...stamp } });
       outcomes.push(outcome.status);
       if (snapshotFirst) {
@@ -104,6 +109,8 @@ export function createAdmin() {
       await sending;
     },
     loseNextAnswer: () => (loseAnswer = true),
+    /** The next write fails before the server has it. */
+    loseNextWrite: () => (loseWrite = true),
     /** A snapshot arrives before the answer to the next write: that of the write, or one kept from earlier. */
     deliverBeforeAnswer: (snapshot: () => unknown = storedValue) => (snapshotFirst = snapshot),
     dispose: () => coordinator.dispose(),

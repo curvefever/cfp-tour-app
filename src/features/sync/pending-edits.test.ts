@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { renameIndividual } from '../../domain/tournament/roster-edits';
 import { createDefaultTournamentState } from '../../domain/tournament/state-defaults';
 import type { TournamentRound, TournamentState } from '../../domain/tournament/types';
 import { marshalForFirebase } from './firebase-marshal';
@@ -260,8 +261,37 @@ describe('the score lost with a box that goes before it is left', () => {
     expect(lostBoxScores(typed(5), typed(null), fiveStored, typedOn)).toEqual(named(null, 'round-closed'));
   });
 
-  it('is not named while its seat can still take it, as when the page is left', () => {
-    expect(lostBoxScores(typedOn, typed(7), typedOn, typedOn)).toEqual([]);
+  it('says the box closed while its seat can still take it', () => {
+    expect(lostBoxScores(typedOn, typed(7), typedOn, typedOn)).toEqual(named(7, 'box-closed'));
+  });
+
+  it('names who sits there now once the player was renamed', () => {
+    const renamed = renameIndividual(typedOn, 'Ana', 'Anna');
+    expect(lostBoxScores(typedOn, typed(7), renamed, typedOn)).toEqual([
+      { key, value: 7, reason: 'box-closed', unit: 'Anna' },
+    ]);
+  });
+
+  it('finds a renamed finalist by the new name', () => {
+    const final = createDefaultTournamentState({
+      players: ['Ana', 'Bo'],
+      rounds: [{ ...round(), isFinal: true }],
+      assignments: typedOn.assignments.slice(0, 1),
+    });
+    const next = { ...final, finalScores: { 'game1-Ana': 7 } };
+    const renamed = renameIndividual(final, 'Ana', 'Anna');
+    expect(lostBoxScores(final, next, renamed, final)).toEqual([
+      { key: 'game1-Anna', value: 7, reason: 'box-closed', unit: 'Anna' },
+    ]);
+  });
+
+  it('says so when the tournament was finished', () => {
+    const finished = { ...typedOn, lifecycle: { status: 'finished' } as TournamentState['lifecycle'] };
+    expect(lostBoxScores(typedOn, typed(7), finished, typedOn)).toEqual(named(7, 'finished'));
+  });
+
+  it('is not named when the newer tournament already holds the value', () => {
+    expect(lostBoxScores(typedOn, typed(7), typed(7), typedOn)).toEqual([]);
   });
 
   it('is not named when it is stored all the same, or changes nothing', () => {

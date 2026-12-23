@@ -926,6 +926,23 @@ describe('SyncCoordinator', () => {
     const edited = (curRound: number) => createDefaultTournamentState({ curRound });
     const offline = () => new Error('offline');
 
+    it('ends active once nothing is left to send after a failure', async () => {
+      const update = vi.fn<SyncTransport['update']>().mockResolvedValue({ status: 'stale' });
+      const { coordinator } = startWriter(empty(), { update });
+      coordinator.updateLocal(empty(), edited(1));
+      const flushed = coordinator.flush();
+      await vi.advanceTimersByTimeAsync(3_000);
+      await flushed;
+      expect(statuses.at(-1)).toMatchObject({ kind: 'error' });
+      const sends = update.mock.calls.length;
+
+      coordinator.updateLocal(edited(1), empty());
+      await vi.advanceTimersByTimeAsync(400);
+
+      expect(statuses.at(-1)).toEqual({ kind: 'active' });
+      expect(update).toHaveBeenCalledTimes(sends);
+    });
+
     it('sends again after 2 s and 5 s until it goes through, and the status ends active', async () => {
       const update = vi
         .fn<SyncTransport['update']>()

@@ -16,8 +16,11 @@ export interface Seat {
   member?: string;
 }
 
-/** `closed`: its round is no longer in play. `seat`: someone else sits where it was typed. */
-export type Loss = 'closed' | 'seat';
+/**
+ * `finished`: the tournament takes only notes now. `closed`: its round is no longer in play. `seat`: someone else
+ * sits where it was typed.
+ */
+export type Loss = 'finished' | 'closed' | 'seat';
 
 /** The round a room's score, absence or tie key belongs to (`r2-rm0-p1`, `r2-best`). */
 const ROUND_KEY = /^r(\d+)-/;
@@ -39,6 +42,8 @@ export function roundOfPath(state: TournamentState, path: string): number | unde
   const round = ROUND_KEY.exec(key)?.[1];
   return round === undefined ? undefined : Number(round);
 }
+
+export const isFinished = (state: TournamentState) => state.lifecycle?.status === 'finished';
 
 export function isInPlay(state: TournamentState, round: number): boolean {
   return round < (state.rounds?.length ?? 0) && isCurrentRound(state, round);
@@ -122,6 +127,7 @@ export function renamedFinalist(typedOn: TournamentState, state: TournamentState
 
 /** Why `path`, typed on `typedOn`, cannot be laid on `state`; null when it can. */
 export function lossOf(path: string, typedOn: TournamentState, state: TournamentState): Loss | null {
+  if (isFinished(state)) return 'finished';
   const round = roundOfPath(typedOn, path);
   if (round !== undefined && isInPlay(typedOn, round) && !isInPlay(state, round)) return 'closed';
   return holdsSeat(typedOn, state, path) ? null : 'seat';

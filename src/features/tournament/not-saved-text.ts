@@ -9,7 +9,7 @@ import { parseFinalKey } from '../sync/score-seats';
 import { destinationLabel } from './components/exit-text';
 import { namesItsRooms, roomTitle } from './components/room-title';
 
-/** The texts of the notice about what was not saved because a newer tournament would not take it. */
+/** The texts of the notice about what was not saved: a newer tournament would not take it, or its box closed. */
 
 export interface NotSavedSection {
   heading: string;
@@ -26,6 +26,9 @@ const DROPPED =
 /** Before the start the Players tab may already have rewritten the roster box in Setup. */
 const DROPPED_BEFORE_START = `${DROPPED} Check the roster box in Setup too.`;
 const CORRECT_IT = 'Use ✎ on the room to correct it.';
+const FINISHED = 'Not saved: the tournament was finished before this was saved.';
+const REOPEN = 'Reopen the tournament to enter it.';
+const BOX_CLOSED = 'Not saved: the box closed before the score was saved.';
 
 /** Where the box of a lost score stood; `room` is 1-based and `position` null in the Final. */
 function placeOf(state: TournamentState, key: string) {
@@ -61,6 +64,8 @@ function scoreLine(state: TournamentState, lost: LostScore): string {
 function sectionOf(state: TournamentState, lost: LostScore, dropped: string): NotSavedSection {
   const lines = [scoreLine(state, lost)];
   if (lost.reason === 'round-not-opened') return { heading: dropped, lines };
+  if (lost.reason === 'finished') return { heading: FINISHED, lines, footer: REOPEN };
+  if (lost.reason === 'box-closed') return { heading: BOX_CLOSED, lines };
   const { roundIndex, room } = placeOf(state, lost.key);
   const round = destinationLabel(roundIndex, bracketRoundLabels(state));
   if (lost.reason === 'seat-changed') return { heading: movedHeading(round), lines };

@@ -54,8 +54,8 @@ export function useStatusActions({
   );
 
   /**
-   * Whether this tournament is still the one open: a Start or back to draft answered after another was opened is
-   * ignored, so that neither what it did nor its refusal lands on that one.
+   * Whether this tournament is still the one open: a Start, back to draft or status action answered after another was
+   * opened is ignored, so that neither what it did nor its refusal lands on that one.
    */
   const isStillOpen = useCallback(
     (tournamentId: string) => stateRef.current.tournamentId === tournamentId,
@@ -110,12 +110,12 @@ export function useStatusActions({
         await flushPending();
         await STATUS_CALLS[action]({ data: { tournamentId } });
       } catch (error) {
-        return errorText(error);
+        return isStillOpen(tournamentId) ? errorText(error) : null;
       }
-      if (action === 'delete') await unloadDeletedTournament();
+      if (action === 'delete' && isStillOpen(tournamentId)) await unloadDeletedTournament();
       return null;
     },
-    [flushPending, stateRef, unloadDeletedTournament],
+    [flushPending, isStillOpen, stateRef, unloadDeletedTournament],
   );
 
   return { startTournamentNow, backToDraft, changeStatus };

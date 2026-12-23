@@ -13,6 +13,7 @@ import {
   type FixtureTournament,
 } from '../../../e2e/screens/fixtures';
 import { scoreCurrentRound } from '../../domain/tournament/__tests__/play-through';
+import { renameIndividual } from '../../domain/tournament/roster-edits';
 import { parseScoreKey } from '../../domain/tournament/scoring';
 import { swapSeats } from '../../domain/tournament/seat-swap';
 import { advanceTournamentRound } from '../../domain/tournament/transitions';
@@ -362,6 +363,79 @@ describe('what was not saved because another admin changed the tournament', () =
     view.sync.pushRemote(theirs(nextRoundOf(stored())));
 
     expect(notice(view)?.textContent).toMatch(/Room [A-Z], Player \d+: 7/);
+  });
+
+  const BOX_CLOSED = 'Not saved: the box closed before the score was saved.';
+
+  /** Who sits where `box` is, in the round's order. */
+  function unitAt(box: HTMLInputElement) {
+    const { roundIndex, room, position } = parseScoreKey(box.dataset.key!)!;
+    return stored().assignments[roundIndex].filter((entry) => entry.room === room)[position].name;
+  }
+
+  it('names a score whose box closed when its player was renamed, by the new name', async () => {
+    const view = await open();
+    const unit = unitAt(typeAndStay(view));
+
+    view.sync.pushRemote(theirs(renameIndividual(stored(), unit, 'Renamed Elsewhere')));
+
+    expect(notice(view)?.textContent).toContain(BOX_CLOSED);
+    expect(notice(view)?.textContent).toContain('Renamed Elsewhere: 7');
+  });
+
+  const finished = () => {
+    const state = stored();
+    return theirs({ ...state, lifecycle: { ...state.lifecycle!, status: 'finished' } }, []);
+  };
+
+  it('names a score still in its box when the tournament is finished', async () => {
+    const view = await open();
+    const unit = unitAt(typeAndStay(view));
+
+    view.sync.pushRemote(finished());
+
+    expect(notice(view)?.textContent).toContain('the tournament was finished');
+    expect(notice(view)?.textContent).toContain(`${unit}: 7`);
+    await afterSyncDelay();
+    expect(view.sync.update).not.toHaveBeenCalled();
+  });
+
+  it('says nothing about a box that was entered and not typed in', async () => {
+    const view = await open();
+    const box = emptyScoreBox(view);
+    fireEvent.focus(box);
+
+    view.sync.pushRemote(finished());
+
+    expect(box.isConnected).toBe(false);
+    expect(notice(view)).toBeUndefined();
+  });
+
+  it('lists a score typed in a round that only a dropped Next Round had opened', async () => {
+    const view = await open();
+    const scored = scoreCurrentRound(stored(), 0);
+    view.sync.pushRemote(theirs(scored, ['scores']));
+    fireEvent.click(view.getByRole('button', { name: 'Next Round →' }));
+    typeAndStay(view);
+
+    view.sync.pushRemote(theirs(scored, ['draw']));
+
+    expect(notice(view)?.textContent).toContain('Your last change was not saved');
+    expect(notice(view)?.textContent).toMatch(/: 7/);
+    expect(notice(view)?.textContent).not.toContain('is no longer in play');
+  });
+
+  it('is shown to admins only', async () => {
+    const view = await open();
+    typeAndStay(view);
+    view.sync.pushRemote(theirs(nextRoundOf(stored())));
+    expect(notice(view)).toBeDefined();
+
+    fireEvent.click(view.getByRole('button', { name: /^Signed in as/ }));
+    fireEvent.click(view.getByRole('menuitem', { name: 'Sign out' }));
+    await settle();
+
+    expect(notice(view)).toBeUndefined();
   });
 
   it('is gone once dismissed', async () => {

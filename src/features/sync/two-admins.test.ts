@@ -24,7 +24,11 @@ import { createAdmin, storedTournament, storedValue, storeTournament } from '../
 import type { Redo } from './pending-edits';
 import { seatOfPath } from './score-seats';
 import { buildTournamentPatch, withoutServerOwned } from './tournament-patch';
-import { returnTournamentToDraft, startTournament } from '../tournaments/tournament-lifecycle.server-fns';
+import {
+  finishTournament,
+  returnTournamentToDraft,
+  startTournament,
+} from '../tournaments/tournament-lifecycle.server-fns';
 
 vi.mock('@tanstack/react-start', () => import('../../test-support/server-fn'));
 vi.mock('@tanstack/react-start/server', () => ({
@@ -1186,3 +1190,137 @@ describe.each([31, 37, 43, 53])(
     });
   },
 );
+
+/** A value of an FFA 37 an admin changes and sets back: the title, or a stored score. */
+function setBackCase(kind: 'title' | 'score') {
+  const stored = { ...scoreCurrentRound(ffa(37), 0), title: 'Cup' };
+  const [[key, value], [otherKey, otherValue]] = Object.entries(stored.scores) as [string, number][];
+  storeTournament(without(stored, otherKey));
+  const titled =
+    (title: string): Redo =>
+    (current) => ({ ...current, title });
+  const own =
+    kind === 'title'
+      ? { first: titled('Mine'), back: titled('Cup'), theirs: titled('Theirs'), was: 'Cup', newer: 'Theirs' }
+      : {
+          first: typed(key, value + 10),
+          back: typed(key, value),
+          theirs: typed(key, value + 20),
+          was: value,
+          newer: value + 20,
+        };
+  return {
+    ...own,
+    read: (state: TournamentState) => (kind === 'title' ? state.title : state.scores[key]),
+    /** A later change of another value. */
+    later: typed(otherKey, otherValue),
+    laterStored: () => storedTournament().scores[otherKey] === otherValue,
+    a: createAdmin(),
+    b: createAdmin(),
+  };
+}
+
+describe.each(['title', 'score'] as const)('a %s set back after a write whose answer is lost', (kind) => {
+  /** The first change sent and failing, the value set back, and that sent: nothing differs from what is known. */
+  async function setBack(lose: 'answer' | 'write') {
+    const context = setBackCase(kind);
+    const { a, first, back } = context;
+    if (lose === 'answer') a.loseNextAnswer();
+    else a.loseNextWrite();
+    a.change(first);
+    await a.send();
+    a.change(back);
+    await a.send();
+    return context;
+  }
+
+  /** Another admin changes the same value, when the first write never reached the server. */
+  async function othersWrite({ b, theirs }: ReturnType<typeof setBackCase>) {
+    b.change(theirs);
+    await b.send();
+  }
+
+  async function settle({ a }: ReturnType<typeof setBackCase>) {
+    a.deliver();
+    await a.send();
+  }
+
+  it.each([false, true])('stores the old value when the write was stored (later edit: %s)', async (more) => {
+    const context = await setBack('answer');
+    const { a, later, read, was, laterStored } = context;
+    if (more) a.change(later);
+    await settle(context);
+
+    expect(read(storedTournament())).toBe(was);
+    expect(read(a.shown())).toBe(was);
+    expect(laterStored()).toBe(more);
+    expect(a.reports).toEqual([]);
+    expect(a.statuses.at(-1)).toEqual({ kind: 'active' });
+  });
+
+  it.each([false, true])("keeps another admin's newer value (later edit: %s)", async (more) => {
+    const context = await setBack('write');
+    const { a, later, read, newer, laterStored } = context;
+    await othersWrite(context);
+    if (more) a.change(later);
+    await settle(context);
+
+    expect(read(storedTournament())).toBe(newer);
+    expect(read(a.shown())).toBe(newer);
+    expect(laterStored()).toBe(more);
+    expect(a.reports).toEqual([]);
+  });
+
+  it('keeps the undo while a timer fires before the snapshot', async () => {
+    const context = await setBack('answer');
+    const { a, read, was } = context;
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(a.outcomes).toEqual(['saved']);
+    await settle(context);
+
+    expect(read(storedTournament())).toBe(was);
+    expect(read(a.shown())).toBe(was);
+  });
+});
+
+const finish = () => finishTournament({ data: { tournamentId: 'cup' } });
+
+describe.each([31, 37, 43, 53])('a tournament finished by another admin (%i players)', (count) => {
+  it('takes a waiting note, and tells of the waiting score and title', async () => {
+    const { stored, key, value, a } = lastScoreMissing(count);
+    a.change(typed(key, value));
+    a.change((current) => ({
+      ...current,
+      annotations: addAnnotation(current.annotations ?? [], 'Late', '2026-12-23T10:00:00Z'),
+    }));
+    a.change((current) => ({ ...current, title: 'Mine' }));
+    await finish();
+    a.deliver();
+
+    const unit = seatOfPath(stored, `scores/${key}`)!.unit;
+    expect(a.reports).toEqual([
+      expect.objectContaining({
+        lateScores: [{ key, value, reason: 'finished', unit }],
+        changeDropped: true,
+      }),
+    ]);
+    expect(a.shown().scores[key]).toBeUndefined();
+    expect(a.shown().title).toBe(stored.title);
+    await a.send();
+    await a.send();
+    expect(a.outcomes).toEqual(['saved']);
+    expect(storedTournament().annotations!.map((entry) => entry.text)).toEqual(['Late']);
+    expect(storedTournament().scores[key]).toBeUndefined();
+  });
+
+  it('sends nothing for a waiting score alone', async () => {
+    const { key, value, a } = lastScoreMissing(count);
+    a.change(typed(key, value));
+    await finish();
+    a.deliver();
+    await a.send();
+
+    expect(a.outcomes).toEqual([]);
+    expect(a.reports).toHaveLength(1);
+  });
+});
