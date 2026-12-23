@@ -9,7 +9,7 @@ export function EditingTag({ className, field }: { className?: string; field: st
   return (
     <span
       className={cn(
-        'ml-2 rounded-full bg-cfp-editing/18 px-2 py-0.5 text-xs font-bold tracking-normal text-cfp-editing-text normal-case',
+        'ml-2 inline-block rounded-full bg-cfp-editing/18 px-2 py-0.5 text-xs font-bold tracking-normal text-cfp-editing-text normal-case',
         className,
       )}
     >

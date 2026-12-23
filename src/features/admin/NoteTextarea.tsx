@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { cn, Textarea } from '../../components/ui';
 import type { TextLock } from '../presence/useTextLock';
 import { useTournamentApp } from '../tournament/TournamentProvider';
+import { useDraftText } from './useDraftText';
 
 /** The most characters a settings note holds, a round's or a game's. */
 const MAX_NOTE_LENGTH = 160;
@@ -18,7 +19,7 @@ function useAutoGrow(value: string) {
   return box;
 }
 
-/** One settings note: a one-line box that grows with the text. It is saved when the box is left, like the rules text, and shut while another admin is in it. */
+/** One settings note: a one-line box that grows with the text. It is saved when the box is left if it was changed there, like the rules text, and shut while another admin is in it. */
 export function NoteTextarea({
   className,
   id,
@@ -35,15 +36,11 @@ export function NoteTextarea({
   onSave: (text: string) => void;
 }) {
   const { readOnly } = useTournamentApp();
-  const [draft, setDraft] = useState(note);
-  const focused = useRef(false);
-  const box = useAutoGrow(draft);
-  useEffect(() => {
-    if (!focused.current) setDraft(note);
-  }, [note]);
+  const text = useDraftText(note);
+  const box = useAutoGrow(text.draft);
   function save() {
-    focused.current = false;
-    if (draft.trim() !== note) onSave(draft);
+    const typed = text.leave();
+    if (typed !== null && typed.trim() !== note) onSave(typed);
   }
   return (
     <Textarea
@@ -55,15 +52,15 @@ export function NoteTextarea({
         lock.onBlur();
         save();
       }}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => text.setDraft(event.target.value)}
       onFocus={() => {
-        focused.current = true;
+        text.enter();
         lock.onFocus();
       }}
       placeholder='No specific settings'
       ref={box}
       rows={1}
-      value={draft}
+      value={text.draft}
     />
   );
 }

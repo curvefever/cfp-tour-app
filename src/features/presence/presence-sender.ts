@@ -28,8 +28,9 @@ export class PresenceSender {
   ) {}
 
   enter(field: string): void {
-    // Back in the field before its leaving was announced: nothing has changed for the others.
-    if (this.cancelLeaving() && this.field === field) return;
+    // Back in the field before its leaving was announced: nothing has changed for the others, unless a hidden tab
+    // withdrew the announcement meanwhile.
+    if (this.cancelLeaving() && this.field === field && this.announced) return;
     this.field = field;
     this.announce();
     this.startRepeating();

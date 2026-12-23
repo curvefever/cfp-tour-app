@@ -1,9 +1,20 @@
 // @vitest-environment jsdom
-import { presenceSubscribed, pushPresence, renderProviderApp } from '../../test-support/provider-app';
+import {
+  afterSyncDelay,
+  presenceSubscribed,
+  pushPresence,
+  renderProviderApp,
+} from '../../test-support/provider-app';
 import { act, fireEvent, type RenderResult, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { settle, type AppRole } from '../../test-support/test-app';
-import { fixtureTournaments, type FixtureTournament } from '../../../e2e/screens/fixtures';
+import {
+  fixtureTournaments,
+  loadedState,
+  storedState,
+  type FixtureTournament,
+} from '../../../e2e/screens/fixtures';
+import { roundNoteRows } from '../../domain/tournament/round-notes';
 import { PRESENCE_LEAVE_DELAY_MS } from './presence-sender';
 import { setSetupPresence } from './presence.server-fns';
 
@@ -13,6 +24,16 @@ function fixtureOf(id: string): FixtureTournament {
 
 const quarters = fixtureOf('ffa37-quarters');
 const drawn = fixtureOf('drawn-ffa-31');
+const teams = fixtureOf('upcoming-teams-13');
+
+const ROSTER_BOXES = [
+  ['#cfg-roster', 'roster'],
+  ['#cfg-reserves', 'reserves'],
+  ['#cfg-reserve-individuals', 'reserveIndividuals'],
+] as const;
+
+const textBox = (view: RenderResult, id: string) =>
+  view.container.querySelector<HTMLTextAreaElement>(id) as HTMLTextAreaElement;
 
 async function open(fixture: FixtureTournament, tab: string, role: AppRole = 'admin'): Promise<RenderResult> {
   const view = renderProviderApp({ fixtures: [fixture], role, address: `?t=${fixture.id}` });
@@ -94,6 +115,29 @@ describe('who is typing in a room', () => {
     expect(headerless.length).toBeGreaterThan(0);
   });
 
+  it('announces the Final from its score boxes', async () => {
+    const view = await open(fixtureOf('ffa37-final-complete'), 'Bracket');
+    const [[field, boxes]] = [...scoreBoxes(view)];
+    fireEvent.focus(boxes[0]);
+    await pass(PRESENCE_LEAVE_DELAY_MS);
+    expect(field).toBe('scores.final');
+    expect(announced()).toEqual(['scores.final']);
+  });
+
+  it('stops while an admin views as a spectator, without the page being mounted again', async () => {
+    const view = await open(quarters, 'Bracket');
+    const page = view.container.querySelector('#view-bracket');
+    fireEvent.click(view.getByRole('button', { name: /Signed in/ }));
+    fireEvent.click(view.getByRole('menuitem', { name: 'View as spectator' }));
+    await settle();
+    expect(presenceSubscribed()).toBe(false);
+    expect(view.container.querySelector('#view-bracket')).toBe(page);
+    fireEvent.click(view.getByRole('button', { name: /Back to admin view/ }));
+    await settle();
+    expect(presenceSubscribed()).toBe(true);
+    expect(view.container.querySelector('#view-bracket')).toBe(page);
+  });
+
   it('subscribes to nothing for a viewer', async () => {
     const view = await open(quarters, 'Bracket', 'viewer');
     expect(presenceSubscribed()).toBe(false);
@@ -148,5 +192,85 @@ describe('the lock on a long text', () => {
     pushPresence([['Alex', 'info.rulesText']]);
     expect(box('#info-round-note-0').disabled).toBe(false);
     expect(box('#info-rules-text').disabled).toBe(true);
+  });
+});
+
+describe('a long text and the admin in it', () => {
+  it.each([
+    [drawn, '#info-rules-text', 'info.rulesText'],
+    [drawn, '#info-round-note-0', 'info.roundNotes.0'],
+    ...ROSTER_BOXES.map(([id, field]) => [teams, id, field] as const),
+  ] as const)('keeps %s %s open under the cursor, and shuts it once left', async (fixture, id, field) => {
+    const view = await open(fixture, 'Admin');
+    act(() => textBox(view, id).focus());
+    pushPresence([['Alex', field]]);
+    expect(textBox(view, id).disabled).toBe(false);
+    act(() => textBox(view, id).blur());
+    expect(textBox(view, id).disabled).toBe(true);
+  });
+
+  it('shuts each roster box for its own field alone, with its own button', async () => {
+    const view = await open(teams, 'Admin');
+    for (const [id, field] of ROSTER_BOXES) {
+      pushPresence([['Alex', field]]);
+      expect(ROSTER_BOXES.filter(([other]) => textBox(view, other).disabled)).toEqual([[id, field]]);
+      fireEvent.click(view.getByRole('button', { name: 'Edit anyway' }));
+      expect(document.activeElement).toBe(textBox(view, id));
+      act(() => textBox(view, id).blur());
+    }
+  });
+
+  it('shows who is in a note under it, with a button that opens it', async () => {
+    const view = await open(drawn, 'Admin');
+    pushPresence([['Alex', 'info.roundNotes.0']]);
+    const card = within(textBox(view, '#info-round-note-0').closest('.bg-surface-low') as HTMLElement);
+    expect(card.getByText('Alex is editing')).toBeTruthy();
+    fireEvent.click(card.getByRole('button', { name: 'Edit anyway' }));
+    expect(textBox(view, '#info-round-note-0').disabled).toBe(false);
+    expect(document.activeElement).toBe(textBox(view, '#info-round-note-0'));
+  });
+
+  /** The stored tournament with these as its rules text and first round note. */
+  function storedWith(rulesText: string, note: string) {
+    const state = loadedState(drawn);
+    const [round] = roundNoteRows(state, state.info);
+    const stored = storedState(drawn) as { info?: object };
+    return { ...stored, info: { ...stored.info, rulesText, roundNotes: { [round.name]: note } } };
+  }
+
+  const TEXTS = [
+    ['#info-rules-text', 'info.rulesText'],
+    ['#info-round-note-0', 'info.roundNotes.0'],
+  ] as const;
+
+  it.each(TEXTS)(
+    'sends nothing from %s opened and left unchanged, and shows the newer text',
+    async (id, field) => {
+      const view = renderProviderApp({ fixtures: [drawn], role: 'admin', address: `?t=${drawn.id}` });
+      await settle();
+      fireEvent.click(view.getByRole('button', { name: 'Admin' }));
+      await settle();
+      pushPresence([['Alex', field]]);
+      fireEvent.click(view.getByRole('button', { name: 'Edit anyway' }));
+      view.sync.pushRemote(storedWith('Alex wrote this', 'Alex noted this'));
+      act(() => textBox(view, id).blur());
+      await afterSyncDelay();
+      expect(view.sync.update).not.toHaveBeenCalled();
+      expect(textBox(view, id).value).toMatch(/^Alex /);
+    },
+  );
+
+  it.each(TEXTS)('saves what was typed in %s over a newer text: the last save wins', async (id) => {
+    const view = renderProviderApp({ fixtures: [drawn], role: 'admin', address: `?t=${drawn.id}` });
+    await settle();
+    fireEvent.click(view.getByRole('button', { name: 'Admin' }));
+    await settle();
+    act(() => textBox(view, id).focus());
+    fireEvent.change(textBox(view, id), { target: { value: 'My own text' } });
+    view.sync.pushRemote(storedWith('Alex wrote this', 'Alex noted this'));
+    act(() => textBox(view, id).blur());
+    await afterSyncDelay();
+    expect(JSON.stringify(view.sync.update.mock.calls)).toContain('My own text');
+    expect(textBox(view, id).value).toBe('My own text');
   });
 });

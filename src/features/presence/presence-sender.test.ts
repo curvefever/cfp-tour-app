@@ -79,6 +79,16 @@ describe('PresenceSender', () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
+  it('announces again an admin who is back in a field a hidden tab had withdrawn', async () => {
+    const { send, sender } = setup();
+    sender.enter('roster');
+    sender.hide();
+    sender.leave('roster');
+    sender.enter('roster');
+    await vi.advanceTimersByTimeAsync(PRESENCE_REPEAT_MS);
+    expect(send.mock.calls.map(([, field]) => field)).toEqual(['roster', null, 'roster', 'roster']);
+  });
+
   it('clears on leaving and stops repeating', async () => {
     const { send, sender } = setup();
     sender.enter('roster');

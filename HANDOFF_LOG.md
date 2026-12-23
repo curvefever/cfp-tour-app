@@ -6,6 +6,51 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## H1: several admins at once (done — 2026-12-23)
+
+Lifts the limits of running one tournament from several browsers. Reproduced first with the real `SyncCoordinator`, two admins within a fraction of a second: Next Round decided from one score while the second was on its way (stored in the closed round, nobody told); two players added at once, one lost; notes on two rounds, one lost. The server checked where a patch wrote, never what it was built on. The rule now: a change that depends on the whole tournament is stored only if worked out from the latest scores and draw, a score only if the draw it was typed on is still the stored one; otherwise the app works it out again or says it was not saved. Current behaviour: `docs/platform.md`, "Sync and persistence" and "Presence"; `docs/views.md`, Bracket and Setup.
+
+### Parts (independently testable)
+1. **What is stored** (`ea2d037a`, `ee622fc9`): shared maps written entry by entry, three stamps (`draw`, `scores`, `notes`), kinds of paths, the server's writes of one tournament in turn, `stale` answers.
+2. **The browser** (`b7c5ba21` to `bbad0144`, `5cd777e4`): unsent changes as a list, run again or given up on a newer snapshot. Four review rounds.
+3. **What the admin sees** (`bfa46c42`, `dd9185cf`): the "Not saved" notice, the typed score of a box that goes away, screens handing over functions, deleting a note by its time and text.
+4. **Who is typing** (this commit): presence on every tab, a tag on the room, the lock on long texts.
+
+### Decided by the organiser (2026-12-23)
+- Next Round does **not** check whether another admin is typing: only saved scores count, and the admin whose score came too late is told.
+- The Bracket shows admins who is typing in a room: a tag in the header with only the name.
+- Long texts (roster boxes, rules text, each note) lock while another admin is in them, with "Edit anyway". Short fields and selects stay: the last save wins.
+- A waiting score is not saved when someone else now sits in its seat; the admin is told for whom it was typed and the value. Other seats' scores are saved.
+- The rules text and notes stay saved only when the box is left; a tab closed with the cursor still in it loses that edit.
+
+### Calls made while the organiser was away (open to correction)
+- When only scores, absence answers or tie decisions changed, a change is run again without a message; when the draw or roster changed it is dropped with one.
+- The rules text or a note left as it was entered is not saved, and shows the stored text; one that was changed is saved, the last save wins.
+- A late score is neither saved nor turned into a correction: the message names it and points to ✎.
+- A rerun is refused when it would clear something entered since the press, which its admin was not asked about.
+- The server orders writes in memory (one Node process per site). A name in a room's tag is announced per room, not per box.
+- A saved write is not sent again after a snapshot that arrives during the send; Start and back to draft stamp notes when they write any; a rename keeps the waiting score, a replacement gives it up; the answer to Start or back to draft is ignored, a refusal included, once another tournament is open.
+- Old data restored by hand in the Firebase console can be ignored by an open tab until a reload.
+- Accepted limits of Start and back to draft, late snapshots and lost answers: listed in `docs/platform.md`, "Accepted limits with several admins".
+- The notice sits at the top with the other banners (whether it should stay in view while scrolling: backlog H12). The ✎ line appears once per heading; a box whose seat changed while a value was typed in it is reported too.
+- Part 4: the correction box's scores announce their room too, and its own card shows the tag; `useTextLock` takes the control's id, so it can put the cursor in the box; `Field` got a `labelAction` slot so "Edit anyway" is no part of the box's accessible name; a tab hidden or shown during the 300 ms wait does not announce the field again.
+
+### Testing
+- Parts 1 to 3: `two-admins.test.ts` (two real coordinators on the real server function; FFA 31, 37, 43 and 53, and a Custom bracket in dependency play), `write-kinds`, patch, `pending-edits`, notice-text, next-round and render tests; independent reviews per part, with fuzz runs and mutation checks.
+- Part 4: `presence-sender` (box to box one call, another room one call, hidden at once), `presence.shared` (the new fields, accepted by the server's validator), `presence-on-screen.render` (FFA 37 tag with one and two names and never one's own, one call per room while tabbing, a viewer subscribes to nothing; locked box, "Edit anyway", opens when the other leaves, open while I am in it, one note of several). After its review: a box left unchanged sends nothing (rules text and notes; the roster boxes, the title and the date save on each change), a box re-entered after a hidden tab is announced again, and tests for the spectator view, the lock under the cursor, each roster box and the Final's announcement, each seen to fail with its line broken. Lint, format, types; related tests 1909 passed.
+- Screenshots at 1280 and 390, from test fixtures: the tag on a room, on a room with ✎, on the Final, with a 40-character name (cut; ✎ and arrow stay inside), a locked roster box and note.
+- Full suite:
+- The tag and the lock on the test site need a second admin account: not checked there.
+
+### Out of scope
+- Asking or blocking on Next Round while someone types.
+- Saving the rules text while typing, or keeping a draft of it.
+- Merging two edits of one text, or two admins on the same short Setup field.
+- Saying which admin made a change.
+- The limits of leaving a tournament (`docs/platform.md`).
+- H3 (limited admins).
+- Left open: backlog H6 to H13 and J6.
+
 ## H5: small fixes around an imported, already played draft (2026-12-23)
 
 **Context.** Importing a tournament file (H4) made something new: a draft that has already been played (`state.started` true, `lifecycle.status` 'draft'). Four small places still took "draft" to mean "not started", or said something untrue about it. No stored field, no rules version, no server function's behaviour changed.
@@ -10268,47 +10313,3 @@ Published at the same URL as Rounds 1–2: `https://claude.ai/code/artifact/8da5
 
 ### Status
 Design exploration only — no code changed. HANDOFF.md's "Design intent for viewer-facing tabs" gained three new rules directly traceable to this round's corrections: follow-not-identity, collapsed-means-smaller-never-thinner, and future-rounds-default-to-visible — so a future build starts from the corrected rule, not the original mistake. Next step, if any, is the organiser's call.
-
-## H1: several admins at once (done — 2026-12-23)
-
-Lifts the limits of running one tournament from several browsers. Reproduced first with the real `SyncCoordinator`, two admins within a fraction of a second: Next Round decided from one score while the second was on its way (stored in the closed round, nobody told); two players added at once, one lost; notes on two rounds, one lost. The server checked where a patch wrote, never what it was built on. The rule now: a change that depends on the whole tournament is stored only if worked out from the latest scores and draw, a score only if the draw it was typed on is still the stored one; otherwise the app works it out again or says it was not saved. Current behaviour: `docs/platform.md`, "Sync and persistence" and "Presence"; `docs/views.md`, Bracket and Setup.
-
-### Parts (independently testable)
-1. **What is stored** (`ea2d037a`, `ee622fc9`): shared maps written entry by entry, three stamps (`draw`, `scores`, `notes`), kinds of paths, the server's writes of one tournament in turn, `stale` answers.
-2. **The browser** (`b7c5ba21` to `bbad0144`, `5cd777e4`): unsent changes as a list, run again or given up on a newer snapshot. Four review rounds.
-3. **What the admin sees** (`bfa46c42`, `dd9185cf`): the "Not saved" notice, the typed score of a box that goes away, screens handing over functions, deleting a note by its time and text.
-4. **Who is typing** (this commit): presence on every tab, a tag on the room, the lock on long texts.
-
-### Decided by the organiser (2026-12-23)
-- Next Round does **not** check whether another admin is typing: only saved scores count, and the admin whose score came too late is told.
-- The Bracket shows admins who is typing in a room: a tag in the header with only the name.
-- Long texts (roster boxes, rules text, each note) lock while another admin is in them, with "Edit anyway". Short fields and selects stay: the last save wins.
-- A waiting score is not saved when someone else now sits in its seat; the admin is told for whom it was typed and the value. Other seats' scores are saved.
-- The rules text and notes stay saved only when the box is left; a tab closed with the cursor still in it loses that edit.
-
-### Calls made while the organiser was away (open to correction)
-- When only scores, absence answers or tie decisions changed, a change is run again without a message; when the draw or roster changed it is dropped with one.
-- A late score is neither saved nor turned into a correction: the message names it and points to ✎.
-- A rerun is refused when it would clear something entered since the press, which its admin was not asked about.
-- The server orders writes in memory (one Node process per site). A name in a room's tag is announced per room, not per box.
-- A saved write is not sent again after a snapshot that arrives during the send; Start and back to draft stamp notes when they write any; a rename keeps the waiting score, a replacement gives it up; the answer to Start or back to draft is ignored, a refusal included, once another tournament is open.
-- Old data restored by hand in the Firebase console can be ignored by an open tab until a reload.
-- Accepted limits of Start and back to draft, late snapshots and lost answers: listed in `docs/platform.md`, "Accepted limits with several admins".
-- The notice sits at the top with the other banners (whether it should stay in view while scrolling: backlog H12). The ✎ line appears once per heading; a box whose seat changed while a value was typed in it is reported too.
-- Part 4: the correction box's scores announce their room too, and its own card shows the tag; `useTextLock` takes the control's id, so it can put the cursor in the box; `Field` got a `labelAction` slot so "Edit anyway" is no part of the box's accessible name; a tab hidden or shown during the 300 ms wait does not announce the field again.
-
-### Testing
-- Parts 1 to 3: `two-admins.test.ts` (two real coordinators on the real server function; FFA 31, 37, 43 and 53, and a Custom bracket in dependency play), `write-kinds`, patch, `pending-edits`, notice-text, next-round and render tests; independent reviews per part, with fuzz runs and mutation checks.
-- Part 4: `presence-sender` (box to box one call, another room one call, hidden at once), `presence.shared` (the new fields, accepted by the server's validator), `presence-on-screen.render` (FFA 37 tag with one and two names and never one's own, one call per room while tabbing, a viewer subscribes to nothing; locked box, "Edit anyway", opens when the other leaves, open while I am in it, one note of several). Lint, format, types; related tests 1893 passed.
-- Screenshots at 1280 and 390, from test fixtures: the tag on a room, on a room with ✎, on the Final, with a 40-character name (cut; ✎ and arrow stay inside), a locked roster box and note.
-- Full suite:
-- The tag and the lock on the test site need a second admin account: not checked there.
-
-### Out of scope
-- Asking or blocking on Next Round while someone types.
-- Saving the rules text while typing, or keeping a draft of it.
-- Merging two edits of one text, or two admins on the same short Setup field.
-- Saying which admin made a change.
-- The limits of leaving a tournament (`docs/platform.md`).
-- H3 (limited admins).
-- Left open: backlog H6 to H12 and J6.

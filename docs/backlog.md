@@ -77,6 +77,7 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 - **H10. Gap: deleting a tournament can unload the one opened meanwhile** (`changeStatus`, `useStatusActions.ts`, when the delete finishes after another tournament is loaded). *Read in the code, not tested.*
 - **H11. Gap: two older screen glitches with several admins**: a change carried by Start can briefly leave the screen when an older snapshot arrives during the call; a dismissed re-draw offer is written back by another admin's open tab.
 - **H12. Decision pending — should the "Not saved" notice stay in view while scrolling?** It sits at the top with the other banners.
+- **H13. Gap: the individual reserves box may stop locking** if it disappears under the cursor when another admin changes the format: no blur is sent, so the app still counts this admin as in it (`RosterPanel.tsx`, `useTextLock`). *Read in the code, not tested.*
 - **H3. To do — "Unofficial" tournaments, and admins limited to them**: a visible, listed mark for a tournament outside the official tour; later, a role below Tour Host with admin rights on Unofficial tournaments only, checked per tournament on the server (`requireTourAdminPermission`). With it, "Login tokens" under "Waiting on CFP".
 
 ### I. Screens and texts

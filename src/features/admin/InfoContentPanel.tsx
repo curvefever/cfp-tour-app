@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { createDefaultInfo } from '../../domain/tournament/state-defaults';
 import { Alert, SectionPanel, Textarea } from '../../components/ui';
 import { EditAnywayButton } from '../presence/EditAnywayButton';
@@ -12,26 +12,23 @@ import { deleteScreenshot, uploadScreenshot } from '../tournaments/screenshots.s
 import { useTournamentApp } from '../tournament/TournamentProvider';
 import { CLIPBOARD_REFUSED_MESSAGE, errorText, NO_IMAGE_MESSAGE } from './image-upload';
 import { RoundNotesField } from './RoundNotesField';
+import { useDraftText } from './useDraftText';
 
 const FORMATTING_HINT =
   'A blank line starts a paragraph, "- " a list, **bold** for bold, [text](https://address) for a link. Saved when you leave the box.';
 
-/** The rules text, typed here and saved when the box is left, so what comes back from the database never cuts into it. */
+/** The rules text, typed here and saved when the box is left if it was changed there (`useDraftText`). */
 export function RulesTextField() {
   const { state, updateState, readOnly } = useTournamentApp();
   const stored = state.info?.rulesText ?? '';
-  const [draft, setDraft] = useState(stored);
-  const focused = useRef(false);
+  const text = useDraftText(stored);
   const lock = useTextLock('info-rules-text');
-  useEffect(() => {
-    if (!focused.current) setDraft(stored);
-  }, [stored]);
   function save() {
-    focused.current = false;
-    if (draft === stored) return;
+    const rulesText = text.leave();
+    if (rulesText === null || rulesText === stored) return;
     updateState((current) => ({
       ...current,
-      info: { ...(current.info ?? createDefaultInfo()), rulesText: draft },
+      info: { ...(current.info ?? createDefaultInfo()), rulesText },
     }));
   }
   return (
@@ -45,11 +42,11 @@ export function RulesTextField() {
         className='text-sm leading-normal'
         id='info-rules-text'
         disabled={readOnly || Boolean(lock.lockedBy)}
-        value={draft}
+        value={text.draft}
         placeholder='Specific rules, shown on the Info tab…'
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => text.setDraft(event.target.value)}
         onFocus={() => {
-          focused.current = true;
+          text.enter();
           lock.onFocus();
         }}
         onBlur={() => {
