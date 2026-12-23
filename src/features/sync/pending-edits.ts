@@ -1,8 +1,9 @@
 import { sameStoredValue } from '../../domain/tournament/app-written-bracket';
+import { renameIndividual } from '../../domain/tournament/roster-edits';
 import type { TournamentState } from '../../domain/tournament/types';
-import { FIREBASE_EMPTY_OBJECT_SENTINEL_KEY, unmarshalFromFirebase } from './firebase-marshal';
-import { isInPlay, lossOf, roundOfPath, seatOfPath, type Loss } from './score-seats';
-import { buildTournamentPatch, withoutServerOwned } from './tournament-patch';
+import { unmarshalFromFirebase } from './firebase-marshal';
+import { isInPlay, lossOf, renamedFinalist, roundOfPath, seatOfPath, type Loss } from './score-seats';
+import { buildTournamentPatch, withoutServerOwned, writtenPaths } from './tournament-patch';
 import { isStale, kindsOf, SCORE_MAPS, type WriteKind } from './write-kinds';
 
 /** A change as the screens make it: the next state, worked out from the current one. */
@@ -82,9 +83,14 @@ function withValueAt(target: unknown, source: unknown, [key, ...rest]: string[])
   return copy;
 }
 
-function layOver(state: TournamentState, edit: PendingEdit): TournamentState {
-  return edit.paths.reduce<unknown>(
-    (result, path) => withValueAt(result, edit.next, path.split('/')),
+/** `state` with the value at each of `paths` taken from `from`. */
+export function layOver(
+  state: TournamentState,
+  paths: readonly string[],
+  from: TournamentState,
+): TournamentState {
+  return paths.reduce<unknown>(
+    (result, path) => withValueAt(result, from, path.split('/')),
     state,
   ) as TournamentState;
 }
@@ -123,20 +129,38 @@ function sameScores(first: TournamentState, second: TournamentState): boolean {
 
 /** `state` with `edit` applied to it again; null when the edit has to be given up. */
 function replay(state: TournamentState, edit: PendingEdit, drawMoved: boolean): TournamentState | null {
-  if (!edit.kinds.includes('draw')) return edit.redo ? runAgain(edit.redo, state) : layOver(state, edit);
+  if (!edit.kinds.includes('draw'))
+    return edit.redo ? runAgain(edit.redo, state) : layOver(state, edit.paths, edit.next);
   if (drawMoved) return null;
   if (edit.redo) {
     const redone = runAgain(edit.redo, state);
     return redone === state ? null : redone;
   }
   // A finished state was worked out from the scores it holds: it is kept only while those are still the scores.
-  return sameScores(edit.previous, state) ? layOver(state, edit) : null;
+  return sameScores(edit.previous, state) ? layOver(state, edit.paths, edit.next) : null;
+}
+
+const carriesScores = (edit: PendingEdit) => edit.kinds.includes('scores') && !edit.kinds.includes('draw');
+
+/** A waiting Final score follows its finalist to a new name. */
+function followRenames(edit: PendingEdit, state: TournamentState): void {
+  if (!carriesScores(edit)) return;
+  for (const path of edit.paths) {
+    const renamed = renamedFinalist(edit.previous, state, path);
+    if (!renamed) continue;
+    const { was, now } = renamed;
+    edit.previous = renameIndividual(edit.previous, was, now);
+    edit.next = renameIndividual(edit.next, was, now);
+    edit.paths = edit.paths.map((other) => (other === path ? path.replace(`-${was}`, `-${now}`) : other));
+    // Run again, the change would write under the old name.
+    edit.redo = undefined;
+  }
 }
 
 /** The score, absence and tie paths of `edit` that can no longer be laid on `state`, and why. */
 function lostPaths(edit: PendingEdit, state: TournamentState): Map<string, Loss> {
   const lost = new Map<string, Loss>();
-  if (!edit.kinds.includes('scores') || edit.kinds.includes('draw')) return lost;
+  if (!carriesScores(edit)) return lost;
   for (const path of edit.paths) {
     const loss = lossOf(path, edit.previous, state);
     if (loss) lost.set(path, loss);
@@ -182,8 +206,7 @@ function lostScores(
 
 /** The paths of a change. A score map written whole is named entry by entry: others add entries to it too. */
 function editedPaths(patch: object, previous: TournamentState, next: TournamentState): string[] {
-  return Object.keys(patch).flatMap((path) => {
-    if (path.endsWith(`/${FIREBASE_EMPTY_OBJECT_SENTINEL_KEY}`)) return [];
+  return writtenPaths(patch).flatMap((path) => {
     if (!SCORE_MAPS.has(path)) return [path];
     const before = (previous[path as keyof TournamentState] ?? {}) as Record<string, unknown>;
     const after = (next[path as keyof TournamentState] ?? {}) as Record<string, unknown>;
@@ -208,14 +231,13 @@ function applyEdit(
   const drawMoved =
     isStale(['draw'], (base ?? edit.previous).revision ?? {}, stored.revision ?? {}) &&
     !ownIds.has(stored.revision?.draw ?? '');
+  followRenames(edit, state);
   const lost = lostPaths(edit, state);
   const replayed = isAllLost(edit, lost) ? null : replay(state, edit, drawMoved);
   const scores = lostScores(edit, lost, stored, base);
   givenUp.lateScores.push(...scores);
-  // Scores of a round that only a dropped change opened are told with that change.
-  const withChange = scores.some((score) => score.reason === 'round-not-opened');
-  if (withChange || (!replayed && !scores.length && !holds(stored, edit.next, edit.paths)))
-    givenUp.changeDropped = true;
+  // A change that leaves no score to name is told as dropped, unless what it wanted is stored anyway.
+  if (!replayed && !scores.length && !holds(stored, edit.next, edit.paths)) givenUp.changeDropped = true;
   return replayed && lost.size ? keepWhatIsLeft(replayed, state, edit, lost) : replayed;
 }
 

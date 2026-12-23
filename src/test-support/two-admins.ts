@@ -95,6 +95,7 @@ export function createAdmin() {
     /** A snapshot reaches this admin: the newest stored tournament, or one kept from earlier. */
     deliver: (snapshot: unknown = storedValue()) => onValue(snapshot),
     send: () => coordinator.flush(),
+    ownWrite: (next: TournamentState) => coordinator.ownWrite(next),
     /** Sends what was built on an older tournament; the newer one arrives while it waits, and it goes again. */
     async sendOutdated() {
       const sending = coordinator.flush();

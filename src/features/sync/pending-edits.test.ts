@@ -181,6 +181,25 @@ describe('PendingEdits', () => {
     expect(result.state).not.toHaveProperty('redrawOffer');
   });
 
+  it('gives a score up once: the next snapshot neither brings it back nor names it again', () => {
+    const seats = (first: string) => [[first, 'B'].map((name, index) => ({ name, room: index + 1 }))];
+    const drawnSeats = { ...base, players: ['A', 'B', 'C'], assignments: seats('A') as never };
+    const both: Redo = (current) => ({
+      ...current,
+      scores: { ...current.scores, 'r0-rm1-p0': 9, 'r0-rm2-p0': 4 },
+    });
+    const moved = { ...drawnSeats, assignments: seats('C') as never, revision: drawn.revision };
+    const edits = new PendingEdits();
+    const next = both(drawnSeats);
+    edits.record(drawnSeats, next, both);
+    const first = edits.rebase(next, moved, drawnSeats, NONE);
+    expect(first.lateScores.map((score) => score.key)).toEqual(['r0-rm1-p0']);
+
+    const second = edits.rebase(first.state, { ...moved, title: 'Renamed' }, moved, NONE);
+    expect(second.state.scores).toEqual({ 'r0-rm0-p0': 5, 'r0-rm2-p0': 4 });
+    expect(second.lateScores).toEqual([]);
+  });
+
   it('records an updater React ran twice once', () => {
     const edits = new PendingEdits();
     edits.record(base, score(base), score);

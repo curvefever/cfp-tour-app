@@ -3,10 +3,11 @@ import { tournamentWinners } from '../../domain/tournament/rankings';
 import { requireTourAdminPermission } from '../auth/server/tour-permissions.server';
 import { claimFirebaseFlag, readFirebaseOnce } from '../sync/firebase-admin.server';
 import type { TournamentPaths } from '../sync/firebase-paths';
-import { newWriteId, writtenStamps } from '../sync/write-kinds';
+import { kindsOf, newWriteId, writtenStamps } from '../sync/write-kinds';
 import { startDrawRefusal } from './start-guard';
 import {
   loadImportedState,
+  type StartTournamentInput,
   validateCreateInput,
   validateImportInput,
   validateStartInput,
@@ -35,9 +36,17 @@ import {
   type UpdatePlan,
 } from './tournament-updates';
 
-/** Marks the draw and the scores as changed, so that a patch built before this call is not stored. */
-function withNewDrawStamps(plan: UpdatePlan, paths: TournamentPaths): UpdatePlan {
-  return withStamps(plan, paths, writtenStamps(['draw']), newWriteId());
+/**
+ * Marks the draw and the scores as changed, and the notes when the call's patch writes any, so that a patch built
+ * before this call is not stored. The caller's write id, when it gives one, lets its tab know the change as its own.
+ */
+function withNewDrawStamps(
+  plan: UpdatePlan,
+  paths: TournamentPaths,
+  patch: Record<string, unknown> = {},
+  writeId = newWriteId(),
+): UpdatePlan {
+  return withStamps(plan, paths, writtenStamps(['draw', ...kindsOf(patch)]), writeId);
 }
 
 export const createTournament = createServerFn({ method: 'POST' })
@@ -112,7 +121,7 @@ export const returnTournamentToDraft = createServerFn({ method: 'POST' })
     const paths = requestPaths(data.tournamentId);
     await inTournamentOrder(paths.tournament, async () => {
       const plan = planReturnToDraft(paths, await readStoredFacts(paths), data.patch);
-      await applyPlan(withNewDrawStamps(plan, paths));
+      await applyPlan(withNewDrawStamps(plan, paths, data.patch, data.writeId));
     });
   });
 
@@ -124,7 +133,7 @@ export const deleteTournament = createServerFn({ method: 'POST' })
     await applyPlan(planDelete(paths, await readStoredFacts(paths)));
   });
 
-async function start(paths: TournamentPaths, tournamentId: string, patch: Record<string, unknown>) {
+async function start(paths: TournamentPaths, { tournamentId, patch, writeId }: StartTournamentInput) {
   const plan = planStart(paths, await readStoredFacts(paths), patch, serverNow());
   if (!plan.ok) throw new Error(plan.message);
   // Before the claim: a refusal after it would leave `started` set on a tournament that never started.
@@ -133,7 +142,7 @@ async function start(paths: TournamentPaths, tournamentId: string, patch: Record
   if (!(await claimFirebaseFlag(`${paths.tournament}/started`))) {
     throw new Error('This tournament has already started.');
   }
-  await applyPlan(withNewDrawStamps(plan, paths));
+  await applyPlan(withNewDrawStamps(plan, paths, patch, writeId));
 }
 
 /** Starts a tournament exactly once: the second of two simultaneous calls is refused. */
@@ -142,5 +151,5 @@ export const startTournament = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<void> => {
     await requireTourAdminPermission();
     const paths = requestPaths(data.tournamentId);
-    await inTournamentOrder(paths.tournament, () => start(paths, data.tournamentId, data.patch));
+    await inTournamentOrder(paths.tournament, () => start(paths, data));
   });

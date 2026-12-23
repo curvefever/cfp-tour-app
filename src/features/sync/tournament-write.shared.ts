@@ -78,7 +78,7 @@ export function cleanPatchPaths(patch: unknown): Record<string, unknown> {
   return cleaned;
 }
 
-function validateWriteId(value: unknown): string {
+export function validateWriteId(value: unknown): string {
   if (typeof value !== 'string' || !WRITE_ID_PATTERN.test(value))
     throw new Error('Invalid tournament update.');
   return value;

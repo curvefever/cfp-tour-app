@@ -57,32 +57,38 @@ export function useStatusActions({
     const tournamentId = stateRef.current.tournamentId;
     if (!tournamentId) return 'There is no tournament to start.';
     const started = { ...stateRef.current, curRound: 0 };
+    const write = sync.current?.ownWrite(started);
     try {
       await startTournament({
-        data: { tournamentId, patch: patchTowards(started) ?? { curRound: 0 } },
+        data: { tournamentId, patch: patchTowards(started) ?? { curRound: 0 }, writeId: write?.writeId },
       });
     } catch (error) {
       return errorText(error);
     }
+    write?.saved();
     // Built from the state as it is now: the server has meanwhile written the date it filled in.
     updateState((current) => ({ ...current, curRound: 0, started: true }));
     return null;
-  }, [patchTowards, stateRef, updateState]);
+  }, [patchTowards, stateRef, sync, updateState]);
 
   const backToDraft = useCallback(async () => {
     const tournamentId = stateRef.current.tournamentId;
     if (!tournamentId) return 'There is no tournament to reset.';
     const reset = resetTournamentState(stateRef.current);
     const patch = patchTowards(reset);
+    const write = sync.current?.ownWrite(reset);
     try {
-      await returnTournamentToDraft({ data: { tournamentId, ...(patch ? { patch } : {}) } });
+      await returnTournamentToDraft({
+        data: { tournamentId, writeId: write?.writeId, ...(patch ? { patch } : {}) },
+      });
     } catch (error) {
       return errorText(error);
     }
+    write?.saved();
     saveBracketFollow(window.localStorage, null);
     updateState(resetTournamentState);
     return null;
-  }, [patchTowards, stateRef, updateState]);
+  }, [patchTowards, stateRef, sync, updateState]);
 
   const changeStatus = useCallback(
     async (action: StatusAction) => {

@@ -18,6 +18,17 @@ export function withoutServerOwned(state: TournamentState): TournamentState {
   return copy;
 }
 
+/** The paths of a patch that hold values: the markers that keep a map from being dropped are left out. */
+export function writtenPaths(patch: object): string[] {
+  return Object.keys(patch).filter((path) => !path.endsWith(`/${FIREBASE_EMPTY_OBJECT_SENTINEL_KEY}`));
+}
+
+/** `stored` once a call has written `next` to it: what the server owns stays as stored. */
+export function withWritten(stored: TournamentState, next: TournamentState): TournamentState {
+  const written = withoutServerOwned(next);
+  return { ...stored, ...written, info: written.info && { ...stored.info, ...written.info } };
+}
+
 /** The maps two admins can add to at once: filled from empty, they are written entry by entry, never as a whole. */
 const SHARED_MAPS: ReadonlySet<string> = new Set([
   'scores',

@@ -119,6 +119,20 @@ describe('SyncCoordinator', () => {
   /** The write id of the first patch sent: what the server stamps what it stores with. */
   const writeIdOf = (update: SyncTransport['update']) => vi.mocked(update).mock.calls[0][2].writeId;
 
+  it('takes no answer about the tournament left behind for the one now open', async () => {
+    const deferred = createDeferredWrite();
+    const empty = createDefaultTournamentState();
+    const { coordinator } = startWriter(empty, { update: vi.fn(() => deferred.promise) });
+    coordinator.updateLocal(empty, createDefaultTournamentState({ title: 'One' }));
+    await vi.advanceTimersByTimeAsync(400);
+    coordinator.setCurrent(createDefaultTournamentState({ title: 'Two' }));
+    coordinator.configure('writer', 't2');
+    deferred.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    // Nothing of t2 has arrived: t1's write must not pass for what it holds.
+    expect(coordinator.storedState()).toBeNull();
+  });
+
   describe('configure', () => {
     it('reports idle when given no tournamentId', () => {
       const transport = createTransport();
@@ -346,7 +360,7 @@ describe('SyncCoordinator', () => {
       expect(transport.update).toHaveBeenCalledWith('t1', { 'scores/a': 5 }, STAMP);
     });
 
-    it('keeps a snapshot that arrives during a push as the base, so the local value is sent again', async () => {
+    it('lays a saved write over a snapshot from before it, and sends none of it again', async () => {
       const { handlers, transport } = subscribeCapturing();
       const deferred = createDeferredWrite();
       transport.update = vi.fn().mockReturnValueOnce(deferred.promise).mockResolvedValue(SAVED);
@@ -358,15 +372,48 @@ describe('SyncCoordinator', () => {
       await vi.advanceTimersByTimeAsync(400);
       expect(transport.update).toHaveBeenCalledTimes(1);
 
-      // Another admin's value for the same key lands while our push is still in flight.
-      const theirs = createDefaultTournamentState({ scores: { a: 9 }, revision: { scores: 'theirs01' } });
+      // A snapshot from before our write: another admin's value for the same key, and one for another.
+      const theirs = createDefaultTournamentState({
+        scores: { a: 9, b: 3 },
+        revision: { scores: 'theirs01' },
+      });
       handlers.onValue(marshalForFirebase(theirs));
       deferred.resolve();
       await vi.advanceTimersByTimeAsync(0);
       coordinator.schedulePush();
       await vi.advanceTimersByTimeAsync(400);
-      expect(transport.update).toHaveBeenCalledTimes(2);
-      expect(transport.update).toHaveBeenLastCalledWith('t1', { 'scores/a': 5 }, STAMP);
+      // The write's own snapshot is still to come: nothing has to be sent for it, or over what others write.
+      expect(transport.update).toHaveBeenCalledTimes(1);
+      expect(remoteStates.at(-1)?.scores).toEqual({ a: 5, b: 3 });
+      expect(coordinator.storedState()?.scores).toEqual({ a: 5, b: 3 });
+    });
+
+    it('lays nothing over a snapshot that came after the one carrying the write', async () => {
+      const { handlers, transport } = subscribeCapturing();
+      const deferred = createDeferredWrite();
+      transport.update = vi.fn().mockReturnValueOnce(deferred.promise).mockResolvedValue(SAVED);
+      const start = createDefaultTournamentState({ scores: { a: 0 } });
+      const coordinator = new SyncCoordinator(start, { transport, onRemote, onStatus });
+      coordinator.configure('writer', 't1');
+      handlers.onValue(marshalForFirebase(start));
+      coordinator.updateLocal(start, createDefaultTournamentState({ scores: { a: 5 } }));
+      await vi.advanceTimersByTimeAsync(400);
+      const [, , { writeId }] = vi.mocked(transport.update).mock.calls[0];
+
+      // Both arrive before the answer: the write itself, then another admin's change to the same score.
+      for (const [a, scores] of [
+        [5, writeId],
+        [7, 'theirs01'],
+      ] as const) {
+        const snapshot = createDefaultTournamentState({ scores: { a }, revision: { scores } });
+        handlers.onValue(marshalForFirebase(snapshot));
+      }
+      deferred.resolve();
+      await vi.advanceTimersByTimeAsync(400);
+
+      expect(transport.update).toHaveBeenCalledTimes(1);
+      expect(remoteStates.at(-1)?.scores.a).toBe(7);
+      expect(coordinator.storedState()?.scores.a).toBe(7);
     });
 
     it('forgets what it knew of one tournament when it switches to another', async () => {

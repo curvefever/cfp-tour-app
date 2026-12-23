@@ -91,3 +91,20 @@ describe('validateStartInput', () => {
     expect(() => validateStartInput({ tournamentId: 't1' } as never)).toThrow('Invalid tournament patch.');
   });
 });
+
+describe('the write id of a status change', () => {
+  const starts = (writeId: string) =>
+    validateStartInput({ tournamentId: 't1', patch: { curRound: 0 }, writeId });
+
+  it('is passed on when it has the form of one', () => {
+    expect(starts('abcd1234').writeId).toBe('abcd1234');
+    expect(validateTransitionInput({ tournamentId: 't1', writeId: 'abcd1234' }).writeId).toBe('abcd1234');
+  });
+
+  it('is refused otherwise', () => {
+    expect(() => starts('a/b')).toThrow('Invalid tournament update.');
+    expect(() => validateTransitionInput({ tournamentId: 't1', writeId: '' })).toThrow(
+      'Invalid tournament update.',
+    );
+  });
+});

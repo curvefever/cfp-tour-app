@@ -4,7 +4,12 @@ import { CURRENT_RULES_VERSION } from '../../domain/tournament/rule-versions';
 import { createDefaultSetup } from '../../domain/tournament/state-defaults';
 import type { PersistedSetup, TournamentState } from '../../domain/tournament/types';
 import { normalizeLiveTournamentState } from '../../lib/persistence/live-state';
-import { cleanPatchPaths, isValidPathSegment, validateTournamentId } from '../sync/tournament-write.shared';
+import {
+  cleanPatchPaths,
+  isValidPathSegment,
+  validateTournamentId,
+  validateWriteId,
+} from '../sync/tournament-write.shared';
 import { MAX_SUMMARY_TEXT_LENGTH } from './tournament-summary';
 
 export const NEWER_FILE_MESSAGE = "This file was made by a newer version of the site and can't be read here.";
@@ -24,11 +29,15 @@ export type CreateTournamentInput = {
 export type TransitionInput = {
   tournamentId: string;
   patch?: Record<string, unknown>;
+  /** Back to draft only: the id the stamps will hold, so that the calling tab knows the change as its own. */
+  writeId?: string;
 };
 
 export type StartTournamentInput = {
   tournamentId: string;
   patch: Record<string, unknown>;
+  /** The id the stamps will hold. */
+  writeId?: string;
 };
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -146,10 +155,14 @@ export function loadImportedState(state: TournamentState, tournamentId: string):
   }
 }
 
+const validWriteId = (writeId: unknown) =>
+  writeId === undefined ? {} : { writeId: validateWriteId(writeId) };
+
 export function validateTransitionInput(input: TransitionInput): TransitionInput {
   if (!input || typeof input !== 'object') throw new Error('Invalid tournament update.');
   const tournamentId = validateTournamentId(input.tournamentId);
-  return input.patch === undefined ? { tournamentId } : { tournamentId, patch: cleanPatchPaths(input.patch) };
+  const patch = input.patch === undefined ? {} : { patch: cleanPatchPaths(input.patch) };
+  return { tournamentId, ...patch, ...validWriteId(input.writeId) };
 }
 
 export function validateStartInput(input: StartTournamentInput): StartTournamentInput {
@@ -157,5 +170,5 @@ export function validateStartInput(input: StartTournamentInput): StartTournament
   const tournamentId = validateTournamentId(input.tournamentId);
   const patch = cleanPatchPaths(input.patch);
   if (!Object.keys(patch).length) throw new Error('Invalid tournament patch.');
-  return { tournamentId, patch };
+  return { tournamentId, patch, ...validWriteId(input.writeId) };
 }

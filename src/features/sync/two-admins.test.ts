@@ -13,6 +13,8 @@ import { swapTeamMember } from '../../domain/tournament/member-swaps';
 import { setFinalScore, setRoundScore } from '../../domain/tournament/score-edits';
 import { finalScoreKey, parseScoreKey, scoreKey } from '../../domain/tournament/scoring';
 import { swapSeats } from '../../domain/tournament/seat-swap';
+import { renameIndividual, renameTeamMember } from '../../domain/tournament/roster-edits';
+import { resetTournamentState } from '../../domain/tournament/tournament-resets';
 import { removeRosterUnit } from '../../domain/tournament/unit-removal';
 import { swapIndividualResult } from '../../domain/tournament/unit-swaps';
 import { newTournamentSetup } from '../../domain/tournament/state-defaults';
@@ -21,7 +23,8 @@ import type { TournamentState } from '../../domain/tournament/types';
 import { createAdmin, storedTournament, storedValue, storeTournament } from '../../test-support/two-admins';
 import type { Redo } from './pending-edits';
 import { seatOfPath } from './score-seats';
-import { withoutServerOwned } from './tournament-patch';
+import { buildTournamentPatch, withoutServerOwned } from './tournament-patch';
+import { returnTournamentToDraft, startTournament } from '../tournaments/tournament-lifecycle.server-fns';
 
 vi.mock('@tanstack/react-start', () => import('../../test-support/server-fn'));
 vi.mock('@tanstack/react-start/server', () => ({
@@ -614,6 +617,28 @@ describe.each([31, 37, 43, 53])(
 );
 
 describe('what is settled is not applied again', () => {
+  it("does not send a title back over another admin's, renamed while a score was on its way", async () => {
+    const scored = scoreCurrentRound(ffa(37), 0);
+    const [key, value] = Object.entries(scored.scores)[0] as [string, number];
+    storeTournament(without(scored, key));
+    const [a, b] = [createAdmin(), createAdmin()];
+    const older = storedValue();
+    a.change((current) => ({ ...current, title: 'Mine' }));
+    a.change(typed(key, value));
+    // A snapshot from before the write arrives while it is on its way, and the other admin renames right after it.
+    a.deliverBeforeAnswer(() => older);
+    const sending = a.send();
+    b.deliver();
+    b.change((current) => ({ ...current, title: 'Theirs' }));
+    await b.send();
+    await sending;
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    a.deliver();
+
+    expect(storedTournament().title).toBe('Theirs');
+    expect(a.shown().title).toBe('Theirs');
+  });
+
   const note =
     (text: string): Redo =>
     (current) => ({
@@ -665,5 +690,261 @@ describe('what is settled is not applied again', () => {
 
     expect(storedTournament().annotations).toHaveLength(1);
     expect(storedTournament().title).toBe('Theirs');
+  });
+});
+
+describe.each([31, 37, 43, 53])('an older snapshot arriving during a send (%i players)', (count) => {
+  const edits: [string, Redo, (state: TournamentState) => unknown][] = [
+    ['title', (current) => ({ ...current, title: 'New title' }), (state) => state.title],
+    [
+      'confirmation',
+      (current) => ({ ...current, confirmations: { ...current.confirmations, P1: true } }),
+      (state) => state.confirmations?.P1,
+    ],
+    [
+      'rules text',
+      (current) => ({ ...current, info: { ...current.info!, rulesText: 'New rules' } }),
+      (state) => state.info?.rulesText,
+    ],
+  ];
+
+  it.each(edits)('does not send the %s back to what it was', async (_name, change, read) => {
+    const scored = scoreCurrentRound(ffa(count), 0);
+    const [first, second] = Object.entries(scored.scores).slice(-2) as [string, number][];
+    storeTournament(without(without(scored, first[0]), second[0]));
+    const a = createAdmin();
+    a.change(typed(...first));
+    await a.send();
+    const older = storedValue();
+    a.change(change);
+    await a.send();
+    const wanted = read(storedTournament());
+    a.deliverBeforeAnswer(() => older);
+    a.change(typed(...second));
+    // By the debounce, and then whatever it schedules by itself.
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    await vi.advanceTimersByTimeAsync(3_600_000);
+
+    expect(a.outcomes).toEqual(['saved', 'saved', 'saved']);
+    expect(read(storedTournament())).toEqual(wanted);
+    expect(storedTournament().scores[second[0]]).toBe(second[1]);
+    // The snapshots of the later writes follow the old one, as Firebase sends them in order.
+    a.deliver();
+    expect(read(a.shown())).toEqual(wanted);
+    expect(a.reports).toEqual([]);
+  });
+});
+
+describe.each([31, 37, 43, 53])('a waiting score whose player is renamed meanwhile (%i players)', (count) => {
+  const rename =
+    (name: string): Redo =>
+    (current) =>
+      renameIndividual(current, name, `${name}x`);
+
+  it('is saved for them', async () => {
+    const stored = { ...scoreCurrentRound(ffa(count), 0), scores: {} };
+    storeTournament(stored);
+    const [a, b] = [createAdmin(), createAdmin()];
+    const key = scoreKey(stored.curRound, 1, 0);
+    const name = seated(stored, key)!;
+    a.change(rename(name));
+    await a.send();
+    b.change(typed(key, 9));
+    await b.sendOutdated();
+
+    expect(seated(storedTournament(), key)).toBe(`${name}x`);
+    expect(storedTournament().scores[key]).toBe(9);
+    expect(b.reports).toEqual([]);
+  });
+
+  it('follows its finalist to the new name in the Final', async () => {
+    let stored = ffa(count);
+    for (let guard = 0; guard < 12 && !stored.rounds[stored.curRound].isFinal; guard += 1)
+      stored = nextRound(stored)(scoreCurrentRound(stored, 0));
+    storeTournament(stored);
+    const [a, b] = [createAdmin(), createAdmin()];
+    const name = stored.assignments[stored.curRound][0].name;
+    a.change(rename(name));
+    await a.send();
+    b.change((current) => setFinalScore(current, finalScoreKey(1, name), 7));
+    await b.sendOutdated();
+
+    expect(storedTournament().finalScores).toEqual({ [finalScoreKey(1, `${name}x`)]: 7 });
+    expect(b.shown().finalScores).toEqual(storedTournament().finalScores);
+    expect(b.reports).toEqual([]);
+  });
+});
+
+describe("a team member's box under another admin's change", () => {
+  const setup = { gameFormat: 'team-2v2', qualAdv: '8' } as const;
+  const teams = () => buildState({ label: '13 teams', count: 13, setup, teams: true })!;
+  const key = scoreKey(0, 1, 0, null, 1);
+
+  it('keeps a waiting score when the member is renamed', async () => {
+    const stored = teams();
+    storeTournament(stored);
+    const [a, b] = [createAdmin(), createAdmin()];
+    const { unit, member } = seatOfPath(stored, `scores/${key}`)!;
+    a.change((current) => renameTeamMember(current, unit, 1, `${member}x`));
+    await a.send();
+    b.change(typed(key, 9));
+    await b.sendOutdated();
+
+    expect(storedTournament().scores[key]).toBe(9);
+    expect(b.reports).toEqual([]);
+  });
+
+  it('keeps a correction to a past round when the member is replaced in a later one', async () => {
+    const entry = teams();
+    const stored = nextRound(entry)(scoreCurrentRound(entry, 2));
+    expect(stored.curRound).toBe(1);
+    storeTournament(stored);
+    const [a, b] = [createAdmin(), createAdmin()];
+    const { unit } = seatOfPath(stored, `scores/${key}`)!;
+    a.change((current) => swapTeamMember(current, unit, 1, { name: 'Zed' }));
+    await a.send();
+    b.change(typed(key, 77));
+    await b.sendOutdated();
+
+    expect(storedTournament().scores[key]).toBe(77);
+    expect(b.reports).toEqual([]);
+  });
+});
+
+/** Back to draft as the screen does it; `meanwhile` happens before the call's answer is in. */
+async function sendToDraft(
+  admin: ReturnType<typeof createAdmin>,
+  stored: TournamentState,
+  meanwhile: () => Promise<void> = () => Promise.resolve(),
+) {
+  const reset = resetTournamentState(admin.shown());
+  const patch = buildTournamentPatch(withoutServerOwned(stored), withoutServerOwned(reset))!;
+  const write = admin.ownWrite(reset);
+  await returnTournamentToDraft({ data: { tournamentId: 'cup', patch, writeId: write.writeId } });
+  await meanwhile();
+  write.saved();
+  admin.change(resetTournamentState);
+}
+
+describe.each([31, 37, 43, 53])(
+  "an unsent title carried back to draft, then another admin's (%i players)",
+  (count) => {
+    const title =
+      (text: string): Redo =>
+      (current) => ({ ...current, title: text });
+
+    it.each([
+      ['after', false],
+      ['before', true],
+    ])('is not sent again over theirs, typed %s the answer is in', async (_name, early) => {
+      const stored = scoreCurrentRound(ffa(count), 0);
+      storeTournament(stored);
+      const a = createAdmin();
+      const rename = async () => {
+        // Opened now, the other admin holds nothing the reset removed.
+        const b = createAdmin();
+        b.change(title('Theirs'));
+        await b.send();
+        a.deliver();
+      };
+      a.change(title('Mine'));
+      await sendToDraft(a, stored, early ? rename : undefined);
+      if (!early) await rename();
+      await a.send();
+
+      expect(storedTournament().title).toBe('Theirs');
+      expect(a.shown().title).toBe('Theirs');
+      expect(a.reports).toEqual([]);
+    });
+  },
+);
+
+describe.each([31, 37, 43, 53])('one admin, before the snapshot of a status change (%i players)', (count) => {
+  it('keeps a seat swap made right after Start', async () => {
+    const stored = { ...ffa(count, false), scores: {} };
+    storeTournament(stored);
+    const a = createAdmin();
+    const older = storedValue();
+    const write = a.ownWrite({ ...a.shown(), curRound: 0 });
+    const data = { tournamentId: 'cup', patch: { curRound: 0 }, writeId: write.writeId };
+    await startTournament({ data });
+    write.saved();
+    a.change((current) => ({ ...current, curRound: 0, started: true }));
+    // A snapshot from before Start is no news.
+    a.deliver(older);
+    expect(a.shown().started).toBe(true);
+    const [key, otherKey] = [scoreKey(0, 1, 0), scoreKey(0, 2, 0)];
+    const [unit, other] = [seated(stored, key)!, seated(stored, otherKey)!];
+    a.change((current) => {
+      const result = swapSeats(current, 0, unit, other);
+      return result.ok ? result.state : current;
+    });
+    await a.sendOutdated();
+
+    expect(seated(storedTournament(), key)).toBe(other);
+    expect(a.reports).toEqual([]);
+  });
+
+  it('keeps a change made right after sending it back to draft', async () => {
+    const stored = scoreCurrentRound(ffa(count), 0);
+    storeTournament(stored);
+    const a = createAdmin();
+    await sendToDraft(a, stored);
+    a.change(reserve('Bo'));
+    await a.sendOutdated();
+
+    expect(storedTournament().reserves).toEqual(['Bo']);
+    expect(a.reports).toEqual([]);
+  });
+});
+
+describe('a change that takes nothing from the other admin', () => {
+  const key = scoreKey(0, 1, 0);
+  const unscored = () => ({ ...scoreCurrentRound(ffa(37), 0), scores: {} });
+
+  it('clears the only score while the other admin adds a reserve', async () => {
+    storeTournament({ ...unscored(), scores: { [key]: 5 } });
+    const [a, b] = [createAdmin(), createAdmin()];
+    a.change(reserve('Bo'));
+    await a.send();
+    b.set((current) => ({ ...current, scores: {} }));
+    await b.sendOutdated();
+
+    expect(b.reports).toEqual([]);
+    expect(storedTournament().scores[key]).toBeUndefined();
+  });
+
+  it('names no score that is stored as it was typed', async () => {
+    const { stored, key: last, value } = lastScoreMissing(37);
+    const [a, b] = [createAdmin(), createAdmin()];
+    a.change(typed(last, value));
+    a.change(nextRound(a.shown()));
+    await a.send();
+    b.change(typed(last, value));
+    await b.sendOutdated();
+
+    expect(storedTournament().curRound).toBe(stored.curRound + 1);
+    expect(b.reports).toEqual([]);
+  });
+});
+
+describe.each([31, 37, 43, 53])('a note carried back to draft (%i players)', (count) => {
+  const note =
+    (text: string): Redo =>
+    (current) => ({
+      ...current,
+      annotations: addAnnotation(current.annotations ?? [], text, '2026-12-23T10:00:00Z'),
+    });
+
+  it("is not replaced by another admin's note added before it was stored", async () => {
+    const stored = scoreCurrentRound(ffa(count), 0);
+    storeTournament(stored);
+    const [a, b] = [createAdmin(), createAdmin()];
+    b.change(note('two'));
+    a.change(note('one'));
+    await sendToDraft(a, stored);
+    await b.sendOutdated();
+
+    expect(storedTournament().annotations!.map((entry) => entry.text)).toEqual(['one', 'two']);
   });
 });

@@ -3,6 +3,7 @@ import { changedDescription, type TournamentDescription } from '../tournaments/t
 import type { PatchTransport } from './sync-transport';
 import {
   holds,
+  layOver,
   mergeRemote,
   PendingEdits,
   readStored,
@@ -12,7 +13,7 @@ import {
 } from './pending-edits';
 import { PushRetry } from './push-retry';
 import { StampHistory } from './stamp-history';
-import { buildTournamentPatch, withoutServerOwned } from './tournament-patch';
+import { buildTournamentPatch, withoutServerOwned, withWritten, writtenPaths } from './tournament-patch';
 import type { PatchOutcome, PatchStamp } from './tournament-write.shared';
 import { kindsOf, knownStamps, newWriteId, writtenStamps } from './write-kinds';
 
@@ -188,6 +189,28 @@ export class SyncCoordinator {
     this.current = state;
   }
 
+  /**
+   * The id for a write another server call makes for this tab (Start, back to draft) towards `next`, so that its
+   * stamps count as this tab's own. That call carries every change still waiting: call `saved` once it has stored it.
+   */
+  ownWrite(next: TournamentState): { writeId: string; saved(): void } {
+    const writeId = newWriteId();
+    const { base, history } = this;
+    const known = history.known();
+    const carried = this.pending.all();
+    this.ownIds.add(writeId);
+    const saved = () => {
+      // Another tournament is open by now.
+      if (history !== this.history) return;
+      history.replace(known, writtenStamps(['draw']), writeId);
+      this.pending.drop(carried);
+      // Nothing the call wrote may go out again, over what others write after it.
+      if (this.base === base) this.base = base && withWritten(base, next);
+      else if (this.base) this.adopt(this.base);
+    };
+    return { writeId, saved };
+  }
+
   /** `redo` is the change itself when the screen gave a function, to run again on a newer tournament. */
   updateLocal(previous: TournamentState, next: TournamentState, redo?: Redo): void {
     this.retry.reset();
@@ -274,12 +297,18 @@ export class SyncCoordinator {
   }
 
   private confirm(sent: SentWrite, base: TournamentState, patch: Record<string, unknown>): void {
+    // Whether a snapshot that carries the write has arrived: then it, or a later one, is what is stored.
+    const seen = !this.unconfirmed.includes(sent);
     this.pending.drop(sent.edits);
     this.unconfirmed = [];
     this.history.replace(sent.known, writtenStamps(kindsOf(patch)), sent.id);
-    // A snapshot that arrived meanwhile is newer than the state this push started from, unless it predates the write.
-    if (!this.remoteReceivedSincePush || (this.base && this.history.isOutdated(this.base.revision)))
-      this.base = savedState(sent, base, patch);
+    if (!this.remoteReceivedSincePush) this.base = savedState(sent, base, patch);
+    // Every snapshot that arrived during the send was taken before the write: the write is laid over the last of them,
+    // and nothing of it goes out again, over what others may have written since.
+    else if (!seen && this.base) {
+      const laidOver = layOver(this.base, writtenPaths(patch), sent.state);
+      this.showOwnWrite(savedState({ ...sent, state: laidOver }, this.base, patch));
+    }
     this.retry.reset();
     this.onStatus({ kind: 'active' });
   }
@@ -323,17 +352,28 @@ export class SyncCoordinator {
     // A snapshot older than a write already saved is passed over: the one with that write is on its way.
     if (!stored || this.history.isOutdated(stored.revision)) return;
     this.history.see(stored.revision);
-    const rebased = this.mode === 'writer' ? this.rebase(stored) : null;
-    const next = rebased?.state ?? mergeRemote(this.current, stored);
-    this.base = stored;
+    this.adopt(stored);
     this.remoteReceivedSincePush = true;
-    this.current = next;
-    this.onRemote(next);
     this.onStatus({ kind: 'active' });
-    if (rebased && (rebased.lateScores.length || rebased.changeDropped)) this.onGivenUp?.(rebased);
     // Edits made before this first snapshot arrived can go out now.
     this.schedulePush();
     [...this.snapshotWaiters].forEach((onSnapshot) => onSnapshot());
+  }
+
+  /** Takes `stored` as what is stored: the pending changes are applied to it again, and the result is shown. */
+  private adopt(stored: TournamentState): void {
+    const rebased = this.mode === 'writer' ? this.rebase(stored) : null;
+    const next = rebased?.state ?? mergeRemote(this.current, stored);
+    this.base = stored;
+    this.current = next;
+    this.onRemote(next);
+    if (rebased && (rebased.lateScores.length || rebased.changeDropped)) this.onGivenUp?.(rebased);
+  }
+
+  /** Replaces what an older snapshot put on the screen: nothing of the screen's own state is kept under `saved`. */
+  private showOwnWrite(saved: TournamentState): void {
+    this.current = saved;
+    this.adopt(saved);
   }
 
   private rebase(stored: TournamentState) {

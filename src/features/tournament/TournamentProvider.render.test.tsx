@@ -12,6 +12,7 @@ import {
   storedState,
   type FixtureTournament,
 } from '../../../e2e/screens/fixtures';
+import { WRITE_ID_PATTERN } from '../sync/write-kinds';
 import { startTournament } from '../tournaments/tournament-lifecycle.server-fns';
 
 vi.mock('../../lib/browser-download', async (importOriginal) => ({
@@ -123,7 +124,11 @@ describe('Confirm & Start through the provider', () => {
 
     expect(startTournament).toHaveBeenCalledTimes(1);
     expect(startTournament).toHaveBeenCalledWith({
-      data: { tournamentId: drawn.id, patch: { curRound: 0 } },
+      data: {
+        tournamentId: drawn.id,
+        patch: { curRound: 0 },
+        writeId: expect.stringMatching(WRITE_ID_PATTERN),
+      },
     });
     expect(view.queryAllByRole('button', { name: 'Confirm & Start' })).toHaveLength(0);
     expect(view.getAllByRole('button', { name: 'Finish tournament' }).length).toBeGreaterThan(0);
