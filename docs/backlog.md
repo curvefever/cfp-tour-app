@@ -75,7 +75,6 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
   - **Gap — "View as spectator" on it mixes two states**, for an admin only (viewers can't open a draft): the tab reads "Players" over a page headed "Rankings", and the Bracket and Qualification tabs disappear until it is published. The tabs go by the phase, where a draft counts as not started (`hasStarted`, `shell/tabs.ts`); the page goes by `state.started` (`RankingsView.tsx`). Wanted: both read the same thing.
   - **Gap — The Settings recap points at a button that isn't there.** Its "Viewer link" line reads "Copy it with “Copy viewer link”, at the top" on every started tournament, a draft included, which has no such button.
   - **Gap — "Back to draft" on it doesn't say it is already a draft.** The confirmation does say every score and round played is cleared; the line beside the button only says "clears the drawn schedule" (on every started tournament).
-  - **Gap — Two hand-edited files are still accepted and break one tab of the copy**: `rulesText` as a number (Info), an empty player before Generate (Players). Delete still works on the copy. Wanted: refused as damaged (`importedStateRefusal`).
   - **Gap — `planSetTestRun` lets any draft change its test-run mark**, an imported played one included. Nothing calls it today: guard it or remove it.
 
 ### I. Screens and texts
