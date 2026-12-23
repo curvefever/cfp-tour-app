@@ -780,6 +780,35 @@ describe('SyncCoordinator', () => {
     });
   });
 
+  describe('the stamps of a patch', () => {
+    const revision = { draw: 'draw0001', scores: 'score001', notes: 'note0001' };
+    const stored = createDefaultTournamentState({ revision });
+    const sentWith = (builtOn: typeof revision) => ({ writeId: expect.any(String), builtOn });
+
+    it('sends the stamps of the last snapshot received', async () => {
+      const { coordinator, handlers, transport } = startWriter(stored);
+      const second = { ...stored, curRound: 1 };
+      coordinator.updateLocal(stored, second);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(transport.update).toHaveBeenLastCalledWith('t1', { curRound: 1 }, sentWith(revision));
+
+      const later = { draw: 'draw0002', scores: 'score002', notes: 'note0001' };
+      const received = { ...second, revision: later };
+      handlers.onValue(marshalForFirebase(received));
+      coordinator.updateLocal(received, { ...received, curRound: 2 });
+      await vi.advanceTimersByTimeAsync(400);
+      expect(transport.update).toHaveBeenLastCalledWith('t1', { curRound: 2 }, sentWith(later));
+    });
+
+    it('never sends the stamps as part of the patch, also from a state that has none', async () => {
+      const { coordinator, transport } = startWriter(stored);
+      const { revision: _revision, ...local } = stored;
+      coordinator.updateLocal(stored, { ...local, curRound: 1 });
+      await vi.advanceTimersByTimeAsync(400);
+      expect(transport.update).toHaveBeenCalledWith('t1', { curRound: 1 }, STAMP);
+    });
+  });
+
   describe('retry after a failed push', () => {
     const empty = () => createDefaultTournamentState();
     const edited = (curRound: number) => createDefaultTournamentState({ curRound });

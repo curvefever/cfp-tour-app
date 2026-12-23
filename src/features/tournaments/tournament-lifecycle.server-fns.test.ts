@@ -20,6 +20,7 @@ import {
 import { TEST_HOST, testPaths } from '../../test-support/server-test-data';
 import { marshalForFirebase, unmarshalFromFirebase } from '../sync/firebase-marshal';
 import { getTournamentPaths } from '../sync/firebase-paths';
+import { writeTournamentPatch } from '../sync/tournament-write.server-fns';
 import { WRITE_ID_PATTERN } from '../sync/write-kinds';
 import { tournamentPhase } from './tournament-lifecycle';
 import {
@@ -28,6 +29,7 @@ import {
   finishTournament,
   importTournament,
   publishTournament,
+  reopenTournament,
   returnTournamentToDraft,
   startTournament,
 } from './tournament-lifecycle.server-fns';
@@ -113,6 +115,72 @@ describe('tournament lifecycle server functions', () => {
       ).rejects.toThrow(STALE_DRAW_MESSAGE);
       expect(fakeFirebaseValue(`${paths.tournament}/started`)).not.toBe(true);
       expect(fakeFirebaseWrites()).toBe(0);
+    });
+  });
+
+  /** Each patch is sent right after the status change, while that one is still being carried out. */
+  describe('a patch that arrives during a status change', () => {
+    /** As a browser sends it: built on the stamps the database holds at that moment. */
+    function sendPatch(tournamentId: string, patch: Record<string, unknown>) {
+      const stored = fakeFirebaseValue(`${testPaths(tournamentId).tournament}/revision`);
+      const builtOn = (stored ?? {}) as TournamentRevision;
+      return writeTournamentPatch({ data: { tournamentId, patch, writeId: 'write001', builtOn } });
+    }
+
+    const stored = (tournamentId: string, path: string) =>
+      unmarshalFromFirebase(fakeFirebaseValue(`${testPaths(tournamentId).tournament}/${path}`));
+
+    it('keeps a roster change out of a tournament that is starting', async () => {
+      const drawn = fixtureNamed('drawn-ffa-31');
+      seedFixture(drawn);
+      const fewerPlayers = marshalForFirebase(drawn.state.players.slice(1));
+
+      const [, outcome] = await Promise.all([
+        startTournament({ data: { tournamentId: drawn.id, patch: { curRound: 0 } } }),
+        sendPatch(drawn.id, { players: fewerPlayers }),
+      ]);
+
+      expect(outcome).toEqual({ status: 'stale' });
+      expect(stored(drawn.id, 'players')).toHaveLength(drawn.state.players.length);
+    });
+
+    it('keeps the old draw out of a tournament that is going back to draft', async () => {
+      const drawn = fixtureNamed('drawn-ffa-31');
+      seedFixture(drawn);
+      await startTournament({ data: { tournamentId: drawn.id, patch: { curRound: 0 } } });
+
+      const [, outcome] = await Promise.all([
+        returnTournamentToDraft({ data: { tournamentId: drawn.id, patch: { curRound: 0 } } }),
+        sendPatch(drawn.id, { curRound: 3 }),
+      ]);
+
+      expect(outcome).toEqual({ status: 'stale' });
+      expect(stored(drawn.id, 'curRound')).toBe(0);
+    });
+
+    it('refuses it once a tournament is being finished', async () => {
+      const complete = fixtureNamed('ffa37-final-complete');
+      seedFixture(complete);
+
+      const finish = finishTournament({ data: { tournamentId: complete.id } });
+      await expect(sendPatch(complete.id, { title: 'Renamed' })).rejects.toThrow(
+        'This tournament is finished.',
+      );
+      await finish;
+      expect(stored(complete.id, 'title')).toBe(complete.state.title);
+    });
+
+    it('stores it in a tournament that is being reopened', async () => {
+      const finished = fixtureNamed('ffa37-finished');
+      seedFixture(finished);
+
+      const [, outcome] = await Promise.all([
+        reopenTournament({ data: { tournamentId: finished.id } }),
+        sendPatch(finished.id, { title: 'Renamed' }),
+      ]);
+
+      expect(outcome).toEqual({ status: 'saved' });
+      expect(stored(finished.id, 'title')).toBe('Renamed');
     });
   });
 
