@@ -58,6 +58,7 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 
 ### F. The roster (`RankingsRoster.tsx`, `roster-edits.ts`, `reserves.ts`, `confirmations.ts`)
 - **F7. To do — Players confirm their own participation, and the schedule follows confirmations.** Long term, both parts together: (1) generating with confirmed units only (in a team format, every member or enough to play), with a "remove unconfirmed" button; (2) a player confirms themselves, which needs a signed-in account tied to a roster name, a write path that isn't admin-only, and a rule for an unconfirmed player at the deadline. Today only an admin marks a player, and generation reads no confirmation.
+- **F13. Gap: two players in teams can have the same name.** Loading a roster only refuses repeated team names; renaming a member and adding a walk-up team don't check player names either. A member swap already refuses a name in use (`nameRefusal`, `member-swaps.ts`). Confirmations and declared absences are stored by player name, so marking one of the two marks both: with both in one team, declaring one absent makes the whole team absent. Seen on prod `1797166792425` (hunter50756 listed twice in one team). To do: use the same check in all three places. A team named after one of its players stays allowed.
 
 ### G. Custom bracket editing and double elimination (`waterfall-*.ts`, the graph editor, `double-elimination*.ts`)
 - **G1. Uneven wins:**
