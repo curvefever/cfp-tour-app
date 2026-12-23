@@ -11,9 +11,10 @@ import {
   type Redo,
 } from './pending-edits';
 import { PushRetry } from './push-retry';
+import { StampHistory } from './stamp-history';
 import { buildTournamentPatch, withoutServerOwned } from './tournament-patch';
 import type { PatchOutcome, PatchStamp } from './tournament-write.shared';
-import { kindsOf, knownStamps, newWriteId } from './write-kinds';
+import { kindsOf, knownStamps, newWriteId, writtenStamps } from './write-kinds';
 
 export {
   FIREBASE_EMPTY_ARRAY_SENTINEL_KEY,
@@ -49,6 +50,8 @@ interface SentWrite {
   edits: PendingEdit[];
   paths: string[];
   state: TournamentState;
+  /** The stamp values seen when it was sent: those of the stamps it sets are gone once it is saved. */
+  known: string[];
 }
 
 /** `not-sent`: there was nothing to send, or nothing could be sent yet. */
@@ -98,6 +101,7 @@ export class SyncCoordinator {
   private unconfirmed: SentWrite[] = [];
   /** The ids of the writes sent for this tournament: a stamp holding one was set from here. */
   private readonly ownIds = new Set<string>();
+  private history = new StampHistory();
   private readonly snapshotWaiters = new Set<() => void>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private unsubscribe: (() => void) | null = null;
@@ -131,6 +135,7 @@ export class SyncCoordinator {
     this.pending.clear();
     this.unconfirmed = [];
     this.ownIds.clear();
+    this.history = new StampHistory();
     if (!tournamentId) {
       this.onStatus({ kind: 'idle' });
       return;
@@ -228,6 +233,7 @@ export class SyncCoordinator {
       return 'not-sent';
     }
     const sent = this.startWrite(patch, stateAtPush);
+    const tournamentId = this.tournamentId;
     this.pushInFlight = true;
     this.inFlight = new Promise<void>((resolve) => (settleInFlight = resolve));
     this.remoteReceivedSincePush = false;
@@ -237,8 +243,10 @@ export class SyncCoordinator {
         : {};
       const stamp = { writeId: sent.id, builtOn: base.revision ?? {} };
       const outcome = Object.keys(summary).length
-        ? await this.transport.update(this.tournamentId, patch, stamp, summary)
-        : await this.transport.update(this.tournamentId, patch, stamp);
+        ? await this.transport.update(tournamentId, patch, stamp, summary)
+        : await this.transport.update(tournamentId, patch, stamp);
+      // An answer about the tournament left behind says nothing about the one now open.
+      if (tournamentId !== this.tournamentId) return 'not-sent';
       if (outcome.status === 'stale') this.sendAgainLater(sent);
       else this.confirm(sent, base, patch);
       return outcome.status;
@@ -253,7 +261,13 @@ export class SyncCoordinator {
   }
 
   private startWrite(patch: Record<string, unknown>, state: TournamentState): SentWrite {
-    const sent = { id: newWriteId(), edits: this.pending.all(), paths: Object.keys(patch), state };
+    const sent = {
+      id: newWriteId(),
+      edits: this.pending.all(),
+      paths: Object.keys(patch),
+      state,
+      known: this.history.known(),
+    };
     this.unconfirmed.push(sent);
     this.ownIds.add(sent.id);
     return sent;
@@ -262,8 +276,10 @@ export class SyncCoordinator {
   private confirm(sent: SentWrite, base: TournamentState, patch: Record<string, unknown>): void {
     this.pending.drop(sent.edits);
     this.unconfirmed = [];
-    // A snapshot that arrived meanwhile is newer than the state this push started from.
-    if (!this.remoteReceivedSincePush) this.base = savedState(sent, base, patch);
+    this.history.replace(sent.known, writtenStamps(kindsOf(patch)), sent.id);
+    // A snapshot that arrived meanwhile is newer than the state this push started from, unless it predates the write.
+    if (!this.remoteReceivedSincePush || (this.base && this.history.isOutdated(this.base.revision)))
+      this.base = savedState(sent, base, patch);
     this.retry.reset();
     this.onStatus({ kind: 'active' });
   }
@@ -304,7 +320,9 @@ export class SyncCoordinator {
       return;
     }
     const stored = readStored(payload);
-    if (!stored) return;
+    // A snapshot older than a write already saved is passed over: the one with that write is on its way.
+    if (!stored || this.history.isOutdated(stored.revision)) return;
+    this.history.see(stored.revision);
     const rebased = this.mode === 'writer' ? this.rebase(stored) : null;
     const next = rebased?.state ?? mergeRemote(this.current, stored);
     this.base = stored;

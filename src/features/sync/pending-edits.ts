@@ -1,7 +1,7 @@
 import { sameStoredValue } from '../../domain/tournament/app-written-bracket';
-import { isCurrentRound } from '../../domain/tournament/round-columns';
 import type { TournamentState } from '../../domain/tournament/types';
-import { unmarshalFromFirebase } from './firebase-marshal';
+import { FIREBASE_EMPTY_OBJECT_SENTINEL_KEY, unmarshalFromFirebase } from './firebase-marshal';
+import { isInPlay, lossOf, roundOfPath, seatOfPath, type Loss } from './score-seats';
 import { buildTournamentPatch, withoutServerOwned } from './tournament-patch';
 import { isStale, kindsOf, SCORE_MAPS, type WriteKind } from './write-kinds';
 
@@ -18,15 +18,23 @@ export interface PendingEdit {
   redo?: Redo;
 }
 
-export interface LateScore {
+export interface LostScore {
   key: string;
   value: number | null;
+  /**
+   * `round-closed`: another admin moved the tournament on. `seat-changed`: someone else now sits where it was typed.
+   * `round-not-opened`: only a change that was not saved had opened its round.
+   */
+  reason: 'round-closed' | 'seat-changed' | 'round-not-opened';
+  /** Who it was typed for: the unit as the draw names it, and the team member for a member's box. */
+  unit: string | null;
+  member?: string;
 }
 
 /** What could not be kept when a newer tournament arrived. */
 export interface GivenUp {
-  /** Scores of a round another admin has since closed. */
-  lateScores: LateScore[];
+  /** Scores that were not saved, named one by one. */
+  lateScores: LostScore[];
   /** Something else changed here was dropped. */
   changeDropped: boolean;
 }
@@ -35,9 +43,8 @@ export interface Rebased extends GivenUp {
   state: TournamentState;
 }
 
-const SCORE_PATH = 'scores/';
-/** The round a score, absence or tie key belongs to (`r2-rm0-p1`, `r2-best`). */
-const ROUND_KEY = /^r(\d+)-/;
+/** The maps that hold what was typed for a seat or a finalist; `tieResolutions` holds decisions about them. */
+const VALUE_MAPS: ReadonlySet<string> = new Set(['scores', 'finalScores', 'absences']);
 
 /** The stored tournament as the app reads it (markers decoded); null when the value is no tournament. */
 export function readStored(payload: unknown): TournamentState | null {
@@ -92,6 +99,21 @@ function runAgain(redo: Redo, state: TournamentState): TournamentState | null {
   }
 }
 
+/** `replayed` without the lost paths, which the change no longer carries: it is laid over from now on. */
+function keepWhatIsLeft(
+  replayed: TournamentState,
+  before: TournamentState,
+  edit: PendingEdit,
+  lost: Map<string, Loss>,
+): TournamentState {
+  edit.paths = edit.paths.filter((path) => !lost.has(path));
+  edit.redo = undefined;
+  return [...lost.keys()].reduce<unknown>(
+    (state, path) => withValueAt(state, before, path.split('/')),
+    replayed,
+  ) as TournamentState;
+}
+
 function sameScores(first: TournamentState, second: TournamentState): boolean {
   return [...SCORE_MAPS].every((map) => {
     const key = map as keyof TournamentState;
@@ -111,29 +133,90 @@ function replay(state: TournamentState, edit: PendingEdit, drawMoved: boolean): 
   return sameScores(edit.previous, state) ? layOver(state, edit) : null;
 }
 
-function isInPlay(state: TournamentState, round: number): boolean {
-  return round < (state.rounds?.length ?? 0) && isCurrentRound(state, round);
+/** The score, absence and tie paths of `edit` that can no longer be laid on `state`, and why. */
+function lostPaths(edit: PendingEdit, state: TournamentState): Map<string, Loss> {
+  const lost = new Map<string, Loss>();
+  if (!edit.kinds.includes('scores') || edit.kinds.includes('draw')) return lost;
+  for (const path of edit.paths) {
+    const loss = lossOf(path, edit.previous, state);
+    if (loss) lost.set(path, loss);
+  }
+  return lost;
 }
 
-/** The score, absence and tie paths of `edit` whose round was in play in `builtOn` and no longer is. */
-function latePaths(edit: PendingEdit, builtOn: TournamentState, remote: TournamentState): string[] {
-  if (!edit.kinds.includes('scores') || edit.kinds.includes('draw')) return [];
-  return edit.paths.filter((path) => {
+/** Whether nothing that was typed is left to save: what else the change did goes with it. */
+function isAllLost(edit: PendingEdit, lost: Map<string, Loss>): boolean {
+  return lost.size > 0 && edit.paths.every((path) => lost.has(path) || !VALUE_MAPS.has(path.split('/')[0]));
+}
+
+function lostReason(path: string, loss: Loss, edit: PendingEdit, base: TournamentState | null) {
+  if (loss === 'seat') return 'seat-changed';
+  const round = roundOfPath(edit.previous, path)!;
+  return isInPlay(base ?? edit.previous, round) ? 'round-closed' : 'round-not-opened';
+}
+
+/** The lost scores to name. One of a closed round that is stored anyway is not; one typed for another unit always is. */
+function lostScores(
+  edit: PendingEdit,
+  lost: Map<string, Loss>,
+  stored: TournamentState,
+  base: TournamentState | null,
+): LostScore[] {
+  return [...lost].flatMap(([path, loss]) => {
     const [map, key] = path.split('/');
-    const round = SCORE_MAPS.has(map) ? ROUND_KEY.exec(key)?.[1] : undefined;
-    return round !== undefined && isInPlay(builtOn, Number(round)) && !isInPlay(remote, Number(round));
+    if (map !== 'scores' && map !== 'finalScores') return [];
+    if (loss === 'closed' && holds(stored, edit.next, [path])) return [];
+    const value = edit.next[map][key];
+    const typedFor = seatOfPath(edit.previous, path);
+    return [
+      {
+        key,
+        value: typeof value === 'number' ? value : null,
+        reason: lostReason(path, loss, edit, base),
+        unit: null,
+        ...typedFor,
+      },
+    ];
   });
 }
 
-/** Adds a given-up edit to the report, unless what it wanted is what is stored anyway. */
-function report(givenUp: GivenUp, edit: PendingEdit, stored: TournamentState, late: string[]): void {
-  if (holds(stored, edit.next, edit.paths)) return;
-  const scores = late.filter((path) => path.startsWith(SCORE_PATH) && !holds(stored, edit.next, [path]));
-  if (!scores.length) givenUp.changeDropped = true;
-  for (const path of scores) {
-    const key = path.slice(SCORE_PATH.length);
-    givenUp.lateScores.push({ key, value: edit.next.scores[key] ?? null });
-  }
+/** The paths of a change. A score map written whole is named entry by entry: others add entries to it too. */
+function editedPaths(patch: object, previous: TournamentState, next: TournamentState): string[] {
+  return Object.keys(patch).flatMap((path) => {
+    if (path.endsWith(`/${FIREBASE_EMPTY_OBJECT_SENTINEL_KEY}`)) return [];
+    if (!SCORE_MAPS.has(path)) return [path];
+    const before = (previous[path as keyof TournamentState] ?? {}) as Record<string, unknown>;
+    const after = (next[path as keyof TournamentState] ?? {}) as Record<string, unknown>;
+    return Object.keys({ ...before, ...after })
+      .filter((key) => !sameStoredValue(before[key], after[key]))
+      .map((key) => `${path}/${key}`);
+  });
+}
+
+/**
+ * `state` with what can be kept of `edit` applied to it, and what cannot added to `givenUp`; null when nothing of the
+ * edit is left.
+ */
+function applyEdit(
+  state: TournamentState,
+  edit: PendingEdit,
+  stored: TournamentState,
+  base: TournamentState | null,
+  ownIds: ReadonlySet<string>,
+  givenUp: GivenUp,
+): TournamentState | null {
+  const drawMoved =
+    isStale(['draw'], (base ?? edit.previous).revision ?? {}, stored.revision ?? {}) &&
+    !ownIds.has(stored.revision?.draw ?? '');
+  const lost = lostPaths(edit, state);
+  const replayed = isAllLost(edit, lost) ? null : replay(state, edit, drawMoved);
+  const scores = lostScores(edit, lost, stored, base);
+  givenUp.lateScores.push(...scores);
+  // Scores of a round that only a dropped change opened are told with that change.
+  const withChange = scores.some((score) => score.reason === 'round-not-opened');
+  if (withChange || (!replayed && !scores.length && !holds(stored, edit.next, edit.paths)))
+    givenUp.changeDropped = true;
+  return replayed && lost.size ? keepWhatIsLeft(replayed, state, edit, lost) : replayed;
 }
 
 /** The changes made here and not yet known to be stored, in the order they were made. */
@@ -145,8 +228,10 @@ export class PendingEdits {
     const last = this.edits.at(-1);
     if (last && last.previous === previous && last.redo === redo) this.edits.pop();
     const patch = buildTournamentPatch(withoutServerOwned(previous), withoutServerOwned(next));
-    if (!patch) return;
-    this.edits.push({ paths: Object.keys(patch), kinds: kindsOf(patch), previous, next, redo });
+    const paths = patch ? editedPaths(patch, previous, next) : [];
+    if (!paths.length) return;
+    const kinds = kindsOf(Object.fromEntries(paths.map((path) => [path, true])));
+    this.edits.push({ paths, kinds, previous, next, redo });
   }
 
   all(): PendingEdit[] {
@@ -171,19 +256,12 @@ export class PendingEdits {
     base: TournamentState | null,
     ownIds: ReadonlySet<string>,
   ): Rebased {
-    const remote = this.startingState(current, stored);
     const givenUp: GivenUp = { lateScores: [], changeDropped: false };
-    let state = remote;
+    let state = this.startingState(current, stored);
     this.edits = this.edits.filter((edit) => {
-      const builtOn = base ?? edit.previous;
-      const late = latePaths(edit, builtOn, remote);
-      const drawMoved =
-        isStale(['draw'], builtOn.revision ?? {}, stored.revision ?? {}) &&
-        !ownIds.has(stored.revision?.draw ?? '');
-      const replayed = late.length ? null : replay(state, edit, drawMoved);
-      if (replayed) state = replayed;
-      else report(givenUp, edit, stored, late);
-      return replayed !== null;
+      const applied = applyEdit(state, edit, stored, base, ownIds, givenUp);
+      if (applied) state = applied;
+      return applied !== null;
     });
     return { state, ...givenUp };
   }

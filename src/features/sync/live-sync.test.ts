@@ -116,6 +116,9 @@ describe('SyncCoordinator', () => {
     return { coordinator, handlers, transport };
   }
 
+  /** The write id of the first patch sent: what the server stamps what it stores with. */
+  const writeIdOf = (update: SyncTransport['update']) => vi.mocked(update).mock.calls[0][2].writeId;
+
   describe('configure', () => {
     it('reports idle when given no tournamentId', () => {
       const transport = createTransport();
@@ -275,7 +278,7 @@ describe('SyncCoordinator', () => {
       // A remote update now arrives echoing the stale pushed value (1). Since 'a' no
       // longer matches what was pushed (current is 2), it must still be dirty -- the
       // merge should protect the local value 2, not overwrite it with the stale 1.
-      handlers.onValue({ scores: { a: 1 } });
+      handlers.onValue({ scores: { a: 1 }, revision: { scores: writeIdOf(update) } });
       expect(remoteStates.at(-1)?.scores.a).toBe(2);
     });
   });
@@ -356,7 +359,8 @@ describe('SyncCoordinator', () => {
       expect(transport.update).toHaveBeenCalledTimes(1);
 
       // Another admin's value for the same key lands while our push is still in flight.
-      handlers.onValue(marshalForFirebase(createDefaultTournamentState({ scores: { a: 9 } })));
+      const theirs = createDefaultTournamentState({ scores: { a: 9 }, revision: { scores: 'theirs01' } });
+      handlers.onValue(marshalForFirebase(theirs));
       deferred.resolve();
       await vi.advanceTimersByTimeAsync(0);
       coordinator.schedulePush();
@@ -410,7 +414,8 @@ describe('SyncCoordinator', () => {
       await vi.advanceTimersByTimeAsync(400);
       expect(transport.update).toHaveBeenCalledWith('t1', { curRound: 2 }, STAMP);
 
-      handlers.onValue(marshalForFirebase({ ...stored, started: true, curRound: 2 }));
+      const revision = { draw: writeIdOf(transport.update), scores: writeIdOf(transport.update) };
+      handlers.onValue(marshalForFirebase({ ...stored, started: true, curRound: 2, revision }));
       expect(remoteStates.at(-1)?.started).toBe(true);
     });
 

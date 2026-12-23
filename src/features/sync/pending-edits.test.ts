@@ -145,7 +145,10 @@ describe('PendingEdits', () => {
   it('reports a score as late once its round is no longer in play', () => {
     const moved = { ...drawn, curRound: 1 };
     const result = after(score, moved);
-    expect(result).toMatchObject({ lateScores: [{ key: 'r0-rm0-p1', value: 3 }], changeDropped: false });
+    expect(result).toMatchObject({
+      lateScores: [{ key: 'r0-rm0-p1', value: 3, reason: 'round-closed', unit: null }],
+      changeDropped: false,
+    });
     expect(result.state.scores).toEqual({ 'r0-rm0-p0': 5 });
   });
 
@@ -157,7 +160,9 @@ describe('PendingEdits', () => {
 
   it('reports a score as late when the tournament went back to draft', () => {
     const draft = { ...drawn, rounds: [], scores: {} };
-    expect(after(score, draft).lateScores).toEqual([{ key: 'r0-rm0-p1', value: 3 }]);
+    expect(after(score, draft).lateScores).toEqual([
+      { key: 'r0-rm0-p1', value: 3, reason: 'round-closed', unit: null },
+    ]);
   });
 
   it('reports a late tie decision as a dropped change', () => {

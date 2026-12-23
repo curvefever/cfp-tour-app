@@ -28,7 +28,8 @@ export function storeTournament(state: TournamentState): void {
   resetFakeFirebase({ [paths.tournament]: marshalForFirebase(stored) });
 }
 
-const storedValue = () => fakeFirebaseValue(paths.tournament);
+/** The stored tournament as a snapshot carries it: kept, it can be handed over late. */
+export const storedValue = () => fakeFirebaseValue(paths.tournament);
 
 export const storedTournament = () => readStored(storedValue()) as TournamentState;
 
@@ -37,7 +38,7 @@ export function createAdmin() {
   const runtime = createTournamentRuntime();
   let onValue: (payload: unknown) => void = () => {};
   let loseAnswer = false;
-  let snapshotFirst = false;
+  let snapshotFirst: (() => unknown) | null = null;
   const reports: GivenUpReport[] = [];
   const statuses: SyncStatus[] = [];
   const outcomes: string[] = [];
@@ -48,8 +49,9 @@ export function createAdmin() {
       const outcome = await writeTournamentPatch({ data: { tournamentId, patch, summary, ...stamp } });
       outcomes.push(outcome.status);
       if (snapshotFirst) {
-        snapshotFirst = false;
-        onValue(storedValue());
+        const snapshot = snapshotFirst;
+        snapshotFirst = null;
+        onValue(snapshot());
       }
       if (!loseAnswer) return outcome;
       loseAnswer = false;
@@ -90,8 +92,8 @@ export function createAdmin() {
     change: (redo: Redo) => apply(redo, redo),
     /** A change the screen hands over as a finished state. */
     set: (change: Redo) => apply(change),
-    /** The newest stored tournament reaches this admin. */
-    deliver: () => onValue(storedValue()),
+    /** A snapshot reaches this admin: the newest stored tournament, or one kept from earlier. */
+    deliver: (snapshot: unknown = storedValue()) => onValue(snapshot),
     send: () => coordinator.flush(),
     /** Sends what was built on an older tournament; the newer one arrives while it waits, and it goes again. */
     async sendOutdated() {
@@ -101,8 +103,8 @@ export function createAdmin() {
       await sending;
     },
     loseNextAnswer: () => (loseAnswer = true),
-    /** The snapshot of the next write arrives before its answer. */
-    deliverBeforeAnswer: () => (snapshotFirst = true),
+    /** A snapshot arrives before the answer to the next write: that of the write, or one kept from earlier. */
+    deliverBeforeAnswer: (snapshot: () => unknown = storedValue) => (snapshotFirst = snapshot),
     dispose: () => coordinator.dispose(),
   };
   return admin;
