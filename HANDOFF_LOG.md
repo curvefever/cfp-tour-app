@@ -14,7 +14,7 @@ Lifts the limits of running one tournament from several browsers. Reproduced fir
 1. **What is stored** (`ea2d037a`, `ee622fc9`): shared maps written entry by entry, three stamps (`draw`, `scores`, `notes`), kinds of paths, the server's writes of one tournament in turn, `stale` answers.
 2. **The browser** (`b7c5ba21` to `bbad0144`, `5cd777e4`): unsent changes as a list, run again or given up on a newer snapshot. Four review rounds.
 3. **What the admin sees** (`bfa46c42`, `dd9185cf`): the "Not saved" notice, the typed score of a box that goes away, screens handing over functions, deleting a note by its time and text.
-4. **Who is typing** (this commit): presence on every tab, a tag on the room, the lock on long texts.
+4. **Who is typing** (`d4c56442`, `091872fd`, `9c69ba38`): presence on every tab, a tag on the room, the lock on long texts.
 
 ### Decided by the organiser (2026-12-23)
 - Next Round does **not** check whether another admin is typing: only saved scores count, and the admin whose score came too late is told.
@@ -49,7 +49,7 @@ Lifts the limits of running one tournament from several browsers. Reproduced fir
 - Saying which admin made a change.
 - The limits of leaving a tournament (`docs/platform.md`).
 - H3 (limited admins).
-- Left open: backlog H6 to H13 and J6.
+- Left open: backlog H6 to H14 and J6.
 
 ## H5: small fixes around an imported, already played draft (2026-12-23)
 
