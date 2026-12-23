@@ -18,7 +18,7 @@ import { useStoreUpdates } from './useStoreUpdates';
 import { useTournamentNavigation } from './useTournamentNavigation';
 import { useTournamentSync } from './useTournamentSync';
 import { useTournamentStore } from './useTournamentStore';
-import { useTournamentTransfer, type ExportOutcome, type PictureProgress } from './useTournamentTransfer';
+import { useTournamentTransfer, type ExportOutcome, type ImportStatus } from './useTournamentTransfer';
 import { useTrimPictureCache } from './useTrimPictureCache';
 import { useVisitMemory } from './useVisitMemory';
 
@@ -60,8 +60,11 @@ export interface TournamentAppContext {
   createTournamentRecord(testRun: boolean): Promise<string | null>;
   /** Saves the loaded tournament as a file on this device; resolves with what to tell the admin. */
   exportTournament(): Promise<ExportOutcome>;
-  /** Makes a new copy from an exported file and loads it; resolves with what went wrong, or null on success. */
-  importTournament(file: File, testRun: boolean, onPicture: PictureProgress): Promise<string | null>;
+  /** The import that is running, or what the last one had to say. */
+  importStatus: ImportStatus;
+  /** Makes a new copy from an exported file and loads it; `importStatus` says how it goes. */
+  importTournament(file: File, testRun: boolean): Promise<void>;
+  dismissImportMessage(): void;
   /** Starts the loaded tournament (generated rounds included); resolves with an error message, or null on success. */
   startTournamentNow(): Promise<string | null>;
   /** Sends the loaded tournament back to draft, clearing what was played; resolves with an error message, or null. */
@@ -162,7 +165,7 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
     activeTabRef,
     show,
   });
-  const { exportTournament, importTournament } = useTournamentTransfer({
+  const { exportTournament, importStatus, importTournament, dismissImportMessage } = useTournamentTransfer({
     runtime,
     stateRef,
     setupRef,
@@ -218,7 +221,9 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
       exitTournament,
       createTournamentRecord,
       exportTournament,
+      importStatus,
       importTournament,
+      dismissImportMessage,
       startTournamentNow,
       backToDraft,
       changeStatus,
@@ -232,7 +237,9 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
       exitTournament,
       exportTournament,
       hydrated,
+      importStatus,
       importTournament,
+      dismissImportMessage,
       access.isViewer,
       access.spectating,
       access.unlocked,

@@ -52,15 +52,16 @@ export function AdminTournamentList() {
   const index = useTournamentIndex();
   const [testRun, setTestRun] = useState(false);
   const [creating, setCreating] = useState(false);
-  /** The Import button's text while a file is being imported; null otherwise. */
-  const [importing, setImporting] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
   const onProduction = getTourEnvironment(window.location.hostname) === 'prod';
   const groups = adminListGroups(index.summaries, Date.now());
-  const busy = creating || importing !== null;
+  const { progress, message: importMessage } = app.importStatus;
+  const busy = creating || progress !== null;
+  const alert = error || importMessage;
 
   async function createNew() {
+    app.dismissImportMessage();
     setError('');
     setCreating(true);
     const message = await app.createTournamentRecord(testRun);
@@ -68,15 +69,10 @@ export function AdminTournamentList() {
     if (message) setError(message);
   }
 
-  async function importFile(file: File | undefined) {
+  function importFile(file: File | undefined) {
     if (!file) return;
     setError('');
-    setImporting('Importing…');
-    const message = await app.importTournament(file, testRun, (picture, total) =>
-      setImporting(`Importing… picture ${picture} of ${total}`),
-    );
-    setImporting(null);
-    if (message) setError(message);
+    void app.importTournament(file, testRun);
   }
 
   return (
@@ -100,7 +96,7 @@ export function AdminTournamentList() {
               aria-label='Tournament file'
               className='hidden'
               onChange={(event) => {
-                void importFile(event.target.files?.[0]);
+                importFile(event.target.files?.[0]);
                 // So that choosing the same file again is a change.
                 event.target.value = '';
               }}
@@ -108,7 +104,7 @@ export function AdminTournamentList() {
               type='file'
             />
             <Button disabled={busy} onClick={() => fileInput.current?.click()}>
-              {importing ?? 'Import tournament'}
+              {progress ?? 'Import tournament'}
             </Button>
             <Button disabled={busy} onClick={() => void createNew()} variant='primary'>
               {creating ? 'Creating…' : 'New tournament'}
@@ -118,7 +114,7 @@ export function AdminTournamentList() {
         className='mb-0 items-end'
         title='Admin'
       />
-      {error ? <Alert tone='danger'>{error}</Alert> : null}
+      {alert ? <Alert tone='danger'>{alert}</Alert> : null}
       {index.status === 'loading' ? <p className='text-sm text-muted'>Loading the tournaments…</p> : null}
       {index.status === 'unavailable' || index.status === 'error' ? (
         <Alert tone='danger'>The tournament list is unavailable right now.</Alert>

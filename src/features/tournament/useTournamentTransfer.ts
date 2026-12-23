@@ -1,4 +1,4 @@
-import { useCallback, type RefObject } from 'react';
+import { useCallback, useState, type RefObject } from 'react';
 import type { TournamentRuntime } from '../../domain/tournament/runtime';
 import type { ActiveTab, PersistedSetup, TournamentState } from '../../domain/tournament/types';
 import { downloadBlob, sanitizeFilename } from '../../lib/browser-download';
@@ -29,8 +29,18 @@ export interface ExportOutcome {
   message: string;
 }
 
+/** Where an import stands. Held by the app, not by the Admin list, so leaving the list and coming back loses neither. */
+export interface ImportStatus {
+  /** "Importing…", then "Importing… picture 3 of 9", while a file is being imported; null otherwise. */
+  progress: string | null;
+  /** Why the last import did not end on its copy; empty when there is nothing to say. */
+  message: string;
+}
+
+const NO_IMPORT: ImportStatus = { progress: null, message: '' };
+
 /** Told before each picture of an import is sent: which one, counted from 1, of how many. */
-export type PictureProgress = (picture: number, total: number) => void;
+type PictureProgress = (picture: number, total: number) => void;
 
 /** The read's answer: null when it fails, undefined when no answer comes in time. */
 async function answerInTime<T>(read: Promise<T>): Promise<T | null | undefined> {
@@ -142,8 +152,10 @@ export function useTournamentTransfer({
     return exportedOutcome(imageIds.length, Object.keys(images).length);
   }, [flushPending, setupRef, setupSync, stateRef]);
 
+  const [importStatus, setImportStatus] = useState(NO_IMPORT);
+
   /** Resolves with what to show on the list, or null once the copy is loaded. */
-  const importTournament = useCallback(
+  const copyFromFile = useCallback(
     async (file: File, testRun: boolean, onPicture: PictureProgress): Promise<string | null> => {
       // A file that can't be read is not an exported tournament either.
       const parsed = parseTournamentFile(await file.text().catch(() => ''));
@@ -167,5 +179,22 @@ export function useTournamentTransfer({
     [loadTournament, runtime],
   );
 
-  return { exportTournament, importTournament };
+  const importTournament = useCallback(
+    async (file: File, testRun: boolean): Promise<void> => {
+      const show = (progress: string) => setImportStatus({ progress, message: '' });
+      show('Importing…');
+      const message = await copyFromFile(file, testRun, (picture, total) =>
+        show(`Importing… picture ${picture} of ${total}`),
+      );
+      setImportStatus({ progress: null, message: message ?? '' });
+    },
+    [copyFromFile],
+  );
+
+  const dismissImportMessage = useCallback(
+    () => setImportStatus((status) => ({ ...status, message: '' })),
+    [],
+  );
+
+  return { exportTournament, importStatus, importTournament, dismissImportMessage };
 }

@@ -16,6 +16,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 - The copy arrives as a hidden draft with everything in it. An admin checks it and presses Publish; it then goes on from the same round. A copy made by mistake is deleted like any draft.
 - No editable text of a Custom bracket's graph, in the file or on screen.
 - "Back to draft" stays as it is on an imported, already played draft.
+- (2026-12-23) Leaving the Admin list during an import keeps its progress and its message: on return the count shows with both buttons disabled, or the refusal or missing-pictures message is there. An import that works still opens its copy wherever the admin is. So the hook holds the import's state, not the list (the plan had each component hold its own; Export still does).
 
 **Planner's calls** (open to correction).
 - Pictures are in the file, so a copy is complete when the original is deleted, and a file from production can be opened on the test site. At most about 15 MB.
@@ -30,6 +31,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 - Stage 2: `useTournamentTransfer.ts` (export and import), wired in `TournamentProvider`; **Export** in `TournamentStatusPanel`, **Import tournament** in `AdminTournamentList`. `SetupSync.hasReceived` says whether the stored Setup has arrived, so the browser's form stands in only then. `loadTournament` can name the tab, so a finished import ends on Admin even when another tab was opened meanwhile.
 
 **Smaller calls in stage 2** (open to correction).
+- "New tournament" takes an import's message away too, as it did when the list held it.
 - The send of what is waiting is waited for 15 s at most, like each read, so the button never stays on "Exporting…".
 - The tournament is taken as the button is pressed, before any wait, so opening another one meanwhile can't mix the two in one file.
 - The pictures are read one after the other, so on a slow connection each has the whole 15 s. The first read that gets no answer ends the reading and the rest count as unread, so a lost connection costs 15 s for all the pictures; a read that answers with an error or no picture doesn't stop the others.

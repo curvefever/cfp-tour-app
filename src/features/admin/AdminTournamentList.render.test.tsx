@@ -13,7 +13,7 @@ import {
 import { reuseNotePicture, uploadNotePicture } from '../tournaments/note-pictures.server-fns';
 import { uploadScreenshot } from '../tournaments/screenshots.server-fns';
 import { buildTournamentFile } from '../tournaments/tournament-file';
-import { importTournament } from '../tournaments/tournament-lifecycle.server-fns';
+import { createTournament, importTournament } from '../tournaments/tournament-lifecycle.server-fns';
 
 const fixture = fixtureTournaments().find(({ id }) => id === 'ffa37-pooling') as FixtureTournament;
 const [first, second, shared] = [
@@ -44,8 +44,7 @@ function fileHolding(content: string): File {
 async function openList() {
   const view = renderProviderApp({ fixtures: [], role: 'admin' });
   await settle();
-  const tabs = view.getByRole('navigation', { name: 'Tournament sections' });
-  fireEvent.click(within(tabs).getByRole('button', { name: 'Admin' }));
+  openTab(view, 'Admin');
   return view;
 }
 
@@ -53,6 +52,24 @@ async function choose(view: RenderResult, content = JSON.stringify(exported)) {
   fireEvent.change(view.getByLabelText('Tournament file'), { target: { files: [fileHolding(content)] } });
   await settle();
 }
+
+function openTab(view: RenderResult, name: string) {
+  const tabs = view.getByRole('navigation', { name: 'Tournament sections' });
+  fireEvent.click(within(tabs).getByRole('button', { name }));
+}
+
+/** A server call that waits for the test to answer it. */
+function heldCall<T>() {
+  let answer: (value: T) => void = () => {};
+  let fail: (error: Error) => void = () => {};
+  const call = new Promise<T>((resolve, reject) => {
+    answer = resolve;
+    fail = reject;
+  });
+  return { call, answer, fail };
+}
+
+const MISSING_PICTURE = 'The copy is under Drafts, but 1 of its 3 pictures could not be added.';
 
 const loadedId = () => new URLSearchParams(window.location.search).get('t');
 const copyId = () => vi.mocked(importTournament).mock.calls[0][0].data.tournamentId;
@@ -112,8 +129,7 @@ describe('Import on the admin list', () => {
     await choose(view);
     expect(view.getByRole('button', { name: 'Importing… picture 1 of 3' })).toHaveProperty('disabled', true);
     expect(view.getByRole('button', { name: 'New tournament' })).toHaveProperty('disabled', true);
-    const tabs = view.getByRole('navigation', { name: 'Tournament sections' });
-    fireEvent.click(within(tabs).getByRole('button', { name: 'Tournaments' }));
+    openTab(view, 'Tournaments');
     act(() => release());
     await settle();
 
@@ -165,6 +181,67 @@ describe('Import on the admin list', () => {
     expect(loadedId()).toBeNull();
     expect(view.getByRole('button', { name: 'Import tournament' })).toHaveProperty('disabled', false);
   });
+
+  it('shows the running import again after the list was left, with both buttons still disabled', async () => {
+    const [shot1, shot2] = [heldCall<{ imageId: string }>(), heldCall<{ imageId: string }>()];
+    vi.mocked(uploadScreenshot).mockReturnValueOnce(shot1.call).mockReturnValueOnce(shot2.call);
+    const view = await openList();
+    await choose(view);
+
+    openTab(view, 'Tournaments');
+    act(() => shot1.answer({ imageId: 'newShot00001' }));
+    await settle();
+    openTab(view, 'Admin');
+
+    expect(view.getByRole('button', { name: 'Importing… picture 2 of 3' })).toHaveProperty('disabled', true);
+    expect(view.getByRole('button', { name: 'New tournament' })).toHaveProperty('disabled', true);
+  });
+
+  it('keeps the message of a picture that failed while the admin was away', async () => {
+    const shot = heldCall<{ imageId: string }>();
+    vi.mocked(uploadScreenshot).mockReturnValueOnce(shot.call);
+    const view = await openList();
+    await choose(view);
+
+    openTab(view, 'Tournaments');
+    shot.fail(new Error('Lost connection.'));
+    await settle();
+    openTab(view, 'Admin');
+
+    expect(view.getByText(MISSING_PICTURE)).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Import tournament' })).toHaveProperty('disabled', false);
+  });
+
+  it('keeps a refusal that came while the admin was away', async () => {
+    const creation = heldCall<undefined>();
+    vi.mocked(importTournament).mockReturnValue(creation.call);
+    const view = await openList();
+    await choose(view);
+
+    openTab(view, 'Tournaments');
+    creation.fail(new Error('The server says no.'));
+    await settle();
+    openTab(view, 'Admin');
+
+    expect(view.getByText('The server says no.')).toBeTruthy();
+  });
+
+  it.each(['Tournament file', 'New tournament'])(
+    'takes the message away at the next start (%s)',
+    async (next) => {
+      vi.mocked(uploadScreenshot).mockRejectedValueOnce(new Error('Lost connection.'));
+      const view = await openList();
+      await choose(view);
+      // Neither call is answered, so the list stays to be read.
+      vi.mocked(importTournament).mockReturnValue(heldCall<undefined>().call);
+      vi.mocked(createTournament).mockReturnValue(heldCall<undefined>().call);
+
+      if (next === 'New tournament') fireEvent.click(view.getByRole('button', { name: next }));
+      else await choose(view);
+
+      expect(view.queryByText(MISSING_PICTURE)).toBeNull();
+    },
+  );
 
   it('counts a picture the file does not hold, and sends nothing for it', async () => {
     const view = await openList();
