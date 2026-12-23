@@ -60,6 +60,7 @@ Whole tournaments played through a copy of the real engine, made-up strengths, n
 - Changed expectation: `bracket-projection-real-draw.test.ts`, the best of a place is now the last seed (worked out by hand: room totals 22 and 23, 12 repeats, both the fewest possible). Existing tests with literal draws run at rules version 1 with their literals untouched.
 - Stage 3 checks: lint, format and types clean on the changed files; `vitest related` 418 files, 11134 tests passed (run before the last comment and test edits; the covering files rerun after, 73 files, 932 tests). No e2e and no live check, as the plan said.
 - Full suite: passed on `6d4cda6d`.
+- Live check (test site, 2026-12-23, build `a1ee1a22`, signed in; a throwaway 2v2v2v2 test run "E4 check, can be deleted", 31 teams, double elimination, no pooling phase, `1798055336036`, left there started, at Round 10): stored with rules version 2. Rounds 1 to 10 drawn with made-up scores: every seated team sits once per round and the room sizes are the planned ones; Next Round answers in under 60 ms, measured in the page; no console error. Previous, then Next Round gave the same draw at Rounds 7, 8 and 9. At Round 10 a changed score gave another draw, and with the score put back the first draw returned, so the round is really drawn again. A Custom bracket run generated before this build (`1796560236768`, 37 players) shows the same Bracket page before and after the deploy; nothing in it was changed.
 
 ### Out of scope
 - Any change to the weights or curves of the draws.
