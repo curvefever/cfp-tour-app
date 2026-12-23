@@ -58,6 +58,9 @@ interface SentWrite {
   known: string[];
 }
 
+/** A Start or back to draft call: it lists no paths. */
+const isStatusCall = (write: SentWrite) => write.paths.length === 0;
+
 /** `not-sent`: there was nothing to send, or nothing could be sent yet. */
 type PushResult = PatchOutcome['status'] | 'not-sent' | 'failed';
 
@@ -303,7 +306,8 @@ export class SyncCoordinator {
     // Whether a snapshot that carries the write has arrived: then it, or a later one, is what is stored.
     const seen = !this.unconfirmed.includes(sent);
     this.pending.drop(sent.edits);
-    this.unconfirmed = [];
+    // This patch covers the ones that failed before it. A status call still waiting stays: it may carry later changes.
+    this.unconfirmed = this.unconfirmed.filter(isStatusCall);
     this.history.replace(sent.known, writtenStamps(kindsOf(patch)), sent.id);
     if (!this.remoteReceivedSincePush) this.base = savedState(sent, base, patch);
     // Every snapshot that arrived during the send was taken before the write: the write is laid over the last of them,

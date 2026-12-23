@@ -847,16 +847,23 @@ describe("a team member's box under another admin's change", () => {
   });
 });
 
+/** Back to draft as the screen presses it; nothing is stored until `store` runs. */
+function pressBackToDraft(admin: ReturnType<typeof createAdmin>, stored: TournamentState) {
+  const reset = resetTournamentState(admin.shown());
+  const patch = buildTournamentPatch(withoutServerOwned(stored), withoutServerOwned(reset))!;
+  const write = admin.ownWrite(reset);
+  const data = { tournamentId: 'cup', patch, writeId: write.writeId };
+  return { write, store: () => returnTournamentToDraft({ data }) };
+}
+
 /** Back to draft as the screen does it; `meanwhile` happens before the call's answer is in. */
 async function sendToDraft(
   admin: ReturnType<typeof createAdmin>,
   stored: TournamentState,
   meanwhile: () => Promise<void> = () => Promise.resolve(),
 ) {
-  const reset = resetTournamentState(admin.shown());
-  const patch = buildTournamentPatch(withoutServerOwned(stored), withoutServerOwned(reset))!;
-  const write = admin.ownWrite(reset);
-  await returnTournamentToDraft({ data: { tournamentId: 'cup', patch, writeId: write.writeId } });
+  const { write, store } = pressBackToDraft(admin, stored);
+  await store();
   await meanwhile();
   write.saved();
   admin.change(resetTournamentState);
@@ -985,14 +992,21 @@ describe.each([31, 37, 43, 53])('a note carried back to draft (%i players)', (co
   });
 });
 
-/** Start as the screen presses it, with what is still unsent; the call is stored, and its answer is not in yet. */
-async function pressStart(admin: ReturnType<typeof createAdmin>, stored: TournamentState) {
+/** Start as the screen presses it, with what is still unsent; nothing is stored until `store` runs. */
+function beginStart(admin: ReturnType<typeof createAdmin>, stored: TournamentState) {
   const started = { ...admin.shown(), curRound: 0 };
   const patch = buildTournamentPatch(withoutServerOwned(stored), withoutServerOwned(started)) ?? {
     curRound: 0,
   };
   const write = admin.ownWrite(started);
-  await startTournament({ data: { tournamentId: 'cup', patch, writeId: write.writeId } });
+  const data = { tournamentId: 'cup', patch, writeId: write.writeId };
+  return { write, store: () => startTournament({ data }) };
+}
+
+/** Start pressed and stored; its answer is not in yet. */
+async function pressStart(admin: ReturnType<typeof createAdmin>, stored: TournamentState) {
+  const { write, store } = beginStart(admin, stored);
+  await store();
   return write;
 }
 
@@ -1114,3 +1128,61 @@ describe.each([31, 37, 43, 53])('while Start waits for its answer (%i players)',
     expect(storedTournament().title).toBe('Theirs');
   });
 });
+
+/**
+ * The debounce runs out and the patch goes out; `meanwhile` happens while it is on its way, after its snapshot was
+ * taken. The patch is then answered, and nothing else goes out.
+ */
+async function sendPatchWith(admin: ReturnType<typeof createAdmin>, meanwhile: () => void) {
+  admin.deliverBeforeAnswer(() => {
+    const snapshot = storedValue();
+    meanwhile();
+    return snapshot;
+  });
+  await vi.advanceTimersByTimeAsync(3_600_000);
+}
+
+describe.each([31, 37, 43, 53])(
+  'an earlier patch answered while a status change waits (%i players)',
+  (count) => {
+    it('applies a change Start carries once, when the answer of Start is not in', async () => {
+      const stored = { ...ffa(count, false), scores: {}, reserves: ['X'] };
+      storeTournament(stored);
+      const a = createAdmin();
+      let storeStart: () => Promise<unknown> = () => Promise.resolve();
+      a.change(reserve('One'));
+      await sendPatchWith(a, () => {
+        a.change(reserve('Two'));
+        storeStart = beginStart(a, stored).store;
+      });
+      await storeStart();
+      a.deliver();
+      await a.send();
+
+      expect(storedTournament().reserves).toEqual(['X', 'One', 'Two']);
+      expect(a.shown().reserves).toEqual(['X', 'One', 'Two']);
+      expect(a.reports).toEqual([]);
+    });
+
+    it('names no score that back to draft removed', async () => {
+      const scored = scoreCurrentRound(ffa(count), 0);
+      const [first, second] = Object.entries(scored.scores).slice(-2) as [string, number][];
+      const stored = without(without(scored, first[0]), second[0]);
+      storeTournament(stored);
+      const a = createAdmin();
+      let storeDraft: () => Promise<unknown> = () => Promise.resolve();
+      a.change(typed(...first));
+      await sendPatchWith(a, () => {
+        a.change(typed(...second));
+        storeDraft = pressBackToDraft(a, stored).store;
+      });
+      await storeDraft();
+      a.deliver();
+      await a.send();
+
+      expect(storedTournament().scores ?? {}).toEqual({});
+      expect(a.shown().scores).toEqual({});
+      expect(a.reports).toEqual([]);
+    });
+  },
+);
