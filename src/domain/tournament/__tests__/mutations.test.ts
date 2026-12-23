@@ -2030,6 +2030,38 @@ describe('addWalkUpTeam', () => {
     const state = createDefaultTournamentState({ gameFormat: 'ffa-individual', players: ['P1', 'P2'] });
     expect(addWalkUpTeam(state, newTeam)).toEqual({ status: 'blocked', reason: 'room-cap' });
   });
+
+  const withPlayers = (...names: string[]) => ({ ...newTeam, members: names.map((name) => ({ name })) });
+
+  it.each([false, true])(
+    'refuses a player who is in it twice or listed already, with where (started: %s)',
+    (started) => {
+      const state = {
+        ...generatedTeams(31, started),
+        reserves: [{ teamId: 'r1', teamName: 'Bench', members: [{ name: 'Hal' }, null] }],
+        reserveIndividuals: [{ name: 'Eve' }],
+      };
+      const cases = [
+        [['Kim', 'Kim'], '"Kim" is listed twice in team Late Team — every player can be listed only once.'],
+        [['Kim', 'a3'], '"a3" is already registered in team Team 4 — pick a different name.'],
+        [['Hal', 'Lee'], '"Hal" is already registered in reserve team Bench — pick a different name.'],
+        [['Kim', 'Eve'], '"Eve" is already registered as an individual reserve — pick a different name.'],
+      ] as const;
+      for (const [names, message] of cases) {
+        expect(addWalkUpTeam(state, withPlayers(...names))).toEqual({
+          status: 'blocked',
+          reason: 'duplicate-player',
+          message,
+        });
+      }
+    },
+  );
+
+  it('adds a team whose players differ only in capitals from registered ones', () => {
+    const result = addWalkUpTeam(generatedTeams(31, true), withPlayers('A3', 'B3'));
+    if (result.status !== 'added') throw new Error(JSON.stringify(result));
+    expect(result.state.players).toHaveLength(32);
+  });
 });
 
 describe('the name of a unit that left the tournament is not given to a new one', () => {

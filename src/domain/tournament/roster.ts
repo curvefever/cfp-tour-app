@@ -148,32 +148,6 @@ export function rosterNames(entries: ReadonlyArray<string | TournamentTeam>): st
   return entries.flatMap((entry) => (isTournamentTeam(entry) ? teamNames(entry) : [entry]));
 }
 
-/**
- * The first problem with a typed roster and its reserves, as the text to tell the organiser, or null when it can be
- * loaded: a name the database can't store, a team with no player listed, a name used twice. Checked in that order, for
- * teams and for players alike. `units` is the roster followed by the reserves.
- */
-export function typedRosterProblem(
-  units: ReadonlyArray<string | TournamentTeam>,
-  individualReserves: readonly TeamMember[],
-): string | null {
-  const unstorable = findUnstorableNames([
-    ...rosterNames(units),
-    ...individualReserves.map((member) => member.name),
-  ]);
-  if (unstorable.length) return unstorableNamesMessage(unstorable);
-  const teams = units.filter(isTournamentTeam);
-  const empty = teams.filter((team) => team.members.every((member) => !member));
-  if (empty.length) {
-    return `These team(s) have no players listed at all — add at least one "TeamName, Player1, ..." member, or remove the line:\n\n${empty.map((team) => team.teamName).join('\n')}`;
-  }
-  const duplicates = findDuplicateDisplayNames(units);
-  if (!duplicates.length) return null;
-  return teams.length
-    ? `These team name(s) are used more than once across the roster and reserves — every team needs a unique name:\n\n${duplicates.join('\n')}`
-    : `These name(s) are used more than once across the roster and reserves — every player needs a unique name:\n\n${duplicates.join('\n')}`;
-}
-
 export function buildTeamMap(
   state: Pick<TournamentState, 'players' | 'reserves'>,
 ): Record<string, TournamentTeam> {
@@ -223,10 +197,16 @@ export function resolveUnitQuery(
   state: Pick<TournamentState, 'gameFormat' | 'players' | 'reserves'>,
   query: string,
 ): string | null {
-  const normalized = query.trim().toLowerCase();
+  const asTyped = query.trim();
+  const normalized = asTyped.toLowerCase();
   if (!normalized) return null;
   const keys = [...rosterKeys(state.players), ...rosterKeys(state.reserves)];
   const candidates = keys.map((key) => ({ key, info: unitDisplay(state, key) }));
+  // An identical spelling wins over one that differs in capitals: "Ann" and "ann" are two players.
+  const spelled =
+    candidates.find(({ info }) => info.label === asTyped) ??
+    candidates.find(({ info }) => info.members?.includes(asTyped));
+  if (spelled) return spelled.key;
   const exactLabel = candidates.find(({ info }) => info.label.toLowerCase() === normalized);
   if (exactLabel) return exactLabel.key;
   const exactMember = candidates.find(({ info }) =>

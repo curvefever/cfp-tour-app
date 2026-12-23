@@ -3,7 +3,8 @@ import { getGameFormat } from '../../../domain/tournament/formats';
 import { resetRoster } from '../../../domain/tournament/tournament-resets';
 import { reloadRosterBeforeStart } from '../../../domain/tournament/pre-start-edits';
 import { parseTypedRoster, rosterBoxTexts } from '../../../domain/tournament/roster-box';
-import { rosterFitsFormat, rosterKeys, typedRosterProblem } from '../../../domain/tournament/roster';
+import { typedRosterProblem } from '../../../domain/tournament/player-names';
+import { rosterFitsFormat, rosterKeys } from '../../../domain/tournament/roster';
 import type { TournamentState } from '../../../domain/tournament/types';
 import { Button, ButtonRow, SectionPanel, Textarea } from '../../../components/ui';
 import { EditAnywayButton } from '../../presence/EditAnywayButton';
@@ -75,7 +76,7 @@ export function RosterPanel({ onLoaded }: { onLoaded: () => void }) {
   function loadRoster() {
     if (!format) return;
     const typed = parseTypedRoster(setup, teamSize, runtime.ids);
-    const problem = typedRosterProblem([...typed.players, ...typed.reserves], typed.reserveIndividuals);
+    const problem = typedRosterProblem(typed);
     if (problem) {
       window.alert(problem);
       return;

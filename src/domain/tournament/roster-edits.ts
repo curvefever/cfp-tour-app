@@ -2,6 +2,7 @@ import { moveConfirmation } from './confirmations';
 import { withDefenderKeysMoved } from './defender-move';
 import { moveDeclaration } from './declared-absences';
 import { moveBackMark } from './likely-absentees';
+import { playerNameTaken } from './player-names';
 import { renameInRemovalRecords } from './removal-record';
 import { renameInSchedule } from './rename-unit';
 import { findUnit, findUnstorableNames, isWithdrawnName, teamNames } from './roster';
@@ -16,6 +17,7 @@ export type RosterEditRefusal =
   | 'empty-name'
   | 'same-name'
   | 'duplicate-name'
+  | 'duplicate-player'
   | 'withdrawn-name'
   | 'unstorable-name'
   | 'swap-closed'
@@ -72,13 +74,23 @@ export function renameIndividualResult(
   };
 }
 
-/** What follows a player to the new spelling of their name: the confirmation, the back mark and the declaration. */
+/**
+ * What follows a player to the new spelling of their name: the confirmation, the back mark and the declaration. When
+ * another player still has the old name (a stored repeat), the two shared them, so both keep them.
+ */
 function followRename(state: TournamentState, oldName: string, newName: string): TournamentState {
-  return moveDeclaration(
+  const moved = moveDeclaration(
     moveBackMark(moveConfirmation(state, oldName, newName), oldName, newName),
     oldName,
     newName,
   );
+  if (!playerNameTaken(moved, oldName)) return moved;
+  return {
+    ...moved,
+    confirmations: { ...state.confirmations, ...moved.confirmations },
+    declaredAbsent: { ...state.declaredAbsent, ...moved.declaredAbsent },
+    backFromAbsence: { ...state.backFromAbsence, ...moved.backFromAbsence },
+  };
 }
 
 export function updateTeam(
@@ -98,7 +110,7 @@ export function updateTeam(
   return refused ? state : { ...state, players };
 }
 
-/** Renames one team member; their confirmation follows the new spelling. */
+/** Renames one team member, unless another player has the new name; their marks follow the new spelling. */
 export function renameTeamMember(
   state: TournamentState,
   teamId: string,
@@ -108,7 +120,7 @@ export function renameTeamMember(
   const trimmed = newName.trim();
   const team = findUnit(state.players, teamId);
   const oldName = typeof team === 'object' ? team.members[memberIndex]?.name : undefined;
-  if (!oldName || !trimmed || trimmed === oldName) return state;
+  if (!oldName || !trimmed || trimmed === oldName || playerNameTaken(state, trimmed)) return state;
   const renamed = updateTeam(state, teamId, (entry) => ({
     ...entry,
     members: entry.members.map((item, index) =>

@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { removeRosterUnit } from '../../domain/tournament/unit-removal';
+import { addReserveIndividual } from '../../domain/tournament/member-swaps';
 import { renameIndividual } from '../../domain/tournament/roster-edits';
 import { returnUnit } from '../../domain/tournament/unit-return';
 import { swapIndividual, swapTeam } from '../../domain/tournament/unit-swaps';
@@ -201,13 +202,18 @@ describe('＋ Bring back', () => {
     expect(button('Bring back P5')).not.toBeNull();
   });
 
-  it('says it in the row when the name is registered again, and offers no button', () => {
-    const start = { ...started(), players: started().players };
-    const swapped = swapIndividual(renameIndividual(start, 'P1', 'Ann'), 'Ann', 'ann');
+  it('says it in the row when a name is registered again, and offers no button', () => {
+    const removed = removeRosterUnit({ ...generated(8, TEAMS), started: true }, 't1');
+    show(addReserveIndividual(removed, { name: 'a0' }));
+    expect(text()).toContain('can\'t come back: "a0" is registered again');
+    expect(button('Bring back Team 1')).toBeNull();
+  });
+
+  it('keeps the button when the name registered since differs in capitals', () => {
+    const swapped = swapIndividual(renameIndividual(started(), 'P1', 'Ann'), 'Ann', 'ann');
     show(swapped);
     expect(text()).toContain('Ann · swapped out in Round 1 for ann');
-    expect(text()).toContain('can\'t come back: "Ann" is registered again');
-    expect(button('Bring back Ann')).toBeNull();
+    expect(button('Bring back Ann')).not.toBeNull();
   });
 });
 

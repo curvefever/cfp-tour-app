@@ -2,8 +2,15 @@ import { unmarkOneScoreTeamMemberAbsent } from './absence-answers';
 import { hasPlayedAnyMatch } from './absences';
 import { getGameFormat } from './formats';
 import { memberChangeRound, withMemberChangeRecorded } from './member-history';
+import { playerNameRefusal, playerNameTaken, type Leaving } from './player-names';
 import { setTeamDefender, updateTeam } from './roster-edits';
-import { findUnit, findUnstorableNames, rosterNames, unstorableNamesMessage, withoutUnit } from './roster';
+import {
+  findUnit,
+  findUnstorableNames,
+  isDisplayNameTaken,
+  isTournamentTeam,
+  unstorableNamesMessage,
+} from './roster';
 import { roundInPlayOf, roundsInPlay } from './round-columns';
 import { getDefenderIndex } from './scoring';
 import { teamMemberPlayed } from './players-who-played';
@@ -14,63 +21,52 @@ import type { TeamMember, TournamentState, TournamentTeam } from './types';
  * scores are stored by seat and slot), so no reserve window applies: they work before the start and in any round.
  */
 
-/** The names in use across the roster, lower-cased; the outgoing member and one reserve entry do not count. */
-function namesInUse(state: TournamentState, outgoing?: string, ignoredReserve?: number): string[] {
-  const names = [
-    ...rosterNames(state.players),
-    ...rosterNames(state.reserves),
-    ...state.reserveIndividuals.filter((_, index) => index !== ignoredReserve).map((member) => member.name),
-  ];
-  const at = outgoing === undefined ? -1 : names.indexOf(outgoing);
-  return names.filter((_, index) => index !== at).map((name) => name.trim().toLowerCase());
+/**
+ * The names of a unit that are registered already, spelled the same, like with like: its own name (a team's) among the
+ * units', its players' among the players. What `leaving` says doesn't count.
+ */
+function registeredNamesOf(
+  state: TournamentState,
+  unit: string | TournamentTeam,
+  leaving: Leaving = {},
+): string[] {
+  if (!isTournamentTeam(unit)) return playerNameTaken(state, unit, leaving) ? [unit] : [];
+  const players = unit.members.flatMap((member) =>
+    member && playerNameTaken(state, member.name, leaving) ? [member.name] : [],
+  );
+  return isDisplayNameTaken(state, unit.teamName, leaving.unitKeys) ? [unit.teamName, ...players] : players;
 }
 
 /**
- * The first name of a unit (a player's name, or a team's name and its members') that is registered already as another
- * unit, a team's member or an individual reserve, ignoring case; undefined when all are free. For a unit that left and
- * wants its place back: the names it had may have been taken since.
+ * The first name of a unit (a player's name, or a team's name and its members') that is registered again; undefined
+ * when all are free. For a unit that left and wants its place back: the names it had may have been taken since.
  */
 export function unitNameInUse(
   state: TournamentState,
   unit: string | TournamentTeam,
   shared: readonly string[] = [],
 ): string | undefined {
-  const taken = new Set(namesInUse(state));
-  const ignored = new Set(shared.map((name) => name.trim().toLowerCase()));
-  return rosterNames([unit]).find((name) => {
-    const lower = name.trim().toLowerCase();
-    return taken.has(lower) && !ignored.has(lower);
-  });
+  const ignored = new Set(shared.map((name) => name.trim()));
+  return registeredNamesOf(state, unit).find((name) => !ignored.has(name.trim()));
 }
 
 /**
  * The names of the unit on the roster (its own, a team's members') that another unit, member or individual reserve
- * uses too, ignoring case: the roster accepts "Ann" and "ann". Recorded when the unit leaves, so that taking its names
- * back later is not refused for a clash that was already there.
+ * has too: a repeat stored before repeats were refused. Recorded when the unit leaves, so that taking its names back
+ * later is not refused for a clash that was already there.
  */
 export function namesSharedWithOthers(state: TournamentState, key: string): string[] {
   const unit = findUnit(state.players, key) ?? findUnit(state.reserves, key);
-  if (unit === undefined) return [];
-  const others = new Set(
-    [
-      ...rosterNames(withoutUnit(state.players, key) as Array<string | TournamentTeam>),
-      ...rosterNames(withoutUnit(state.reserves, key) as Array<string | TournamentTeam>),
-      ...state.reserveIndividuals.map((member) => member.name),
-    ].map((name) => name.trim().toLowerCase()),
-  );
-  return rosterNames([unit]).filter((name) => others.has(name.trim().toLowerCase()));
+  return unit === undefined ? [] : registeredNamesOf(state, unit, { unitKeys: [key] });
 }
 
 /** Why a name can't be added or swapped in, or null when it is free to use. */
-function nameRefusal(state: TournamentState, name: string, outgoing?: string, ignoredReserve?: number) {
+function nameRefusal(state: TournamentState, name: string, reserveIndex?: number) {
   const trimmed = name.trim();
   if (!trimmed) return 'Enter a name.';
   const unstorable = findUnstorableNames([trimmed]);
   if (unstorable.length) return unstorableNamesMessage(unstorable);
-  if (namesInUse(state, outgoing, ignoredReserve).includes(trimmed.toLowerCase())) {
-    return `"${trimmed}" is already registered — pick a different name.`;
-  }
-  return null;
+  return playerNameRefusal(state, trimmed, { reserveIndex });
 }
 
 const isTeamFormat = (state: TournamentState) => Boolean(getGameFormat(state.gameFormat)?.teamSize);
@@ -114,10 +110,10 @@ export function memberSwapRefusal(
   if (reserveIndex !== undefined && state.reserveIndividuals[reserveIndex]?.name !== incoming.name) {
     return "That reserve isn't on the list any more.";
   }
-  if (incoming.name.trim().toLowerCase() === outgoing.name.trim().toLowerCase()) {
+  if (incoming.name.trim() === outgoing.name.trim()) {
     return `"${outgoing.name}" is already in that slot.`;
   }
-  return nameRefusal(state, incoming.name, outgoing.name, reserveIndex);
+  return nameRefusal(state, incoming.name, reserveIndex);
 }
 
 /**
@@ -211,7 +207,7 @@ export function slotFillRefusal(
   if (reserveIndex !== undefined && state.reserveIndividuals[reserveIndex]?.name !== member.name) {
     return "That reserve isn't on the list any more.";
   }
-  return nameRefusal(state, member.name, undefined, reserveIndex);
+  return nameRefusal(state, member.name, reserveIndex);
 }
 
 /**

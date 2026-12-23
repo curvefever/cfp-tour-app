@@ -139,6 +139,54 @@ describe('Load roster & reserves, teams: the first problem of a typed roster', (
   });
 });
 
+describe('Load roster & reserves, teams: a player is listed once', () => {
+  const teams = (roster: string, reserves = '', reserveIndividuals = '') =>
+    load({ gameFormat: 'team-2v2', roster, reserves, reserveIndividuals });
+
+  it.each([
+    ['twice in one team', 'Red, Ann, Ann', '', '', 'Ann — Red (2 times)'],
+    ['in two teams', 'Red, Ann, Bob\nBlue, Ann, Dee', '', '', 'Ann — Red, Blue'],
+    [
+      'in a team and a reserve team',
+      'Red, Ann, Bob',
+      'Green, Ann, Fay',
+      '',
+      'Ann — Red, Green (reserve team)',
+    ],
+    [
+      'in a reserve team and among the individual reserves',
+      'Red, Cy, Bob',
+      'Green, Ann, Fay',
+      'Ann',
+      'Ann — Green (reserve team), individual reserves',
+    ],
+    [
+      'twice among the individual reserves',
+      'Red, Cy, Bob',
+      '',
+      'Ann\nAnn',
+      'Ann — individual reserves (2 times)',
+    ],
+  ])('refuses a player listed %s, and stores nothing', (_, roster, reserves, individuals, line) => {
+    teams(roster, reserves, individuals);
+    expect(alerts).toEqual([
+      `These player(s) are listed more than once across the roster and reserves — every player can be listed only once:\n\n${line}`,
+    ]);
+    expect(saved).toHaveLength(0);
+    expect(loaded).toBe(0);
+  });
+
+  it.each([
+    ['names that differ only in capitals', 'Red, Ann, ann\nBlue, ANN, Dee'],
+    ['teams called like their own player or another team’s', 'Ann, Ann, Bob\nBlue, Red, Dee\nRed, Blue'],
+    ['vacant slots', 'Red, Ann\nBlue, Cy'],
+  ])('loads %s', (_, roster) => {
+    teams(roster);
+    expect(alerts).toEqual([]);
+    expect(saved).toHaveLength(1);
+  });
+});
+
 describe('Load roster & reserves compares with the roster in use', () => {
   const inUse = createDefaultTournamentState({
     players: ['Ann', 'Bob', 'Cy'],

@@ -42,6 +42,8 @@ const team = (id: string, name = id, members = ['Ann', 'Bo']): TournamentTeam =>
   teamName: name,
   members: members.map((member) => ({ name: member })),
 });
+const playerOf = (state: TournamentState, teamIndex: number) =>
+  (state.players as TournamentTeam[])[teamIndex]?.members[0]?.name ?? '';
 const withPlayers = (state: TournamentState, ...extra: string[]) => ({
   ...state,
   players: [...(state.players as string[]), ...extra],
@@ -128,6 +130,15 @@ describe('swapTeamResult: the first check that fails is the reason', () => {
     ['the swap window closed', closed, 't1', team('nt'), 'swap-closed'],
     ['a team id already on the roster', state, 't1', team('t2', 'Fresh'), 'duplicate-name'],
     ['a team name another team has', state, 't1', team('nt', 'Team 2'), 'duplicate-name'],
+    [
+      'a player another team has',
+      state,
+      't1',
+      team('nt', 'Fresh', [playerOf(state, 1), 'Bo']),
+      'duplicate-player',
+    ],
+    ['a player listed twice', state, 't1', team('nt', 'Fresh', ['Bo', 'Bo']), 'duplicate-player'],
+    ['a player of the outgoing team', state, 't1', team('nt', 'Fresh', [playerOf(state, 0), 'Bo']), 'done'],
     ['a name that cannot be stored', state, 't1', team('nt', 'Fresh', ['A.nn', 'Bo']), 'unstorable-name'],
     ['a team that is not in play', withTeam(team('ghost')), 'ghost', team('nt', 'Fresh'), 'not-in-play'],
     ['a free team', state, 't1', team('nt', 'Fresh'), 'done'],
@@ -145,7 +156,17 @@ describe('swapTeamResult: the first check that fails is the reason', () => {
     else expect(wrapped).toBe(from);
   });
 
+  it('takes a reserve team that shares a player with a roster team: it is not checked again', () => {
+    const benched = team('rt', 'Bench', [playerOf(state, 1), 'Bo']);
+    expect(refusedWith(swapTeamResult({ ...state, reserves: [benched] }, 't1', benched))).toBe('done');
+  });
+
   it('gives the first of two failing checks', () => {
+    const taken = playerOf(state, 1);
+    expect(refusedWith(swapTeamResult(state, 't1', team('nt', 'Team 2', [taken])))).toBe('duplicate-name');
+    expect(refusedWith(swapTeamResult(state, 't1', team('nt', 'Fresh', [taken, 'A.nn'])))).toBe(
+      'duplicate-player',
+    );
     expect(refusedWith(swapTeamResult(bracketPlayers(), 'P1', team('nt', 'Fresh', ['A.nn'])))).toBe(
       'not-a-team-format',
     );

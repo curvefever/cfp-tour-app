@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { playerNameRefusal } from '../../domain/tournament/player-names';
 import { renameTeamMember, setTeamDefender } from '../../domain/tournament/roster-edits';
 import type { TeamMember, TournamentState, TournamentTeam } from '../../domain/tournament/types';
 import { Button } from '../../components/ui';
@@ -113,9 +114,14 @@ export function TeamMemberRow({
             size='sm'
             title='Rename member'
             onClick={() => {
-              const value = window.prompt(`Rename "${member.name}" to:`, member.name);
-              if (value?.trim() && !refuseUnstorableNames([value]))
-                app.updateState((current) => renameTeamMember(current, team.teamId, memberIndex, value));
+              const value = window.prompt(`Rename "${member.name}" to:`, member.name)?.trim();
+              if (!value || value === member.name || refuseUnstorableNames([value])) return;
+              const refusal = playerNameRefusal(state, value);
+              if (refusal) {
+                window.alert(refusal);
+                return;
+              }
+              app.updateState((current) => renameTeamMember(current, team.teamId, memberIndex, value));
             }}
           >
             ✎

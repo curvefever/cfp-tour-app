@@ -7,7 +7,7 @@ import { generateTournament } from '../generation';
 import { freeWinCounts } from '../swiss-pairing';
 import { lateJoinersOf } from '../late-joiners';
 import { isLikelyAbsent } from '../likely-absentees';
-import { addReserveIndividual } from '../member-swaps';
+import { addReserveIndividual, unitNameInUse } from '../member-swaps';
 import { pointsByHandKey, pointsByHandOf } from '../hand-points';
 import { setPointsByHand, withHand } from '../points-by-hand';
 import { computeRankings } from '../rankings';
@@ -341,19 +341,29 @@ describe('a 2v2 team with a vacant slot', () => {
     const memberElsewhere = {
       ...removed,
       players: (removed.players as TournamentTeam[]).map((team) =>
-        team.teamId === 't5' ? { ...team, members: [{ name: 'A3' }, team.members[1]] } : team,
+        team.teamId === 't5' ? { ...team, members: [{ name: 'a3' }, team.members[1]] } : team,
       ),
     };
     expect(returnRefusal(memberElsewhere, 't4')).toEqual({ reason: 'name-in-use', name: 'a3' });
     expect(canUndoRemoval(memberElsewhere, 't4')).toBe(false);
     const nameElsewhere = {
       ...removed,
-      reserves: [{ teamId: 'x', teamName: 'team 4', members: [{ name: 'z' }, null] }],
+      reserves: [{ teamId: 'x', teamName: 'Team 4', members: [{ name: 'z' }, null] }],
     };
     expect(returnRefusal(nameElsewhere as TournamentState, 't4')).toEqual({
       reason: 'name-in-use',
       name: 'Team 4',
     });
+  });
+
+  it('is not stopped by another spelling, or by a player called like the team', () => {
+    const removed = removeRosterUnit(atRound2(), 't4');
+    const others = {
+      ...removed,
+      reserveIndividuals: [{ name: 'A3' }, { name: 'Team 4' }],
+      reserves: [{ teamId: 'x', teamName: 'a3', members: [{ name: 'z' }, null] }],
+    };
+    expect(returnRefusal(others, 't4')).toBeNull();
   });
 
   it('is refused when a swapped-out team was stored without its unit', () => {
@@ -562,11 +572,11 @@ describe('a room only partly scored when the unit left', () => {
 });
 
 describe('a name that was shared when the unit left', () => {
-  it('does not stop its undo or its return: "Ann" and "ann" were both registered', () => {
+  it('is not one for "Ann" and "ann": they are two players, and either comes back', () => {
     const start = build(37, FFA_FIVE);
     const both = renameIndividual(renameIndividual(start, 'P1', 'Ann'), 'P2', 'ann');
     const removed = removeRosterUnit(both, 'Ann');
-    expect(removed.withdrawnUnits[0].sharedNames).toEqual(['Ann']);
+    expect(removed.withdrawnUnits[0].sharedNames).toBeUndefined();
     expect(canUndoRemoval(removed, 'Ann')).toBe(true);
     expect(returnRefusal(removed, 'Ann')).toBeNull();
   });
@@ -585,11 +595,22 @@ describe('a name that was shared when the unit left', () => {
     expect(returnRefusal(removed, 't4')).toBeNull();
   });
 
-  it('still refuses a name taken later, a replacement called "ann" for "Ann" included', () => {
+  it('records none for a team whose member differs only in capitals from another', () => {
+    const start = build(31, { gameFormat: 'team-2v2v2v2', poolingPhase: 'qual-table', qualAdv: '8' }, true);
+    const players = (start.players as TournamentTeam[]).map((team) =>
+      team.teamId === 't5' ? { ...team, members: [{ name: 'A3' }, team.members[1]] } : team,
+    );
+    const removed = removeRosterUnit({ ...start, players }, 't4');
+    expect(removed.withdrawnUnits[0].sharedNames).toBeUndefined();
+  });
+
+  it('does not take "ann" registered since for "Ann", but does take "Ann"', () => {
     const start = build(37, FFA_FIVE);
-    const swapped = swapIndividual(renameIndividual(start, 'P1', 'Ann'), 'Ann', 'ann');
-    expect(swapped.withdrawnUnits[0].sharedNames).toBeUndefined();
-    expect(returnRefusal(swapped, 'Ann')).toEqual({ reason: 'name-in-use', name: 'Ann' });
+    const renamed = renameIndividual(start, 'P1', 'Ann');
+    const swapped = swapIndividual(renamed, 'Ann', 'ann');
+    expect(returnRefusal(swapped, 'Ann')).toBeNull();
+    expect(unitNameInUse(swapped, 'Ann')).toBeUndefined();
+    expect(unitNameInUse(renamed, 'Ann')).toBe('Ann');
   });
 });
 

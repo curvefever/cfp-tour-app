@@ -6,6 +6,7 @@ import {
   slotFillRefusal,
   swapTeamMember,
 } from '../../domain/tournament/member-swaps';
+import { typedTeamPlayerRefusal } from '../../domain/tournament/player-names';
 import type { RosterEditResult } from '../../domain/tournament/roster-edits';
 import {
   findUnit,
@@ -73,8 +74,8 @@ export function playerSwapAttempt(state: TournamentState, name: string, text: st
 /** The reserve team a typed line names, when the line is only that name. */
 function reserveTeamNamed(state: TournamentState, line: string): TournamentTeam | undefined {
   if (line.includes(',')) return undefined;
-  const wanted = line.trim().toLowerCase();
-  return (state.reserves as TournamentTeam[]).find((team) => team.teamName.toLowerCase() === wanted);
+  const wanted = line.trim();
+  return (state.reserves as TournamentTeam[]).find((team) => team.teamName === wanted);
 }
 
 /** A team swapped for a reserve team (its name typed) or a walk-up team ("Team name, Player1, Player2"). */
@@ -100,6 +101,8 @@ export function teamSwapAttempt(
     return {
       refusal: `A team called "${replacement.teamName}" is already registered — pick a different name.`,
     };
+  const playerRefusal = typedTeamPlayerRefusal(state, replacement, team.teamId);
+  if (playerRefusal) return { refusal: playerRefusal };
   const chosen = replacement;
   return throughEngine(state, (current) => swapTeamResult(current, team.teamId, chosen), team.teamName);
 }
@@ -107,9 +110,7 @@ export function teamSwapAttempt(
 /** The individual reserve a typed name stands for, as the one to take the slot; a name not on the list is a new player. */
 function incomingNamed(state: TournamentState, text: string): { member: TeamMember; reserveIndex?: number } {
   const name = text.trim();
-  const index = state.reserveIndividuals.findIndex(
-    (reserve) => reserve.name.toLowerCase() === name.toLowerCase(),
-  );
+  const index = state.reserveIndividuals.findIndex((reserve) => reserve.name === name);
   const reserve = state.reserveIndividuals[index];
   return reserve ? { member: reserve, reserveIndex: index } : { member: { name } };
 }

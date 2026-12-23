@@ -4,6 +4,7 @@ import { getGameFormat } from './formats';
 import { lateJoinersOf } from './late-joiners';
 import { computeRankings } from './rankings';
 import { invalidateStaleTieResolutions } from './room-ties';
+import { typedTeamPlayerRefusal } from './player-names';
 import {
   findUnit,
   findUnstorableNames,
@@ -227,6 +228,7 @@ export function swapTeamResult(
   if (isDisplayNameTaken(state, replacement.teamName, [oldTeamId, replacement.teamId])) {
     return refused('duplicate-name');
   }
+  if (typedTeamPlayerRefusal(state, replacement, oldTeamId)) return refused('duplicate-player');
   if (findUnstorableNames(teamNames(replacement)).length) return refused('unstorable-name');
   return swapUnit(state, oldTeamId, replacement);
 }

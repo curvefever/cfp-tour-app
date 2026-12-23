@@ -95,23 +95,38 @@ describe('swapTeamMember', () => {
     expect(reserveNames(back)).toEqual(['Gus']);
   });
 
-  it('refuses a name already in the roster, in either case, whoever holds it', () => {
+  it('refuses the name of another player, spelled the same, and says where they are', () => {
     const state = pair({
       reserveIndividuals: [{ name: 'Eve' }],
       reserves: [teamOf('Green', ['Hal', 'Ida'])],
     });
-    for (const name of ['Cy', 'cy', 'CY', 'Red', 'Hal', 'EVE', 'Green']) {
+    const refusals = [
+      ['Cy', 'in team Blue'],
+      ['Bob', 'in team Red'],
+      ['Hal', 'in reserve team Green'],
+      ['Eve', 'as an individual reserve'],
+    ];
+    for (const [name, where] of refusals) {
       expect(swapTeamMember(state, 'Red', 0, { name })).toBe(state);
+      expect(memberSwapRefusal(state, 'Red', 0, { name })).toBe(
+        `"${name}" is already registered ${where} — pick a different name.`,
+      );
     }
-    expect(memberSwapRefusal(state, 'Red', 0, { name: 'cy' })).toBe(
-      '"cy" is already registered — pick a different name.',
-    );
   });
 
-  it('refuses to swap a member for themselves, in either case', () => {
+  it('takes a name that differs in capitals from a player, or that a team has', () => {
+    for (const name of ['cy', 'CY', 'EVE', 'Red', 'Blue']) {
+      expect(memberNames(swapTeamMember(pair(), 'Red', 0, { name }), 'Red')).toEqual([name, 'Bob']);
+    }
+  });
+
+  it('refuses to swap a member for themselves, but "ann" is another player than "Ann"', () => {
     const state = pair();
-    expect(swapTeamMember(state, 'Red', 0, { name: 'ann' })).toBe(state);
-    expect(swapTeamMember(state, 'Red', 0, { name: 'Ann' })).toBe(state);
+    expect(swapTeamMember(state, 'Red', 0, { name: ' Ann ' })).toBe(state);
+    expect(memberSwapRefusal(state, 'Red', 0, { name: 'Ann' })).toBe('"Ann" is already in that slot.');
+    const swapped = swapTeamMember(state, 'Red', 0, { name: 'ann' });
+    expect(memberNames(swapped, 'Red')).toEqual(['ann', 'Bob']);
+    expect(reserveNames(swapped)).toEqual(['Ann']);
   });
 
   it('refuses an empty name, a name Firebase cannot store, an empty slot, an unknown team and a stale reserve', () => {
@@ -285,16 +300,13 @@ describe('individual reserves', () => {
     expect(reserveNames(addReserveIndividual(fixed, { name: 'Eve' }))).toEqual(['Eve']);
   });
 
-  it('is refused for an empty name, an unstorable one, a duplicate in either case, and an individual format', () => {
+  it('is refused for an empty name, an unstorable one, a player already listed, and an individual format', () => {
     const state = pair({ reserveIndividuals: [{ name: 'Eve' }] });
-    const refused: TeamMember[] = [
-      { name: ' ' },
-      { name: 'E.ve' },
-      { name: 'eve' },
-      { name: 'ann' },
-      { name: 'Blue' },
-    ];
+    const refused: TeamMember[] = [{ name: ' ' }, { name: 'E.ve' }, { name: 'Eve' }, { name: 'Ann' }];
     for (const member of refused) expect(addReserveIndividual(state, member)).toBe(state);
+    for (const name of ['eve', 'ann', 'Blue']) {
+      expect(reserveNames(addReserveIndividual(state, { name }))).toEqual(['Eve', name]);
+    }
     const individuals = oneRoomState();
     expect(addReserveIndividual(individuals, { name: 'Gus' })).toBe(individuals);
   });
@@ -318,7 +330,7 @@ describe('fillTeamSlot', () => {
     expect(reserveNames(filled)).toEqual([]);
   });
 
-  it('refuses a name already in use, in either case, with the same message as a swap', () => {
+  it('refuses a name a player already has, with the same message as a swap', () => {
     const state = pair({
       reserveIndividuals: [{ name: 'Eve' }],
       reserves: [teamOf('Green', ['Hal', 'Ida'])],
@@ -327,11 +339,14 @@ describe('fillTeamSlot', () => {
       ...state,
       players: [{ ...teamsOf(state)[0], members: [{ name: 'Ann' }, null] }, teamsOf(state)[1]],
     } as TournamentState;
-    for (const name of ['Cy', 'cy', 'ANN', 'Blue', 'Hal', 'EVE']) {
+    for (const name of ['Cy', 'Ann', 'Hal', 'Eve']) {
       expect(fillTeamSlot(vacant, 'Red', 1, { name })).toBe(vacant);
     }
-    expect(slotFillRefusal(vacant, 'Red', 1, { name: 'cy' })).toBe(
-      memberSwapRefusal(state, 'Red', 0, { name: 'cy' }),
+    for (const name of ['cy', 'ANN', 'Blue']) {
+      expect(memberNames(fillTeamSlot(vacant, 'Red', 1, { name }), 'Red')).toEqual(['Ann', name]);
+    }
+    expect(slotFillRefusal(vacant, 'Red', 1, { name: 'Cy' })).toBe(
+      memberSwapRefusal(state, 'Red', 0, { name: 'Cy' }),
     );
   });
 

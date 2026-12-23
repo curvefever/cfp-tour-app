@@ -64,7 +64,7 @@ describe('the member box and the vacant slot box', () => {
     const prompt = vi.spyOn(window, 'prompt');
     const member = (current.players as TournamentTeam[])[0]?.members[0]?.name ?? '';
     fireEvent.click(screen.getByRole('button', { name: `Swap ${member}` }));
-    expect(typeInto('Replacement for Team 1 · ' + member, 'zoe')).toBeNull();
+    expect(typeInto('Replacement for Team 1 · ' + member, 'Zoe')).toBeNull();
     expect((current.players as TournamentTeam[])[0]?.members[0]?.name).toBe('Zoe');
     expect(current.reserveIndividuals.map((reserve) => reserve.name)).toEqual([member]);
     expect(prompt).not.toHaveBeenCalled();
@@ -76,7 +76,7 @@ describe('the member box and the vacant slot box', () => {
     const other = (current.players as TournamentTeam[])[2]?.members[0]?.name ?? '';
     fireEvent.click(screen.getByRole('button', { name: `Swap ${member}` }));
     expect(typeInto('Replacement for Team 1 · ' + member, other)).toBe(
-      `"${other}" is already registered — pick a different name.`,
+      `"${other}" is already registered in team Team 3 — pick a different name.`,
     );
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Replacement for Team 1 · ' + member }), {
       key: 'Escape',
@@ -85,6 +85,15 @@ describe('the member box and the vacant slot box', () => {
     fireEvent.click(screen.getByRole('button', { name: `Swap ${member}` }));
     expect(typeInto('Replacement for Team 1 · ' + member, 'Walk Up')).toBeNull();
     expect((current.players as TournamentTeam[])[0]?.members[0]?.name).toBe('Walk Up');
+  });
+
+  it('a reserve name in other capitals is a new player, and the reserve stays on the list', () => {
+    show();
+    const member = (current.players as TournamentTeam[])[0]?.members[0]?.name ?? '';
+    fireEvent.click(screen.getByRole('button', { name: `Swap ${member}` }));
+    expect(typeInto('Replacement for Team 1 · ' + member, 'zoe')).toBeNull();
+    expect((current.players as TournamentTeam[])[0]?.members[0]?.name).toBe('zoe');
+    expect(current.reserveIndividuals.map((reserve) => reserve.name)).toEqual(['Zoe', member]);
   });
 
   it('a vacant slot is filled by typing a name or an individual reserve name', () => {

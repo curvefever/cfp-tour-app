@@ -138,7 +138,7 @@ function handleReserveResult(
     return;
   }
   if (result.status !== 'blocked') return;
-  if (result.reason === 'generation') {
+  if (result.reason === 'generation' || result.reason === 'duplicate-player') {
     window.alert(result.message);
     return;
   }

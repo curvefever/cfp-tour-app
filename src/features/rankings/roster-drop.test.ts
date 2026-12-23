@@ -220,6 +220,36 @@ describe('dropAction: the swap window', () => {
   });
 });
 
+describe('dropAction: names that differ only in capitals', () => {
+  const onFirstMember = (state: TournamentState, source: DragSource) => {
+    const teamId = teamAt(state, 0)?.teamId ?? '';
+    const attempt = dropAction(state, source, { kind: 'member', teamId, memberIndex: 0 }, ids)?.attempt();
+    if (!attempt || !('update' in attempt)) throw new Error('refused');
+    return attempt.update(state);
+  };
+
+  it('brings in the individual reserve that was dropped', () => {
+    const state = { ...teams(), reserveIndividuals: [{ name: 'Ann' }, { name: 'ann' }] };
+    const swapped = onFirstMember(state, { kind: 'reserve-individual', index: 1 });
+    expect(teamAt(swapped, 0)?.members[0]?.name).toBe('ann');
+    expect(swapped.reserveIndividuals[0]).toEqual({ name: 'Ann' });
+  });
+
+  it('brings in the reserve team that was dropped', () => {
+    const other = { teamId: 'rt2', teamName: 'reserve 1', members: [{ name: 's1' }, { name: 's2' }] };
+    const state = { ...teams(), reserves: [reserveTeam, other] };
+    const target = teamAt(state, 4)?.teamId ?? '';
+    const attempt = dropAction(
+      state,
+      { kind: 'reserve-team', teamId: 'rt2' },
+      { kind: 'team', teamId: target },
+      ids,
+    )?.attempt();
+    const players = attempt && 'update' in attempt ? attempt.update(state).players : [];
+    expect((players as TournamentTeam[])[4]?.teamId).toBe('rt2');
+  });
+});
+
 describe('dropAction: a refusal is known only at the drop', () => {
   it('a member swap refused by the engine says why through attempt()', () => {
     const state = { ...teams(), reserveIndividuals: [{ name: 'Zoe' }] };

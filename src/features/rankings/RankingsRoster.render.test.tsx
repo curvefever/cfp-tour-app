@@ -6,7 +6,7 @@ import { pressNextRound, scoreCurrentRound } from '../../domain/tournament/__tes
 import { generated, testRuntime } from '../../domain/tournament/__tests__/test-fixtures';
 import { createDefaultSetup } from '../../domain/tournament/state-defaults';
 import type { TournamentState, TournamentTeam } from '../../domain/tournament/types';
-import { ManageRoster } from './RankingsRoster';
+import { ManageRoster, ReservePanel } from './RankingsRoster';
 
 /** What the roster panel handed to `updateState`, in order (a state, or the state a function made from the current one). */
 const saved: TournamentState[] = [];
@@ -265,10 +265,53 @@ describe('Manage teams: what a refused change says', () => {
 
   it('swaps a team for a reserve team typed by its name', () => {
     show(teamState({ reserves: [reserveTeam('rt1', 'Reserve 1')] }));
-    expect(swapWith('Team 1', 'reserve 1', 'Swap team Team 1')).toBeNull();
+    expect(swapWith('Team 1', 'Reserve 1', 'Swap team Team 1')).toBeNull();
     expect(alerts).toEqual([]);
     expect(saved).toHaveLength(1);
     expect((saved[0].players as TournamentTeam[]).map((team) => team.teamId)).toContain('rt1');
+  });
+
+  it('takes a reserve team only by its exact name', () => {
+    show(teamState({ reserves: [reserveTeam('rt1', 'Reserve 1')] }));
+    expect(swapWith('Team 1', 'reserve 1', 'Swap team Team 1')).toMatch(/no players/i);
+    expect(saved).toHaveLength(0);
+  });
+
+  it('refuses a walk-up team with a player of another team, but not of the team that goes out', () => {
+    show(teamState());
+    expect(swapWith('Team 1', 'Newcomers, a1, Bo', 'Swap team Team 1')).toBe(
+      '"a1" is already registered in team Team 2 — pick a different name.',
+    );
+    expect(saved).toHaveLength(0);
+    const input = screen.getByRole('textbox', { name: 'Replacement for Team 1' });
+    fireEvent.change(input, { target: { value: 'Newcomers, a0, Bo' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(saved).toHaveLength(1);
+  });
+
+  it('refuses a member name another player has, and takes it in other capitals', () => {
+    show(teamState());
+    prompts = ['a1'];
+    click('Rename a0');
+    expect(alerts).toEqual(['"a1" is already registered in team Team 2 — pick a different name.']);
+    prompts = [' a0 '];
+    click('Rename a0');
+    expect(alerts).toHaveLength(1);
+    expect(saved).toHaveLength(0);
+    prompts = ['A1'];
+    click('Rename a0');
+    expect((saved[0].players as TournamentTeam[])[0].members[0]?.name).toBe('A1');
+  });
+
+  it('says why a walk-up team with a registered player is not added', () => {
+    current = teamState();
+    render(<ReservePanel state={current} />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'A new team: name and players' }), {
+      target: { value: 'Newcomers, a1, Bo' },
+    });
+    click('＋ Add new team');
+    expect(alerts).toEqual(['"a1" is already registered in team Team 2 — pick a different name.']);
+    expect(saved).toHaveLength(0);
   });
 
   it('swaps a team for a walk-up team typed as a line', () => {

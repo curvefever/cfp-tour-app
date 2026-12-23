@@ -6,6 +6,7 @@ import { pointsByHandKey } from './hand-points';
 import { regenerateForRoster } from './pre-start-roster';
 import { discardDrawsAfter, drawnAheadStatus } from './redraw';
 import { rebuildFutureRounds, refitFuturePoolingRounds } from './replan-future-rounds';
+import { typedTeamPlayerRefusal } from './player-names';
 import {
   findUnit,
   findUnstorableNames,
@@ -44,6 +45,7 @@ export type ReserveAddResult =
         | 'no-members'
         | 'unstorable-name';
     }
+  | { status: 'blocked'; reason: 'duplicate-player'; message: string }
   | { status: 'blocked'; reason: 'generation'; message: string }
   | { status: 'benched'; reason: BenchReason; state: TournamentState }
   | { status: 'confirm-over-cap'; room: number; count: number }
@@ -328,6 +330,8 @@ export function addWalkUpTeam(
   if (!getGameFormat(state.gameFormat)?.teamSize) return { status: 'blocked', reason: 'room-cap' };
   if (team.members.every((member) => !member)) return { status: 'blocked', reason: 'no-members' };
   if (isDisplayNameTaken(state, team.teamName)) return { status: 'blocked', reason: 'duplicate-name' };
+  const message = typedTeamPlayerRefusal(state, team);
+  if (message) return { status: 'blocked', reason: 'duplicate-player', message };
   if (findUnstorableNames(teamNames(team)).length) return { status: 'blocked', reason: 'unstorable-name' };
   const withReserve = { ...state, reserves: withUnit(state.reserves, team) };
   return benchIfSwappable(state, withReserve, addReserveUnit(withReserve, team.teamId, options, runtime));
