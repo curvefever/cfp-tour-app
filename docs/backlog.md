@@ -8,13 +8,14 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
 1. **E4**.
-2. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
-3. **A2**, once bundle B is done.
-4. **I3b**, the full Setup rework, then **I5**.
-5. **J4**.
-6. **G3**, then **G1**.
-7. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
-8. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
+2. **H6**, what the several-admins build left open.
+3. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
+4. **A2**, once bundle B is done.
+5. **I3b**, the full Setup rework, then **I5**.
+6. **J4**.
+7. **G3**, then **G1**.
+8. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
+9. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
 **Later, bigger or unclear:** I4, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
 
@@ -68,17 +69,16 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
   - **Idea — The big ones, for a scoping session with the organiser first**: named saved templates; a starter wizard (a shape and a count in, a graph that adds up out); a drag-and-drop canvas.
 
 ### H. Safety on a tournament day, and the tournament's lifecycle (`live-sync.ts`, `tournaments/`, the permission check)
-- **H6. Gap: a correction saved by another admin while a ✎ box is open is overwritten.** Saving the box for the same room replaces it without a warning. The box can stay open for minutes. Idea, not tried: send only the scores changed in the box. *Read in the code, not tested.*
-- **H7. Gap: a typed score can vanish without a word** when, while someone is in its box, another admin renames that player or finishes the tournament. For the rename, a small fix: save it for the new name, as a waiting score does.
-- **H8. Gap: an undo can be dropped.** An admin sets a value, the write is stored but its answer is lost, and they set it back before the next snapshot: nothing is sent, and the snapshot brings the undone value back, with no message (`live-sync.ts`, `push` with an empty patch).
-- **H9. Gap: a team member swapped out and back while someone types in their box** is reported as not saved. *Read in the code, not tested.*
-- **H10. Gap: deleting a tournament can unload the one opened meanwhile** (`changeStatus`, `useStatusActions.ts`, when the delete finishes after another tournament is loaded). *Read in the code, not tested.*
-- **H11. Gap: two older screen glitches with several admins**: a change carried by Start can briefly leave the screen when an older snapshot arrives during the call; a dismissed re-draw offer is written back by another admin's open tab.
-- **H12. Decision pending — should the "Not saved" notice stay in view while scrolling?** It sits at the top with the other banners.
-- **H13. Gap: the individual reserves box may stop locking** if it disappears under the cursor when another admin changes the format: no blur is sent, so the app still counts this admin as in it (`RosterPanel.tsx`, `useTextLock`). *Read in the code, not tested.*
-- **H14. Gap — Text typed before a box is disabled can be dropped** (rules text and notes, `useDraftText.ts`, `enter`). An admin types in the box when another admin finishes the tournament, then reopens it; if the browser sent no blur when the box was disabled, the text counts as unchanged on the next entry and is discarded on leaving. Reproduced in the test environment only: Chromium sends the blur, Firefox and Safari not checked. Tried in the review: `entered.current ??= draft` fixes it.
-- **H15. Gap: adding a refused player again writes them twice in Setup's roster box.** Before the start, two admins each add a player at the same moment; the refused one is told to do it again, but the roster box already had that player's line, so it then holds two (`BobB`, `BobB`), while the tournament has the player once. Seen in H1's live check. The notice does say to check the roster box.
-- **H16. To do — Check H1's name tag and text lock with a second account**, on the test site, two minutes with another admin: the tag on a room and on the Final, a locked roster box, rules text and note, "Edit anyway".
+- **H6. What the several-admins build left open**, one plan (`src/features/sync/`, the score boxes, `useDraftText.ts`, `RosterPanel.tsx`):
+  - **Gap — A correction saved by another admin while a ✎ box is open is overwritten.** Saving the box for the same room replaces it without a warning. The box can stay open for minutes. Idea, not tried: send only the scores changed in the box. *Read in the code, not tested.*
+  - **Gap — A typed score can vanish without a word** when, while someone is in its box, another admin renames that player or finishes the tournament. For the rename, a small fix: save it for the new name, as a waiting score does.
+  - **Gap — An undo can be dropped.** An admin sets a value, the write is stored but its answer is lost, and they set it back before the next snapshot: nothing is sent, and the snapshot brings the undone value back, with no message (`live-sync.ts`, `push` with an empty patch).
+  - **Gap — Text typed before a box is disabled can be dropped** (rules text and notes, `useDraftText.ts`, `enter`). An admin types in the box when another admin finishes the tournament, then reopens it; if the browser sent no blur when the box was disabled, the text counts as unchanged on the next entry and is discarded on leaving. Reproduced in the test environment only: Chromium sends the blur, Firefox and Safari not checked. Tried in the review: `entered.current ??= draft` fixes it.
+  - **Gap — The individual reserves box may stop locking** if it disappears under the cursor when another admin changes the format: no blur is sent, so the app still counts this admin as in it (`RosterPanel.tsx`, `useTextLock`). *Read in the code, not tested.*
+  - **Gap — Deleting a tournament can unload the one opened meanwhile** (`changeStatus`, `useStatusActions.ts`, when the delete finishes after another tournament is loaded). *Read in the code, not tested.*
+  - **Decision pending — Should the "Not saved" notice stay in view while scrolling?** It sits at the top with the other banners.
+  - **Gap — Tests missing**: a score box focused but not typed in; the "round never opened" reason through the provider; the "Not saved" notice being for admins only; two notes with the same time and different text; the ✎ line when a later report adds it.
+  - **To do — Check the name tag and the text lock with a second account**, on the test site, two minutes with another admin, with this build's own live check: the tag on a room and on the Final, a locked roster box, rules text and note, "Edit anyway".
 - **H3. To do — "Unofficial" tournaments, and admins limited to them**: a visible, listed mark for a tournament outside the official tour; later, a role below Tour Host with admin rights on Unofficial tournaments only, checked per tournament on the server (`requireTourAdminPermission`). With it, "Login tokens" under "Waiting on CFP".
 
 ### I. Screens and texts
@@ -90,7 +90,6 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 
 ### J. Tests and code health
 - **J4. To do if wanted — A pass on long screen components**, after I3b: `DraftEditor`, `BracketRounds`, `BracketView`, `WaterfallGraphEditor`, `RunningWaterfallPanel`, `ManageRoster`, `AppShell`, `RoomRow`, `waterfall-draft.ts` and `layered-search.ts`'s `createBracketSearch`.
-- **J6. Gap: tests missing around the several-admins build**: a score box focused but not typed in; the "round never opened" reason through the provider; the "Not saved" notice being for admins only; two notes with the same time and different text; the ✎ line when a later report adds it.
 
 ## Parked
 Not built unless the organiser brings it back.

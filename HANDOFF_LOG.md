@@ -39,7 +39,7 @@ One commit, `d8d8cc21`:
 - Live check (test site, 2026-12-23, build `0d5c9c58`, signed in; a throwaway 2v2 test run of 11 teams, `1798046712249`, left there as an unpublished draft, so hidden from viewers): a load with "Ann" in two teams, then one with "Zoe" in a reserve team and as an individual reserve: each refused with the player and both places, nothing loaded; corrected, with "Ann" and "ann" both in, it loaded. In Manage Teams a rename to a player of another team, of a reserve team and to an individual reserve: refused with where they are; the same name in capitals: accepted, and confirming one of the two left the other unconfirmed. A walk-up team with a registered player: refused with the team's name; with the name in capitals: added. All of it still there after a reload. The ✎ button's browser prompt can't open in the built-in browser, so a stand-in supplied the typed name. Not checked live: team and member swaps, a team coming back, the follow box, a stored repeat, and anything after Confirm & Start.
 
 ### Out of scope
-- H15 (a refused player added again is written twice in Setup's roster box). Its duplicate line is a repeated name, which the load already refuses.
+- H15 (a refused player added again is written twice in Setup's roster box). Its duplicate line is a repeated name, which the load already refuses. **Now an accepted limit (2026-12-23)**: `docs/platform.md`, "Accepted limits with several admins".
 - Repairing or pointing out repeats already stored; the organiser renames one of the two.
 - Two players who really have the same name in the game: one gets another spelling.
 - Members typed beyond the team size, which the load drops without a word, as before.
@@ -91,7 +91,7 @@ Lifts the limits of running one tournament from several browsers. Reproduced fir
 - Saying which admin made a change.
 - The limits of leaving a tournament (`docs/platform.md`).
 - H3 (limited admins).
-- Left open: backlog H6 to H16 and J6.
+- Left open: backlog H6 to H16 and J6. **Regrouped 2026-12-23**: one entry, H6, now holds what were H6 to H8, H10, H12 to H14, H16 and J6; H9, H11 and H15 are accepted limits (`docs/platform.md`, "Accepted limits with several admins").
 
 ## H5: small fixes around an imported, already played draft (2026-12-23)
 

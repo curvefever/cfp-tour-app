@@ -87,4 +87,7 @@ Pushing deploys automatically (`docs/platform.md`, "Deployment"): `test` goes to
 
 - Append a dated `HANDOFF_LOG.md` entry: context and reasoning, independently testable parts, testing performed (including the awkward-count cases), and an explicit "Out of scope" section. Parked items are written down, never just dropped.
 - Update the `docs/` file(s) whose current-state description changed, in present tense, and `HANDOFF.md` only if its summary, code map or doc table changes.
-- Update `docs/backlog.md`: delete the entries the build settles, and add what it leaves open. An accepted limit goes in the `docs/` file that describes that behaviour, not in the backlog.
+- Update `docs/backlog.md`: delete the entries the build settles. Keep what it leaves open small, so the list doesn't grow with every build:
+  - Fix small leftovers in the build itself, before closing it.
+  - A rare case that loses no stored data is an accepted limit: it goes in the `docs/` file that describes that behaviour, not in the backlog.
+  - The rest becomes **one** entry for the whole build, its items as sub-lines (missing tests and open checks included), or sub-lines of an existing entry about the same thing. Give it a place in the work queue, open to the organiser's correction. Findings from later reviews and live checks join that entry; they never get a number each.
