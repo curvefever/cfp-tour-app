@@ -17,15 +17,12 @@ export interface TabContext {
   canAdmin: boolean;
   /** The phase of the loaded tournament; null when none is loaded. */
   phase: TournamentPhase | null;
+  /** Whether the loaded tournament has started; an imported draft may have. */
+  started: boolean;
   /** The name of the standings tab ("Qualification", "Swiss", "Groups"); null without a standings phase. */
   standingsTitle: string | null;
   /** Whether the loaded tournament's schedule has been generated (it has rounds). */
   scheduleDrawn: boolean;
-}
-
-/** A tournament has started once it is ongoing, or finished after having been played. */
-function hasStarted(phase: TournamentPhase | null): boolean {
-  return phase === 'ongoing' || phase === 'finished';
 }
 
 /**
@@ -33,8 +30,8 @@ function hasStarted(phase: TournamentPhase | null): boolean {
  * started, and to an admin as soon as the schedule is generated, to check it before Confirm & Start. A viewer never
  * sees a draw before the start.
  */
-function showsDraw({ canAdmin, phase, scheduleDrawn }: TabContext): boolean {
-  return hasStarted(phase) || (canAdmin && phase !== null && scheduleDrawn);
+function showsDraw({ canAdmin, phase, started, scheduleDrawn }: TabContext): boolean {
+  return started || (canAdmin && phase !== null && scheduleDrawn);
 }
 
 /**
@@ -72,9 +69,9 @@ export function rankingsTabLabel({ started, canAdmin }: { started: boolean; canA
 /** The standings tab is named after the pooling phase; the rankings tab follows `rankingsTabLabel`. */
 function labelFor(
   tab: { key: ActiveTab; label: string },
-  { canAdmin, phase, standingsTitle }: TabContext,
+  { canAdmin, started, standingsTitle }: TabContext,
 ): string {
-  if (tab.key === 'rankings') return rankingsTabLabel({ started: hasStarted(phase), canAdmin });
+  if (tab.key === 'rankings') return rankingsTabLabel({ started, canAdmin });
   if (tab.key === 'standings') return standingsTitle ?? tab.label;
   return tab.label;
 }
@@ -94,27 +91,34 @@ export function effectiveTab(activeTab: ActiveTab, context: TabContext): ActiveT
   return context.phase === null ? 'tournaments' : 'info';
 }
 
-/**
- * The phase of the loaded tournament, for the tab rules; null when none is loaded. Until its stored state has
- * arrived the state is only a blank one, so its list entry decides; once it is there the state wins.
- */
-export function loadedPhase(input: {
+type LoadedInput = {
   state: Pick<TournamentState, 'tournamentId' | 'lifecycle' | 'started' | 'info'>;
   summary: TournamentSummary | undefined;
   stateReceived: boolean;
-  nowMs: number;
-}): TournamentPhase | null {
-  const { state, summary, stateReceived, nowMs } = input;
+};
+
+/**
+ * What the tab rules read about the loaded tournament; null when none is loaded. Until its stored state has arrived
+ * the state is only a blank one, so its list entry decides; once it is there the state wins.
+ */
+function loadedTournament({
+  state,
+  summary,
+  stateReceived,
+}: LoadedInput): Pick<TournamentSummary, 'status' | 'started' | 'scheduledAt'> | null {
   if (!state.tournamentId) return null;
-  if (!stateReceived && summary) return tournamentPhase(summary, nowMs);
-  return tournamentPhase(
-    {
-      status: state.lifecycle?.status ?? 'published',
-      started: state.started,
-      scheduledAt: state.info?.scheduledAt ?? null,
-    },
-    nowMs,
-  );
+  if (!stateReceived && summary) return summary;
+  return {
+    status: state.lifecycle?.status ?? 'published',
+    started: state.started,
+    scheduledAt: state.info?.scheduledAt ?? null,
+  };
+}
+
+/** The phase of the loaded tournament; null when none is loaded. */
+export function loadedPhase(input: LoadedInput & { nowMs: number }): TournamentPhase | null {
+  const loaded = loadedTournament(input);
+  return loaded === null ? null : tournamentPhase(loaded, input.nowMs);
 }
 
 /** What the tab rules read about the app: the loaded tournament, whether the viewer is an admin, and how far its state has arrived. */
@@ -130,6 +134,7 @@ export function tabContextFor(input: {
   return {
     canAdmin,
     phase: loadedPhase({ state, summary, stateReceived, nowMs }),
+    started: loadedTournament({ state, summary, stateReceived })?.started ?? false,
     standingsTitle: kind === null ? null : standingsNames(kind).title,
     scheduleDrawn: state.rounds.length > 0,
   };

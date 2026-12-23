@@ -6,6 +6,7 @@ import {
   canReopen,
   canReturnToDraft,
   canUnpublish,
+  isDraft,
   isListedForViewers,
   isOpenByLinkForViewers,
   STARTING_SOON_MS,
@@ -51,6 +52,22 @@ describe('tournamentPhase', () => {
 
   it('is upcoming, never starting soon, when no time is set', () => {
     expect(tournamentPhase({ ...published, scheduledAt: null }, SCHEDULED)).toBe('upcoming');
+  });
+});
+
+describe('isDraft', () => {
+  const stateWith = (status: 'draft' | 'published' | 'finished') => ({
+    lifecycle: { status, testRun: false, createdAt: 1, finishedAt: null },
+  });
+
+  it('is true for a draft only', () => {
+    expect(isDraft(stateWith('draft'))).toBe(true);
+    expect(isDraft(stateWith('published'))).toBe(false);
+    expect(isDraft(stateWith('finished'))).toBe(false);
+  });
+
+  it('is false for a tournament without a lifecycle', () => {
+    expect(isDraft({ lifecycle: undefined })).toBe(false);
   });
 });
 

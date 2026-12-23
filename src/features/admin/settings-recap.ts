@@ -35,6 +35,7 @@ import {
   visibleFormatFields,
   type FormatField,
 } from './setup/format-fields';
+import { isDraft } from '../tournaments/tournament-lifecycle';
 import { plural } from './setup/plural';
 
 interface RecapItem {
@@ -402,6 +403,14 @@ function rosterItem(state: TournamentState): RecapItem {
   return { label: 'Roster', value: `${plural(count, unit)}${reserves}` };
 }
 
+/** A draft has no "Copy viewer link" button: its link opens nothing for a viewer. */
+function viewerLinkItem(state: TournamentState): RecapItem {
+  const value = isDraft(state)
+    ? 'None while this is a draft: publish it first'
+    : 'Copy it with “Copy viewer link”, at the top';
+  return { label: 'Viewer link', value };
+}
+
 /**
  * The settings fixed since the start, grouped for the running Admin: only the ones that apply to this format
  * (the Setup form's own rule, `visibleFormatFields`), then the roster and the viewer link.
@@ -423,10 +432,7 @@ export function settingsRecapGroups(state: TournamentState): RecapGroup[] {
   })).filter((group) => group.items.length > 0);
   groups.push({
     title: 'ROSTER AND SHARING',
-    items: [
-      rosterItem(state),
-      { label: 'Viewer link', value: 'Copy it with “Copy viewer link”, at the top' },
-    ],
+    items: [rosterItem(state), viewerLinkItem(state)],
   });
   return groups;
 }

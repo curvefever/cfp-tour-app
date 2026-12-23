@@ -2,7 +2,13 @@
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fixtureIndexEntry, storedState, type FixtureTournament } from '../../../e2e/screens/fixtures';
+import {
+  fixtureIndexEntry,
+  fixtureTournaments,
+  loadedState,
+  storedState,
+  type FixtureTournament,
+} from '../../../e2e/screens/fixtures';
 import { afterRound1 } from '../../domain/tournament/__tests__/absentee-bracket-fixture';
 import { scoreCurrentRound } from '../../domain/tournament/__tests__/play-through';
 import type { ActiveTab, TournamentState } from '../../domain/tournament/types';
@@ -114,6 +120,43 @@ describe('the spectator view shows every tab as a viewer sees it', () => {
 
     expect(spectator.queryByText(BAND)).not.toBeNull();
     expect(pageText(spectator)).toEqual(asViewer);
+  });
+
+  /** The admin spectating on the fixture as an imported draft that has started. */
+  const spectateStartedDraft = (fixture: FixtureTournament, tab: ActiveTab) => {
+    const lifecycle = { status: 'draft', testRun: false, createdAt: 1, finishedAt: null } as const;
+    const state = { ...loadedState(fixture), lifecycle };
+    return renderApp(fixture, { role: 'admin', tab, spectating: true, context: { state } });
+  };
+
+  const startedFixture = (id: string) => {
+    const fixture = fixtureTournaments().find((entry) => entry.id === id);
+    if (!fixture) throw new Error(`the ${id} fixture is missing`);
+    return fixture;
+  };
+
+  it.each(
+    ['ffa31-pooling', 'ffa37-quarters', 'ffa43-quarters', 'ffa53-quarters'].flatMap((id) =>
+      (['bracket', 'standings', 'rankings', 'info'] as const).map((tab) => [tab, id] as const),
+    ),
+  )('the %s tab of %s as a started draft, the same as once it is published', (tab, id) => {
+    const fixture = startedFixture(id);
+    const viewer = pageText(renderApp(fixture, { role: 'viewer', tab }));
+    cleanup();
+    const spectator = spectateStartedDraft(fixture, tab);
+
+    expect(viewer.nav).toMatch(/Bracket(Qualification|Swiss|Groups)Rankings/);
+    expect(pageText(spectator)).toEqual(viewer);
+  });
+
+  it('reads "Rankings" on both the tab and the page heading of a started draft', () => {
+    const view = spectateStartedDraft(startedFixture('ffa37-quarters'), 'rankings');
+
+    expect(view.queryByRole('button', { name: 'Rankings' })).not.toBeNull();
+    // The page names itself under the tournament's title.
+    const heading = view.getByRole('heading', { level: 1 }).parentElement;
+    expect(heading?.lastElementChild?.textContent).toBe('Rankings');
+    expect(view.queryByRole('button', { name: 'Players' })).toBeNull();
   });
 
   it('differs from the admin view, so the equality above says something', () => {

@@ -3,7 +3,6 @@ import { createDefaultSetup, createDefaultTournamentState } from '../../domain/t
 import {
   validateCreateInput,
   validateStartInput,
-  validateTestRunInput,
   validateTransitionInput,
 } from './tournament-lifecycle.shared';
 
@@ -80,15 +79,5 @@ describe('validateStartInput', () => {
     });
     expect(() => validateStartInput({ tournamentId: 't1', patch: {} })).toThrow('Invalid tournament patch.');
     expect(() => validateStartInput({ tournamentId: 't1' } as never)).toThrow('Invalid tournament patch.');
-  });
-});
-
-describe('validateTestRunInput', () => {
-  it('needs a boolean', () => {
-    expect(validateTestRunInput({ tournamentId: 't1', testRun: false })).toEqual({
-      tournamentId: 't1',
-      testRun: false,
-    });
-    expect(() => validateTestRunInput({ tournamentId: 't1', testRun: 'true' as never })).toThrow('test-run');
   });
 });

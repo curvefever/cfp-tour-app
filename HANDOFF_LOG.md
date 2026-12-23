@@ -6,6 +6,40 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## H5: small fixes around an imported, already played draft (2026-12-23)
+
+**Context.** Importing a tournament file (H4) made something new: a draft that has already been played (`state.started` true, `lifecycle.status` 'draft'). Four small places still took "draft" to mean "not started", or said something untrue about it. No stored field, no rules version, no server function's behaviour changed.
+
+**Already decided by the organiser (2026-12-22, H4).** "Back to draft" keeps doing what it does on a started draft (it clears the draw and everything played). Only its words changed.
+
+**Planner's calls** (open to correction).
+- "View as spectator" on a started draft shows the tournament as viewers will see it once it is published: Bracket, the standings tab and "Rankings". The page already read `state.started`; the tabs do too.
+- The recap keeps its "Viewer link" line on a draft and says when there will be a link, rather than dropping the line.
+- The button keeps its name "Back to draft" on a started draft. The line beside it and the confirmation say it is already a draft.
+- The line beside the button names the scores for every started tournament, not only for a draft.
+- `planSetTestRun` is removed, not guarded: nothing called it, and turning a test run into a real tournament, or back, was put out of scope in H4.
+
+**What was built** (one stage).
+- The tabs go by "started" (`shell/tabs.ts`): `TabContext.started`, read from the same source as the phase (one helper, `loadedTournament`: the list entry until the stored state has arrived, then the state). `hasStarted(phase)` is gone.
+- `isDraft` (`tournament-lifecycle.ts`), used by the viewer link's button, the recap line and the words of "Back to draft". A tournament without a lifecycle is not a draft.
+- The words: the recap's "Viewer link" line on a draft; the line beside "Back to draft" and its confirmation, one pair per state (`RunningAdmin.tsx`).
+- Removed: `planSetTestRun`, `TestRunInput`, `validateTestRunInput` and their tests.
+
+**Testing.**
+- New tests: the tab rules for a started draft (viewer, admin, stored tab, where `started` comes from); the spectator view of a started draft against the published tournament on Bracket, the standings tab, Rankings and Info with 31, 37, 43 and 53 players, and "Rankings" on tab and page; the "Viewer link" line; the note and confirmation of "Back to draft" for a draft and a published tournament, nothing called when the answer is no; `isDraft`.
+- eslint, prettier and typecheck on the changed files: clean. `vitest related`: 106 files, 1889 tests passed.
+- Screenshots on the `ffa37-quarters` fixture at 1280 and 390 px (screens project, temporary admin change and spec, both removed): the recap line, "Back to draft" on a started draft and on a published tournament, the spectator view's Rankings. No live check, no e2e (the plan lists neither).
+
+Full suite: (the final reviewer fills this in).
+
+**Out of scope.**
+- What "Back to draft" does, and its name.
+- The spectator view of a draft that has not started (Tournaments, Info and Players only, without the Bracket's shape viewers get once it is published).
+- "Changes apply immediately for everyone watching" on the corrections panel of a started draft, which nobody else watches yet.
+- Changing a tournament's test-run mark.
+
+---
+
 ## H4: export a tournament to a file, and import it as a hidden copy (2026-12-23)
 
 **Context.** A safety net the organiser asked for: an admin saves a tournament to a file, and any admin can later make a new tournament from it, played rounds and scores included. Built in two stages.

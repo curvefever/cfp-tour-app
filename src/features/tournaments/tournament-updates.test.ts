@@ -15,7 +15,6 @@ import {
   planPublish,
   planReopen,
   planReturnToDraft,
-  planSetTestRun,
   planSetupWrite,
   planStart,
   planUnpublish,
@@ -254,25 +253,6 @@ describe('planDelete', () => {
     expect(messageOf(planDelete(paths, ongoing))).toMatch(/draft or a test run/);
     const rehearsal = { ...ongoing, lifecycle: lifecycle('published', true) };
     expect(planDelete(paths, rehearsal).ok).toBe(true);
-  });
-});
-
-describe('planSetTestRun', () => {
-  it('marks a draft on production, in the lifecycle and the list entry', () => {
-    expect(updatesOf(planSetTestRun(paths, facts(), true, false))).toEqual({
-      [`${paths.tournament}/lifecycle/testRun`]: true,
-      [`${paths.index}/testRun`]: true,
-    });
-  });
-
-  it('changes nothing on the test environment', () => {
-    expect(updatesOf(planSetTestRun(paths, facts(), false, true))).toEqual({});
-  });
-
-  it('refuses a tournament that is no longer a draft', () => {
-    expect(
-      messageOf(planSetTestRun(paths, facts({ lifecycle: lifecycle('published') }), true, false)),
-    ).toMatch(/draft/);
   });
 });
 

@@ -75,7 +75,7 @@ function put(updates: Record<string, unknown>, path: string, value: unknown): vo
 function putStatusFields(
   updates: Record<string, unknown>,
   paths: TournamentPaths,
-  fields: Partial<Pick<TournamentLifecycle, 'status' | 'testRun' | 'finishedAt'>>,
+  fields: Partial<Pick<TournamentLifecycle, 'status' | 'finishedAt'>>,
 ): void {
   for (const [key, value] of Object.entries(fields)) {
     put(updates, `${paths.tournament}/lifecycle/${key}`, value);
@@ -195,20 +195,6 @@ export function planDelete(paths: TournamentPaths, facts: StoredFacts): UpdatePl
   if (typeof subject === 'string') return refuse(subject);
   const updates: Record<string, unknown> = {};
   for (const path of Object.values(paths)) updates[path] = null;
-  return { ok: true, updates };
-}
-
-/** Only a draft can change its test-run mark, and the test environment keeps every tournament a test run. */
-export function planSetTestRun(
-  paths: TournamentPaths,
-  facts: StoredFacts,
-  testRun: boolean,
-  isTestEnvironment: boolean,
-): UpdatePlan {
-  if (!facts.lifecycle) return refuse(NO_LIFECYCLE);
-  if (facts.lifecycle.status !== 'draft') return refuse('Only a draft can be marked as a test run.');
-  const updates: Record<string, unknown> = {};
-  if (!isTestEnvironment) putStatusFields(updates, paths, { testRun });
   return { ok: true, updates };
 }
 

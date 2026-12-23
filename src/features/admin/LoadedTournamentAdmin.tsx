@@ -2,6 +2,7 @@ import { Alert, PageHeading } from '../../components/ui';
 import { PresenceProvider } from '../presence/PresenceProvider';
 import { useTournamentApp } from '../tournament/TournamentProvider';
 import { useTournamentTitle } from '../tournament/useTournamentTitle';
+import { isDraft } from '../tournaments/tournament-lifecycle';
 import { CopyViewerLink } from './CopyViewerLink';
 import { RunningAdmin } from './RunningAdmin';
 import { SetupView } from './SetupView';
@@ -14,7 +15,7 @@ export function LoadedTournamentAdmin() {
   const kind = app.syncStatus.kind;
   const title = useTournamentTitle();
   // A draft's link opens nothing for a viewer.
-  const shareable = app.state.started && app.state.lifecycle?.status !== 'draft';
+  const shareable = app.state.started && !isDraft(app.state);
   return (
     <div className='flex flex-col gap-5'>
       <button

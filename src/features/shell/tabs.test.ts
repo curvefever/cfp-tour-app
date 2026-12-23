@@ -14,6 +14,8 @@ import {
 const context = (overrides: Partial<TabContext> = {}): TabContext => ({
   canAdmin: false,
   phase: null,
+  // As the phase says, unless a case gives it: only an imported draft has started without being ongoing.
+  started: overrides.phase === 'ongoing' || overrides.phase === 'finished',
   standingsTitle: null,
   scheduleDrawn: false,
   ...overrides,
@@ -87,6 +89,25 @@ describe('visibleTabs', () => {
 
   it('keeps the same tabs for a finished tournament', () => {
     expect(keys({ phase: 'finished' })).toEqual(['tournaments', 'info', 'bracket', 'rankings']);
+  });
+
+  it('shows a viewer of a started draft the tabs the published tournament will have', () => {
+    const draft = { phase: 'draft', started: true, scheduleDrawn: true } as const;
+    expect(visibleTabs(context({ ...draft, standingsTitle: 'Swiss' })).map((tab) => tab.label)).toEqual([
+      'Tournaments',
+      'Info',
+      'Bracket',
+      'Swiss',
+      'Rankings',
+    ]);
+    expect(keys(draft)).toEqual(['tournaments', 'info', 'bracket', 'rankings']);
+  });
+
+  it('shows an admin of a started draft the tabs of an ongoing tournament', () => {
+    const admin = { canAdmin: true, standingsTitle: 'Swiss', scheduleDrawn: true };
+    const draft = visibleTabs(context({ ...admin, phase: 'draft', started: true }));
+    expect(draft).toEqual(visibleTabs(context({ ...admin, phase: 'ongoing' })));
+    expect(draft.map((tab) => tab.label)).toContain('Players');
   });
 
   it('puts the Admin tab after Info for an admin with a tournament loaded', () => {
@@ -167,6 +188,12 @@ describe('effectiveTab', () => {
     expect(effectiveTab('bracket', { ...admin, scheduleDrawn: false })).toBe('info');
   });
 
+  it('keeps a stored Bracket or Standings tab for a viewer of a started draft', () => {
+    const draft = context({ phase: 'draft', started: true, standingsTitle: 'Swiss', scheduleDrawn: true });
+    expect(effectiveTab('bracket', draft)).toBe('bracket');
+    expect(effectiveTab('standings', draft)).toBe('standings');
+  });
+
   it('shows Bracket for a stored Standings tab without a standings phase', () => {
     expect(effectiveTab('standings', context({ phase: 'ongoing' }))).toBe('bracket');
     expect(effectiveTab('standings', context({ phase: 'upcoming' }))).toBe('info');
@@ -236,9 +263,26 @@ describe('tabContextFor', () => {
     expect(tabContextFor(input)).toEqual({
       canAdmin: true,
       phase: 'upcoming',
+      started: false,
       standingsTitle: null,
       scheduleDrawn: false,
     });
+  });
+
+  it('takes started from the list entry until the stored state has arrived, then from the state', () => {
+    const entry = (started: boolean) =>
+      ({ id: 't1', status: 'draft', started, scheduledAt: NOW }) as TournamentSummary;
+    const startedOf = (overrides: Partial<Parameters<typeof tabContextFor>[0]>) =>
+      tabContextFor({ ...input, ...overrides }).started;
+    const startedState = { ...loaded, started: true };
+
+    expect(startedOf({ summary: entry(true), stateReceived: false })).toBe(true);
+    expect(startedOf({ summary: entry(false), stateReceived: false, state: startedState })).toBe(false);
+    expect(startedOf({ summary: entry(true) })).toBe(false);
+    expect(startedOf({ summary: entry(false), state: startedState })).toBe(true);
+    expect(
+      startedOf({ summary: entry(true), stateReceived: false, state: createDefaultTournamentState() }),
+    ).toBe(false);
   });
 
   it('says the schedule is drawn once the state has rounds', () => {

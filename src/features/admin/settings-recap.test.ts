@@ -580,3 +580,24 @@ describe('"Games in all" in the recap', () => {
     );
   });
 });
+
+describe('the recap’s Viewer link line', () => {
+  const linkLine = (lifecycle: TournamentState['lifecycle']) =>
+    groupItems({ ...stateOf({}), lifecycle })['Viewer link'];
+  const lifecycle = (status: 'draft' | 'published') => ({
+    status,
+    testRun: false,
+    createdAt: 1,
+    finishedAt: null,
+  });
+  const copyIt = 'Copy it with “Copy viewer link”, at the top';
+
+  it('says there is no link yet on a draft', () => {
+    expect(linkLine(lifecycle('draft'))).toBe('None while this is a draft: publish it first');
+  });
+
+  it('points at the button on a published tournament, and on one without a lifecycle', () => {
+    expect(linkLine(lifecycle('published'))).toBe(copyIt);
+    expect(linkLine(undefined)).toBe(copyIt);
+  });
+});

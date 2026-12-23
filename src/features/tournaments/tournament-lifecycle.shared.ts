@@ -31,11 +31,6 @@ export type StartTournamentInput = {
   patch: Record<string, unknown>;
 };
 
-export type TestRunInput = {
-  tournamentId: string;
-  testRun: boolean;
-};
-
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -161,10 +156,4 @@ export function validateStartInput(input: StartTournamentInput): StartTournament
   const patch = cleanPatchPaths(input.patch);
   if (!Object.keys(patch).length) throw new Error('Invalid tournament patch.');
   return { tournamentId, patch };
-}
-
-export function validateTestRunInput(input: TestRunInput): TestRunInput {
-  if (!input || typeof input !== 'object') throw new Error('Invalid tournament update.');
-  if (typeof input.testRun !== 'boolean') throw new Error('Invalid test-run mark.');
-  return { tournamentId: validateTournamentId(input.tournamentId), testRun: input.testRun };
 }

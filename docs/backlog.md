@@ -7,7 +7,7 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **H5**, then **H1**.
+1. **H1**.
 2. **E4**.
 3. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
 4. **A2**, once bundle B is done.
@@ -71,11 +71,6 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
 ### H. Safety on a tournament day, and the tournament's lifecycle (`live-sync.ts`, `tournaments/`, the permission check)
 - **H1. To do on request — Several admins at once**: lift the limits in `docs/platform.md`, "Sync and persistence" (Next Round can advance without a score still on its way; the last Setup save wins; the rules text is sent when its box is left).
 - **H3. To do — "Unofficial" tournaments, and admins limited to them**: a visible, listed mark for a tournament outside the official tour; later, a role below Tour Host with admin rights on Unofficial tournaments only, checked per tournament on the server (`requireTourAdminPermission`). With it, "Login tokens" under "Waiting on CFP".
-- **H5. Small fixes around an imported, already played draft** (one chunk; such a draft exists only after an import, `tournament-lifecycle.shared.ts`, `shell/tabs.ts`, `RunningAdmin.tsx`, `settings-recap.ts`):
-  - **Gap — "View as spectator" on it mixes two states**, for an admin only (viewers can't open a draft): the tab reads "Players" over a page headed "Rankings", and the Bracket and Qualification tabs disappear until it is published. The tabs go by the phase, where a draft counts as not started (`hasStarted`, `shell/tabs.ts`); the page goes by `state.started` (`RankingsView.tsx`). Wanted: both read the same thing.
-  - **Gap — The Settings recap points at a button that isn't there.** Its "Viewer link" line reads "Copy it with “Copy viewer link”, at the top" on every started tournament, a draft included, which has no such button.
-  - **Gap — "Back to draft" on it doesn't say it is already a draft.** The confirmation does say every score and round played is cleared; the line beside the button only says "clears the drawn schedule" (on every started tournament).
-  - **Gap — `planSetTestRun` lets any draft change its test-run mark**, an imported played one included. Nothing calls it today: guard it or remove it.
 
 ### I. Screens and texts
 - **I3. The Setup screen, in three passes** (each a plan of its own):

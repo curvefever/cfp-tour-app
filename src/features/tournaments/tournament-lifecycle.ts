@@ -1,4 +1,4 @@
-import type { TournamentPhase } from '../../domain/tournament/types';
+import type { TournamentPhase, TournamentState } from '../../domain/tournament/types';
 import type { TourEnvironment } from '../sync/firebase-paths';
 import type { TournamentSummary } from './tournament-summary';
 
@@ -22,6 +22,11 @@ export function tournamentPhase(
   if (summary.started) return 'ongoing';
   const startsSoon = summary.scheduledAt !== null && nowMs >= summary.scheduledAt - STARTING_SOON_MS;
   return startsSoon ? 'starting-soon' : 'upcoming';
+}
+
+/** Whether the loaded tournament is a draft; one without a lifecycle is not. */
+export function isDraft(state: Pick<TournamentState, 'lifecycle'>): boolean {
+  return state.lifecycle?.status === 'draft';
 }
 
 /**

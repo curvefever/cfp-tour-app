@@ -310,6 +310,38 @@ describe('Admin tab on a phone', () => {
     expect(view.getByRole('button', { name: 'Publish' })).toBeDefined();
   });
 
+  it.each([
+    {
+      status: 'draft' as const,
+      note: 'Already a draft: this keeps the roster and settings, and clears the drawn schedule and every score.',
+      question:
+        'This tournament is already a draft. Clear what was played? Its players and settings stay; the drawn schedule and every score and round played are cleared, and you generate the schedule again.',
+    },
+    {
+      status: 'published' as const,
+      note: 'Keeps the roster and settings, clears the drawn schedule and every score.',
+      question:
+        'Send this tournament back to draft? Its players and settings stay; the drawn schedule and every score and round played are cleared, and you generate the schedule again.',
+    },
+  ])('words "Back to draft" for a started $status tournament', ({ status, note, question }) => {
+    const fixture = quarters();
+    const lifecycle = { status, testRun: false, createdAt: 1, finishedAt: null };
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const backToDraft = vi.fn(() => Promise.resolve(null));
+    const view = renderApp(fixture, {
+      role: 'admin',
+      tab: 'admin',
+      context: { state: { ...loadedState(fixture), lifecycle }, backToDraft },
+    });
+    const button = view.getByRole('button', { name: 'Back to draft' });
+
+    expect(button.nextElementSibling?.textContent).toBe(note);
+    fireEvent.click(button);
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(question);
+    expect(backToDraft).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
   it('makes the status panel buttons full width on a phone', () => {
     const view = renderApp(quarters(), { role: 'admin', tab: 'admin' });
     const status = view.getByRole('region', { name: 'Tournament status' });
