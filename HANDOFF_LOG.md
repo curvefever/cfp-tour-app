@@ -39,7 +39,7 @@ Lifts the limits of running one tournament from several browsers. Reproduced fir
 - Parts 1 to 3: `two-admins.test.ts` (two real coordinators on the real server function; FFA 31, 37, 43 and 53, and a Custom bracket in dependency play), `write-kinds`, patch, `pending-edits`, notice-text, next-round and render tests; independent reviews per part, with fuzz runs and mutation checks.
 - Part 4: `presence-sender` (box to box one call, another room one call, hidden at once), `presence.shared` (the new fields, accepted by the server's validator), `presence-on-screen.render` (FFA 37 tag with one and two names and never one's own, one call per room while tabbing, a viewer subscribes to nothing; locked box, "Edit anyway", opens when the other leaves, open while I am in it, one note of several). After its review: a box left unchanged sends nothing (rules text and notes; the roster boxes, the title and the date save on each change), a box re-entered after a hidden tab is announced again, and tests for the spectator view, the lock under the cursor, each roster box and the Final's announcement, each seen to fail with its line broken. Lint, format, types; related tests 1909 passed.
 - Screenshots at 1280 and 390, from test fixtures: the tag on a room, on a room with ✎, on the Final, with a 40-character name (cut; ✎ and arrow stay inside), a locked roster box and note.
-- Full suite:
+- Full suite: passed on `492e2d08` (code as in `9c69ba38`): 462 files, 11453 tests, run as two halves side by side (`--shard`), each with exit code 0. Smoke e2e: 8 passed.
 - The tag and the lock on the test site need a second admin account: not checked there.
 
 ### Out of scope
