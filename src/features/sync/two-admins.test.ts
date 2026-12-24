@@ -18,10 +18,17 @@ import { renameIndividual, renameTeamMember } from '../../domain/tournament/rost
 import { resetTournamentState } from '../../domain/tournament/tournament-resets';
 import { removeRosterUnit } from '../../domain/tournament/unit-removal';
 import { swapIndividualResult } from '../../domain/tournament/unit-swaps';
-import { newTournamentSetup } from '../../domain/tournament/state-defaults';
 import { advanceTournamentRound } from '../../domain/tournament/transitions';
 import type { TournamentState } from '../../domain/tournament/types';
 import { createAdmin, storedTournament, storedValue, storeTournament } from '../../test-support/two-admins';
+import {
+  entered,
+  ffa,
+  nextRound,
+  setBackScore,
+  twoScoresMissing,
+  without,
+} from '../../test-support/two-admins-fixtures';
 import type { Redo } from './pending-edits';
 import { seatOfPath } from './score-seats';
 import { buildTournamentPatch, withoutServerOwned } from './tournament-patch';
@@ -48,15 +55,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Next Round as pressed on `pressedOn`: it never moves a tournament that has moved on since. */
-function nextRound(pressedOn: TournamentState): Redo {
-  return (current) => {
-    if (current.curRound !== pressedOn.curRound) return current;
-    const result = advanceTournamentRound(current);
-    return result.status === 'advanced' ? result.state : current;
-  };
-}
-
 /** The score `value` typed into the box of `key`. */
 function typed(key: string, value: number): Redo {
   const { roundIndex, room } = parseScoreKey(key)!;
@@ -71,22 +69,6 @@ const expectStored = (expected: TournamentState) =>
   expect(withoutServerOwned(storedTournament())).toEqual(
     withoutServerOwned(JSON.parse(JSON.stringify(expected)) as TournamentState),
   );
-
-/** `state` without the score of `key`. */
-function without(state: TournamentState, key: string): TournamentState {
-  const { [key]: _score, ...scores } = state.scores;
-  return { ...state, scores };
-}
-
-const ffa = (count: number, started = true) => {
-  const state = buildState({
-    label: `FFA ${count}`,
-    count,
-    setup: { ...newTournamentSetup(), qualAdv: '16' },
-    teams: false,
-  })!;
-  return { ...state, started };
-};
 
 /** A name added to the reserve list, as the Players tab does in an FFA. */
 const reserve =
@@ -1288,28 +1270,6 @@ describe.each(['title', 'score'] as const)('a %s set back after a write whose an
     expect(read(storedTournament())).toBe(was);
     expect(read(a.shown())).toBe(was);
   });
-});
-
-/** A score typed into the box of `key`, or the box cleared. */
-function entered(key: string, value: number | null): Redo {
-  const { roundIndex, room } = parseScoreKey(key)!;
-  return (current) => setRoundScore(current, key, value, roundIndex, room);
-}
-
-/** A qualification round of `count` players with its first two scores not stored yet. */
-function twoScoresMissing(count: number) {
-  const scored = scoreCurrentRound(ffa(count), 0);
-  const [first, second] = Object.entries(scored.scores) as [string, number][];
-  const stored = without(without(scored, first[0]), second[0]);
-  storeTournament({ ...stored, title: 'Cup' });
-  return { stored, first, second, a: createAdmin(), b: createAdmin() };
-}
-
-const setBackScore = (stored: TournamentState, key: string, value: number | null) => ({
-  key,
-  value,
-  reason: 'set-back',
-  unit: seatOfPath(stored, `scores/${key}`)!.unit,
 });
 
 describe.each([31, 37, 43, 53])('a score cleared after a write that never arrived (%i players)', (count) => {

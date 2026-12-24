@@ -201,6 +201,20 @@ describe('PendingEdits', () => {
     expect(second.lateScores).toEqual([]);
   });
 
+  it('adds no empty map for a set-back path that nothing holds', () => {
+    const before = createDefaultTournamentState({
+      info: { scheduledAt: null, rulesText: 'Rules', screenshots: [] },
+    });
+    const added = { ...before, info: { ...before.info, roundNotes: { 1: 'Late' } } } as TournamentState;
+    const edits = new PendingEdits();
+    // Run again, this change writes nothing: neither side holds its path.
+    edits.record(before, added, (current) => current);
+
+    const { state } = edits.rebase(before, before, before, NONE, () => true);
+
+    expect(state.info).not.toHaveProperty('roundNotes');
+  });
+
   it('records an updater React ran twice once', () => {
     const edits = new PendingEdits();
     edits.record(base, score(base), score);

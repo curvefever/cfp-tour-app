@@ -1,6 +1,7 @@
 import type { TournamentState } from '../../domain/tournament/types';
 import { holds, type GivenUp, type PendingEdit } from './pending-edits';
 import { seatOfPath } from './score-seats';
+import { kindsOf } from './write-kinds';
 
 /** A write that failed: what it carried, and may have stored all the same. */
 export interface FailedWrite {
@@ -23,19 +24,32 @@ interface SetBack {
 const overlaps = (first: string, second: string) =>
   first === second || first.startsWith(`${second}/`) || second.startsWith(`${first}/`);
 
+/** Whether one of `paths` is `path`, or holds it, or is held by it. */
+export const includesPath = (paths: readonly string[], path: string) =>
+  paths.some((other) => overlaps(other, path));
+
+/** A path of the draw: its stamp protects it, so a change back of it is applied like any other change. */
+const isDrawPath = (path: string) => kindsOf({ [path]: true }).includes('draw');
+
 /**
- * Which paths of the pending changes are set back while a failed write is waiting to be settled: `now` holds there
- * what `base` does, and no patch still on its way writes them. Applied to a newer tournament again, the change and the
- * change back would write the old value over what another admin stored meanwhile.
+ * Whether `now` holds at `path` what `base` does. A note is compared with its whole list: removing one empties the
+ * last place of the list, where another note that is wanted was first written.
+ */
+function isBack(base: TournamentState, now: TournamentState, path: string): boolean {
+  return holds(base, now, [path.startsWith('annotations/') ? 'annotations' : path]);
+}
+
+/**
+ * Which paths of the pending changes are set back: `now` holds there what `base` does, and no write that may have
+ * stored them (`carried`: the paths of those on their way or proven ours) sent them. Applied to a newer tournament
+ * again, the change and the change back would write the old value over what another admin stored meanwhile.
  */
 export function setBackSince(
-  writes: readonly (FailedWrite & { failed?: boolean })[],
+  carried: readonly string[],
   base: TournamentState,
   now: TournamentState,
 ): (path: string) => boolean {
-  if (!writes.some((write) => write.failed)) return () => false;
-  const onTheirWay = writes.filter((write) => !write.failed).flatMap((write) => write.paths);
-  return (path) => holds(base, now, [path]) && !onTheirWay.some((other) => overlaps(other, path));
+  return (path) => !isDrawPath(path) && isBack(base, now, path) && !includesPath(carried, path);
 }
 
 /** A set-back value that stays as it was sent: a score is named, anything else is a dropped change. */
@@ -69,8 +83,8 @@ export class SetBacks {
     for (const write of failed) {
       const since = pending.filter((edit) => !write.edits.includes(edit)).flatMap((edit) => edit.paths);
       for (const path of write.paths) {
-        if (holds(write.state, now, [path]) || !holds(base, now, [path])) continue;
-        if (!since.some((other) => overlaps(other, path))) continue;
+        if (holds(write.state, now, [path]) || !isBack(base, now, path)) continue;
+        if (!includesPath(since, path)) continue;
         const known = this.byPath.get(path) ?? { later: new Set<string>(), saved: false };
         this.byPath.set(path, { ...known, path, sent: write.state, wanted: now });
       }
@@ -96,16 +110,16 @@ export class SetBacks {
 
   /**
    * Judges, once, the values nothing was sent after, and those `stored` has a later patch of (`landed`, or one saved
-   * before). One whose sent value is stored is told, unless that write is `proven` ours and nothing was sent since:
-   * then the change back is applied again.
+   * before). One whose sent value is stored is told, unless nothing was sent since and the change back is applied
+   * again: the path is `proven` ours, or belongs to the draw.
    */
-  judge(stored: TournamentState, landed: ReadonlySet<string>, proven: boolean): GivenUp {
+  judge(stored: TournamentState, landed: ReadonlySet<string>, proven: (path: string) => boolean): GivenUp {
     const givenUp: GivenUp = { lateScores: [], changeDropped: false };
     for (const entry of [...this.byPath.values()]) {
       const sentSince = entry.later.size > 0;
       if (sentSince && !entry.saved && ![...entry.later].some((id) => landed.has(id))) continue;
       this.byPath.delete(entry.path);
-      if (!sentSince && proven) continue;
+      if (!sentSince && (proven(entry.path) || isDrawPath(entry.path))) continue;
       if (holds(stored, entry.sent, [entry.path])) tellSetBack(entry, givenUp);
     }
     return givenUp;

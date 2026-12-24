@@ -43,6 +43,8 @@ export function createAdmin() {
   const reports: GivenUpReport[] = [];
   const statuses: SyncStatus[] = [];
   const outcomes: string[] = [];
+  const stored: Record<string, unknown>[] = [];
+  const unanswered: Record<string, unknown>[] = [];
   let shown = normalizeLiveTournamentState(storedTournament(), runtime.ids);
 
   const transport: SyncTransport = {
@@ -53,6 +55,7 @@ export function createAdmin() {
       }
       const outcome = await writeTournamentPatch({ data: { tournamentId, patch, summary, ...stamp } });
       outcomes.push(outcome.status);
+      if (outcome.status === 'saved') stored.push(patch);
       if (snapshotFirst) {
         const snapshot = snapshotFirst;
         snapshotFirst = null;
@@ -60,6 +63,7 @@ export function createAdmin() {
       }
       if (!loseAnswer) return outcome;
       loseAnswer = false;
+      if (outcome.status === 'saved') unanswered.push(patch);
       throw new Error('The answer was lost.');
     },
     subscribe(_tournamentId, receive) {
@@ -92,6 +96,10 @@ export function createAdmin() {
     statuses,
     /** What the server answered to each patch. */
     outcomes,
+    /** The patches the server stored, those whose answer was then lost included. */
+    stored,
+    /** Those of them whose answer was lost. */
+    unanswered,
     shown: () => shown,
     /** A change the screen hands over as a function. */
     change: (redo: Redo) => apply(redo, redo),
@@ -100,6 +108,11 @@ export function createAdmin() {
     /** A snapshot reaches this admin: the newest stored tournament, or one kept from earlier. */
     deliver: (snapshot: unknown = storedValue()) => onValue(snapshot),
     send: () => coordinator.flush(),
+    /** Another tournament is opened, and then this one again: its first snapshot is still to come. */
+    reopen() {
+      coordinator.configure('writer', null);
+      coordinator.configure('writer', TOURNAMENT_ID);
+    },
     ownWrite: (next: TournamentState) => coordinator.ownWrite(next),
     /** Sends what was built on an older tournament; the newer one arrives while it waits, and it goes again. */
     async sendOutdated() {

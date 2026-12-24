@@ -12,7 +12,7 @@ import {
   type Redo,
 } from './pending-edits';
 import { PushRetry } from './push-retry';
-import { setBackSince, SetBacks } from './set-backs';
+import { includesPath, setBackSince, SetBacks } from './set-backs';
 import { StampHistory } from './stamp-history';
 import { buildTournamentPatch, withoutServerOwned, withWritten, writtenPaths } from './tournament-patch';
 import type { PatchOutcome, PatchStamp } from './tournament-write.shared';
@@ -64,6 +64,10 @@ interface SentWrite {
 /** A Start or back to draft call: it lists no paths. */
 const isStatusCall = (write: SentWrite) => write.paths.length === 0;
 
+/** The paths a write may store: a status call carries the changes that were waiting when it was made. */
+const carriedPaths = (write: SentWrite) =>
+  isStatusCall(write) ? write.edits.flatMap((edit) => edit.paths) : write.paths;
+
 /**
  * Whether what `stored` has of a patch is this tab's: every stamp the patch sets still holds its id. A patch that
  * stamps nothing has nothing to tell by but what it wrote.
@@ -72,6 +76,18 @@ function isProvenOurs(write: SentWrite, stored: TournamentState): boolean {
   const stamps = writtenStamps(kindsOf(Object.fromEntries(write.paths.map((path) => [path, true]))));
   if (!stamps.length) return holds(stored, write.state, write.paths);
   return stamps.every((stamp) => stored.revision?.[stamp] === write.id);
+}
+
+/**
+ * The paths of `writes` that `stored` proves are this tab's, and those they may have stored: a write that has not failed
+ * counts too, `justSaved` among them.
+ */
+function writtenByThisTab(writes: readonly SentWrite[], stored: TournamentState, justSaved?: SentWrite) {
+  const proven = writes.filter((write) => !isStatusCall(write) && isProvenOurs(write, stored));
+  const carried = [...writes, ...(justSaved ? [justSaved] : [])]
+    .filter((write) => !write.failed || proven.includes(write))
+    .flatMap(carriedPaths);
+  return { proven: proven.flatMap((write) => write.paths), carried };
 }
 
 /** `not-sent`: there was nothing to send, or nothing could be sent yet. */
@@ -330,12 +346,12 @@ export class SyncCoordinator {
   }
 
   /**
-   * The patch that turns `base` into `now`. While a failed patch may be stored, a write that leaves `base` as it is (an
-   * emptied box that never held a score) is left out: it is a change back, and would remove what another admin saved.
+   * The patch that turns `base` into `now`, without the writes that leave `base` as it is (an emptied box that never
+   * held a score): such a write says nothing, and would remove what another admin saved meanwhile.
    */
   private patchFor(base: TournamentState, now: TournamentState): Record<string, unknown> | null {
     const patch = buildTournamentPatch(withoutServerOwned(base), withoutServerOwned(now));
-    if (!patch || !this.unconfirmed.some((write) => write.failed)) return patch;
+    if (!patch) return null;
     for (const path of writtenPaths(patch)) if (holds(base, now, [path])) delete patch[path];
     return writtenPaths(patch).length ? patch : null;
   }
@@ -371,7 +387,7 @@ export class SyncCoordinator {
     // and nothing of it goes out again, over what others may have written since.
     else if (!seen && this.base) {
       const laidOver = layOver(this.base, writtenPaths(patch), sent.state);
-      this.showOwnWrite(savedState({ ...sent, state: laidOver }, this.base, patch));
+      this.showOwnWrite(savedState({ ...sent, state: laidOver }, this.base, patch), sent);
     }
     // Only now: what was just laid over is no snapshot to judge a set-back on.
     this.setBacks.saved(sent.id);
@@ -432,9 +448,12 @@ export class SyncCoordinator {
     [...this.snapshotWaiters].forEach((onSnapshot) => onSnapshot());
   }
 
-  /** Takes `stored` as what is stored: the pending changes are applied to it again, and the result is shown. */
-  private adopt(stored: TournamentState): void {
-    const rebased = this.mode === 'writer' ? this.rebase(stored) : null;
+  /**
+   * Takes `stored` as what is stored: the pending changes are applied to it again, and the result is shown. What was
+   * set back is judged on `screen`, what the admin saw last; `justSaved` is a write `stored` has already.
+   */
+  private adopt(stored: TournamentState, screen = this.current, justSaved?: SentWrite): void {
+    const rebased = this.mode === 'writer' ? this.rebase(stored, screen, justSaved) : null;
     const next = rebased?.state ?? mergeRemote(this.current, stored);
     this.previousBase = this.base;
     this.base = stored;
@@ -444,13 +463,14 @@ export class SyncCoordinator {
   }
 
   /** Replaces what an older snapshot put on the screen: nothing of the screen's own state is kept under `saved`. */
-  private showOwnWrite(saved: TournamentState): void {
+  private showOwnWrite(saved: TournamentState, sent: SentWrite): void {
+    const screen = this.current;
     this.current = saved;
-    this.adopt(saved);
+    this.adopt(saved, screen, sent);
   }
 
-  private rebase(stored: TournamentState) {
-    const { judged, isSetBack } = this.settleLanded(stored);
+  private rebase(stored: TournamentState, screen: TournamentState, justSaved?: SentWrite) {
+    const { judged, isSetBack } = this.settleLanded(stored, screen, justSaved);
     const rebased = this.pending.rebase(this.current, stored, this.base, this.ownIds, isSetBack);
     return {
       state: rebased.state,
@@ -463,24 +483,25 @@ export class SyncCoordinator {
    * A write whose answer is not in yet was stored when `stored` carries its stamp, or, for a patch that stamps nothing,
    * everything it wrote: its changes must not be applied a second time.
    *
-   * Unless a patch is proven this tab's, what was set back cancels out: applied again, a change and the change back
-   * would write the old value over what another admin stored meanwhile. Returns which paths those are, and the
-   * set-back values to tell about.
+   * What was set back cancels out, unless a write on its way or proven this tab's sent it: applied again, a change and
+   * the change back would write the old value over what another admin stored meanwhile. Returns which paths those are,
+   * and the set-back values to tell about.
    */
-  private settleLanded(stored: TournamentState) {
+  private settleLanded(stored: TournamentState, screen: TournamentState, justSaved?: SentWrite) {
     // A patch in flight may carry the value again: what was set back then goes out after it.
-    if (this.base && !this.pushInFlight) this.noteSetBacks(this.base, this.current);
+    if (this.base && !this.pushInFlight) this.noteSetBacks(this.base, screen);
     const stamps = new Set(Object.values(stored.revision ?? {}));
     const landed = this.unconfirmed.filter(
       (write) => stamps.has(write.id) || (write.paths.length > 0 && holds(stored, write.state, write.paths)),
     );
-    const proven = this.unconfirmed.some((write) => !isStatusCall(write) && isProvenOurs(write, stored));
+    const { proven, carried } = writtenByThisTab(this.unconfirmed, stored, justSaved);
     landed.forEach((write) => this.pending.drop(write.edits));
-    // Read while the writes that landed still count, and `base` and the screen are those of before this snapshot.
-    const isSetBack =
-      !proven && this.base ? setBackSince(this.unconfirmed, this.base, this.current) : () => false;
+    // Read while `base` is still what was stored before this snapshot.
+    const isSetBack = this.base ? setBackSince(carried, this.base, screen) : () => false;
     this.unconfirmed = this.unconfirmed.filter((write) => !landed.includes(write));
-    const judged = this.setBacks.judge(stored, new Set(landed.map((write) => write.id)), proven);
+    const judged = this.setBacks.judge(stored, new Set(landed.map((write) => write.id)), (path) =>
+      includesPath(proven, path),
+    );
     return { judged, isSetBack };
   }
 
