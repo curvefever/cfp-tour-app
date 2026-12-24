@@ -596,6 +596,16 @@ function liveBracket(start: TournamentState) {
 const box = (view: ReturnType<typeof bracketOf>, key: string) =>
   view.container.querySelector<HTMLInputElement>(`input[data-key="${key}"]`) as HTMLInputElement;
 
+/** The name shown in the row of a score box: a member's beside their box, else the unit's. */
+function nameBeside(view: ReturnType<typeof bracketOf>, key: string): string {
+  const named = 'label, .font-semibold';
+  let around = box(view, key).parentElement;
+  while (around && !around.matches(named) && !around.querySelector(named)) around = around.parentElement;
+  const name = (around?.matches(named) ? around : around?.querySelector(named))?.textContent;
+  if (!name) throw new Error(`No name beside the box ${key}.`);
+  return name;
+}
+
 const openRoomA = (view: ReturnType<typeof bracketOf>) =>
   fireEvent.click(view.getByRole('button', { name: 'Correct Room A of Round 1' }));
 
@@ -834,7 +844,7 @@ describe.each([
     const [mine] = twoSeats(start);
     const live = liveBracket(start);
     openRoomA(live.view);
-    return { ...live, start, mine, name: box(live.view, mine).getAttribute('aria-label') };
+    return { ...live, start, mine, name: nameBeside(live.view, mine) };
   };
   const unitOfRoom = (state: TournamentState, room: number) =>
     state.assignments[0].find((entry) => entry.room === room)!.name;
@@ -859,7 +869,7 @@ describe.each([
     expect(view.getByText(HANDED_OVER)).toBeTruthy();
     expect(saveButton(view)?.disabled).toBe(true);
     expect(box(view, mine).value).toBe('90002');
-    expect(box(view, mine).getAttribute('aria-label')).toBe(name);
+    expect(nameBeside(view, mine)).toBe(name);
     replace(start);
     expect(saveButton(view)?.disabled).toBe(true);
     expect(stored().scores[mine]).toBe(start.scores[mine]);
@@ -874,7 +884,7 @@ describe.each([
     expect(view.getByText(HANDED_OVER)).toBeTruthy();
     expect(saveButton(view)?.disabled).toBe(true);
     expect(box(view, mine).value).toBe('90002');
-    expect(box(view, mine).getAttribute('aria-label')).toBe(name);
+    expect(nameBeside(view, mine)).toBe(name);
   });
 
   it('does the same for a seat that is not the first of the room', () => {
@@ -906,7 +916,7 @@ describe.each([
     replace(finishedState(swapped(start).next));
 
     expect(saveButton(view)?.disabled).toBe(true);
-    expect(box(view, mine).getAttribute('aria-label')).toBe(name);
+    expect(nameBeside(view, mine)).toBe(name);
   });
 
   it('sees a swap that arrives with Next Round after Previous was shown', () => {
@@ -917,7 +927,7 @@ describe.each([
     [back, next].forEach(replace);
 
     expect(view.getByText(HANDED_OVER)).toBeTruthy();
-    expect(box(view, mine).getAttribute('aria-label')).toBe(name);
+    expect(nameBeside(view, mine)).toBe(name);
   });
 
   it('sees a swap that arrives with the reopening after Finish was shown', () => {
@@ -957,7 +967,7 @@ describe('a player or member of the room replaced under the open box', () => {
     const [mine] = twoSeats(start);
     const live = liveBracket(start);
     openRoomA(live.view);
-    return { ...live, mine, name: box(live.view, mine).getAttribute('aria-label') };
+    return { ...live, mine, name: nameBeside(live.view, mine) };
   };
 
   it('a reserve takes a player’s seat: the typed score stays with the player, Save off (FFA 37)', () => {
@@ -973,7 +983,7 @@ describe('a player or member of the room replaced under the open box', () => {
     expect(view.getByText(HANDED_OVER)).toBeTruthy();
     expect(saveButton(view)?.disabled).toBe(true);
     expect(box(view, mine).value).toBe('90002');
-    expect(box(view, mine).getAttribute('aria-label')).toBe(name);
+    expect(nameBeside(view, mine)).toBe(name);
   });
 
   it('two players renamed and then swapped with each other, step by step (FFA 37)', () => {
@@ -1045,7 +1055,7 @@ describe('a player or member of the room replaced under the open box', () => {
     expect(view.getByText(HANDED_OVER)).toBeTruthy();
     expect(saveButton(view)?.disabled).toBe(true);
     expect(box(view, mine).value).toBe('90002');
-    expect(box(view, mine).getAttribute('aria-label')).toBe(name);
+    expect(nameBeside(view, mine)).toBe(name);
   });
 
   it('a member is replaced with the cursor in the box: what was typed stays visible', () => {
@@ -1056,10 +1066,10 @@ describe('a player or member of the room replaced under the open box', () => {
 
     memberReplaced(start).forEach(replace);
 
+    expect(nameBeside(view, mine)).toBe(name);
     expect(box(view, mine).value).toBe('90002');
     fireEvent.blur(box(view, mine));
     expect(box(view, mine).value).toBe('90002');
-    expect(box(view, mine).getAttribute('aria-label')).toBe(name);
     expect(saveButton(view)?.disabled).toBe(true);
   });
 });
@@ -1140,6 +1150,26 @@ describe.each([
     saveBox(view);
     expect(rankedIn(stored())).toEqual([units[2], units[1]]);
   });
+
+  it.each(['pick', 'share'])(
+    'asks again when their correction takes a unit out of a tie of three, after a %s',
+    (decision) => {
+      const { view, stored, replace, start, type, ranksNext, pick } = open();
+      type(level(start, 2, 1));
+      if (decision === 'pick') pick(0);
+      else fireEvent.click(view.getByRole('button', { name: 'Share points' }));
+      const out = Object.fromEntries(keysOfSeat(start, 1).map((key) => [key, 1]));
+
+      replace(theirCorrection(start, out));
+
+      expect(ranksNext(0)).toBeTruthy();
+      expect(ranksNext(2)).toBeTruthy();
+      const theirs = stored();
+      saveBox(view);
+      expect(view.getByText('Decide the tie first.')).toBeTruthy();
+      expect(stored()).toBe(theirs);
+    },
+  );
 
   it('asks again, one admin alone, when a typed score brings a third unit into the tie', () => {
     const { view, stored, start, units, type, ranksNext, pick } = open();
