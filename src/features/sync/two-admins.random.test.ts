@@ -306,7 +306,12 @@ class Order {
     const texts = [...new Set(noteTexts(stored))].sort().join();
     if (texts !== [...this.notes].sort().join())
       others.push(`notes: typed ${this.notes.join()}, stored ${texts}`);
-    return [...scores, ...(toldOfAChange ? [] : others), ...this.screenProblems()];
+    // There is nobody else to have changed it.
+    const blamed = this.a.reports
+      .flatMap((report) => report.lateScores)
+      .filter((score) => score.reason === 'replaced')
+      .map((score) => `${score.key}: told that another admin changed it`);
+    return [...scores, ...blamed, ...(toldOfAChange ? [] : others), ...this.screenProblems()];
   }
 }
 

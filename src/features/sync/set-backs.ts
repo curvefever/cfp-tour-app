@@ -113,6 +113,10 @@ interface Arrival {
   carried: readonly string[];
 }
 
+/** Whether `stored` holds at `path` what one of this tab's own sends carried. */
+const isOwnSend = (ours: readonly FailedWrite[], stored: TournamentState, path: string) =>
+  ours.some((other) => includesPath(carriedPaths(other), path) && holds(other.state, stored, [path]));
+
 /** Whether another admin saved a different value at `path` since `write` was built, where `now` still wants its own. */
 function isReplaced(write: FailedWrite, path: string, { base, now, stored, ours, carried }: Arrival) {
   const { builtOn, state } = write;
@@ -120,8 +124,7 @@ function isReplaced(write: FailedWrite, path: string, { base, now, stored, ours,
   // Nothing saved there since, or nothing wanted there any more: the change back is judged as one.
   if (holds(stored, builtOn, [path]) || holds(builtOn, now, [path]) || holds(base, now, [path])) return false;
   if (holds(stored, now, [path])) return false;
-  if (ours.some((other) => includesPath(carriedPaths(other), path) && holds(other.state, stored, [path])))
-    return false;
+  if (isOwnSend(ours, stored, path)) return false;
   // A box that moved or closed is named as such, and a renamed finalist is followed.
   return !lossOf(path, state, stored) && !renamedFinalist(state, stored, path);
 }
@@ -140,6 +143,12 @@ export function replacedSince(failed: readonly FailedWrite[], arrival: Arrival):
     );
     paths.forEach((path) => replaced.set(path, { path, sent: write.state }));
     if (paths.length) write.builtOn = layOver(write.builtOn!, paths, arrival.stored);
+  }
+  // What another of this tab's sends stored counts as built on: that send is forgotten by the next snapshot.
+  for (const write of arrival.ours) {
+    const others = arrival.ours.filter((other) => other !== write);
+    const own = write.edits.flatMap(judgedPaths).filter((path) => isOwnSend(others, arrival.stored, path));
+    if (write.builtOn) write.builtOn = layOver(write.builtOn, own, arrival.stored);
   }
   return [...replaced.values()];
 }

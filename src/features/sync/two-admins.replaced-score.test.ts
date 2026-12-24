@@ -190,25 +190,89 @@ describe.each(COUNTS)('%i players: a tie decision goes with its score', (count) 
   });
 });
 
+/** A types 7, which is stored but not answered, and then 8, whose send never arrives. */
+async function sevenStoredEightLost(count: number) {
+  const { first, second, a, b } = twoScoresMissing(count);
+  const [key] = first;
+  a.change(entered(key, 7));
+  a.loseNextAnswer();
+  await a.send();
+  a.change(entered(key, 8));
+  a.loseNextWrite();
+  await a.send();
+  return { key, second, a, b };
+}
+
+/** Everything goes out: the 8 is stored and shown, and A has been told nothing. */
+async function expectSaved(a: Admin, key: string) {
+  await settle(a);
+  expect(a.reports).toEqual([]);
+  expect(storedTournament().scores[key]).toBe(8);
+  expect(a.shown().scores[key]).toBe(8);
+}
+
 describe.each(COUNTS)("%i players: an admin's own earlier send", (count) => {
   it('is not taken for another admin when a later one never arrived', async () => {
-    const { first, second, a, b } = twoScoresMissing(count);
+    const { key, second, a, b } = await sevenStoredEightLost(count);
+    // Another admin's score takes over the stamp that would have shown the stored 7 to be this admin's own.
+    await saves(b, entered(...second));
+
+    await expectSaved(a, key);
+  });
+
+  it('is not taken for another admin when a snapshot comes again before the retry', async () => {
+    const { key, a } = await sevenStoredEightLost(count);
+    a.deliver();
+
+    await expectSaved(a, key);
+  });
+
+  it('is not taken for another admin who saves elsewhere after it was heard', async () => {
+    const { key, a, b } = await sevenStoredEightLost(count);
+    a.deliver();
+    await saves(b, retitled('Theirs'));
+
+    await expectSaved(a, key);
+  });
+
+  it('is not taken for another admin who saves elsewhere before and after it was heard', async () => {
+    const { key, second, a, b } = await sevenStoredEightLost(count);
+    await saves(b, entered(...second));
+    a.deliver();
+    await saves(b, retitled('Theirs'));
+
+    await expectSaved(a, key);
+  });
+
+  it('is not taken for another admin when it is heard while the later send is on its way', async () => {
+    const { first, a } = twoScoresMissing(count);
     const [key] = first;
     a.change(entered(key, 7));
     a.loseNextAnswer();
     await a.send();
     a.change(entered(key, 8));
     a.loseNextWrite();
-    await a.send();
-    // Another admin's score takes over the stamp that would have shown the stored 7 to be this admin's own.
-    await saves(b, entered(...second));
+    const sending = a.send();
+    a.deliver();
+    await sending;
 
-    await settle(a);
-
-    expect(a.reports).toEqual([]);
-    expect(storedTournament().scores[key]).toBe(8);
-    expect(a.shown().scores[key]).toBe(8);
+    await expectSaved(a, key);
   });
+
+  it.each(['before', 'after'])(
+    "leaves another admin's newer score, saved %s it was heard, and says so",
+    async (when) => {
+      const { key, a, b } = await sevenStoredEightLost(count);
+      if (when === 'after') a.deliver();
+      await saves(b, entered(key, 9));
+
+      await settle(a);
+
+      expect(storedTournament().scores[key]).toBe(9);
+      expect(a.shown().scores[key]).toBe(9);
+      expect(told(a)).toEqual([replaced(storedTournament(), key, 8)]);
+    },
+  );
 });
 
 /** Two boxes holding a 0 answered "played", the other scores of the round all there. */
