@@ -171,9 +171,16 @@ function bestLosersRound(search: Search, stand: Stand): Path | null {
   }));
 }
 
+/**
+ * What can follow a stand depends on its losers and waiting drops only together: a losers round takes both, and `waited`,
+ * 0 exactly when no drop waits, tells whether any does.
+ */
+const standId = ({ winners, losers, waiting, waited, losersRoundsInARow }: Stand) =>
+  [winners, losers + waiting, waited, losersRoundsInARow].join(',');
+
 /** The cheapest way to play out from `stand`, or null when there is none. */
 function bestRest(search: Search, stand: Stand): Path | null {
-  const id = Object.values(stand).join(',');
+  const id = standId(stand);
   const known = search.memo.get(id);
   if (known !== undefined) return known;
   const winnersDone = stand.winners === search.winnersPlaces;

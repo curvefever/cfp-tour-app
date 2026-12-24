@@ -23,7 +23,7 @@ With a close variant of these plans on 2026-12-24 (the same goals, 10 rounds at 
 
 ### Calls made while planning and building (open to correction)
 - Planner: "about half of each room goes on" is the measure; FFA is unchanged; typed round targets keep the one-curve planning (typing any winners target plans the whole bracket that way).
-- Implementer: the room splits are cached per count, which brings a 300-team plan from 9 s to 3 s. "Order of play" in the plan was read as the two losers rounds showing in playing order; nothing in the app has that name.
+- Implementer: the room splits are cached per count. A 300-team plan takes 0.7 s in rooms of three teams and 0.3 s in rooms of four or five (with the review fix below; 15.7 s and 3.6 s without it). "Order of play" in the plan was read as the two losers rounds showing in playing order; nothing in the app has that name.
 
 ### Testing
 - The app's search matches the oracle on every case for rooms of three to five, every Final of 2 to `full + 3` seats, every LB qualifier count and 2 to 60 entering (3776 cases; a one-off comparison, not committed). Committed: the oracle's plans at every multiple of the full room to 60 and at 31, 37, 43 and 53 (2 LB qualifiers), the other LB qualifier counts at 12, 24, 36 and 15, 30, a Final of 3 in rooms of four, the short-rooms rule from 2 rooms to 60, the fallback, typed targets, FFA from 9 to 60 against the values from before.
@@ -32,6 +32,10 @@ With a close variant of these plans on 2026-12-24 (the same goals, 10 rounds at 
 - Changed expectations: `fair-cut.test.ts` and `fair-cut-display.test.ts` (the losers round [3, 2]), `relative-order-invariance.test.ts` (16 teams) and `smaller-room-seats-scope.test.ts` (24 teams) now plan their bracket on an earlier rules version, their numbers unchanged; `rule-versions.test.ts` reads 3 as the current version; `double-elimination.test.ts` renames the full-rooms mark case to the earlier rules version; `withShortRoomPlan` now replans a shared Final too.
 - Screenshots of the Bracket at 24 teams, the column with the two losers rounds, wide and 390 px (a throwaway Playwright spec with the screenshot fixtures' hooks, not committed).
 - Full suite: not run by the implementer (shared code: the reviewer runs it at the final review).
+
+### Stage review, two findings fixed
+- **Planning took seconds at counts Setup allows**, with the page waiting at each change to a Setup field. The search now remembers a stand by its losers and waiting drops together (`standId`), since what follows depends on nothing else about them. A preview with no pooling phase, before → after (Node on the organiser's PC, median of 3): 2v2v2 at 100 teams 191 → 36 ms, at 150 831 → 93 ms, at 200 (the most Setup takes) 2926 → 208 ms; at 200, 2v2v2v2 664 → 99 ms and 2v2v2v2v2 690 → 97 ms. The plans are the same: 3803 cases compared byte for byte (the 3776 above, and 97, 128 and 200 entering with a Final of one full room at every LB qualifier count; one-off, not committed).
+- **No test pinned the 80% limit:** the fixtures now hold the oracle's plan for 10 teams in rooms of four with 3 LB qualifiers, which changes at 85%.
 
 ### Out of scope
 - FFA's shared Final and the head-to-head race bracket.

@@ -56,6 +56,7 @@ export const FULL_ROOMS_PLANS: Record<string, Record<number, string>> = {
     60: 'W60>32 L28>16 W32>16 W16>8 L40>20 W8>4 L24>12 L12>6 W4>2 L8>4 L4>2',
   },
   '4,3': {
+    10: 'W10>8 W8>4 L6>4 W4>1 L7>4 L4>3',
     12: 'W12>8 W8>4 L8>5 W4>1 L8>4 L4>3',
     24: 'W24>12 W12>8 L16>8 L8>4 W8>4 L8>5 W4>1 L8>4 L4>3',
     36: 'W36>24 W24>12 L24>12 W12>8 L16>8 L8>4 W8>4 L8>5 W4>1 L8>4 L4>3',
