@@ -6,6 +6,58 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## H6: what the several-admins build left open (built — 2026-12-24, final review to come)
+
+H1 ("several admins at once", below) left typed scores, corrections and texts that could still vanish or replace another admin's work without a word. One plan, `plans/2026-12-23-h6-several-admins-leftovers.md`, in two stages: stage 1 at sync and tournament level, stage 2 in the ✎ box, the notice, the long text boxes and the docs. No stored field and no server function changed. The one change to what is sent: a write that changes nothing is left out.
+
+### Parts (independently testable)
+1. **Nothing typed disappears silently** (stage 1, `6ea14841`): a change taken back is not dropped, a finished tournament takes only notes, a box that goes with a typed score is always told, deleting leaves another loaded tournament alone.
+2. **A change taken back, and a send that failed** (`6a9419d7` to `003df80b`; `set-backs.ts`). Four reviews, and each found something:
+   - Review 1 (1 bug, 1 plan question, 3 test gaps), fixed in `6a9419d7`, `7c710661`; the planner's judgement then found one bug and asked for `SetBacks` in its own file (`d29b583a`, `99a3b13e`, `014c8b6e`).
+   - Review 2 (6 bugs, 4 of them older than this build, 7 test gaps): the organiser had the set-back rule rebuilt (`36f06f27`, `eae4c39f`, with many random orders of two admins' events).
+   - Review 3 (the rule sound; cases A to D): `37735833`, `bd28c78e`.
+   - Review 4 (2 bugs: a Next Round drawn from a score that was not stored; a score change and what it removes judged separately), fixed in `003df80b`, then checked again and passed.
+3. **The ✎ box follows the tournament** (`06641f81`; `correction-draft.ts`, `RoomCorrection.tsx`, `correction-text.ts`): the box keeps what was done in it, not a copy of the state, so seats not touched show what is stored and Save writes only what was typed. A line names what Save would replace. A box whose room can no longer be corrected stays with what was typed, Save off.
+4. **The "Not saved" notice stays in view** (`AppShell.tsx`, `NotSavedNotice.tsx`): header and notice are one sticky block; the text scrolls inside, "Dismiss" stays visible.
+5. **Boxes shut under the cursor** (`useDraftText.ts`, `useTextLock.ts`, `RosterBox.tsx`): the text typed is still sent when the box is next left, and the lock works again. The three roster boxes are one component.
+
+### Decided by the organiser
+2026-12-23:
+- The ✎ box follows another admin's correction at once; a score both changed keeps what is typed, with a line saying what is stored; Save keeps the typed one.
+- The notice stays under the header until dismissed, at most about a third of the screen.
+- No check with a second admin account in this build; the entry is closed without it.
+- Allowed: the build, a coordinator with its sessions, a push to `test` after the final review. `main` needs its own go-ahead.
+
+2026-12-24:
+- After review 2: "proven ours" is judged per path; a draw path is never a set-back, notes and reserves not entry by entry; every change is replayed in full and the stored value then put back; a write that changes nothing is never sent.
+- After review 3: an admin who takes back a value never stored takes back only their own; after a failed send, another admin's newer value stays and the other one is told, also when the send never arrived. Then stop: a new case that needs two failed sends in a row, or two admins in one box within moments, is written down; anything more common, or new because of these fixes, is fixed first. Review 3's finding 4 (an admin alone can lose a change back, usually after more than one lost connection) is an accepted limit.
+- The resend that can replace another admin's score unseen goes to the backlog (H17).
+- From review 3 on, nested sessions and no subagents.
+
+### Calls made while building (open to correction)
+- Planner: a box that goes with a typed score is always told, and the score is not saved under a new name (the box can go with "12" of "120" typed). A finished tournament gives up every waiting change but notes. A set-back is repaired only when the stored value is proven this tab's own. A ✎ box with something typed stays when its room can no longer be corrected. The older snapshot that settles a set-back too early is an accepted limit.
+- Coordinator: the fourth round was accepted at 248 added lines, twice the limit set for it; `isSent`, `heard` and `awaited` were left in.
+- Stage 2: the ✎ box's correction is built again from the tournament it is applied to (`correctionSave`). Its rows are held by seat, not name, so a rename doesn't remount a box being typed in. A box with the cursor in it after typing counts as typed. "Back in draft" and "no longer a past round" are two more reasons a room can't be corrected. The spectator view shows the card and the box keeps what was done in it.
+
+### Testing
+- Stage 2's new tests were run on the old code first and failed, except the ones pinning what already worked (an untouched box closes, the spectator view shows the card). The eight two-admin correction tests were not: they call the new `correctionSave`.
+- Stage 1: two real coordinators on the real server function at 31, 37, 43 and 53 players (`two-admins*.test.ts`), with random orders at fixed seeds. Failed of 1500 random orders, before the build (`99228844`) / after the rebuild (`eae4c39f`) / at `003df80b`: two admins 177 / 39 / 2, one admin 33 / 6 / 6. Last re-check: `vitest related` 95 files, 2034 tests passed.
+- Stage 2: the box on screen (FFA 37, 31 teams of three), the lines' wording, two corrections of one room at 31, 37, 43 and 53, the notice's place, the text box and the locks. eslint, prettier and types clean; `vitest related` 76 files, 1438 tests passed.
+- Screenshots at 1280 and 390 from fixtures: the ✎ box with the line and when it can't be saved, the notice with 2 and 12 lines scrolled down, the account menu over it.
+- Full suite: to be filled in at the final review
+- Not yet: the smoke e2e and the live check on the test site (both after the final review).
+
+### Out of scope
+- Locking ✎ while another admin is in the room (the name tag shows it).
+- Merging two edits of one text, or two admins on the same short Setup field.
+- Saying which admin made a change.
+- The limits of leaving a tournament and the other accepted limits (`docs/platform.md`, "Accepted limits with several admins").
+- Saving a score while it is being typed.
+- H3 (limited admins).
+- Left open: backlog H17.
+
+---
+
 ## E4: better bracket draws, counted meetings, best losers last everywhere (done — 2026-12-23)
 
 Three changes to who meets whom, for new tournaments only (rules version 2). Plan: `plans/2026-12-23-e4-draws.md`. Before it, `roomHistory` kept only the last round a pair shared, so a 3rd meeting cost a draw no more than a 2nd; double elimination and Custom bracket draws seated one wave at a time and never went back on a choice; and the units a BEST line picks were seeded after the other arrivals only in rooms of two.

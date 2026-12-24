@@ -378,6 +378,10 @@ The Bracket tab. Most sentences here are generated from the tournament's own set
 | `Correct {Round 2}` | built | admin | [correction-text.ts:24](src/features/bracket/correction-text.ts:24) | a round of one room |
 | `Corrected {14 Dec, 18:05}: {P22 120 → 160, P07 80 → 90}` | built | viewer | [correction-text.ts:72](src/features/bracket/correction-text.ts:72) | pop-up of the mark; a game reads "P22 G2 120 → 160", no score "–" |
 | `As sent before this correction: {P07 to Round 3, P22 out}.` | built | viewer | [correction-text.ts:82](src/features/bracket/correction-text.ts:82) | line under the rows, only when a unit's destination changed |
+| `Another admin corrected this room meanwhile.` | fixed | admin | [RoomCorrection.tsx:158](src/features/bracket/RoomCorrection.tsx:158) | warning in the open box |
+| `{P22} is now {150 / no score}: Save replaces it with your {160 / no score}.` | built | admin | [correction-text.ts:142](src/features/bracket/correction-text.ts:142) | under that warning; a member adds the name, a game "G2" |
+| `{P22}'s points by hand are now {2 / none}: Save replaces them with your {0 / none}.` | built | admin | [correction-text.ts:164](src/features/bracket/correction-text.ts:164) | under that warning |
+| `This room can't be corrected any more: {the tournament is finished / the tournament is back in draft / Round 2 is in play again / Round 2 is no longer a past round}. Your scores were not saved.` | built | admin | [correction-text.ts:195](src/features/bracket/correction-text.ts:195) | the open box, Save off |
 
 ### SeatSwap.tsx and seat-swap-text.ts — The ⇄ Swap line on a round of the Bracket
 
