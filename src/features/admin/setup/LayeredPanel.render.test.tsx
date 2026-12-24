@@ -525,3 +525,47 @@ describe('a stored count that stayed behind a roster changed during play', () =>
     expect(screen.getByText(/^31 registered · 28 expected to play · 23 in the bracket/)).toBeTruthy();
   });
 });
+
+describe('the Setup panel of a head-to-head layered bracket with a rest or with best losers', () => {
+  const SIXTEEN_WITH_REST = {
+    gameFormat: 'team-2v2',
+    poolingPhase: 'swiss',
+    swissRoundsOverride: '4',
+    layeredExpected: '16',
+    layeredInBracket: '16',
+    layeredRounds: '7',
+  } as const;
+
+  it('16 teams, 7 rounds typed: the rest line, the resting cell on both grids, no empty match box, no warning', () => {
+    atCount(16, SIXTEEN_WITH_REST);
+    render(<LayeredPanel />);
+    expect(document.getElementById('layered-rests')?.textContent).toBe(
+      'Round 7: the Upper rests. The losers of Round 6 - Upper join Round 8 - Lower; Semi-Final A can start as soon as Round 6 - Upper is done.',
+    );
+    for (const layout of ['wide', 'phone']) {
+      const grid = document.querySelector(`[data-grid="${layout}"]`)?.textContent ?? '';
+      expect(grid, layout).toContain('rests this round');
+      expect(grid, layout).not.toMatch(/(^|\D)0matches/);
+    }
+    expect(document.getElementById('layered-best-losers')).toBeNull();
+    expect(document.getElementById('layered-last-resort')).toBeNull();
+  });
+
+  it('30 players with 20 typed in the bracket: the warning under the best losers names 16 and 24', () => {
+    atCount(30, { gameFormat: 'individual-1v1', layeredInBracket: '20' });
+    render(<LayeredPanel />);
+    const warning = document.getElementById('layered-last-resort');
+    expect(warning?.textContent).toBe(
+      'Best losers are the last resort. Without them: 16 or 24 in the bracket.',
+    );
+    expect(warning?.previousElementSibling?.id).toBe('layered-best-losers');
+    expect(document.getElementById('layered-rests')).toBeNull();
+  });
+
+  it('has neither line in rooms of more than two', () => {
+    atCount(31, { gameFormat: 'team-2v2v2v2' });
+    render(<LayeredPanel />);
+    expect(document.getElementById('layered-rests')).toBeNull();
+    expect(document.getElementById('layered-last-resort')).toBeNull();
+  });
+});

@@ -61,7 +61,9 @@ function threeLevels(size: number, top: number): EntryLevel[][] {
 /** The size a bracket of everyone who plays has: everyone, or one fewer on an odd number, so that it is even. */
 export const everyoneInEven = (play: number): number => play - (play % 2);
 
-/** The words of the head-to-head plan: the reasons of the app's numbers and the refusals of typed ones. */
+const LAST_RESORT = 'Best losers are the last resort';
+
+/** The words of the head-to-head plan: the reasons of the app's numbers, the refusals of typed ones and the warning. */
 export const HEAD_TO_HEAD_WORDS = {
   levels: 'two levels: three take 8 to 10 bracket rounds in head to head',
   everyoneInOdd:
@@ -78,6 +80,9 @@ export const HEAD_TO_HEAD_WORDS = {
   oddRefusal: (unit: string) => `In head to head the bracket takes an even number of ${unit}.`,
   topCountsRefusal: "In head to head every match's winner stays: there are no top places to type.",
   roundsRefusal: `In head to head a bracket has from ${HEAD_TO_HEAD_BRACKET_ROUNDS.from} to ${HEAD_TO_HEAD_BRACKET_ROUNDS.to} bracket rounds (Semi-Final B and the Final included).`,
+  lastResort: `${LAST_RESORT}.`,
+  lastResortWithout: (ways: string) => `${LAST_RESORT}. Without them: ${ways}.`,
+  lastResortEverywhere: `${LAST_RESORT}: no size near this one runs without them.`,
   tooFew: (unit: string) =>
     `A layered bracket for head to head needs at least ${HEAD_TO_HEAD_MIN_IN_BRACKET} ${unit} who play.`,
 };

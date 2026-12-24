@@ -1,9 +1,13 @@
 import { poolingPlaceBestText } from '../../../domain/tournament/best-place';
 import { deriveRoomSize, getGameFormat, unitLabelPluralLower } from '../../../domain/tournament/formats';
 import { ordinal } from '../../../lib/ordinal';
-import { HEAD_TO_HEAD_TOP_LEVELS } from '../../../domain/tournament/layered-plan-head-to-head';
+import {
+  HEAD_TO_HEAD_TOP_LEVELS,
+  HEAD_TO_HEAD_WORDS,
+} from '../../../domain/tournament/layered-plan-head-to-head';
 import { headToHeadRooms, type LevelRound } from '../../../domain/tournament/layered-search';
 import {
+  cleanAlternativesFor,
   differsFromUsualValues,
   parseTopCounts,
   planLayeredFor,
@@ -100,6 +104,10 @@ export type LayeredSummary =
        * best-placed losers go on (by pooling place)"); null in rooms of more than two.
        */
       bestLosers: string[] | null;
+      /** A line per round the top level rests, in head to head; else none. */
+      rests: string[];
+      /** With best losers in head to head, the warning that names what runs without them; else null. */
+      lastResort: string | null;
       /** The form's table rounds, Semis or Finals format differ from the usual values. */
       differsFromUsual: boolean;
     };
@@ -230,6 +238,8 @@ export function gridOf(plan: LayeredPlan, firstRound: number): SummaryGrid {
   const columns: GridColumn[] = plan.rounds.map((round, index) => {
     const cells: Array<GridCell | null> = rows.map(() => null);
     for (const level of round.levels) cells[rowOf(level.level)] = levelCell(level);
+    const resting = round.resting?.level;
+    if (resting) cells[rowOf(resting)] = { name: resting, rooms: [], note: 'rests this round' };
     if (round.firstSemiFinal) {
       cells[0] = {
         name: 'Semi-Final A',
@@ -274,6 +284,47 @@ function bestLosersOf(plan: LayeredPlan, firstRound: number, roomSize: RoomSize)
   );
 }
 
+/** In head to head, a line per rest: whose losers join the level below after it, and what can already start. */
+function restsOf(plan: LayeredPlan, firstRound: number): string[] {
+  return plan.rounds.flatMap((round, index) => {
+    if (!round.resting) return [];
+    const { level } = round.resting;
+    const before = topCountName(firstRound, index - 1, level);
+    const joins = topCountName(firstRound, index + 1, plan.levels[1].name);
+    const next = plan.rounds[index + 1].firstSemiFinal
+      ? 'Semi-Final A'
+      : topCountName(firstRound, index + 1, level);
+    return [
+      `Round ${firstRound + index}: the ${level} rests. The losers of ${before} join ${joins}; ${next} can start as soon as ${before} is done.`,
+    ];
+  });
+}
+
+/** "6", "6 or 7", "5, 6 or 7". */
+const joinWithOr = (values: number[]): string =>
+  values.length < 2 ? values.join() : `${values.slice(0, -1).join(', ')} or ${values[values.length - 1]}`;
+
+/**
+ * The warning of a head-to-head plan with best losers: the numbers of bracket rounds and the sizes that run without
+ * them. With three levels none are looked for: each such plan takes too long to try many.
+ */
+function lastResortOf(
+  form: LayeredForm,
+  registered: number,
+  plan: LayeredPlan,
+  firstRoundNumber?: number,
+): string {
+  if (plan.levels.length === 3) return HEAD_TO_HEAD_WORDS.lastResort;
+  const { rounds, sizes } = cleanAlternativesFor(form, registered, firstRoundNumber);
+  const ways = [
+    rounds.length > 0 ? `${joinWithOr(rounds)} bracket rounds at this size` : '',
+    sizes ? `${sizes} in the bracket` : '',
+  ].filter(Boolean);
+  return ways.length > 0
+    ? HEAD_TO_HEAD_WORDS.lastResortWithout(ways.join(', or '))
+    : HEAD_TO_HEAD_WORDS.lastResortEverywhere;
+}
+
 /** The typed lines whose round or level the plan does not have: lines that name no round of a bracket, and typed numbers the plan marks as not applying. */
 function noLongerApplyOf(plan: LayeredPlan, firstRound: number, orphans: TopCountLine[]): TopCountLine[] {
   const unused = plan.topCounts
@@ -307,6 +358,7 @@ export function layeredSummary(
     };
   }
   const { plan, roomSize, firstRound } = planned;
+  const bestLosers = bestLosersOf(plan, firstRound, roomSize);
   return {
     kind: 'ready',
     heading: `${registered} registered · ${planHeading(plan)}`,
@@ -320,7 +372,9 @@ export function layeredSummary(
       typed: form.layeredSemiOthers,
       noLongerApplies: form.layeredSemiOthers !== '' && plan.semiOthers.value === 'last-semi',
     },
-    bestLosers: bestLosersOf(plan, firstRound, roomSize),
+    bestLosers,
+    rests: restsOf(plan, firstRound),
+    lastResort: bestLosers?.length ? lastResortOf(form, registered, plan, firstRoundNumber) : null,
     differsFromUsual: differsFromUsualValues(form, registered),
   };
 }

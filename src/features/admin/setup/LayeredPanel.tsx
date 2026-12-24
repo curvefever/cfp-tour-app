@@ -60,6 +60,8 @@ export function LayeredPanel({ appPlan = NO_TYPED_COUNT }: { appPlan?: Pick<AppP
           <PlanNumberList id='layered-numbers' numbers={summary.numbers} />
           <LayeredTopCounts
             bestLosers={summary.bestLosers}
+            lastResort={summary.lastResort}
+            rests={summary.rests}
             noLongerApply={summary.noLongerApply}
             rows={summary.topCounts}
             onSemiOthers={(value) => updateSetup((current) => ({ ...current, layeredSemiOthers: value }))}

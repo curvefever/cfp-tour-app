@@ -12,14 +12,16 @@ const SEMI_OTHERS_WORDS = {
 
 /**
  * The top places of each room per round and level, each empty with the app's number as placeholder, and the other half
- * of Semi-Final A. In head to head (`bestLosers` given) no top places are typed: one line says who stays, and a line per
- * round names its best losers.
+ * of Semi-Final A. In head to head (`bestLosers` given) no top places are typed: one line says who stays, a line per
+ * rest and per round with best losers, and with best losers what runs without them.
  */
 export function LayeredTopCounts({
   rows,
   noLongerApply,
   semiOthers,
   bestLosers = null,
+  rests = [],
+  lastResort = null,
   topCountsText,
   onTopCounts,
   onSemiOthers,
@@ -28,6 +30,8 @@ export function LayeredTopCounts({
   noLongerApply: TopCountLine[];
   semiOthers: SemiOthersRow;
   bestLosers?: string[] | null;
+  rests?: string[];
+  lastResort?: string | null;
   /** The field's text and what changes it: Setup's form, or the card's draft. */
   topCountsText: string;
   onTopCounts: (text: string) => void;
@@ -38,7 +42,7 @@ export function LayeredTopCounts({
   return (
     <div className='flex flex-col gap-2' id='layered-top-counts'>
       {bestLosers ? (
-        <HeadToHeadMoves bestLosers={bestLosers} />
+        <HeadToHeadMoves bestLosers={bestLosers} lastResort={lastResort} rests={rests} />
       ) : (
         <TypedTopPlaces noLongerApply={noLongerApply} rows={rows} setTop={setTop} />
       )}
@@ -47,20 +51,43 @@ export function LayeredTopCounts({
   );
 }
 
-/** Head to head: every match's winner stays in its level, and the rounds whose best losers go on with them. */
-function HeadToHeadMoves({ bestLosers }: { bestLosers: string[] }) {
+/** A list of the lines about the rounds, or nothing with none. */
+function RoundLines({ lines, id }: { lines: string[]; id: string }) {
+  if (lines.length === 0) return null;
+  return (
+    <ul className='flex flex-col gap-1 text-sm' id={id}>
+      {lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Head to head: every match's winner stays in its level, the rounds the top level rests, the rounds whose best losers
+ * go on with the winners, and with those the warning.
+ */
+function HeadToHeadMoves({
+  bestLosers,
+  rests,
+  lastResort,
+}: {
+  bestLosers: string[];
+  rests: string[];
+  lastResort: string | null;
+}) {
   return (
     <>
       <b className='text-sm'>Who goes on</b>
       <p className='text-sm' id='layered-head-to-head'>
         Every match&apos;s winner stays in its level, the loser drops one.
       </p>
-      {bestLosers.length > 0 ? (
-        <ul className='flex flex-col gap-1 text-sm' id='layered-best-losers'>
-          {bestLosers.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
+      <RoundLines id='layered-rests' lines={rests} />
+      <RoundLines id='layered-best-losers' lines={bestLosers} />
+      {lastResort ? (
+        <p className='text-sm text-warning' id='layered-last-resort'>
+          {lastResort}
+        </p>
       ) : null}
     </>
   );

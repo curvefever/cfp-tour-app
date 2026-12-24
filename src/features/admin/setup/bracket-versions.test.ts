@@ -311,3 +311,17 @@ describe('the layered bracket with the other number of levels', () => {
     ]);
   });
 });
+
+describe('the layered line of a head-to-head bracket that rests its top level', () => {
+  it('counts who plays in each round: the resting level is left out', () => {
+    const line = plannedLine(16, 'layered', {
+      gameFormat: 'team-2v2',
+      poolingPhase: 'swiss',
+      swissRoundsOverride: '4',
+      layeredExpected: '16',
+      layeredInBracket: '16',
+      layeredRounds: '7',
+    });
+    expect(line.shape).toEqual([16, 12, 4, 6, 2, 2, 2]);
+  });
+});

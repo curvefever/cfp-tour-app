@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deriveRoomSize, getGameFormat } from '../../../domain/tournament/formats';
+import { planLayeredFor } from '../../../domain/tournament/layered-form';
 import { planLayered, type LayeredPlan } from '../../../domain/tournament/layered-plan';
 import { createDefaultSetup } from '../../../domain/tournament/state-defaults';
 import {
@@ -484,5 +485,93 @@ describe('the Setup panel of a layered bracket in head to head', () => {
   it('hints the top levels of head to head, in players for 1v1 and teams otherwise', () => {
     expect(topLevelHint({ gameFormat: 'individual-1v1' })).toBe('4, 8 or 16 players.');
     expect(topLevelHint({ gameFormat: 'team-3v3' })).toBe('4, 8 or 16 teams.');
+  });
+});
+
+describe('a head-to-head layered bracket that rests its top level', () => {
+  const SIXTEEN_WITH_REST = {
+    gameFormat: 'team-2v2',
+    poolingPhase: 'swiss',
+    swissRoundsOverride: '4',
+    layeredExpected: '16',
+    layeredInBracket: '16',
+    layeredRounds: '7',
+  } as const;
+
+  it('16 in the bracket, 7 rounds typed: the Upper has a resting cell with no rooms, and no best losers', () => {
+    const summary = readyOf(layeredSummary(form(SIXTEEN_WITH_REST), 16));
+    expect(summary.grid.columns[2].title).toBe('Round 7');
+    expect(summary.grid.columns[2].cells[0]).toEqual({ name: 'Upper', rooms: [], note: 'rests this round' });
+    expect([summary.bestLosers, summary.lastResort]).toEqual([[], null]);
+  });
+
+  it('says whose losers join the level below after the rest, and that Semi-Final A can start during it', () => {
+    expect(readyOf(layeredSummary(form(SIXTEEN_WITH_REST), 16)).rests).toEqual([
+      'Round 7: the Upper rests. The losers of Round 6 - Upper join Round 8 - Lower; Semi-Final A can start as soon as Round 6 - Upper is done.',
+    ]);
+  });
+
+  it('has a line per rest, naming the next Upper round when that is not Semi-Final A', () => {
+    const typed = { gameFormat: 'individual-1v1', layeredInBracket: '16', layeredRounds: '9' } as const;
+    expect(readyOf(layeredSummary(form(typed), 60)).rests).toEqual([
+      'Round 5: the Upper rests. The losers of Round 4 - Upper join Round 6 - Lower; Round 6 - Upper can start as soon as Round 4 - Upper is done.',
+      'Round 7: the Upper rests. The losers of Round 6 - Upper join Round 8 - Lower; Semi-Final A can start as soon as Round 6 - Upper is done.',
+    ]);
+  });
+});
+
+describe('the warning of a head-to-head layered bracket with best losers', () => {
+  const ONE_V_ONE = { gameFormat: 'individual-1v1' } as const;
+  const warningAt = (count: number, setup: Parameters<typeof form>[0] = {}) =>
+    readyOf(layeredSummary(form({ ...ONE_V_ONE, ...setup }), count)).lastResort;
+
+  it.each([
+    ['30 registered, 20 typed', 30, { layeredInBracket: '20' }, '16 or 24'],
+    ['53 after a table', 53, {}, '32 or 48'],
+    ['31 with no pooling phase', 31, { poolingPhase: 'none' }, '24'],
+    ['43 with no pooling phase', 43, { poolingPhase: 'none' }, '32'],
+    // After a table 16 would run too, but no group stage of 25 sends it.
+    ['25 after a group stage', 25, { poolingPhase: 'group-stage' }, '12'],
+  ] as const)('%s: names the sizes that run without them', (_name, count, setup, sizes) => {
+    expect(warningAt(count, setup)).toBe(
+      `Best losers are the last resort. Without them: ${sizes} in the bracket.`,
+    );
+  });
+
+  it('with Bracket rounds typed, names the lengths that run clean at this size first', () => {
+    expect(warningAt(60, { layeredInBracket: '16', layeredRounds: '9' })).toBe(
+      'Best losers are the last resort. Without them: 6 or 7 bracket rounds at this size, or 48 in the bracket.',
+    );
+  });
+
+  it('says so when no size runs without them', () => {
+    expect(warningAt(40, { poolingPhase: 'group-stage' })).toBe(
+      'Best losers are the last resort: no size near this one runs without them.',
+    );
+  });
+
+  it('with three levels only says they are the last resort: no other plan is tried', () => {
+    expect(warningAt(53, { layeredLevels: '3' })).toBe('Best losers are the last resort.');
+  });
+
+  it('is not there for a plan without them: 43 registered with 7 rounds typed rests instead', () => {
+    const summary = readyOf(layeredSummary(form({ ...ONE_V_ONE, layeredRounds: '7' }), 43));
+    expect(summary.rests).toHaveLength(1);
+    expect(summary.lastResort).toBeNull();
+  });
+
+  it.each(['ffa-individual', 'team-2v2v2v2', 'team-2v2v2v2v2'] as const)(
+    '%s has neither a rest line nor the warning, best places or not',
+    (gameFormat) => {
+      const summary = readyOf(layeredSummary(form({ gameFormat }), 31));
+      expect([summary.rests, summary.lastResort]).toEqual([[], null]);
+    },
+  );
+
+  it('plans the other sizes and lengths without pushing out the kept plans', () => {
+    const typed = form({ ...ONE_V_ONE, layeredInBracket: '16', layeredRounds: '9' });
+    const kept = planLayeredFor(typed, 60);
+    expect(readyOf(layeredSummary(typed, 60)).lastResort).not.toBeNull();
+    expect(planLayeredFor(typed, 60)).toBe(kept);
   });
 });

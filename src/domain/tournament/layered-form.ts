@@ -14,6 +14,7 @@ import {
   withTypedLine,
   type AppGate,
 } from './app-plan-form';
+import { nearestText } from './app-written-bracket';
 import { formHasEntryRound } from './entry-round';
 import { getGameFormat, unitLabelPluralLower } from './formats';
 import { layeredGraphText } from './layered-graph';
@@ -28,6 +29,7 @@ import {
   type LayeredResult,
   type LayeredTyped,
 } from './layered-plan';
+import { HEAD_TO_HEAD_MIN_IN_BRACKET } from './layered-plan-head-to-head';
 import { bestOfGameCount } from './match-format';
 import { poolingRoundsOf, roundsBeforeBracket } from './pooling-rounds';
 import type { GameFormatKey, PersistedSetup, PoolingPhaseKey, RoomSize } from './types';
@@ -286,10 +288,13 @@ export function layeredToGames(input: LayeredInput, target: number | undefined):
 
 const NO_BEST_LOSERS = 'a plan with best losers';
 
+/** Whether a plan keeps the best of a place in any round: in head to head, its best losers. */
+const keepsBest = (plan: LayeredPlan): boolean =>
+  plan.rounds.some((round) => round.levels.some((level) => level.best > 0));
+
 /** A plan only when it keeps no best loser: in head to head "Games in all" looks at those first. */
 function withoutBestLosers(result: LayeredResult): LayeredResult {
-  const best = result.ok && result.plan.rounds.some((round) => round.levels.some((level) => level.best > 0));
-  return best ? { ok: false, message: NO_BEST_LOSERS } : result;
+  return result.ok && keepsBest(result.plan) ? { ok: false, message: NO_BEST_LOSERS } : result;
 }
 
 /** The games reason of a clean plan that misses the target: it is the closest with no best losers. */
@@ -343,6 +348,53 @@ export function planLayeredForUncached(
     orphans: typed.orphans,
   };
 }
+
+/** What runs without best losers, near a head-to-head plan that has them. */
+export interface CleanAlternatives {
+  /** With Bracket rounds typed, every number of them that runs without best losers at the plan's size. */
+  rounds: number[];
+  /** The nearest sizes below and above that run without them, as "16 or 24", or ''. */
+  sizes: string;
+}
+
+/**
+ * The plans near a head-to-head one that keep no best loser: other sizes in the bracket, and with Bracket rounds typed
+ * other numbers of them. The other typed numbers are kept, "Games in all" is left out, and nothing planned here is
+ * kept among the answers of `planLayeredFor`.
+ */
+function cleanAlternativesForUncached(
+  form: LayeredForm,
+  registered: number,
+  firstRoundNumber?: number,
+): CleanAlternatives {
+  const planned = planLayeredFor(form, registered, firstRoundNumber);
+  if (!planned.ok) return { rounds: [], sizes: '' };
+  const { plan, roomSize } = planned;
+  const runsClean = (change: Partial<LayeredForm>): boolean => {
+    const changed = { ...form, gamesTarget: '', ...change };
+    const other = planLayeredForUncached(changed, registered, firstRoundNumber);
+    return other.ok && !keepsBest(other.plan);
+  };
+  const size = plan.inBracket.value;
+  const { from, to } = bracketRoundsRange(roomSize);
+  const lengths = form.layeredRounds.trim()
+    ? Array.from({ length: to - from + 1 }, (_, index) => from + index)
+    : [];
+  return {
+    rounds: lengths.filter((rounds) =>
+      runsClean({ layeredInBracket: `${size}`, layeredRounds: `${rounds}` }),
+    ),
+    sizes: nearestText(
+      (other) => runsClean({ layeredInBracket: `${other}` }),
+      size,
+      HEAD_TO_HEAD_MIN_IN_BRACKET,
+      plan.play.value,
+    ),
+  };
+}
+
+/** `cleanAlternativesForUncached` with the last few answers kept: the panel asks on every render. */
+export const cleanAlternativesFor = keepingPlans(cleanAlternativesForUncached);
 
 /** The graph text of the layered bracket for the form and the head count, or why there is none. */
 export function layeredGraphFor(

@@ -7,6 +7,8 @@ import {
   afterSevenJoined,
   afterThreeAbsent,
   built,
+  playRound,
+  withLateJoiners,
 } from '../../../domain/tournament/__tests__/layered-test-support';
 import { checkLayeredPlan } from '../../../domain/tournament/layered-replan';
 import { layeredKeptPlayOf, layeredPlayOf } from '../../../domain/tournament/rule-versions';
@@ -151,5 +153,25 @@ describe('"Keep the current plan"', () => {
     ) as TournamentState;
     render(<LayeredPlanCard state={current} />);
     expect(card()).toBeNull();
+  });
+});
+
+describe('the card in head to head', () => {
+  const type = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it('has the warning of a plan with best losers, and the rest line in its place for a plan that rests', () => {
+    // 31 registered, seven late joiners and a round played: 38 play, so a new plan is waiting.
+    const setup = { gameFormat: 'individual-1v1', poolingPhase: 'qual-table' } as const;
+    current = playRound(withLateJoiners(built(31, setup), 7), []);
+    render(<LayeredPlanCard state={current} />);
+    type('In the bracket (optional)', '20');
+    expect(document.getElementById('layered-last-resort')?.textContent).toBe(
+      'Best losers are the last resort. Without them: 16 or 24 in the bracket.',
+    );
+    type('In the bracket (optional)', '16');
+    type('Bracket rounds (optional)', '7');
+    expect(document.getElementById('layered-rests')?.textContent).toContain('the Upper rests');
+    expect(document.getElementById('layered-last-resort')).toBeNull();
   });
 });

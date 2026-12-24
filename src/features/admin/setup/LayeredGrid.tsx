@@ -7,8 +7,12 @@ const BOX =
 const isMatches = (cell: GridCell): boolean =>
   cell.rooms.every((room) => room.seats === 2 && room.top !== null);
 
-/** The rooms of one cell, as boxes with their seats and the top places that go on; in head to head, its matches. */
+/**
+ * The rooms of one cell, as boxes with their seats and the top places that go on; in head to head, its matches. A
+ * level that rests has none.
+ */
 function RoomBoxes({ cell }: { cell: GridCell }) {
+  if (cell.rooms.length === 0) return null;
   if (isMatches(cell)) {
     const count = cell.rooms.length;
     return (
