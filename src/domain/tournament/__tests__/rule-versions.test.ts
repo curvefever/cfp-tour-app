@@ -19,6 +19,7 @@ import {
   layeredPlayOf,
   keepsVacatedSlotScores,
   pairsLikelyAbsentees,
+  plansSharedFinalInFullRooms,
   ranksHeadToHeadFirst,
   routesAbsenteesByLastPlace,
   asksOneScorePerTeamZeros,
@@ -265,6 +266,7 @@ describe('the rules version', () => {
       countsMeetings: countsMeetings(state),
       searchesWholeDraw: searchesWholeDraw(state),
       seedsPicksLastInEveryDraw: seedsPicksLastInEveryDraw(state),
+      plansSharedFinalInFullRooms: plansSharedFinalInFullRooms(state),
     };
   }
 
@@ -284,7 +286,7 @@ describe('the rules version', () => {
     return { ...state, gamemodeConfig: { ...rest, rulesVersion: 1 } };
   }
 
-  it('version 1 reads as the rules before the rules version: every switch true but columnHoldsRound and version 2’s three', () => {
+  it('version 1 reads as the rules before the rules version: every switch true but columnHoldsRound and the later versions’ four', () => {
     const state = { ...swiss, gamemodeConfig: { rulesVersion: 1 as const } } as unknown as TournamentState;
     const answers = ruleSwitches(state);
     const off = Object.entries(answers).filter(([, on]) => !on);
@@ -293,13 +295,24 @@ describe('the rules version', () => {
       'countsMeetings',
       'searchesWholeDraw',
       'seedsPicksLastInEveryDraw',
+      'plansSharedFinalInFullRooms',
     ]);
   });
 
-  it('version 2 adds counted meetings, the whole-draw search and picks last in every draw, and is what a new tournament plays', () => {
+  it('version 3 adds the shared Final in full rooms, and is what a new tournament plays', () => {
     const state = generated(37, {});
-    expect(CURRENT_RULES_VERSION).toBe(2);
-    expect(state.gamemodeConfig.rulesVersion).toBe(2);
+    expect(CURRENT_RULES_VERSION).toBe(3);
+    expect(state.gamemodeConfig.rulesVersion).toBe(3);
+    expect(plansSharedFinalInFullRooms(state)).toBe(true);
+    const onVersion2 = { gamemodeConfig: { ...state.gamemodeConfig, rulesVersion: 2 as const } };
+    expect(plansSharedFinalInFullRooms(onVersion2)).toBe(false);
+    expect(
+      plansSharedFinalInFullRooms({ gamemodeConfig: storedBeforeRulesVersion(state.gamemodeConfig) }),
+    ).toBe(false);
+  });
+
+  it('version 2 adds counted meetings, the whole-draw search and picks last in every draw', () => {
+    const state = generated(37, {});
     expect(countsMeetings(state)).toBe(true);
     expect(countsMeetings(withRulesVersionOnly(state))).toBe(false);
     expect(searchesWholeDraw(state)).toBe(true);

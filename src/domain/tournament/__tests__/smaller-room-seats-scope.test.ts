@@ -10,7 +10,7 @@ import {
   startSpread,
   type SpreadKind,
 } from './spread-play';
-import { withRulesVersion1 } from './play-through';
+import { replanBracket, withRulesVersion1 } from './play-through';
 
 /** Every mixed-size room round spreads its smaller-room seats: warm-ups, uncounted rounds, elimination rounds. */
 
@@ -131,7 +131,9 @@ describe('rounds with their own mechanism are drawn as before (captured from b56
   function drawsOf(kind: SpreadKind, count: number, scheduleLogic: string): string[] {
     const base = spreadConfig(kind, count, { pooling: 'none' });
     const config = { ...base, setup: { ...base.setup, scheduleLogic } } as typeof base;
-    let state = withRulesVersion1(startSpread(config));
+    const stored = withRulesVersion1(startSpread(config));
+    // A shared Final is planned at generation, so an earlier rules version has to plan its bracket again.
+    let state = scheduleLogic === 'double-elimination-shared-final' ? replanBracket(stored) : stored;
     const lines: string[] = [];
     for (let guard = 0; guard < 30; guard += 1) {
       const round = state.rounds[state.curRound];

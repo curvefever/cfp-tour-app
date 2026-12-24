@@ -324,7 +324,7 @@ describe('sharedFinalDoubleEliminationBracketPhase -- full rooms', () => {
     });
 
   it.each(['team-2v2v2', 'team-2v2v2v2', 'team-3v3v3', 'team-2v2v2v2v2'] as const)(
-    '%s plans the same rounds with the full-rooms mark as without it',
+    '%s on an earlier rules version plans the same rounds with the full-rooms mark as without it',
     (gameFormat) => {
       const marked = deriveRoomSize(requireGameFormat(gameFormat));
       const { fullRooms, ...unmarked } = marked;

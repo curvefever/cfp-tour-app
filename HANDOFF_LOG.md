@@ -6,6 +6,42 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## B2: the shared-Final double elimination in full rooms (built — 2026-12-24)
+
+For 2v2v2, 3v3v3, 2v2v2v2 and 2v2v2v2v2 this format planned one gentle curve for the winners bracket and fitted the losers bracket round it: with 24 teams of 2v2v2v2, 16 bracket rounds with 22 rooms of three. In full rooms the same 24 take 9 bracket rounds with no short room: `W24>12, W12>8, L16>8, W8>4, L12>6, W4>2, L8>4, L4>2, Final`. Plan: `plans/2026-12-24-b2-shared-final-full-rooms.md`; its reference search and expected plans: `plans/b2-ladder-model/de-oracle.ts`, `expected-de.txt`.
+
+### The simulation behind it
+With a close variant of these plans on 2026-12-24 (the same goals, 10 rounds at 24), the strongest team reached the Final about as often: 79% against 78% at 24 teams. Over the twelve fields tried the difference ran from +1 to −5 points, the losses mostly in rooms of three.
+
+### Parts (independently testable)
+1. **The search** (`double-elimination-full-rooms.ts`, pure): winners and losers rounds in the shapes the shared-Final builder already turns into rounds. `double-elimination-shared-final.ts` only chooses between it and the curve.
+2. **The switch**: rules version 3 (`plansSharedFinalInFullRooms`), so a stored tournament keeps its plan, the live edit of "Advance to bracket" included.
+3. **Two losers rounds in a row** are new for this format. No engine or Bracket change was needed: the advance, Previous and the redraw follow `winnersTo` and `losersTo`, and the column already numbers its parts 6.1 and 6.2.
+
+### Decided by the organiser
+2026-12-24: plan it in full rooms; tournaments already made keep their plan.
+
+### Calls made while planning and building (open to correction)
+- Planner: "about half of each room goes on" is the measure; FFA is unchanged; typed round targets keep the one-curve planning (typing any winners target plans the whole bracket that way).
+- Implementer: the room splits are cached per count, which brings a 300-team plan from 9 s to 3 s. "Order of play" in the plan was read as the two losers rounds showing in playing order; nothing in the app has that name.
+
+### Testing
+- The app's search matches the oracle on every case for rooms of three to five, every Final of 2 to `full + 3` seats, every LB qualifier count and 2 to 60 entering (3776 cases; a one-off comparison, not committed). Committed: the oracle's plans at every multiple of the full room to 60 and at 31, 37, 43 and 53 (2 LB qualifiers), the other LB qualifier counts at 12, 24, 36 and 15, 30, a Final of 3 in rooms of four, the short-rooms rule from 2 rooms to 60, the fallback, typed targets, FFA from 9 to 60 against the values from before.
+- Played on the real engine: 24 teams of 2v2v2v2 to the Final, with Previous and the redraw from every round; 37 of 2v2v2 and 2v2v2v2 with a withdrawal in each bracket. Generated: 31, 37, 43 and 53 in the four formats, with no pooling phase and after a table. A rules version 2 tournament plans and edits as before.
+- One expectation the plan did not list: 6 entering in rooms of three has a short room in its losers round of 5 (the oracle too).
+- Changed expectations: `fair-cut.test.ts` and `fair-cut-display.test.ts` (the losers round [3, 2]), `relative-order-invariance.test.ts` (16 teams) and `smaller-room-seats-scope.test.ts` (24 teams) now plan their bracket on an earlier rules version, their numbers unchanged; `rule-versions.test.ts` reads 3 as the current version; `double-elimination.test.ts` renames the full-rooms mark case to the earlier rules version; `withShortRoomPlan` now replans a shared Final too.
+- Screenshots of the Bracket at 24 teams, the column with the two losers rounds, wide and 390 px (a throwaway Playwright spec with the screenshot fixtures' hooks, not committed).
+- Full suite: not run by the implementer (shared code: the reviewer runs it at the final review).
+
+### Out of scope
+- FFA's shared Final and the head-to-head race bracket.
+- Dropping this format: the layered bracket gives the same fields a second chance in 5 or 6 rounds, but the organiser keeps both.
+- Full rooms with typed round targets.
+- Keeping rooms full after withdrawals once the bracket runs.
+- A placeholder names a winners room by the stored round number ("Room 8A" under R6), older than this build: backlog I4.
+
+---
+
 ## B2: a ladder for rooms of three to five teams (built — 2026-12-24)
 
 The ladder was written for FFA and head to head; 2v2v2, 3v3v3, 2v2v2v2 and 2v2v2v2v2 were refused. On 2026-12-06 a team ladder was set aside: with full rooms one room closes every round, so a win that moves a team up one room only keeps its distance from the closing rooms. Plan: `plans/2026-12-24-b2-team-ladder.md`; its model and expected tables: `plans/b2-ladder-model/`.

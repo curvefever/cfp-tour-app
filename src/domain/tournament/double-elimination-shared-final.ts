@@ -4,6 +4,13 @@ import {
   toRoundIndex,
   type RaceDoubleEliminationConfig,
 } from './double-elimination';
+import {
+  MAX_WB_ROUNDS_BEFORE_LB,
+  planSharedFinalInFullRooms,
+  type SharedBracketPlan,
+  type SharedLosersRound,
+  type SharedWinnersRound,
+} from './double-elimination-full-rooms';
 import { newRound } from './new-round';
 import { distributeRoomsWithBye, isSeatable, splitAdvancement } from './room-distribution';
 import { withoutFullRooms } from './room-size-policy';
@@ -22,10 +29,9 @@ export interface SharedFinalDoubleEliminationConfig extends RaceDoubleEliminatio
   explicitTargets?: number[];
   /** Organiser-supplied fixed reseed mode per WB round, index-aligned with explicitTargets -- only ever applied to a WB round's own continuation into the next WB round (double-elimination-advance.ts), never an LB-bound drop. */
   explicitSeedingOverrides?: Array<'diversity' | 'balance' | 'random' | undefined>;
+  /** The tournament plans full rooms where its room size asks for them (rules version 3) and no targets are typed. */
+  fullRoomsPlan?: boolean;
 }
-
-/** A dropped unit must play its first losers-bracket round within this many winners-bracket rounds -- see forcedLosersSurvivorTarget. */
-const MAX_WB_ROUNDS_BEFORE_LB = 2;
 
 /**
  * The genuine cut a losers-bracket round is forced to make once
@@ -47,18 +53,6 @@ function forcedLosersSurvivorTarget(
   const relaxed = computeTargets(players, lbQualifiers, roundsLeft, { ...roomSize, min: 1 });
   return Math.min(Math.max(relaxed[0], lbQualifiers), players - 1);
 }
-
-interface SharedBracketProjection {
-  rooms: number[];
-  byeCount: number;
-  players: number;
-  advTotal: number;
-  advPerRoom: number;
-  luckyCount: number;
-}
-
-type SharedWinnersRound = SharedBracketProjection & { dropCount: number };
-type SharedLosersRound = SharedBracketProjection & { afterWbIndex: number };
 
 function buildSharedWinnersRound(
   players: number,
@@ -428,6 +422,25 @@ function sharedRoundsFromOrder({
   });
 }
 
+/** The plan in full rooms, where the tournament plays it and there is one. */
+function fullRoomsPlanOf(
+  seedTotal: number,
+  config: SharedFinalDoubleEliminationConfig,
+): SharedBracketPlan | null {
+  const applies = config.fullRoomsPlan && config.roomSize.fullRooms && !config.explicitTargets;
+  return applies ? planSharedFinalInFullRooms(seedTotal, config) : null;
+}
+
+/** One curve for the winners bracket, and the losers bracket fitted around it, in rooms of any allowed size. */
+function sharedCurvePlan(
+  seedTotal: number,
+  winnersQualifiers: number,
+  config: SharedFinalDoubleEliminationConfig,
+): SharedBracketPlan {
+  const winners = sharedWinnersRounds(seedTotal, winnersQualifiers, config);
+  return { winners, ...planSharedLosersRounds(seedTotal, winners, config) };
+}
+
 /** Builds a multi-unit bracket where the winners and losers brackets feed one shared final. */
 export function sharedFinalDoubleEliminationBracketPhase(
   seedTotal: number,
@@ -442,8 +455,8 @@ export function sharedFinalDoubleEliminationBracketPhase(
   }
 
   const planning = { ...config, roomSize: withoutFullRooms(config.roomSize) };
-  const winners = sharedWinnersRounds(seedTotal, winnersQualifiers, planning);
-  const { losers, losersDestinationByWinnersRound } = planSharedLosersRounds(seedTotal, winners, planning);
+  const { winners, losers, losersDestinationByWinnersRound } =
+    fullRoomsPlanOf(seedTotal, config) ?? sharedCurvePlan(seedTotal, winnersQualifiers, planning);
   const sequence = sharedOrderOfPlay(winners, losers);
   return sharedRoundsFromOrder({
     sequence,

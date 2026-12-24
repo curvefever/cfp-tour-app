@@ -33,7 +33,7 @@ type WithOptionalConfig = Partial<WithConfig>;
 type WithSettings = { gamemodeConfig?: Partial<GamemodeConfig> };
 
 /** The rules a new tournament plays. Raise it, and `RulesVersion`, with each rule change. */
-export const CURRENT_RULES_VERSION: RulesVersion = 2;
+export const CURRENT_RULES_VERSION: RulesVersion = 3;
 
 /** The stamps a tournament stored before the rules version holds for rules version 1: the written definition of version 1. */
 const RULE_STAMPS_OF_VERSION_1 = {
@@ -170,6 +170,11 @@ export function searchesWholeDraw(state: WithSettings): boolean {
 /** Rules version 2: a unit a BEST line sends on is seeded after every other arrival whatever the rooms' size. Earlier: only where seed lines draw the round (rooms of two, `seedsBestLosersLast`); in any other draw a pick is seated with the units of its place. */
 export function seedsPicksLastInEveryDraw(state: WithSettings): boolean {
   return hasRule(state, 2, () => false);
+}
+
+/** Rules version 3: a shared-Final double elimination of three or more teams a room, with no typed round targets, is planned in full rooms (`double-elimination-full-rooms.ts`). Earlier: one curve for the winners bracket with the losers bracket fitted around it, in rooms of mixed sizes. */
+export function plansSharedFinalInFullRooms(state: WithSettings): boolean {
+  return hasRule(state, 3, () => false);
 }
 
 /** `absenceVersion` 1 or more: a typed 0 asks whether the unit was absent. Earlier: no questions, no marks, no per-player weighting. */

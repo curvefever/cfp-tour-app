@@ -37,6 +37,22 @@ export function withRulesVersion1(state: TournamentState): TournamentState {
   return { ...state, gamemodeConfig: { ...state.gamemodeConfig, rulesVersion: 1 } };
 }
 
+/** The state with its bracket planned again from its stored settings, as a live advancement edit does it. Takes a started state still in its pooling rounds. */
+export function replanBracket(state: TournamentState): TournamentState {
+  const replanned = applyAdvancementEdit(state, {
+    kind: 'pooling',
+    qualAdv: String(state.cfg.qualAdv ?? ''),
+    targetsText: state.gamemodeConfig.explicitTargets?.join(',') ?? '',
+  });
+  if (!replanned.ok) throw new Error(replanned.error);
+  return replanned.state;
+}
+
+/** The state as a tournament at rules version 2 plans it, a shared Final in rooms of mixed sizes: for tests of such rounds. Takes a state as `replanBracket` does. */
+export function onRulesVersion2(state: TournamentState): TournamentState {
+  return replanBracket({ ...state, gamemodeConfig: { ...state.gamemodeConfig, rulesVersion: 2 } });
+}
+
 /** The state as a tournament stored before the scaled-points rule scores it (no `pointsVersion`): for tests of the earlier rule, or ones whose expectations were captured under it. */
 export function withEarlierPointsRule(state: TournamentState): TournamentState {
   const { pointsVersion: _pointsVersion, ...gamemodeConfig } = storedBeforeRulesVersion(state.gamemodeConfig);
@@ -61,15 +77,9 @@ export function withShortRoomPlan(state: TournamentState): TournamentState {
     ...state,
     gamemodeConfig: { ...state.gamemodeConfig, roomSize: withoutFullRooms(roomSize) },
   };
-  // Only single elimination plans its rounds by the mark.
-  if (state.scheduleLogic !== 'single-elimination') return stored;
-  const replanned = applyAdvancementEdit(stored, {
-    kind: 'pooling',
-    qualAdv: String(state.cfg.qualAdv ?? ''),
-    targetsText: state.gamemodeConfig.explicitTargets?.join(',') ?? '',
-  });
-  if (!replanned.ok) throw new Error(replanned.error);
-  return replanned.state;
+  // Only single elimination and the shared-Final double elimination plan their rounds by the mark.
+  const byMark = ['single-elimination', 'double-elimination-shared-final'].includes(state.scheduleLogic);
+  return byMark ? replanBracket(stored) : stored;
 }
 
 /** The state as a tournament stored before absentees (no `absenceVersion`): no questions, no marks, no per-player weighting. */

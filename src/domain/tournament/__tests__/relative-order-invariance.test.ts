@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { recordRoomHistory } from '../room-history';
 import type { RoundAssignment, TournamentState } from '../types';
-import { withEarlierPointsRule, withRulesVersion1 } from './play-through';
+import { onRulesVersion2, withEarlierPointsRule, withRulesVersion1 } from './play-through';
 import { buildQualWaterfall } from './qual-waterfall';
 import { advanceScored, roomsOf, spreadConfig, startSpread, type SpreadKind } from './spread-play';
 
@@ -66,9 +66,10 @@ describe('rooms of one size are drawn as before the relative order (captured fro
   });
 
   it('double elimination with a shared Final, 16 teams of 2v2v2v2, to Round 5', () => {
-    expect(
-      drawsOf(startSpread(config('2v2v2v2', 16, 'none', 'double-elimination-shared-final'))).slice(0, 5),
-    ).toEqual(DOUBLE_ELIMINATION_16);
+    const stored = onRulesVersion2(
+      startSpread(config('2v2v2v2', 16, 'none', 'double-elimination-shared-final')),
+    );
+    expect(drawsOf(stored).slice(0, 5)).toEqual(DOUBLE_ELIMINATION_16);
   });
 
   it('waterfall fed by a 24-player FFA qualification table (every room of 8), Rounds 1-3', () => {

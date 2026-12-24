@@ -25,7 +25,13 @@ import {
   withRoundShape,
   type Setup,
 } from './fair-cut-fixtures';
-import { answerZerosPlayed, pressNextRound, scoreCurrentRound, withEarlierCutRule } from './play-through';
+import {
+  answerZerosPlayed,
+  onRulesVersion2,
+  pressNextRound,
+  scoreCurrentRound,
+  withEarlierCutRule,
+} from './play-through';
 import { ONE_SCORE_PER_TEAM } from '../formats';
 
 /**
@@ -713,12 +719,14 @@ describe('double elimination', () => {
   });
 
   it('the shared-Final losers round [3, 2] -> 2 sends both winners on', () => {
-    const state = generate('2v2v2 31 DE', 31, {
-      gameFormat: 'team-2v2v2',
-      teamScoringRule: ONE_SCORE_PER_TEAM,
-      scheduleLogic: 'double-elimination-shared-final',
-      poolingPhase: 'none',
-    });
+    const state = onRulesVersion2(
+      generate('2v2v2 31 DE', 31, {
+        gameFormat: 'team-2v2v2',
+        teamScoringRule: ONE_SCORE_PER_TEAM,
+        scheduleLogic: 'double-elimination-shared-final',
+        poolingPhase: 'none',
+      }),
+    );
     const index = state.rounds.findIndex(
       (round) => round.bracket === 'losers' && round.rooms.join() === '3,2',
     );

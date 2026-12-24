@@ -22,7 +22,7 @@ import {
   type WaterfallBracketConfig,
 } from './waterfall-bracket';
 import { applyMatchFormats, type MatchFormatConfig } from './round-match-formats';
-import { countsMeetings, hasAppWrittenMark } from './rule-versions';
+import { countsMeetings, hasAppWrittenMark, plansSharedFinalInFullRooms } from './rule-versions';
 import type { PoolingPhaseKey, RoomSize, ScheduleLogicKey, TournamentGroup, TournamentRound } from './types';
 
 interface TournamentProgression {
@@ -155,6 +155,7 @@ function buildProgression(input: ScheduleInput): TournamentProgression {
       bracket = sharedFinalDoubleEliminationBracketPhase(pooled.seedTotal, pooled.nextRoundNum, {
         ...input.format,
         lbQualifiers: heldForPhase(input.format.lbQualifiers),
+        fullRoomsPlan: plansSharedFinalInFullRooms({ gamemodeConfig: input.format }),
       });
       break;
     case 'kings-valley':

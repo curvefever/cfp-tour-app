@@ -23,7 +23,7 @@ export type ScoringSystemKey = 'fairpoints' | 'positional-points' | 'match-resul
 export type PointsVersion = 2 | 3 | 4 | 5 | 6 | 7;
 
 /** The rules a tournament plays, raised by one per rule change (`rule-versions.ts`). */
-export type RulesVersion = 1 | 2;
+export type RulesVersion = 1 | 2 | 3;
 
 /** The result of one game of a head-to-head match under match-result scoring: Win, Tie Win, Tie Loss, Loss, or Tie (equal scores). */
 export type MatchResultCode = 'W' | 'TW' | 'TL' | 'L' | 'T';
