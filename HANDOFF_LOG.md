@@ -53,6 +53,10 @@ H1 ("several admins at once", below) left typed scores, corrections and texts th
   - The words for an emptied box: "Save clears it." and "Save stores your 160."
   - Tests for three of the gaps; the fourth (the notice's height, background and place) stays with the screenshots. A decision for a tie that no longer exists is not sent today, so it is not written down as open.
   - Seen failing first, or (the three gap tests, which pin what already held) caught breaking the line each covers. `vitest related` 61 files, 1277 tests passed; eslint, prettier, types clean. Screenshots of the notice at 390 and 360, before and after scrolling.
+- The re-check did not pass (2 bugs, new in stage 2), fixed in `7a2a3a00`:
+  - A tie pick made in the box stayed when the tied units changed, so Save could rank a unit above one the admin was never asked about. A pick or share now counts only for exactly the units it was asked for (`whileTied`), and Save reads the tie decisions from what the box shows. This also fixes one admin alone picking, typing a third unit into the tie and picking again.
+  - Two renames, or a rename and a replacement, seen one after the other could pass for one rename, because each state was compared with the one the box opened on. It is now compared with the last one shown (`holdsSeat`, exported from `score-seats.ts`, so that a finished tournament or a closed round does not hide a change of holder).
+  - Tests: both tie cases and the one with one admin at FFA 37 and 31 teams of three, the two rename cases step by step, a seat that is not the first, a swap between two other rooms, a swap arriving with Finish, with Next Round or with a reopening. The bug cases were seen failing first. `vitest related` 97 files, 2158 tests passed; eslint, prettier, types clean.
 
 ### Out of scope
 - Locking ✎ while another admin is in the room (the name tag shows it).
