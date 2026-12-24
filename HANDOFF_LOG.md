@@ -44,8 +44,8 @@ H1 ("several admins at once", below) left typed scores, corrections and texts th
 - Stage 1: two real coordinators on the real server function at 31, 37, 43 and 53 players (`two-admins*.test.ts`), with random orders at fixed seeds. Failed of 1500 random orders, before the build (`99228844`) / after the rebuild (`eae4c39f`) / at `003df80b`: two admins 177 / 39 / 2, one admin 33 / 6 / 6. Last re-check: `vitest related` 95 files, 2034 tests passed.
 - Stage 2: the box on screen (FFA 37, 31 teams of three), the lines' wording, two corrections of one room at 31, 37, 43 and 53, the notice's place, the text box and the locks. eslint, prettier and types clean; `vitest related` 76 files, 1438 tests passed.
 - Screenshots at 1280 and 390 from fixtures: the ✎ box with the line and when it can't be saved, the notice with 2 and 12 lines scrolled down, the account menu over it.
-- Full suite: to be filled in at the final review
-- Not yet: the smoke e2e and the live check on the test site (both after the final review).
+- Full suite: passed on `9210b479` (472 files, 12090 tests, exit code 0, no unhandled errors). Smoke e2e on the same commit: 8 of 8 passed.
+- Not yet: the live check on the test site (after the push).
 - Found by a probe after stage 1 and fixed (`5985d0bb`): an admin's own earlier send was taken for another admin's score, and the newer one was not saved. A rarer form of it is left open (H17).
 - Stage 2's review did not pass (1 bug, 2 small fixes, 4 test gaps), fixed in `64df3113`:
   - The bug: a box blocked by Previous came back to life after a swap or a replaced member and Next Round, and Save stored the typed score for the new holder. The box now keeps the last tournament with the same holders, Save off for good (`handedOver`, `useSameHolders`). A rename is no change of holder.
