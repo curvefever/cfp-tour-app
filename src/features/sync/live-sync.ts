@@ -7,12 +7,12 @@ import {
   mergeRemote,
   PendingEdits,
   readStored,
-  SetBacks,
   type GivenUp,
   type PendingEdit,
   type Redo,
 } from './pending-edits';
 import { PushRetry } from './push-retry';
+import { SetBacks } from './set-backs';
 import { StampHistory } from './stamp-history';
 import { buildTournamentPatch, withoutServerOwned, withWritten, writtenPaths } from './tournament-patch';
 import type { PatchOutcome, PatchStamp } from './tournament-write.shared';
