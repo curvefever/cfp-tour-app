@@ -146,10 +146,18 @@ function sameScores(first: TournamentState, second: TournamentState): boolean {
   });
 }
 
-/** `state` with `edit` applied to it again; null when the edit has to be given up. */
-function replay(state: TournamentState, edit: PendingEdit, drawMoved: boolean): TournamentState | null {
+/**
+ * `state` with `edit` applied to it again; null when the edit has to be given up. With `asMade`, a change of values is
+ * laid over as it was made instead of run again, so that it does nothing it did not do then.
+ */
+function replay(
+  state: TournamentState,
+  edit: PendingEdit,
+  drawMoved: boolean,
+  asMade: boolean,
+): TournamentState | null {
   if (!edit.kinds.includes('draw'))
-    return edit.redo ? runAgain(edit.redo, state) : layOver(state, edit.paths, edit.next);
+    return edit.redo && !asMade ? runAgain(edit.redo, state) : layOver(state, edit.paths, edit.next);
   if (drawMoved) return null;
   if (edit.redo) {
     const redone = runAgain(edit.redo, state);
@@ -265,6 +273,8 @@ interface Newer {
  * `state` with what can be kept of `edit` applied to it, and what cannot added to `givenUp`; null when nothing of the
  * edit is left. A change that is set back is applied like any other, since later ones may be built on it: its paths are
  * added to `setBack`, to get what is stored again once every change is applied, and nothing about them is told here.
+ * A score change set back whole is applied as it was made: run again on a newer tournament, it could remove an answer
+ * or a tie decision another admin saved there, which putting its own paths back would not undo.
  */
 function applyEdit(
   state: TournamentState,
@@ -282,7 +292,8 @@ function applyEdit(
   const lost = lostPaths(edit, state);
   // A finished tournament refuses every patch but the notes.
   const refused = isFinished(stored) && edit.kinds.some((kind) => kind !== 'notes');
-  const replayed = refused || isAllLost(edit, lost) ? null : replay(state, edit, drawMoved);
+  const asMade = carriesScores(edit) && mine.length === edit.paths.length;
+  const replayed = refused || isAllLost(edit, lost) ? null : replay(state, edit, drawMoved, asMade);
   const lostWanted = new Map([...lost].filter(([path]) => wanted.includes(path)));
   const scores = lostScores(edit, lostWanted, stored, base);
   givenUp.lateScores.push(...scores);

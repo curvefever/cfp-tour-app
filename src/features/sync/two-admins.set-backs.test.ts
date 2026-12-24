@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scoreCurrentRound } from '../../domain/tournament/__tests__/play-through';
+import { answerAbsence } from '../../domain/tournament/absence-answers';
 import { goBack } from '../../domain/tournament/go-back';
 import { renameIndividual } from '../../domain/tournament/roster-edits';
-import { setFinalScore } from '../../domain/tournament/score-edits';
+import { detectTieBreaks } from '../../domain/tournament/room-ties';
+import { resolveTournamentTie, setFinalScore } from '../../domain/tournament/score-edits';
 import { finalScoreKey, parseScoreKey } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
-import { createAdmin, storedTournament, storeTournament } from '../../test-support/two-admins';
+import { createAdmin, storedTournament, storedValue, storeTournament } from '../../test-support/two-admins';
 import {
   entered,
   ffa,
@@ -296,6 +298,128 @@ describe.each([31, 37, 43, 53])('a box typed in and cleared (%i players)', (coun
   });
 });
 
+/** The 0 in the box of `key`, answered "played". */
+const played =
+  (key: string): Redo =>
+  (current) =>
+    answerAbsence(current, [key], 'played');
+
+/** The tie at `score` in the room of `key`, decided for its first unit; also gives the decision's key. */
+function tieAt(key: string, score: number) {
+  const { roundIndex, room } = parseScoreKey(key)!;
+  const found = (state: TournamentState) =>
+    Object.entries(detectTieBreaks(roundIndex, state.rounds[roundIndex], state)).find(
+      ([, tie]) => tie.rm === room && tie.score === score,
+    )!;
+  const decided: Redo = (current) => {
+    const [tieKey, tie] = found(current);
+    return resolveTournamentTie(current, tieKey, tie.players[0].name);
+  };
+  return { decided, keyIn: (state: TournamentState) => found(state)[0] };
+}
+
+/** A stored score of the room of `key`, other than its own. */
+function scoreBeside(stored: TournamentState, key: string): number {
+  const room = (other: string) => `${parseScoreKey(other)!.roundIndex}-${parseScoreKey(other)!.room}`;
+  return Object.entries(stored.scores).find(
+    ([other]) => other !== key && room(other) === room(key),
+  )![1] as number;
+}
+
+describe.each([31, 37, 43, 53])(
+  'a box typed and cleared, then used by another admin (%i players)',
+  (count) => {
+    /** B types 0 in the box and answers it "played". */
+    async function theyAnswerZero(b: Admin, key: string) {
+      b.change(entered(key, 0));
+      b.change(played(key));
+      await b.send();
+    }
+
+    function expectTheirAnswer(a: Admin, key: string) {
+      for (const state of [storedTournament(), a.shown()]) {
+        expect(state.scores[key]).toBe(0);
+        expect(state.absences?.[key]).toBe('played');
+      }
+      expect(a.reports).toEqual([]);
+    }
+
+    it.each([true, false])('keeps their 0 and their answer; the send failed: %s', async (failed) => {
+      const { first, a, b } = twoScoresMissing(count);
+      const [key, value] = first;
+      if (failed) a.loseNextWrite();
+      a.change(entered(key, value));
+      if (failed) await a.send();
+      a.change(entered(key, null));
+      await theyAnswerZero(b, key);
+      await settle(a);
+
+      expectTheirAnswer(a, key);
+      expect(a.outcomes).toEqual([]);
+    });
+
+    it('keeps their decision on a tie in the room', async () => {
+      const { stored, first, a, b } = twoScoresMissing(count);
+      const [key] = first;
+      const score = scoreBeside(stored, key);
+      const tie = tieAt(key, score);
+      a.loseNextWrite();
+      // Above every score in the room: with it, their tie does not exist.
+      a.change(entered(key, score + 1007));
+      await a.send();
+      a.change(entered(key, null));
+      b.change(entered(key, score));
+      b.change(tie.decided);
+      await b.send();
+      const tieKey = tie.keyIn(storedTournament());
+      const decision = storedTournament().tieResolutions[tieKey];
+      await settle(a);
+
+      expect(decision).toBeTruthy();
+      for (const state of [storedTournament(), a.shown()]) {
+        expect(state.scores[key]).toBe(score);
+        expect(state.tieResolutions[tieKey]).toEqual(decision);
+      }
+      expect(a.outcomes).toEqual([]);
+      expect(a.reports).toEqual([]);
+    });
+
+    it('keeps their answer while a Next Round and the Previous after it still wait', async () => {
+      const scored = scoreCurrentRound(ffa(count), 0);
+      const [key, value] = Object.entries(scored.scores)[0] as [string, number];
+      storeTournament(without(scored, key));
+      const [a, b] = [createAdmin(), createAdmin()];
+      a.loseNextWrite();
+      a.change(entered(key, value));
+      a.change(nextRound(a.shown()));
+      await a.send();
+      a.change(goBack);
+      a.change(entered(key, null));
+      await theyAnswerZero(b, key);
+      await settle(a);
+
+      expectTheirAnswer(a, key);
+      expect(storedTournament().curRound).toBe(scored.curRound);
+      expect(a.shown().curRound).toBe(scored.curRound);
+    });
+
+    it('keeps their answer while another change of the draw waits', async () => {
+      const { first, a, b } = twoScoresMissing(count);
+      const [key, value] = first;
+      a.loseNextWrite();
+      a.change(entered(key, value));
+      await a.send();
+      a.change(entered(key, null));
+      a.change(reserved('Mine'));
+      await theyAnswerZero(b, key);
+      await settle(a);
+
+      expectTheirAnswer(a, key);
+      expect(storedTournament().reserves).toContain('Mine');
+    });
+  },
+);
+
 describe.each([31, 37, 43, 53])('what is typed while a send is on its way (%i players)', (count) => {
   it('keeps a score typed while an older snapshot arrives before the answer', async () => {
     const { first, second, a } = twoScoresMissing(count);
@@ -339,6 +463,27 @@ describe.each([31, 37, 43, 53])('what is typed while a send is on its way (%i pl
     b.change(retitled('Theirs'));
     await b.send();
     a.deliver();
+    await sending;
+    await settle(a);
+
+    expect(storedTournament().scores[first[0]] ?? null).toBeNull();
+    expect(a.shown().scores[first[0]] ?? null).toBeNull();
+    expect(a.reports).toEqual([]);
+  });
+
+  it('says nothing about a change back while its value is on the way again', async () => {
+    const { first, second, a, b } = twoScoresMissing(count);
+    a.loseNextAnswer();
+    a.change(entered(...first));
+    await a.send();
+    b.deliver();
+    b.change(entered(...second));
+    await b.send();
+    // Holds the value, under B's stamp: nothing proves it is this tab's.
+    const beforeTheRetry = storedValue();
+    const sending = a.send();
+    a.change(entered(first[0], null));
+    a.deliver(beforeTheRetry);
     await sending;
     await settle(a);
 
@@ -497,6 +642,29 @@ describe.each([31, 37, 43, 53])('which writes are proven, and what was set back 
     await settle(a);
 
     expect(storedTournament().title).toBe('Cup');
+    expect(a.reports).toEqual([]);
+  });
+
+  it('forgets a change back once it is sent again', async () => {
+    const { second, a, b } = twoScoresMissing(count);
+    a.loseNextAnswer();
+    a.change(retitled('Mine'));
+    await a.send();
+    a.change(retitled('Cup'));
+    await a.send();
+    a.loseNextWrite();
+    a.change(entered(...second));
+    await a.send();
+    // The snapshot proves 'Mine' is this tab's, so 'Cup' goes out after all.
+    a.deliver();
+    await a.send();
+    b.deliver();
+    b.change(retitled('Mine'));
+    await b.send();
+    await settle(a);
+
+    expect(storedTournament().title).toBe('Mine');
+    expect(storedTournament().scores[second[0]]).toBe(second[1]);
     expect(a.reports).toEqual([]);
   });
 

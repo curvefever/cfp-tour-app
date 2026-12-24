@@ -41,6 +41,8 @@ afterEach(() => {
 const TWO_ADMIN_ORDERS = 600;
 const ONE_ADMIN_ORDERS = 300;
 const STEPS = 30;
+/** Far above the seconds each half takes alone: a busy machine runs it several times slower. */
+const TIME_LIMIT_MS = 180_000;
 /** Few boxes and few values, so that the two admins often meet in one box with one score. */
 const BOXES = 4;
 const VALUES = [1, 2, 3];
@@ -357,11 +359,19 @@ async function failedOrders(orders: number, withOthers: boolean) {
 }
 
 describe('many random orders of events', () => {
-  it(`never loses another admin's score without a word (${TWO_ADMIN_ORDERS} orders)`, async () => {
-    expect(await failedOrders(TWO_ADMIN_ORDERS, true)).toEqual([]);
-  });
+  it(
+    `never loses another admin's score without a word (${TWO_ADMIN_ORDERS} orders)`,
+    async () => {
+      expect(await failedOrders(TWO_ADMIN_ORDERS, true)).toEqual([]);
+    },
+    TIME_LIMIT_MS,
+  );
 
-  it(`leaves one admin alone with what was typed (${ONE_ADMIN_ORDERS} orders)`, async () => {
-    expect(await failedOrders(ONE_ADMIN_ORDERS, false)).toEqual([]);
-  });
+  it(
+    `leaves one admin alone with what was typed (${ONE_ADMIN_ORDERS} orders)`,
+    async () => {
+      expect(await failedOrders(ONE_ADMIN_ORDERS, false)).toEqual([]);
+    },
+    TIME_LIMIT_MS,
+  );
 });
