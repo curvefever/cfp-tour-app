@@ -165,6 +165,10 @@ describe('who moves where', () => {
     expect(movesText(sized(full, size))).toBe(moves);
   });
 
+  it('leaves `upTwo` out of a room that sends nobody two rooms up', () => {
+    expect(sized(4, 12).rounds[0].rooms[0]).toEqual({ size: 4, up: 0, stay: 2, down: 2, out: 0 });
+  });
+
   it.each([
     [17, '[1122][1233][134][244][34x] | [1122][1233][13xx][23xx] | [1122][12xx][12xx]'],
     [19, '[1122][1233][1344][244x][3xx] | [1122][1233][13xx][23xx] | [1122][12xx][12xx]'],
@@ -390,6 +394,20 @@ describe('typed bracket rounds', () => {
     );
   });
 
+  it('with a typed 0 leave the size one round less', () => {
+    const typed = { bracketRounds: 7, outCounts: [{ round: 1, out: 0 }] };
+    const plan = planned(4, { registered: 43, typed });
+    expect([plan.inLadder.value, plan.bracketRounds.value]).toEqual([20, 7]);
+    expect(outsOf(plan)).toEqual([4, 0, 4, 4]);
+  });
+
+  it('count a typed 0 among what the typed size needs', () => {
+    const typed = { inLadder: 32, bracketRounds: 9, outCounts: [{ round: 1, out: 0 }] };
+    expect(refusal(4, { registered: 53, typed })).toBe(
+      'A ladder of rooms of 4 with 32 teams has at least 10 bracket rounds; 10 can.',
+    );
+  });
+
   it.each([3, 17])('%i are outside what a ladder has', (bracketRounds) => {
     expect(refusal(4, { registered: 31, typed: { bracketRounds } })).toMatch(/^A ladder has from 4 to 16/);
   });
@@ -411,6 +429,10 @@ describe('the typed number in the ladder', () => {
     const all = planned(4, { registered: 31, typed: { inLadder: 28 } });
     expect([all.inLadder.setBy, all.outAtTable, all.bracketRounds.value]).toEqual(['organiser', 0, 8]);
     expect(planned(4, { registered: 70, typed: { inLadder: 60 } }).bracketRounds.value).toBe(16);
+  });
+
+  it('after a pooling phase may not be exactly those who play when they leave a room short', () => {
+    expect(refusal(4, { registered: 37, typed: { inLadder: 33 } })).toContain('not 33 teams in it; 32 can.');
   });
 
   it('with no pooling phase may also be exactly those who play, up to 15 rooms', () => {
@@ -480,6 +502,14 @@ describe('the typed number out of a round', () => {
     expect(outsOf(planned(4, { registered: 31, typed: out(3, 0) }))).toEqual([4, 4, 4, 0, 4]);
   });
 
+  it('0 typed for a later round before an earlier one counts both', () => {
+    const outCounts = [
+      { round: 4, out: 0 },
+      { round: 0, out: 0 },
+    ];
+    expect(outsOf(planned(4, { registered: 31, typed: { outCounts } }))).toEqual([0, 4, 4, 4, 0, 4]);
+  });
+
   it('for a round no ladder of the plan has no longer applies', () => {
     const plan = planned(4, { registered: 31, typed: out(8, 4) });
     expect(plan.outCounts).toEqual([{ round: 8, out: 4, applies: false }]);
@@ -499,6 +529,10 @@ describe('too small a field', () => {
       `A ladder needs at least ${least} teams registered. For a smaller field use the layered bracket.`,
     );
     expect(planned(full, { registered: least, everyoneIn }).inLadder.value).toBeGreaterThanOrEqual(3 * full);
+  });
+
+  it('takes a typed expected to play whatever the registered count', () => {
+    expect(planned(4, { registered: 13, typed: { play: 13 } }).inLadder.value).toBe(12);
   });
 
   it('refuses too few typed as expected to play, unless a typed size takes all of them', () => {

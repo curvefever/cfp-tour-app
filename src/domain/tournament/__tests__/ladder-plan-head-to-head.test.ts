@@ -208,6 +208,13 @@ describe('typed numbers', () => {
     expect(outsOf(plan)).toEqual(outsOf(planned({ registered: 31 })));
   });
 
+  it('typed bracket rounds with a typed 0 leave the size one round less', () => {
+    const typed = { bracketRounds: 12, outCounts: [{ round: 1, out: 0 }] };
+    const plan = planned({ registered: 31, typed });
+    expect([plan.inLadder.value, plan.bracketRounds.value]).toEqual([20, 12]);
+    expect(outsOf(plan)).toEqual([2, 0, 2, 2, 2, 2, 2, 2, 2]);
+  });
+
   it('typed 0s come first, then the other rounds with nobody out the typed bracket rounds need', () => {
     const plan = planned({
       registered: 31,
