@@ -550,6 +550,13 @@ describe('the warning of a head-to-head layered bracket with best losers', () =>
     );
   });
 
+  it('names lengths for this size only: at 31 with 9 rounds typed, none and no size', () => {
+    // Left to choose its size, 7 bracket rounds would run clean: at the size in the plan no other length does.
+    expect(warningAt(31, { layeredRounds: '9' })).toBe(
+      'Best losers are the last resort: no size near this one runs without them.',
+    );
+  });
+
   it('with three levels only says they are the last resort: no other plan is tried', () => {
     expect(warningAt(53, { layeredLevels: '3' })).toBe('Best losers are the last resort.');
   });
@@ -570,8 +577,9 @@ describe('the warning of a head-to-head layered bracket with best losers', () =>
 
   it('plans the other sizes and lengths without pushing out the kept plans', () => {
     const typed = form({ ...ONE_V_ONE, layeredInBracket: '16', layeredRounds: '9' });
-    const kept = planLayeredFor(typed, 60);
-    expect(readyOf(layeredSummary(typed, 60)).lastResort).not.toBeNull();
-    expect(planLayeredFor(typed, 60)).toBe(kept);
+    // 61 registered in no other test: the alternatives are not yet kept when the summary asks for them.
+    const kept = planLayeredFor(typed, 61);
+    expect(readyOf(layeredSummary(typed, 61)).lastResort).not.toBeNull();
+    expect(planLayeredFor(typed, 61)).toBe(kept);
   });
 });

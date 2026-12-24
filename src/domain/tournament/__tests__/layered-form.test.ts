@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generateTournament } from '../generation';
 import {
   USUAL_FORM_VALUES,
+  cleanAlternativesFor,
   differsFromUsualValues,
   layeredByHand,
   layeredGamesOf,
@@ -37,6 +38,25 @@ function generated(count: number, setup: Setup = {}) {
   if (result.status !== 'generated') throw new Error(JSON.stringify(result));
   return result.state;
 }
+
+describe('the answers kept for a form', () => {
+  const form = formOf({ gameFormat: 'individual-1v1', layeredInBracket: '20' });
+
+  it('are given again, after an edit to a field no plan reads too', () => {
+    const plan = planLayeredFor(form, 30);
+    const alternatives = cleanAlternativesFor(form, 30);
+    expect(cleanAlternativesFor(form, 30)).toBe(alternatives);
+    const edited = { ...form, reserves: 'Ann', roster: 'Ben', tieMargin: '3' };
+    expect(cleanAlternativesFor(edited, 30)).toBe(alternatives);
+    expect(planLayeredFor(edited, 30)).toBe(plan);
+  });
+
+  it('are worked out again after an edit to a field the plan reads', () => {
+    const alternatives = cleanAlternativesFor(form, 30);
+    const other = cleanAlternativesFor({ ...form, layeredInBracket: '24' }, 30);
+    expect([alternatives.sizes, other.sizes]).toEqual(['16 or 24', '16']);
+  });
+});
 
 describe('the numbers typed into the form', () => {
   it('are none when every field is empty', () => {

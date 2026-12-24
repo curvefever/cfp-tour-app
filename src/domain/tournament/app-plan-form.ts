@@ -202,14 +202,16 @@ const PLAN_CACHE_SIZE = 8;
 /**
  * `plan` with the answer for the same form, head count and first round kept (a few of them, the oldest dropped first), so
  * a score that leaves the number who play as it is does not plan again. A plan is pure in its inputs: the answer is the
- * one planning would give, and the plans it returns are read, never changed.
+ * one planning would give, and the plans it returns are read, never changed. `keyOf` names what of the form the answer
+ * depends on, when the form given holds more than that.
  */
 export function keepingPlans<Form, Result>(
   plan: (form: Form, registered: number, firstRoundNumber?: number) => Result,
+  keyOf: (form: Form) => unknown = (form) => form,
 ): (form: Form, registered: number, firstRoundNumber?: number) => Result {
   const cache = new Map<string, Result>();
   return (form, registered, firstRoundNumber) => {
-    const key = JSON.stringify([form, registered, firstRoundNumber]);
+    const key = JSON.stringify([keyOf(form), registered, firstRoundNumber]);
     const kept = cache.get(key);
     if (kept !== undefined) return kept;
     const made = plan(form, registered, firstRoundNumber);

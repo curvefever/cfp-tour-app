@@ -114,6 +114,47 @@ export type LayeredForm = Pick<
   entryRound?: boolean;
 };
 
+/** Every field of a `LayeredForm`: the type makes a field added to the form one of them. */
+const LAYERED_FORM_FIELDS: Record<keyof LayeredForm, true> = {
+  gameFormat: true,
+  poolingPhase: true,
+  scheduleLogic: true,
+  poolingDefaultsVersion: true,
+  qualRoundsOverride: true,
+  swissRoundsOverride: true,
+  groupSize: true,
+  groupExit: true,
+  roundRobinMode: true,
+  nonCountingRounds: true,
+  poolingGames: true,
+  poolingBestOf: true,
+  bracketGames: true,
+  bracketBestOf: true,
+  semisGames: true,
+  semisBestOf: true,
+  finalsGames: true,
+  finalsBestOf: true,
+  losersGames: true,
+  losersBestOf: true,
+  matchOverrides: true,
+  layeredExpected: true,
+  layeredInBracket: true,
+  layeredRounds: true,
+  layeredLevels: true,
+  layeredTop: true,
+  layeredTopCounts: true,
+  layeredSemiOthers: true,
+  gamesTarget: true,
+  entryRound: true,
+};
+
+/**
+ * What a kept answer is looked up by: these fields alone. Setup hands in its whole form, whose roster boxes change with
+ * every keystroke and are read by no plan.
+ */
+const layeredFieldsOf = (form: LayeredForm): unknown[] =>
+  (Object.keys(LAYERED_FORM_FIELDS) as Array<keyof LayeredForm>).map((field) => form[field]);
+
 /** Whether everyone who plays is in the bracket: no pooling phase, so a warm-up and an entry round and no cut. */
 const everyoneInOf = (form: LayeredForm): boolean => form.entryRound === true || formHasEntryRound(form);
 
@@ -309,7 +350,7 @@ function withCleanGamesReason(plan: LayeredPlan, target: number): LayeredResult 
  * few answers are kept (`keepingPlans`). `firstRoundNumber` is the number of the first bracket round when it is not the one
  * the form's table rounds give (a tournament under way).
  */
-export const planLayeredFor = keepingPlans(planLayeredForUncached);
+export const planLayeredFor = keepingPlans(planLayeredForUncached, layeredFieldsOf);
 
 /** `planLayeredFor` without the kept answers: for the test that the two give the same plan. */
 export function planLayeredForUncached(
@@ -394,7 +435,7 @@ function cleanAlternativesForUncached(
 }
 
 /** `cleanAlternativesForUncached` with the last few answers kept: the panel asks on every render. */
-export const cleanAlternativesFor = keepingPlans(cleanAlternativesForUncached);
+export const cleanAlternativesFor = keepingPlans(cleanAlternativesForUncached, layeredFieldsOf);
 
 /** The graph text of the layered bracket for the form and the head count, or why there is none. */
 export function layeredGraphFor(
