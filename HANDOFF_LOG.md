@@ -8,7 +8,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ## H6: what the several-admins build left open (built — 2026-12-24, final review to come)
 
-H1 ("several admins at once", below) left typed scores, corrections and texts that could still vanish or replace another admin's work without a word. One plan, `plans/2026-12-23-h6-several-admins-leftovers.md`, in two stages: stage 1 at sync and tournament level, stage 2 in the ✎ box, the notice, the long text boxes and the docs. No stored field and no server function changed. The one change to what is sent: a write that changes nothing is left out.
+H1 ("several admins at once", below) left typed scores, corrections and texts that could still vanish or replace another admin's work without a word. Built in two stages: stage 1 at sync and tournament level, stage 2 in the ✎ box, the notice, the long text boxes and the docs. No stored field and no server function changed. The one change to what is sent: a write that changes nothing is left out.
 
 ### Parts (independently testable)
 1. **Nothing typed disappears silently** (stage 1, `6ea14841`): a change taken back is not dropped, a finished tournament takes only notes, a box that goes with a typed score is always told, deleting leaves another loaded tournament alone.
@@ -46,6 +46,13 @@ H1 ("several admins at once", below) left typed scores, corrections and texts th
 - Screenshots at 1280 and 390 from fixtures: the ✎ box with the line and when it can't be saved, the notice with 2 and 12 lines scrolled down, the account menu over it.
 - Full suite: to be filled in at the final review
 - Not yet: the smoke e2e and the live check on the test site (both after the final review).
+- Found by a probe after stage 1 and fixed (`5985d0bb`): an admin's own earlier send was taken for another admin's score, and the newer one was not saved. A rarer form of it is left open (H17).
+- Stage 2's review did not pass (1 bug, 2 small fixes, 4 test gaps), fixed in `64df3113`:
+  - The bug: a box blocked by Previous came back to life after a swap or a replaced member and Next Round, and Save stored the typed score for the new holder. The box now keeps the last tournament with the same holders, Save off for good (`handedOver`, `useSameHolders`). A rename is no change of holder.
+  - The notice's lower edge fades while there is more to read: on a phone the cut fell between two lines and looked like the end.
+  - The words for an emptied box: "Save clears it." and "Save stores your 160."
+  - Tests for three of the gaps; the fourth (the notice's height, background and place) stays with the screenshots. A decision for a tie that no longer exists is not sent today, so it is not written down as open.
+  - Seen failing first, or (the three gap tests, which pin what already held) caught breaking the line each covers. `vitest related` 61 files, 1277 tests passed; eslint, prettier, types clean. Screenshots of the notice at 390 and 360, before and after scrolling.
 
 ### Out of scope
 - Locking ✎ while another admin is in the room (the name tag shows it).
