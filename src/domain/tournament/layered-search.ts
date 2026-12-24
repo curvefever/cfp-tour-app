@@ -14,7 +14,9 @@ import type { RoomSize } from './types';
  * keep some of its best losers, the highest level left after the first semi-final sends its winners through (in effect its
  * last match's winner: winners who wait need the last semi-final to be just them, so a level of several matches can
  * send them through only in the round before it, where staying is the same), somebody may wait in up to two rounds,
- * and a bracket is as long as its shape makes it.
+ * and a bracket is as long as its shape makes it. With two levels, before the first semi-final, the top level may also
+ * play and then rest a round (never two rests in a row): its losers are held that round and join the level below after
+ * it.
  */
 
 /** Whether the rooms are head to head: rooms of two, one match each. Every head-to-head rule of the search reads it. */
@@ -71,6 +73,8 @@ export interface LevelRound {
   topGoes: TopGoes;
   /** The players who go down a level (none from the Lower level). */
   down: number;
+  /** Head to head: the level rests next round, so its losers are held and it and they move two rounds on. */
+  downLater?: true;
   /** The players out of the bracket (only from the Lower level). */
   out: number;
   /** Rooms of a last-resort size. */
@@ -85,8 +89,10 @@ export interface LevelRound {
 export type SemiOthers = 'play-on' | 'wait' | 'last-semi';
 
 export interface BracketRound {
-  /** Players sitting out this round, waiting for the last semi-final. */
+  /** Players sitting out this round, waiting for the last semi-final (a resting level is in `resting`). */
   waiting: number;
+  /** Head to head: the level that rests this round with its players, and the losers it holds. */
+  resting?: { level: LevelName; players: number; held: number };
   /** The first semi-final, which takes the place of the top level this round. */
   firstSemiFinal: { others: SemiOthers } | null;
   levels: LevelRound[];
@@ -109,15 +115,16 @@ export interface Bracket {
  * number wanted; 5 the square of the players out, summed over the rounds (the evenness of the cut); 6 rounds in which
  * somebody waits; 7 seats missing counted again by the level's height above the Lower level.
  *
- * In head to head entries 0 to 2 and 7 are 0 (no room of two is a last resort, a long shot or short), and 3 to 6 are:
+ * In head to head entries 0 to 2 are 0 (no room of two is a last resort, a long shot or short), and 3 to 7 are:
  * 3 the best losers' lateness (each counts the bracket round it comes from, the first counting 0); 4 the number of
- * best losers; 5 the bracket rounds; 6 rounds in which somebody waits.
+ * best losers; 5 rounds in which the top level rests; 6 the bracket rounds; 7 rounds in which somebody waits (a round
+ * of a rest is one).
  */
 const KEY_LENGTH = 8;
 /** The key's entry of the bracket rounds off the number wanted. */
 export const ROUNDS_OFF_INDEX = 4;
-/** In head to head, the key's entries of the best losers' lateness, their number and the bracket rounds. */
-export const HEAD_TO_HEAD_KEY = { lateness: 3, bestLosers: 4, rounds: 5, waits: 6 } as const;
+/** In head to head, the key's entries of the best losers' lateness and number, the rests, the bracket rounds and the waits. */
+export const HEAD_TO_HEAD_KEY = { lateness: 3, bestLosers: 4, rests: 5, rounds: 6, waits: 7 } as const;
 const MAX_ROUNDS = 6;
 /** In head to head: the rounds before the last semi-final a bracket may have, and the rounds somebody may wait in. */
 const HEAD_TO_HEAD_MAX_ROUNDS = 12;
@@ -139,6 +146,8 @@ interface Position {
   levels: EntryLevel[];
   firstSemiPlayed: boolean;
   waiting: number;
+  /** Losers the resting top level holds: they join the level below after this round. */
+  held: number;
   /** Rounds so far in which somebody waited. */
   waitedRounds: number;
   depth: number;
@@ -152,19 +161,22 @@ interface Tail {
 /** What is built while the levels of one round are walked. */
 interface RoundDraft {
   next: number[];
+  heldNext: number;
   waitingNext: number;
   key: number[];
   levels: LevelRound[];
   out: number;
 }
 
-type Mode = 'stay' | 'through' | 'play-on' | 'wait';
+/** What the top level does in a round: `hold` plays and holds its losers, `rest` is the round after it. */
+type Mode = 'stay' | 'hold' | 'rest' | 'through' | 'play-on' | 'wait';
 
 const positionId = (position: Position): string =>
   [
     position.levels.map((level) => `${level.name}${level.players}`).join(','),
     position.firstSemiPlayed,
     position.waiting,
+    position.held,
     position.waitedRounds,
     position.depth,
   ].join('|');
@@ -232,11 +244,15 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
     return [lastResortRooms, longShotRooms, missing, best > 0 ? 1 : 0, 0, 0, 0, missing * height];
   }
 
-  /** What a round adds to the key beyond its levels: the evenness of its cut (not in head to head), and whether somebody waits. */
-  function roundKey(out: number, waiting: number): number[] {
+  /**
+   * What a round adds to the key beyond its levels: the evenness of its cut (not in head to head), a rest of the top
+   * level (in head to head), and whether somebody waits.
+   */
+  function roundKey(out: number, waiting: number, held: number): number[] {
     const key = zeroKey();
     if (!headToHead) key[5] = out * out;
-    key[headToHead ? HEAD_TO_HEAD_KEY.waits : 6] = waiting > 0 ? 1 : 0;
+    if (headToHead) key[HEAD_TO_HEAD_KEY.rests] = held > 0 ? 1 : 0;
+    key[headToHead ? HEAD_TO_HEAD_KEY.waits : 6] = waiting + held > 0 ? 1 : 0;
     return key;
   }
 
@@ -261,14 +277,22 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
     return found;
   }
 
+  /** What the top level may do this round. A level that holds losers can only rest, so it never rests twice running. */
+  function topModes(position: Position, firstSemi: boolean): Mode[] {
+    if (position.held > 0) return ['rest'];
+    if (firstSemi) return semiOthers ? [semiOthers] : ['play-on', 'wait'];
+    if (position.firstSemiPlayed) return ['through', 'stay'];
+    return headToHead && position.levels.length === 2 ? ['stay', 'hold'] : ['stay'];
+  }
+
   function bestFrom(position: Position): Tail | null {
-    const { levels, firstSemiPlayed, waiting, depth } = position;
+    const { levels, firstSemiPlayed, waiting, held, depth } = position;
     const left = waiting + sum(levels.map((level) => level.players));
     if (firstSemiPlayed && left === full) return lastSemiFinal(depth);
     if (levels.length === 0 || depth >= maxRounds || (firstSemiPlayed && left < full)) return null;
     if (!firstSemiPlayed && levels.length === 1) return null;
     const seatings = levels.map((level) => seat(level, depth));
-    const waitedRounds = position.waitedRounds + (waiting > 0 ? 1 : 0);
+    const waitedRounds = position.waitedRounds + (waiting + held > 0 ? 1 : 0);
     if (waitedRounds > maxWaited || seatings.some((seating) => seating === null)) return null;
     // Only the Lower level may have rooms of different sizes: every room of the others is as big as its neighbours.
     const unequalAbove = levels.some(
@@ -276,10 +300,8 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
     );
     if (unequalAbove) return null;
 
-    // A top level of exactly one full room is the first semi-final, in the first bracket round too.
-    const firstSemi = !firstSemiPlayed && levels[0].players === full && levels.length > 1;
-    const semiModes: Mode[] = semiOthers ? [semiOthers] : ['play-on', 'wait'];
-    const modes: Mode[] = firstSemi ? semiModes : firstSemiPlayed ? ['through', 'stay'] : ['stay'];
+    // A top level of exactly one full room is the first semi-final, in the first bracket round too, unless it rests.
+    const firstSemi = held === 0 && !firstSemiPlayed && levels[0].players === full && levels.length > 1;
     const lowest = levels.length - 1;
     let top: Tail | null = null;
 
@@ -291,19 +313,25 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
         levels: nextLevels,
         firstSemiPlayed: firstSemiPlayed || firstSemi,
         waiting: draft.waitingNext,
+        held: draft.heldNext,
         waitedRounds,
         depth: depth + 1,
       });
       if (!tail) return;
-      const key = addKeys(addKeys(draft.key, roundKey(draft.out, waiting)), tail.key);
+      const key = addKeys(addKeys(draft.key, roundKey(draft.out, waiting, held)), tail.key);
       if (top && compareKeys(key, top.key) >= 0) return;
       const firstSemiFinal = firstSemi
         ? { others: mode === 'wait' ? ('wait' as const) : ('play-on' as const) }
         : null;
-      top = {
-        key,
-        rounds: [{ waiting, firstSemiFinal, levels: draft.levels, out: draft.out }, ...tail.rounds],
+      const resting = { level: levels[0].name, players: levels[0].players, held };
+      const round: BracketRound = {
+        waiting,
+        ...(held > 0 ? { resting } : {}),
+        firstSemiFinal,
+        levels: draft.levels,
+        out: draft.out,
       };
+      top = { key, rounds: [round, ...tail.rounds] };
     };
 
     const walk = (mode: Mode, index: number, draft: RoundDraft) => {
@@ -315,10 +343,18 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
         const waitingNext = draft.waitingNext + (mode === 'wait' ? firstSemiOthers : 0);
         return walk(mode, 1, { ...draft, next, waitingNext });
       }
+      if (index === 0 && mode === 'rest') {
+        // The top level sits the round out with all it has, and the losers it held join the level below after it.
+        const next = [...draft.next];
+        next[0] += levels[0].players;
+        next[1] += held;
+        return walk(mode, 1, { ...draft, next });
+      }
       const { rooms, lastResortRooms } = seatings[index] as NonNullable<(typeof seatings)[number]>;
       const bottom = index === lowest && (levels.length > 1 || firstSemiPlayed);
       const { lowest: lowestTop, highest: highestTop } = topRange(rooms, bottom);
       const through = index === 0 && mode === 'through';
+      const holds = index === 0 && mode === 'hold';
       const missing = missingSeats(rooms, roomSize);
       const typedTop = fixedTop?.get(topKey(depth, levels[index].name));
       const topBeforeSemi = index === 0 && !firstSemiPlayed;
@@ -329,7 +365,7 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
           const rest = levels[index].players - stay;
           const next = [...draft.next];
           if (!through) next[index] += stay;
-          if (!bottom) next[index + 1] += rest;
+          if (!bottom && !holds) next[index + 1] += rest;
           const longShotRooms = rooms.filter((size) => size - k > size / 2).length;
           const level: LevelRound = {
             level: levels[index].name,
@@ -339,6 +375,7 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
             best,
             topGoes: through ? 'through' : 'stay',
             down: bottom ? 0 : rest,
+            ...(holds ? { downLater: true } : {}),
             out: bottom ? rest : 0,
             lastResortRooms,
             longShotRooms,
@@ -346,6 +383,7 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
           };
           walk(mode, index + 1, {
             next,
+            heldNext: draft.heldNext + (holds ? rest : 0),
             waitingNext: draft.waitingNext + (through ? stay : 0),
             key: addKeys(draft.key, levelKey(level, depth, lowest - index)),
             levels: [...draft.levels, level],
@@ -355,9 +393,10 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
       }
     };
 
-    for (const mode of modes) {
+    for (const mode of topModes(position, firstSemi)) {
       walk(mode, 0, {
         next: Array.from({ length: levels.length + 1 }, () => 0),
+        heldNext: 0,
         waitingNext: waiting,
         key: zeroKey(),
         levels: [],
@@ -368,7 +407,8 @@ export function createBracketSearch(settings: SearchSettings): (entry: EntryLeve
   }
 
   return (entry) => {
-    const found = best({ levels: entry, firstSemiPlayed: false, waiting: 0, waitedRounds: 0, depth: 0 });
+    const start = { levels: entry, firstSemiPlayed: false, waiting: 0, held: 0, waitedRounds: 0, depth: 0 };
+    const found = best(start);
     return found ? { entry, rounds: withLastRoundToLastSemi(found.rounds), key: found.key } : null;
   };
 }

@@ -7,7 +7,7 @@ import { scoreKeysForPosition } from '../scoring';
 import { createDefaultSetup } from '../state-defaults';
 import type { TournamentState } from '../types';
 import { indexOf, playToBracketEntry, scoreBySeat } from './dependency-play-fixtures';
-import { built, generate, layeredPlanOf, plannedLevelRounds } from './layered-test-support';
+import { built, generate, layeredPlanOf, plannedLevelRounds, seatedRooms } from './layered-test-support';
 import { pressNextRound } from './play-through';
 import type { Setup } from './test-fixtures';
 
@@ -271,3 +271,59 @@ function checkPicksSeededLast(state: TournamentState, roundIndex: number): numbe
   });
   return picks.length;
 }
+
+/** The bracket played from its entry with the better pooling place always winning, until the Final is drawn. */
+function playedToTheFinal(start: TournamentState): TournamentState {
+  let state = playToBracketEntry(start);
+  for (let guard = 0; guard < 20 && !state.rounds[state.curRound].isFinal; guard += 1) {
+    for (const index of roundsInPlay(state)) {
+      state = scoreBetterPlaceWins(state, state.rounds[index].customLabel ?? '');
+    }
+    state = pressNextRound(state);
+  }
+  return state;
+}
+
+/** Every bracket round seats every room of two, so the Final was reached with no empty seat. */
+function expectEveryRoomFull(state: TournamentState): void {
+  expect(state.rounds[state.curRound].isFinal).toBe(true);
+  for (const round of bracketRounds(state)) {
+    expect(seatedRooms(state, round.customLabel ?? ''), round.customLabel).toEqual(round.rooms);
+  }
+}
+
+describe('a head-to-head layered bracket where the Upper level rests', () => {
+  const SIXTEEN = {
+    gameFormat: 'team-2v2',
+    poolingPhase: 'swiss',
+    swissRoundsOverride: '4',
+    layeredExpected: '16',
+    layeredInBracket: '16',
+    layeredRounds: '7',
+  } as const;
+
+  it('16 teams: the columns leave the Upper level a round off, set on Semi-Final A', () => {
+    const rounds = bracketRounds(built(16, SIXTEEN));
+    expect(rounds.map((round) => round.waterfallColumn)).toEqual([1, 1, 2, 2, 3, 4, 4, 5, 6, 7]);
+    expect(rounds.filter((round) => round.waterfallColumnSet).map((round) => round.customLabel)).toEqual([
+      'Semi-Final A',
+    ]);
+  });
+
+  it('16 teams: plays to the Final, the losers the Upper level held meeting no rematch', () => {
+    const state = playedToTheFinal(built(16, SIXTEEN));
+    expectEveryRoomFull(state);
+    expect(placesByRoom(state, 'Round 8 - Lower')).toEqual([
+      [8, 3],
+      [4, 7],
+    ]);
+  });
+
+  it('56 in the bracket, the Upper level resting twice: plays to the Final', () => {
+    const state = playedToTheFinal(
+      built(70, { gameFormat: 'team-2v2', poolingPhase: 'qual-table', layeredInBracket: '56' }),
+    );
+    expect(bracketRounds(state).filter((round) => round.waterfallColumnSet)).toHaveLength(2);
+    expectEveryRoomFull(state);
+  });
+});

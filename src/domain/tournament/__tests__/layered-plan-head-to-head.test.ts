@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { deriveRoomSize } from '../formats';
 import { layeredToGames } from '../layered-form';
 import { planLayered, type LayeredInput, type LayeredPlan, type LayeredResult } from '../layered-plan';
 import type { BracketRound } from '../layered-search';
 import type { RoomSize } from '../types';
+import { requireGameFormat } from './test-fixtures';
 
 /**
  * The layered plan in head to head (rooms of two). Every number is the scratch model's
@@ -49,13 +51,19 @@ const rowOf = (plan: LayeredPlan): Row => [
   bestLosers(plan),
 ];
 
-/** Each round as the model writes it: Semi-Final A, each level's players and its best losers, then who waits. */
+/**
+ * Each round as the model writes it: Semi-Final A, a resting level with the losers it holds, each level's players (`~`:
+ * its losers are held) and its best losers, then who waits.
+ */
 const roundText = (round: BracketRound): string => {
   const levels = round.levels.map(
-    (level) => `${level.level} ${level.players}${level.best ? ` +${level.best}` : ''}`,
+    (level) =>
+      `${level.level} ${level.players}${level.downLater ? '~' : ''}${level.best ? ` +${level.best}` : ''}`,
   );
   const semi = round.firstSemiFinal ? ['Semi-Final A'] : [];
-  return [...semi, ...levels].join(' / ') + (round.waiting ? ` (${round.waiting} waiting)` : '');
+  const { resting } = round;
+  const rest = resting ? [`${resting.level} ${resting.players} rests, ${resting.held} held`] : [];
+  return [...semi, ...rest, ...levels].join(' / ') + (round.waiting ? ` (${round.waiting} waiting)` : '');
 };
 
 /** After a table (or a Swiss or a group stage), two levels: `expected.txt`, its first section. */
@@ -335,35 +343,30 @@ describe('the sizes a group stage can send', () => {
 });
 
 describe('Games in all in head to head', () => {
-  // 43 registered, 39 play: the app's own plan is 32 (16/16) in 8 bracket rounds, 15 games. Asking for 13: 7 bracket
-  // rounds make 14, but no clean size of 7 rounds reaches 70% of the 39 (24 is clean, under 28), so only 32 as 8/24
-  // with 8 best losers. Games in all looks at clean plans first: the app's own plan stays.
+  // 43 registered, 39 play: the app's own plan is 32 (16/16) in 8 bracket rounds, 15 games. 7 bracket rounds make 14:
+  // 32 as 8/24, where the Upper level rests a round, is clean. Asking for fewer than 14 gives that plan too.
   const games = (target: number) => {
     const outcome = layeredToGames({ registered: 43, roomSize: ROOMS_OF_TWO, unitPlural: 'teams' }, target);
     if (!outcome.ok) throw new Error(outcome.message);
     return outcome.plan;
   };
 
-  it('keeps the clean plan closest to the target, and says why it is not closer', () => {
-    const own = planned({ registered: 43 });
-    const plan = games(13);
-    expect(own.games).toBe(15);
-    expect(rowOf(plan)).toEqual(rowOf(own));
-    expect(plan.bracketRounds.reason).toBe(
-      '15 games: the closest to your 13 games in all with no best losers (8 bracket rounds)',
-    );
-  });
+  it.each([11, 12, 13])(
+    'keeps the clean plan closest to a target of %i, and says why it is not closer',
+    (target) => {
+      const plan = games(target);
+      expect(planned({ registered: 43 }).games).toBe(15);
+      expect(rowOf(plan)).toEqual([43, 39, 32, '8/24', 7, 7, 0]);
+      expect(plan.bracketRounds.reason).toBe(
+        `14 games: the closest to your ${target} games in all with no best losers (7 bracket rounds)`,
+      );
+    },
+  );
 
-  it('still gives a plan for 7 typed bracket rounds: 32 as 8/24 with 8 best losers', () => {
-    expect(rowOf(planned({ registered: 43, typed: { bracketRounds: 7 } }))).toEqual([
-      43,
-      39,
-      32,
-      '8/24',
-      7,
-      7,
-      8,
-    ]);
+  it('meets 14 games with 7 bracket rounds, a rest and no best loser', () => {
+    const plan = games(14);
+    expect(plan.bracketRounds.reason).toBe('7 bracket rounds make 14 games, your games in all');
+    expect(rowOf(plan)).toEqual(rowOf(planned({ registered: 43, typed: { bracketRounds: 7 } })));
   });
 
   it('meets a target a clean plan makes, with the usual words', () => {
@@ -385,5 +388,125 @@ describe('the size rule’s edges', () => {
         (level) => level.players,
       ),
     ).toEqual([16, 12]);
+  });
+});
+
+/** The bracket of 56: the Upper level rests twice. */
+const FIFTY_SIX = [
+  'Upper 8~ / Lower 48',
+  'Upper 4 rests, 4 held / Lower 24',
+  'Upper 4~ / Lower 16',
+  'Upper 2 rests, 2 held / Lower 8',
+  'Semi-Final A / Lower 6',
+  'Lower 4',
+];
+
+describe('a head-to-head plan where the top level rests a round', () => {
+  const sixteen = { registered: 16, typed: { play: 16, inBracket: 16 } };
+
+  it.each([
+    [
+      '16 in the bracket, 7 rounds typed',
+      { registered: 16, typed: { ...sixteen.typed, bracketRounds: 7 } },
+      [16, '8/8', 7, 0],
+      [
+        'Upper 8 / Lower 8',
+        'Upper 4~ / Lower 8',
+        'Upper 2 rests, 2 held / Lower 4',
+        'Semi-Final A / Lower 4',
+        'Lower 2 (1 waiting)',
+      ],
+    ],
+    [
+      '16 in the bracket, nothing typed',
+      sixteen,
+      [16, '8/8', 6, 0],
+      ['Upper 8 / Lower 8', 'Upper 4 / Lower 8', 'Semi-Final A / Lower 6', 'Lower 4'],
+    ],
+    [
+      '12 in the bracket, 6 rounds typed',
+      { registered: 16, typed: { play: 16, inBracket: 12, bracketRounds: 6 } },
+      [12, '4/8', 6, 0],
+      [
+        'Upper 4~ / Lower 8',
+        'Upper 2 rests, 2 held / Lower 4',
+        'Semi-Final A / Lower 4',
+        'Lower 2 (1 waiting)',
+      ],
+    ],
+    [
+      '43 registered, 7 rounds typed',
+      { registered: 43, typed: { bracketRounds: 7 } },
+      [32, '8/24', 7, 0],
+      [
+        'Upper 8 / Lower 24',
+        'Upper 4~ / Lower 16',
+        'Upper 2 rests, 2 held / Lower 8',
+        'Semi-Final A / Lower 6',
+        'Lower 4',
+      ],
+    ],
+    [
+      '56 typed at 70 registered',
+      { registered: 70, typed: { inBracket: 56 } },
+      [56, '8/48', 8, 0],
+      FIFTY_SIX,
+    ],
+    [
+      '26 typed',
+      { registered: 43, typed: { inBracket: 26 } },
+      [26, '8/18', 7, 3],
+      [
+        'Upper 8 / Lower 18 +3',
+        'Upper 4~ / Lower 16',
+        'Upper 2 rests, 2 held / Lower 8',
+        'Semi-Final A / Lower 6',
+        'Lower 4',
+      ],
+    ],
+  ])('%s', (_case, input, [size, levels, bracketRounds, best], rounds) => {
+    const plan = planned(input);
+    expect([
+      plan.inBracket.value,
+      plan.levels.map((level) => level.players).join('/'),
+      plan.bracketRounds.value,
+      bestLosers(plan),
+    ]).toEqual([size, levels, bracketRounds, best]);
+    expect(plan.rounds.map(roundText)).toEqual(rounds);
+  });
+
+  it.each([
+    [18, 3],
+    [20, 2],
+    [22, 1],
+    [40, 4],
+  ])('%i typed keeps its %i best losers and has no rest', (inBracket, best) => {
+    const plan = planned({ registered: 70, typed: { inBracket } });
+    expect(bestLosers(plan)).toBe(best);
+    expect(plan.rounds.some((round) => round.resting)).toBe(false);
+  });
+
+  it('takes a clean size without a rest before one with a rest: 73 registered stays 48', () => {
+    const plan = planned({ registered: 73 });
+    expect(plan.inBracket.value).toBe(48);
+    expect(plan.rounds.some((round) => round.resting)).toBe(false);
+  });
+
+  it('takes a clean size with a rest before best losers: 77 registered is 56', () => {
+    const plan = planned({ registered: 77 });
+    expect(rowOf(plan)).toEqual([77, 69, 56, '8/48', 13, 8, 0]);
+    expect(plan.rounds.map(roundText)).toEqual(FIFTY_SIX);
+  });
+
+  it.each([31, 53, 80])('an FFA plan at %i registered has no field of a rest', (registered) => {
+    const outcome = planLayered({
+      registered,
+      roomSize: deriveRoomSize(requireGameFormat('ffa-individual')),
+    });
+    if (!outcome.ok) throw new Error(outcome.message);
+    for (const round of outcome.plan.rounds) {
+      expect(round).not.toHaveProperty('resting');
+      for (const level of round.levels) expect(level).not.toHaveProperty('downLater');
+    }
   });
 });

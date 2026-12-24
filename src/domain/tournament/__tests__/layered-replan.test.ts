@@ -9,6 +9,7 @@ import {
   type LayeredPlanCheck,
 } from '../layered-replan';
 import { planLayeredFor, planLayeredForUncached, type LayeredForm } from '../layered-form';
+import { planLayered } from '../layered-plan';
 import { addWalkUpIndividual } from '../reserves';
 import { removeRosterUnit } from '../unit-removal';
 import { layeredKeptPlayOf, layeredPlayOf } from '../rule-versions';
@@ -617,5 +618,24 @@ describe('a new plan while the groups run, for 4v4 after groups of 4 (head to he
       message:
         "6 groups can't each send the same number of teams to a layered bracket; the plan in use stays.",
     });
+  });
+});
+
+describe('differsOnlyInFirstLowerRooms, head to head with a rest', () => {
+  const sevenRounds = (inBracket: number) => {
+    const planned = planLayered({
+      registered: 37,
+      roomSize: { min: 2, max: 2, ideal: 2, fullRooms: true },
+      unitPlural: 'teams',
+      typed: { inBracket, bracketRounds: 7 },
+    });
+    if (!planned.ok) throw new Error(planned.message);
+    return planned.plan;
+  };
+
+  it('is true for 26 and 28 in the bracket (no card), and false for 24 and 26', () => {
+    expect(sevenRounds(26).rounds.some((round) => round.resting)).toBe(true);
+    expect(differsOnlyInFirstLowerRooms(sevenRounds(28), sevenRounds(26))).toBe(true);
+    expect(differsOnlyInFirstLowerRooms(sevenRounds(26), sevenRounds(24))).toBe(false);
   });
 });

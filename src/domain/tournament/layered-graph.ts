@@ -9,7 +9,8 @@ import { roomIndexToLetter, type StandingsSourceKind } from './waterfall-graph-t
  * (`docs/rules.md`, "Layered bracket"). Pure: the plan says every room and who goes where; this file only names the
  * rounds and writes the lines, a BEST line for a level that sends the best of a place. The text the app derives has no
  * match format token, the text "Adjust rounds by hand" writes carries the formats the Setup selects said. Names: "Round n - Upper", "Round n - Middle", "Round n - Lower" (n counted on from the
- * rounds played before the bracket), "Semi-Final A" for the top level's full room, "Semi-Final B" and "Final".
+ * rounds played before the bracket), "Semi-Final A" for the top level's full room, "Semi-Final B" and "Final". A round
+ * in which the top level rests has no line of its own: its routes skip it, and its next round says its column.
  */
 
 const SEMI_FINAL_A = 'Semi-Final A';
@@ -44,9 +45,12 @@ class RoundNames {
   }
 }
 
-/** Where the top `k` of each room go: the same level next round, or the last semi-final. */
+/** How many rounds on a level's players move: two when it rests next round and holds its losers, else one. */
+const roundsOn = (level: LevelRound): number => (level.downLater ? 2 : 1);
+
+/** Where the top `k` of each room go: the same level's next round, or the last semi-final. */
 const topDestination = (level: LevelRound, index: number, names: RoundNames): string =>
-  level.topGoes === 'stay' ? names.of(index + 1, level.level) : SEMI_FINAL_B;
+  level.topGoes === 'stay' ? names.of(index + roundsOn(level), level.level) : SEMI_FINAL_B;
 
 /**
  * Where the top `k` of each room and the rest go: the top half to the same level (or the last semi-final), the rest a
@@ -61,7 +65,9 @@ function levelBands(
 ): Band[] {
   const seats = level.rooms[roomIndex];
   const bands = [{ first: 1, last: level.top, to: topDestination(level, index, names) }];
-  if (below !== undefined) bands.push({ first: level.top + 1, last: seats, to: names.of(index + 1, below) });
+  if (below !== undefined) {
+    bands.push({ first: level.top + 1, last: seats, to: names.of(index + roundsOn(level), below) });
+  }
   return bands;
 }
 
@@ -71,6 +77,13 @@ function routeLines(name: string, bandsOfRooms: Band[][]): string[] {
     return [`${address}: ${bandsText(bands)}`];
   });
 }
+
+/**
+ * The COLUMN of the top level's round after a rest, which only places it in the layout: its feeders alone would draw it
+ * a column early.
+ */
+const columnAfterRest = (rounds: BracketRound[], index: number): string =>
+  rounds[index - 1]?.resting ? ` COLUMN ${index + 1}` : '';
 
 /** The table's ranks go to the levels, the Upper level first; ranks below the last level are out at the table. */
 const levelEntry = (entry: EntryLevel[], names: RoundNames): Goers[] =>
@@ -112,7 +125,7 @@ export function layeredGraphText(
     if (round.firstSemiFinal) {
       const { upperHalf, others } = names.afterSemiFinalA(index);
       const toFinal = plan.firstSemiFinal.toFinal;
-      roundLines.push(roundLine(SEMI_FINAL_A, `${full}`, formatOf));
+      roundLines.push(roundLine(SEMI_FINAL_A, `${full}`, formatOf) + columnAfterRest(plan.rounds, index));
       routes.push(
         `${SEMI_FINAL_A}: ${bandsText([
           { first: 1, last: toFinal, to: upperHalf },
@@ -123,7 +136,8 @@ export function layeredGraphText(
     round.levels.forEach((level, position) => {
       const name = names.of(index, level.level);
       const below = round.levels[position + 1]?.level;
-      roundLines.push(roundLine(name, seatsText(level.rooms), formatOf));
+      const column = level.level === 'Upper' ? columnAfterRest(plan.rounds, index) : '';
+      roundLines.push(roundLine(name, seatsText(level.rooms), formatOf) + column);
       routes.push(
         ...routeLines(
           name,

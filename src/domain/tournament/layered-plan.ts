@@ -517,22 +517,35 @@ function chooseSizeAndRounds(play: number, registered: number, basis: Basis): Si
 
 const sendableSize = (size: number, basis: Basis): boolean => basis.sendable?.accepts(size) ?? true;
 const hasBestLosers = (bracket: Bracket): boolean => bracket.key[HEAD_TO_HEAD_KEY.bestLosers] > 0;
+const hasRest = (bracket: Bracket): boolean => bracket.key[HEAD_TO_HEAD_KEY.rests] > 0;
+
+/** The brackets head to head looks for before it takes best losers, the first kind first: clean without a rest, then clean. */
+const CLEAN_KINDS: Array<(bracket: Bracket) => boolean> = [
+  (bracket) => !hasBestLosers(bracket) && !hasRest(bracket),
+  (bracket) => !hasBestLosers(bracket),
+];
 
 /**
- * The size in head to head: clean first. The best bracket with no best loser from 75% to 85% of those who play, widened
- * one each way up to three times but never under 70% (nor above those who play); with none, the best of 75-85% with best
- * losers. Sizes compare by the bracket's key, then the larger size wins. Only sizes the pooling exit can send count.
+ * The size in head to head: clean first. The best bracket with no best loser and no rest from 75% to 85% of those who
+ * play, widened one each way up to three times but never under 70% (nor above those who play); with none, the same
+ * again with a rest allowed; with none, the best of 75-85% with best losers. Sizes compare by the bracket's key, then
+ * the larger size wins. Only sizes the pooling exit can send count.
  */
 function chooseHeadToHeadSize(play: number, registered: number, basis: Basis): Chosen | null {
   const share70 = Math.ceil((7 * play) / 10);
   const share75 = Math.ceil((3 * play) / 4);
   const share85 = Math.floor((17 * play) / 20);
-  const bestOf = (from: number, to: number, onlyClean: boolean, widened: number): Chosen | null => {
+  const bestOf = (
+    from: number,
+    to: number,
+    accepts: (bracket: Bracket) => boolean,
+    widened: number,
+  ): Chosen | null => {
     let top: Chosen | null = null;
     const most = Math.min(to, play, registered);
     for (let size = Math.max(basis.minInBracket, from); size <= most; size += 1) {
       const bracket = bracketForSize(size, basis);
-      if (!bracket || (onlyClean && hasBestLosers(bracket))) continue;
+      if (!bracket || !accepts(bracket)) continue;
       // On an equal key the larger size wins (three levels at 27 registered: 18 and 20 tie, 20 is taken).
       if (!top || compareKeys(bracket.key, top.bracket.key) <= 0) {
         top = { size, bracket, widened, underShare: false };
@@ -540,11 +553,13 @@ function chooseHeadToHeadSize(play: number, registered: number, basis: Basis): C
     }
     return top;
   };
-  for (let widened = 0; widened <= WIDENINGS; widened += 1) {
-    const clean = bestOf(Math.max(share70, share75 - widened), share85 + widened, true, widened);
-    if (clean) return clean;
+  for (const clean of CLEAN_KINDS) {
+    for (let widened = 0; widened <= WIDENINGS; widened += 1) {
+      const found = bestOf(Math.max(share70, share75 - widened), share85 + widened, clean, widened);
+      if (found) return found;
+    }
   }
-  return bestOf(share75, share85, false, 0);
+  return bestOf(share75, share85, () => true, 0);
 }
 
 /** Why everyone who plays is in the bracket when there is no pooling phase. */

@@ -38,20 +38,27 @@ function found(players: number[], settings: Partial<SearchSettings> = {}): Brack
   return bracket;
 }
 
-/** Each round as the model writes it: "Semi-Final A" when it is played, each level's players and its best losers, then who waits. */
+/**
+ * Each round as the model writes it: "Semi-Final A" when it is played, a resting level with the losers it holds, each
+ * level's players (`~`: its losers are held) and its best losers, then who waits.
+ */
 const roundsText = (bracket: Bracket): string[] =>
   bracket.rounds.map((round) => {
     const levels = round.levels.map(
-      (level) => `${level.level} ${level.players}${level.best ? ` +${level.best}` : ''}`,
+      (level) =>
+        `${level.level} ${level.players}${level.downLater ? '~' : ''}${level.best ? ` +${level.best}` : ''}`,
     );
     const semi = round.firstSemiFinal ? ['Semi-Final A'] : [];
-    return [...semi, ...levels].join(' / ') + (round.waiting ? ` (${round.waiting} waiting)` : '');
+    const { resting } = round;
+    const rest = resting ? [`${resting.level} ${resting.players} rests, ${resting.held} held`] : [];
+    return [...semi, ...rest, ...levels].join(' / ') + (round.waiting ? ` (${round.waiting} waiting)` : '');
   });
 
-/** The bracket's head-to-head key: lateness, best losers, bracket rounds, rounds in which somebody waits. */
+/** The bracket's head-to-head key: lateness, best losers, rests, bracket rounds, rounds in which somebody waits. */
 const headToHeadKey = (bracket: Bracket) => [
   bracket.key[HEAD_TO_HEAD_KEY.lateness],
   bracket.key[HEAD_TO_HEAD_KEY.bestLosers],
+  bracket.key[HEAD_TO_HEAD_KEY.rests],
   bracket.key[HEAD_TO_HEAD_KEY.rounds],
   bracket.key[HEAD_TO_HEAD_KEY.waits],
 ];
@@ -69,12 +76,12 @@ const MODEL: Array<[number[], string[], number[]]> = [
   [
     [4, 4],
     ['Upper 4 / Lower 4', 'Semi-Final A / Lower 4', 'Lower 2 (1 waiting)'],
-    [0, 0, 5, 1],
+    [0, 0, 0, 5, 1],
   ],
   [
     [8, 8],
     ['Upper 8 / Lower 8', 'Upper 4 / Lower 8', 'Semi-Final A / Lower 6', 'Lower 4'],
-    [0, 0, 6, 0],
+    [0, 0, 0, 6, 0],
   ],
   [
     [8, 16],
@@ -85,7 +92,7 @@ const MODEL: Array<[number[], string[], number[]]> = [
       'Lower 4 (1 waiting)',
       'Lower 2 (1 waiting)',
     ],
-    [0, 0, 7, 2],
+    [0, 0, 0, 7, 2],
   ],
   [
     [16, 16],
@@ -97,12 +104,12 @@ const MODEL: Array<[number[], string[], number[]]> = [
       'Lower 4 (1 waiting)',
       'Lower 2 (1 waiting)',
     ],
-    [0, 0, 8, 2],
+    [0, 0, 0, 8, 2],
   ],
   [
     [8, 32],
     ['Upper 8 / Lower 32 +4', 'Upper 4 / Lower 24', 'Semi-Final A / Lower 14', 'Lower 8', 'Lower 4'],
-    [0, 4, 7, 0],
+    [0, 4, 0, 7, 0],
   ],
   [
     [16, 12],
@@ -114,7 +121,7 @@ const MODEL: Array<[number[], string[], number[]]> = [
       'Lower 4 (1 waiting)',
       'Lower 2 (1 waiting)',
     ],
-    [0, 2, 8, 2],
+    [0, 2, 0, 8, 2],
   ],
   [
     [8, 8, 16],
@@ -127,7 +134,7 @@ const MODEL: Array<[number[], string[], number[]]> = [
       'Lower 4 (1 waiting)',
       'Lower 2 (1 waiting)',
     ],
-    [0, 0, 9, 2],
+    [0, 0, 0, 9, 2],
   ],
   [
     [8, 8, 6],
@@ -140,7 +147,7 @@ const MODEL: Array<[number[], string[], number[]]> = [
       'Lower 4 (1 waiting)',
       'Lower 2 (1 waiting)',
     ],
-    [2, 2, 9, 2],
+    [2, 2, 0, 9, 2],
   ],
 ];
 
@@ -153,7 +160,7 @@ describe.each(MODEL)('the head-to-head search of %j', (players, rounds, key) => 
 
   it('keeps the entries no room of two has at 0', () => {
     const bracket = found(players);
-    expect([bracket.key[0], bracket.key[1], bracket.key[2], bracket.key[7]]).toEqual([0, 0, 0, 0]);
+    expect([bracket.key[0], bracket.key[1], bracket.key[2]]).toEqual([0, 0, 0]);
   });
 });
 
@@ -182,7 +189,7 @@ describe('the head-to-head search, round by round', () => {
   it('[8, 10] stays even only by keeping 3 best losers in the first Lower round, as the model', () => {
     const bracket = found([8, 10]);
     expect(bracket.rounds[0].levels[1]).toMatchObject({ level: 'Lower', players: 10, best: 3 });
-    expect(headToHeadKey(bracket)).toEqual([0, 3, 7, 2]);
+    expect(headToHeadKey(bracket)).toEqual([0, 3, 0, 7, 2]);
     expect(search([8, 10], { exactRounds: 6 })).toBeNull();
   });
 
@@ -208,5 +215,95 @@ describe('the other formats keep their key', () => {
     // As the search gave them before head to head.
     expect(ffa?.key).toEqual([0, 0, 8, 0, 0, 192, 0, 0]);
     expect(teams?.key).toEqual([0, 0, 0, 0, 0, 116, 0, 0]);
+  });
+});
+
+const TYPED_LENGTHS = [undefined, 5, 6, 7, 8, 9, 10, 11, 12];
+
+/** The brackets of the shapes at every typed length, one search for each length so the shapes share it. */
+const bracketsOf = (shapes: number[][]): Bracket[] =>
+  TYPED_LENGTHS.flatMap((exactRounds) => {
+    const searched = createBracketSearch({ roomSize: ROOMS_OF_TWO, wantRounds: 5, exactRounds });
+    return shapes.flatMap((players) => searched(entryOf(players)) ?? []);
+  });
+
+const rests = (bracket: Bracket): number => bracket.rounds.filter((round) => round.resting).length;
+
+describe('the head-to-head search, a top level that rests a round', () => {
+  it('[8, 8] typed to 7 rounds: the Upper plays, rests, and its losers join the Lower a round late', () => {
+    const bracket = found([8, 8], { exactRounds: 7 });
+    expect(roundsText(bracket)).toEqual([
+      'Upper 8 / Lower 8',
+      'Upper 4~ / Lower 8',
+      'Upper 2 rests, 2 held / Lower 4',
+      'Semi-Final A / Lower 4',
+      'Lower 2 (1 waiting)',
+    ]);
+    expect(headToHeadKey(bracket)).toEqual([0, 0, 1, 7, 2]);
+  });
+
+  it('[8, 48] rests twice instead of keeping best losers', () => {
+    const bracket = found([8, 48]);
+    expect(roundsText(bracket)).toEqual([
+      'Upper 8~ / Lower 48',
+      'Upper 4 rests, 4 held / Lower 24',
+      'Upper 4~ / Lower 16',
+      'Upper 2 rests, 2 held / Lower 8',
+      'Semi-Final A / Lower 6',
+      'Lower 4',
+    ]);
+    expect(headToHeadKey(bracket)).toEqual([0, 0, 2, 8, 2]);
+  });
+
+  it.each([
+    [[8, 8], 0],
+    [[8, 16], 0],
+    [[8, 32], 4],
+  ])('%j with nothing typed has no rest (%i best losers)', (players, best) => {
+    const bracket = found(players);
+    expect(rests(bracket)).toBe(0);
+    expect(bracket.key[HEAD_TO_HEAD_KEY.bestLosers]).toBe(best);
+  });
+
+  it('never rests the Upper level two rounds running, nor from Semi-Final A on', () => {
+    const lows = Array.from({ length: 23 }, (_, index) => 4 + 2 * index);
+    const brackets = bracketsOf([4, 8, 16].flatMap((top) => lows.map((low) => [top, low])));
+    expect(brackets.some((bracket) => rests(bracket) > 1)).toBe(true);
+    for (const { rounds } of brackets) {
+      const semi = rounds.findIndex((round) => round.firstSemiFinal);
+      rounds.forEach((round, index) => {
+        if (!round.resting) return;
+        const before = rounds[index - 1];
+        expect(before.resting).toBeUndefined();
+        expect(before.levels[0]).toMatchObject({ level: 'Upper', downLater: true });
+        expect(round.resting).toMatchObject({ level: 'Upper', held: before.levels[0].down });
+        expect(index).toBeLessThan(semi);
+      });
+    }
+  });
+
+  it('never rests a level with three levels, typed lengths included', () => {
+    const brackets = bracketsOf([
+      [4, 4, 8],
+      [8, 4, 8],
+      [8, 8, 6],
+      [8, 8, 8],
+      [8, 8, 16],
+      [8, 16, 16],
+    ]);
+    expect(brackets.length).toBeGreaterThan(6);
+    expect(brackets.reduce((total, bracket) => total + rests(bracket), 0)).toBe(0);
+  });
+
+  it('gives every shape the answer a search of its own gives: held losers are part of a position', () => {
+    const shared = createBracketSearch({ roomSize: ROOMS_OF_TWO, wantRounds: 5 });
+    for (const players of [
+      [8, 10],
+      [8, 12],
+      [8, 24],
+      [8, 48],
+    ]) {
+      expect(shared(entryOf(players)), players.join('/')).toEqual(search(players));
+    }
   });
 });

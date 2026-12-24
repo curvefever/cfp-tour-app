@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { layeredGraphFor } from '../layered-form';
+import { layeredByHand, layeredGraphFor } from '../layered-form';
 import { createDefaultSetup } from '../state-defaults';
+import { indexOf } from './dependency-play-fixtures';
+import { built } from './layered-test-support';
 
 /** The graph text of a layered bracket, as the Custom bracket engine reads it: pinned for the counts of the organiser's practice. */
 
@@ -158,5 +160,86 @@ Semi-Final B: 1->Final
     expect(text).toContain('Round 4 - Lower.BEST: 4 OF 2 BY POOLING PLACE->Round 5 - Lower');
     const afterSwiss = graphOf(53, { gameFormat: 'individual-1v1', poolingPhase: 'swiss' });
     expect(afterSwiss).toMatch(/^Qual: 1-8->Round \d+ - Upper, 9-40->Round \d+ - Lower$/m);
+  });
+});
+
+describe('the graph text of a head-to-head layered bracket where the Upper level rests', () => {
+  const sixteen = {
+    gameFormat: 'team-2v2',
+    poolingPhase: 'swiss',
+    swissRoundsOverride: '4',
+    layeredExpected: '16',
+    layeredInBracket: '16',
+    layeredRounds: '7',
+  } as const;
+  const formOf = (overrides: Parameters<typeof createDefaultSetup>[0]) =>
+    createDefaultSetup({ scheduleLogic: 'layered', ...overrides });
+
+  function textOf(registered: number, overrides: Parameters<typeof createDefaultSetup>[0]): string {
+    const graph = layeredGraphFor(formOf(overrides), registered);
+    if (!graph.ok) throw new Error(graph.message);
+    return graph.text;
+  }
+
+  it('16 teams in 7 rounds: the Upper routes skip its rest, and Semi-Final A says its column', () => {
+    expect(textOf(16, sixteen)).toBe(`ROUNDS:
+Round 5 - Upper = 4x2
+Round 5 - Lower = 4x2
+Round 6 - Upper = 2x2
+Round 6 - Lower = 4x2
+Round 7 - Lower = 2x2
+Semi-Final A = 2 COLUMN 4
+Round 8 - Lower = 2x2
+Round 9 - Lower = 2
+Semi-Final B = 2
+Final = 2 FINAL
+
+ROUTES:
+Qual: 1-8->Round 5 - Upper, 9-16->Round 5 - Lower
+Round 5 - Upper.A: 1->Round 6 - Upper, 2->Round 6 - Lower
+Round 5 - Upper.B: 1->Round 6 - Upper, 2->Round 6 - Lower
+Round 5 - Upper.C: 1->Round 6 - Upper, 2->Round 6 - Lower
+Round 5 - Upper.D: 1->Round 6 - Upper, 2->Round 6 - Lower
+Round 5 - Lower.A: 1->Round 6 - Lower
+Round 5 - Lower.B: 1->Round 6 - Lower
+Round 5 - Lower.C: 1->Round 6 - Lower
+Round 5 - Lower.D: 1->Round 6 - Lower
+Round 6 - Upper.A: 1->Semi-Final A, 2->Round 8 - Lower
+Round 6 - Upper.B: 1->Semi-Final A, 2->Round 8 - Lower
+Round 6 - Lower.A: 1->Round 7 - Lower
+Round 6 - Lower.B: 1->Round 7 - Lower
+Round 6 - Lower.C: 1->Round 7 - Lower
+Round 6 - Lower.D: 1->Round 7 - Lower
+Round 7 - Lower.A: 1->Round 8 - Lower
+Round 7 - Lower.B: 1->Round 8 - Lower
+Semi-Final A: 1->Final, 2->Semi-Final B
+Round 8 - Lower.A: 1->Round 9 - Lower
+Round 8 - Lower.B: 1->Round 9 - Lower
+Round 9 - Lower: 1->Semi-Final B
+Semi-Final B: 1->Final
+`);
+  });
+
+  it('56 in the bracket: the Upper round after the first rest and Semi-Final A say their columns', () => {
+    const text = textOf(70, { gameFormat: 'team-2v2', poolingPhase: 'qual-table', layeredInBracket: '56' });
+    expect(text).toContain('Round 6 - Upper = 2x2 COLUMN 3\n');
+    expect(text).toContain('Semi-Final A = 2 COLUMN 5\n');
+    expect(text.match(/COLUMN/g)).toHaveLength(2);
+    expect(text).toContain('Round 4 - Upper.A: 1->Round 6 - Upper, 2->Round 6 - Lower');
+  });
+
+  it('"Adjust rounds by hand" writes the format before the COLUMN, and the Custom bracket takes it', () => {
+    const byHand = layeredByHand(formOf({ ...sixteen, semisBestOf: '3' }), 16);
+    if (!byHand.ok) throw new Error(byHand.message);
+    expect(byHand.text).toContain('Semi-Final A = 2 BO3 COLUMN 4\n');
+    const state = built(16, {
+      ...sixteen,
+      scheduleLogic: 'waterfall-bracket',
+      waterfallGraph: byHand.text,
+    });
+    expect(state.rounds[indexOf(state, 'Semi-Final A')]).toMatchObject({
+      waterfallColumn: 4,
+      waterfallColumnSet: true,
+    });
   });
 });
