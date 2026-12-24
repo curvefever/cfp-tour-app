@@ -50,7 +50,7 @@ Rooms of three and five, and more or less predictable results (rooms of four, 2,
 - Every format and pooling phase Setup offers now has two or more app-written brackets, so the versions panel's "nothing to compare" case is reached only by a form Setup cannot hold.
 - eslint, prettier and types clean on stage 2's files; `vitest related` 70 files, 1256 tests passed.
 - The typed 0: in 1v1 and 3v3 at 31 it goes through the form and gives the round with nobody out, a generated 1v1 ladder sends everyone of that round on, and FFA refuses it as before. eslint, prettier and types clean; `vitest related` 369 files, 10686 tests passed.
-- Full suite: still to be recorded (shared code changed, `src/domain/`).
+- **Final review (2026-12-24).** Full suite: passed on `7776c958` (474 files, 12,222 tests), run in two shards at the same time with three workers each, both exit 0. eslint, prettier and types clean on every source and test file of the build. No code changed. The backlog's note on the "Advance to bracket (24)" refusal (B4) now names every format it shows in, and that only a form still holding the stored default 24 shows it, not a new tournament (probed at 31, 37, 43 and 53).
 - Live check on the test site: still to be recorded.
 
 ### Out of scope
