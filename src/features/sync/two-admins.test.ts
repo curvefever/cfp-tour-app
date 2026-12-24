@@ -4,6 +4,7 @@ import { atEntry, indexOf, scoreRound } from '../../domain/tournament/__tests__/
 import { withDependencyPlay } from '../../domain/tournament/__tests__/qual-waterfall';
 import { UPPER_LOWER_GRAPH } from '../../domain/tournament/__tests__/upper-lower-graph';
 import { addAnnotation } from '../tournaments/annotations';
+import { answerAbsence } from '../../domain/tournament/absence-answers';
 import { addWalkUpIndividual } from '../../domain/tournament/reserves';
 import { isCurrentRound } from '../../domain/tournament/round-columns';
 import { createTournamentRuntime } from '../../domain/tournament/runtime';
@@ -1383,6 +1384,87 @@ describe.each([31, 37, 43, 53])(
       expect(a.reports).toEqual([
         expect.objectContaining({ lateScores: [{ key, value: null, reason: 'set-back', unit }] }),
       ]);
+    });
+  },
+);
+
+/** A qualification round of `count` players with a stored 0 answered "played", and another score not stored yet. */
+function answeredZero(count: number) {
+  const scored = scoreCurrentRound(ffa(count), 0);
+  const [[key], [otherKey, otherValue]] = Object.entries(scored.scores) as [string, number][];
+  const played: Redo = (current) => answerAbsence(current, [key], 'played');
+  const stored = played(entered(key, 0)(without(scored, otherKey)));
+  storeTournament(stored);
+  return { key, other: entered(otherKey, otherValue), otherKey, otherValue, played, a: createAdmin() };
+}
+
+describe.each([31, 37, 43, 53])('a 0 typed again after a write that never arrived (%i players)', (count) => {
+  const cases = [
+    { after: 'no send', again: false, send: 'none' },
+    { after: 'a send that fails', again: false, send: 'lost' },
+    { after: 'the answer given again', again: true, send: 'none' },
+    { after: 'the answer given again, with nothing left to send', again: true, send: 'tried' },
+    { after: 'a send that is saved', again: false, send: 'tried' },
+  ];
+
+  it.each(cases)('brings nothing of that write back; after it: $after', async ({ again, send }) => {
+    const { key, other, otherKey, otherValue, played, a } = answeredZero(count);
+    const b = createAdmin();
+    a.loseNextWrite();
+    a.change(entered(key, 120));
+    await a.send();
+    a.change(entered(key, 0));
+    if (again) a.change(played);
+    if (send === 'lost') a.loseNextWrite();
+    if (send !== 'none') await a.send();
+    // A saved send emptied the absences, which stamps the draw.
+    b.deliver();
+    b.change(other);
+    await b.send();
+    a.deliver();
+    await a.send();
+    a.deliver();
+    await a.send();
+
+    const answer = again ? 'played' : undefined;
+    for (const state of [storedTournament(), a.shown()]) {
+      expect(state.scores[key]).toBe(0);
+      expect(state.scores[otherKey]).toBe(otherValue);
+      expect(state.absences?.[key]).toBe(answer);
+    }
+    expect(a.reports).toEqual([]);
+    expect(a.statuses.at(-1)).toEqual({ kind: 'active' });
+  });
+});
+
+describe.each([31, 37, 43, 53])(
+  'a Final score cleared after a write that never arrived, its finalist then renamed (%i players)',
+  (count) => {
+    it('does not bring the score back under the new name', async () => {
+      let stored = ffa(count);
+      for (let guard = 0; guard < 12 && !stored.rounds[stored.curRound].isFinal; guard += 1)
+        stored = nextRound(stored)(scoreCurrentRound(stored, 0));
+      storeTournament(stored);
+      const [a, b] = [createAdmin(), createAdmin()];
+      const unit = stored.assignments[stored.curRound][0].name;
+      const score =
+        (value: number | null): Redo =>
+        (current) =>
+          setFinalScore(current, finalScoreKey(1, unit), value);
+      a.loseNextWrite();
+      a.change(score(7));
+      await a.send();
+      a.change(score(null));
+      b.change((current) => renameIndividual(current, unit, 'Renamed'));
+      await b.send();
+      a.deliver();
+      await a.send();
+
+      for (const state of [storedTournament(), a.shown()]) {
+        expect(state.finalScores[finalScoreKey(1, unit)] ?? null).toBeNull();
+        expect(state.finalScores[finalScoreKey(1, 'Renamed')] ?? null).toBeNull();
+      }
+      expect(a.reports).toEqual([]);
     });
   },
 );

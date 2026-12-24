@@ -124,16 +124,16 @@ function runAgain(redo: Redo, state: TournamentState): TournamentState | null {
   }
 }
 
-/** `replayed` without the lost paths, which the change no longer carries: it is laid over from now on. */
+/** `replayed` without the paths given up, which the change no longer carries: it is laid over from now on. */
 function keepWhatIsLeft(
   replayed: TournamentState,
   before: TournamentState,
   edit: PendingEdit,
-  lost: Map<string, Loss>,
+  givenUp: readonly string[],
 ): TournamentState {
-  edit.paths = edit.paths.filter((path) => !lost.has(path));
+  edit.paths = edit.paths.filter((path) => !givenUp.includes(path));
   edit.redo = undefined;
-  return [...lost.keys()].reduce<unknown>(
+  return givenUp.reduce<unknown>(
     (state, path) => withValueAt(state, before, path.split('/')),
     replayed,
   ) as TournamentState;
@@ -174,6 +174,22 @@ function followRenames(edit: PendingEdit, state: TournamentState): void {
     // Run again, the change would write under the old name.
     edit.redo = undefined;
   }
+}
+
+/**
+ * Takes the set-back paths out of `edit` and returns them. They are matched by the names they were sent under, before a
+ * waiting Final score follows its finalist to a new one.
+ */
+function takeSetBack(
+  edit: PendingEdit,
+  state: TournamentState,
+  isSetBack: (path: string) => boolean,
+): string[] {
+  const wasSetBack = edit.paths.map(isSetBack);
+  followRenames(edit, state);
+  const setBack = edit.paths.filter((_, index) => wasSetBack[index]);
+  edit.paths = edit.paths.filter((_, index) => !wasSetBack[index]);
+  return setBack;
 }
 
 /** The score, absence and tie paths of `edit` that can no longer be laid on `state`, and why. */
@@ -249,12 +265,14 @@ function applyEdit(
   stored: TournamentState,
   base: TournamentState | null,
   ownIds: ReadonlySet<string>,
+  isSetBack: (path: string) => boolean,
   givenUp: GivenUp,
 ): TournamentState | null {
   const drawMoved =
     isStale(['draw'], (base ?? edit.previous).revision ?? {}, stored.revision ?? {}) &&
     !ownIds.has(stored.revision?.draw ?? '');
-  followRenames(edit, state);
+  const setBack = takeSetBack(edit, state, isSetBack);
+  if (!edit.paths.length) return null;
   const lost = lostPaths(edit, state);
   // A finished tournament refuses every patch but the notes.
   const refused = isFinished(stored) && edit.kinds.some((kind) => kind !== 'notes');
@@ -263,7 +281,8 @@ function applyEdit(
   givenUp.lateScores.push(...scores);
   // A change that leaves no score to name is told as dropped, unless what it wanted is stored anyway.
   if (!replayed && !scores.length && !holds(stored, edit.next, edit.paths)) givenUp.changeDropped = true;
-  return replayed && lost.size ? keepWhatIsLeft(replayed, state, edit, lost) : replayed;
+  const notCarried = [...setBack, ...lost.keys()];
+  return replayed && notCarried.length ? keepWhatIsLeft(replayed, state, edit, notCarried) : replayed;
 }
 
 /** The change from `previous` to `next` as it waits to be saved; null when it changes nothing stored. */
@@ -321,18 +340,20 @@ export class PendingEdits {
 
   /**
    * The state to show now that `stored` has arrived: it, with the pending changes applied to it again. `base` is what
-   * was stored before (null before the first snapshot), `ownIds` the ids of the writes this tab sent.
+   * was stored before (null before the first snapshot), `ownIds` the ids of the writes this tab sent. What
+   * `isSetBack` matches is taken out of the changes without a word.
    */
   rebase(
     current: TournamentState,
     stored: TournamentState,
     base: TournamentState | null,
     ownIds: ReadonlySet<string>,
+    isSetBack: (path: string) => boolean = () => false,
   ): Rebased {
     const givenUp: GivenUp = { lateScores: [], changeDropped: false };
     let state = this.startingState(current, stored);
     this.edits = this.edits.filter((edit) => {
-      const applied = applyEdit(state, edit, stored, base, ownIds, givenUp);
+      const applied = applyEdit(state, edit, stored, base, ownIds, isSetBack, givenUp);
       if (applied) state = applied;
       return applied !== null;
     });

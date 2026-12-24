@@ -124,8 +124,6 @@ export class SyncCoordinator {
    * failed, which may have been stored all the same.
    */
   private unconfirmed: SentWrite[] = [];
-  /** The changes that together changed nothing while one of those writes may have stored a part of them. */
-  private undone: PendingEdit[] = [];
   private readonly setBacks = new SetBacks();
   /** Whether the status shows a send that failed. */
   private sendFailed = false;
@@ -165,7 +163,6 @@ export class SyncCoordinator {
     // Edits still waiting belong to the tournament left behind.
     this.pending.clear();
     this.unconfirmed = [];
-    this.undone = [];
     this.setBacks.clear();
     this.sendFailed = false;
     this.ownIds.clear();
@@ -324,7 +321,6 @@ export class SyncCoordinator {
   private nothingToSend(base: TournamentState, now: TournamentState): 'not-sent' {
     if (this.unconfirmed.some((write) => !isStatusCall(write))) {
       this.noteSetBacks(base, now);
-      this.undone = this.pending.all();
       return 'not-sent';
     }
     this.pending.clear();
@@ -347,8 +343,7 @@ export class SyncCoordinator {
   /** Remembers what was set back since a send failed; `now` is what the screen wants instead. */
   private noteSetBacks(base: TournamentState, now: TournamentState): void {
     const failed = this.unconfirmed.filter((write) => write.failed);
-    const netted = this.setBacks.note(failed, this.pending.all(), base, now);
-    this.undone = [...new Set([...this.undone, ...netted])];
+    this.setBacks.note(failed, this.pending.all(), base, now);
   }
 
   private startWrite(paths: string[], state: TournamentState): SentWrite {
@@ -455,12 +450,12 @@ export class SyncCoordinator {
   }
 
   private rebase(stored: TournamentState) {
-    const setBack = this.settleLanded(stored);
-    const rebased = this.pending.rebase(this.current, stored, this.base, this.ownIds);
+    const { judged, isSetBack } = this.settleLanded(stored);
+    const rebased = this.pending.rebase(this.current, stored, this.base, this.ownIds, isSetBack);
     return {
       state: rebased.state,
-      lateScores: [...setBack.lateScores, ...rebased.lateScores],
-      changeDropped: setBack.changeDropped || rebased.changeDropped,
+      lateScores: [...judged.lateScores, ...rebased.lateScores],
+      changeDropped: judged.changeDropped || rebased.changeDropped,
     };
   }
 
@@ -468,10 +463,11 @@ export class SyncCoordinator {
    * A write whose answer is not in yet was stored when `stored` carries its stamp, or, for a patch that stamps nothing,
    * everything it wrote: its changes must not be applied a second time.
    *
-   * Unless a patch is proven this tab's, the changes that were set back cancel out: applied again, they would write
-   * the old value over what another admin stored meanwhile. Returns the set-back values to tell about.
+   * Unless a patch is proven this tab's, what was set back cancels out: applied again, a change and the change back
+   * would write the old value over what another admin stored meanwhile. Returns which paths those are, and the
+   * set-back values to tell about.
    */
-  private settleLanded(stored: TournamentState): GivenUp {
+  private settleLanded(stored: TournamentState) {
     // A patch in flight may carry the value again: what was set back then goes out after it.
     if (this.base && !this.pushInFlight) this.noteSetBacks(this.base, this.current);
     const stamps = new Set(Object.values(stored.revision ?? {}));
@@ -480,10 +476,11 @@ export class SyncCoordinator {
     );
     const proven = this.unconfirmed.some((write) => !isStatusCall(write) && isProvenOurs(write, stored));
     landed.forEach((write) => this.pending.drop(write.edits));
-    if (!proven) this.pending.drop(this.undone);
-    this.undone = [];
     this.unconfirmed = this.unconfirmed.filter((write) => !landed.includes(write));
-    return this.setBacks.judge(stored, new Set(landed.map((write) => write.id)), proven);
+    // Read before judging, which forgets what it has judged.
+    const isSetBack = proven ? () => false : this.setBacks.matcher();
+    const judged = this.setBacks.judge(stored, new Set(landed.map((write) => write.id)), proven);
+    return { judged, isSetBack };
   }
 
   dispose(): void {

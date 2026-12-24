@@ -44,16 +44,13 @@ function tellSetBack({ path, sent, wanted }: SetBack, givenUp: GivenUp): void {
 export class SetBacks {
   private readonly byPath = new Map<string, SetBack>();
 
-  /**
-   * Notes what a failed write sent and `now` has set back to what `base` holds. Returns the pending changes that
-   * changed nothing but such values.
-   */
+  /** Notes what a failed write sent and `now` has set back to what `base` holds. */
   note(
     failed: readonly FailedWrite[],
     pending: readonly PendingEdit[],
     base: TournamentState,
     now: TournamentState,
-  ): PendingEdit[] {
+  ): void {
     for (const write of failed) {
       const since = pending.filter((edit) => !write.edits.includes(edit)).flatMap((edit) => edit.paths);
       for (const path of write.paths) {
@@ -63,7 +60,15 @@ export class SetBacks {
         this.byPath.set(path, { ...known, path, sent: write.state, wanted: now });
       }
     }
-    return pending.filter((edit) => edit.paths.every((path) => this.byPath.has(path)));
+  }
+
+  /**
+   * Which paths of a pending change hold a value set back, as noted now. A map written whole and one of its entries
+   * match each other.
+   */
+  matcher(): (path: string) => boolean {
+    const setBack = [...this.byPath.keys()];
+    return (path) => setBack.some((other) => overlaps(other, path));
   }
 
   /** A patch is about to be sent: what it writes again is no longer waiting to be judged. */
