@@ -15,6 +15,7 @@ In head to head the search played every level every round and dropped a level's 
 - A rest is used only where it saves best losers or for a typed length: with nothing typed, a bracket that is clean today stays as it is (39 to 50 registered keep 16/16 over 8 rounds, though 8/24 with a rest would take 7).
 - Best losers are the last resort, and Setup says so when a plan has them, naming what runs without them.
 - Match formats of the Upper's later rounds are not part of this: the per-round overrides cover them.
+- The warning's search has no limit on how far it looks: its cost on large fields is accepted (asked 2026-12-24, after the stage review timed it: after a table with 12 bracket rounds typed, the slowest case found, about 2.6 s at 120 registered, 9.7 s at 160 and 14 s at 200; with no rounds typed at most about 0.9 s, at 200). The times are in `docs/rules.md`, "Layered bracket", "Cost".
 
 ### Calls made while planning and building (open to correction)
 - Planner: two levels only (in 75 typed three-level cases a rest changed nothing, and trying it made those plans more than twice as slow); no rules version and no mark, a stored bracket is never rewritten.
