@@ -38,7 +38,7 @@ export function parseAdvanceToBracket(raw: string): number | null {
 const isPowerOfTwo = (count: number): boolean => Number.isInteger(Math.log2(count));
 
 /** Closest to 80% of those expected to play, then the larger. Compared in fifths, so no rounding decides a tie. */
-function closestToTarget(counts: number[], play: number): number | undefined {
+export function closestToTarget(counts: number[], play: number): number | undefined {
   const distance = (count: number) => Math.abs(5 * count - 4 * play);
   return [...counts].sort((first, second) => distance(first) - distance(second) || second - first)[0];
 }

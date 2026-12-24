@@ -35,10 +35,28 @@ describe('the summary of a ladder', () => {
       message: '7 out cannot be used in Round 6; 4 can.',
       typedOutCounts: [{ name: 'Round 6', value: '7' }],
     });
-    expect(ladderSummary(ladderForm({ gameFormat: 'team-2v2v2v2' }), 31)).toMatchObject({
-      kind: 'refused',
-      message: expect.stringMatching(/^A ladder is not available for 2v2v2v2 yet: .* the layered bracket, /),
-    });
+  });
+
+  it('sends one more on from the two-room stage of an odd room, and one fewer from Semi-Final B', () => {
+    const summary = ready(31, { gameFormat: 'team-2v2v2' });
+    expect(numbers(summary)[1]).toEqual([
+      'In the ladder',
+      '21',
+      "the app's: the full rooms nearest 80% of the 28 who play",
+    ]);
+    expect(columnsText(summary).slice(-3)).toEqual([
+      [
+        'Round 10',
+        [
+          'Semi-Final A 3: 2 to the Final · 1 to Semi-Final B',
+          'Round 10 - Room 2 3: 2 to Semi-Final B · 1 out',
+          ...Array.from({ length: 5 }, () => ''),
+        ],
+        1,
+      ],
+      ['Semi-Final B', ['Semi-Final B 3: 1 to the Final · 2 out', ...Array.from({ length: 6 }, () => '')], 2],
+      ['Final', ['Final 3: the title is decided here', ...Array.from({ length: 6 }, () => '')], 0],
+    ]);
   });
 
   it('with no pooling phase, counts the warm-up and the entry round in the games, not the table', () => {

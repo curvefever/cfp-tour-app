@@ -80,7 +80,7 @@ describe('the approved examples', () => {
       [7, 6, 6],
     ]);
     expect(made.rounds[2].rooms[2]).toEqual({ size: 6, up: 3, stay: 0, down: 0, out: 3 });
-    expect(made.ending).toEqual({ room: 8, goOn: 4 });
+    expect(made.ending).toEqual({ room: 8, fromSemiFinalA: 4, fromRoom2: 4, fromSemiFinalB: 4 });
     expect([made.lastResortRooms, made.overHalfRounds]).toEqual([0, 0]);
   });
 

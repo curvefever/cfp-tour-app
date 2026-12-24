@@ -196,8 +196,7 @@ function ladderColumns(
 
 /** The two-room stage, Semi-Final B and the Final. */
 function endingColumns(plan: LadderPlan, firstRound: number, rows: string[]): LadderColumn[] {
-  const { room, goOn } = plan.ending;
-  const rest = room - goOn;
+  const { room, fromSemiFinalA, fromRoom2, fromSemiFinalB } = plan.ending;
   const box = (name: string, goes: string): LadderBox => ({
     name,
     seats: room,
@@ -215,12 +214,16 @@ function endingColumns(plan: LadderPlan, firstRound: number, rows: string[]): La
     column(
       stage,
       [
-        box('Semi-Final A', `${goOn} to the Final · ${rest} to Semi-Final B`),
-        box(`${stage} - Room 2`, `${goOn} to Semi-Final B · ${rest} out`),
+        box('Semi-Final A', `${fromSemiFinalA} to the Final · ${room - fromSemiFinalA} to Semi-Final B`),
+        box(`${stage} - Room 2`, `${fromRoom2} to Semi-Final B · ${room - fromRoom2} out`),
       ],
-      rest,
+      room - fromRoom2,
     ),
-    column('Semi-Final B', [box('Semi-Final B', `${goOn} to the Final · ${rest} out`)], rest),
+    column(
+      'Semi-Final B',
+      [box('Semi-Final B', `${fromSemiFinalB} to the Final · ${room - fromSemiFinalB} out`)],
+      room - fromSemiFinalB,
+    ),
     column('Final', [box('Final', 'the title is decided here')], 0),
   ];
 }

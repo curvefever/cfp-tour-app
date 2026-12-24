@@ -1,12 +1,15 @@
 /**
  * Who moves where after one round of the ladder (`docs/rules.md`, "Ladder"): rooms are ranked top to bottom, a room's
- * best go up one room, its last go down one, and only the bottom room sends players out. Pure, and nothing here names a
- * game format.
+ * best go up one room, its last go down one, and only the bottom room sends players out. In full rooms of teams
+ * (`ladder-plan-full-rooms.ts` works those out) the winner goes up two rooms and the two lowest rooms send teams out.
+ * Pure, and nothing here names a game format.
  */
 
 /** One room of a ladder round: its players, and how many go up a room, stay, go down a room or are out. */
 export interface RoomMove {
   size: number;
+  /** Those who go up two rooms; written only when there are any. */
+  upTwo?: number;
   up: number;
   stay: number;
   down: number;

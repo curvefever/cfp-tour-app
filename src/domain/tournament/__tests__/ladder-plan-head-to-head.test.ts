@@ -120,7 +120,12 @@ describe('the size, the bracket rounds and the number out at the table', () => {
   });
 
   it('ends in the two-room stage of rooms of two, one going on from each', () => {
-    expect(planned({ registered: 31 }).ending).toEqual({ room: 2, goOn: 1 });
+    expect(planned({ registered: 31 }).ending).toEqual({
+      room: 2,
+      fromSemiFinalA: 1,
+      fromRoom2: 1,
+      fromSemiFinalB: 1,
+    });
   });
 });
 

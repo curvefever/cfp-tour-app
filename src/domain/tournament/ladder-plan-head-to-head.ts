@@ -3,6 +3,8 @@ import type { RoomMove } from './ladder-moves';
 import type { LadderInput } from './ladder-plan';
 import {
   appNumber,
+  askedRounds,
+  butTypedZeros,
   leastRegisteredFor,
   planSetCutLadder,
   setCutBracketRounds,
@@ -48,9 +50,9 @@ export const HEAD_TO_HEAD_LADDER_WORDS = {
   roundsSize: (rounds: number) => `the largest ladder of ${rounds} bracket rounds`,
   rounds: (size: number, rounds: number, typedZeros: number) =>
     `a ladder of ${size} has ${rounds} bracket rounds in head to head: 2 go out each ladder round` +
-    (typedZeros > 0 ? ` but the ${typedZeros === 1 ? 'one' : typedZeros} you typed 0 for` : ''),
+    butTypedZeros(typedZeros),
   noOutFirst: (rounds: number, extra: number, fromGames: boolean) =>
-    `${fromGames ? `${rounds} bracket rounds for your games in all` : `your ${rounds} bracket rounds`}: ` +
+    `${askedRounds(rounds, fromGames)}: ` +
     `the first ${extra === 1 ? 'ladder round sends' : `${extra} ladder rounds send`} nobody out`,
   odd: (units: string) => `In head to head the ladder takes an even number of ${units}.`,
   tooMany: (units: string) =>

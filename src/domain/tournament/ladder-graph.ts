@@ -23,9 +23,10 @@ function roomName(plan: LadderPlan, firstRoundNumber: number, round: number, roo
   return `Round ${firstRoundNumber + round} - Room ${room + 1}`;
 }
 
-/** Where a room's players go, the best first: up a room, the same room, down a room. Those left over are out. */
+/** Where a room's players go, the best first: up two rooms, up one, the same room, down one. Those left over are out. */
 function goersOf(move: RoomMove, room: number, next: (room: number) => string): Goers[] {
   return [
+    { players: move.upTwo ?? 0, to: room > 1 ? next(room - 2) : '' },
     { players: move.up, to: room > 0 ? next(room - 1) : '' },
     { players: move.stay, to: next(room) },
     { players: move.down, to: next(room + 1) },
@@ -42,7 +43,7 @@ export function ladderGraphText(
   source: StandingsSourceKind = 'qual',
 ): string {
   const nameOf = (round: number, room: number) => roomName(plan, firstRoundNumber, round, room);
-  const { room: full, goOn } = plan.ending;
+  const { room: full, fromSemiFinalA, fromRoom2, fromSemiFinalB } = plan.ending;
   const roundLines: string[] = [];
   const routes = [
     qualLine(
@@ -69,11 +70,11 @@ export function ladderGraphText(
   );
   routes.push(
     routeLine(SEMI_FINAL_A, [
-      { players: goOn, to: FINAL },
-      { players: full - goOn, to: SEMI_FINAL_B },
+      { players: fromSemiFinalA, to: FINAL },
+      { players: full - fromSemiFinalA, to: SEMI_FINAL_B },
     ]),
-    routeLine(secondRoom, [{ players: goOn, to: SEMI_FINAL_B }]),
-    routeLine(SEMI_FINAL_B, [{ players: goOn, to: FINAL }]),
+    routeLine(secondRoom, [{ players: fromRoom2, to: SEMI_FINAL_B }]),
+    routeLine(SEMI_FINAL_B, [{ players: fromSemiFinalB, to: FINAL }]),
   );
   return graphTextOf(roundLines, routes);
 }

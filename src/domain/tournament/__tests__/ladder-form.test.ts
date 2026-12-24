@@ -18,11 +18,10 @@ import { requireGameFormat, rosterFor, startedState, testRuntime, type Setup } f
 
 /** The form of a ladder: where it is offered, its typed numbers, "Adjust rounds by hand". */
 
-const OTHERS =
-  'the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead';
+const TEAM_ROOMS = ['team-2v2v2', 'team-3v3v3', 'team-2v2v2v2', 'team-2v2v2v2v2'] as const;
 
 describe('where a ladder is offered', () => {
-  it('is written for free-for-all rooms and head to head, after any pooling phase that plays them, in two lists', () => {
+  it('is written for free-for-all rooms, head to head and rooms of teams, after any pooling phase that plays them, in two lists', () => {
     expect(LADDER_FORMATS).toEqual([
       'ffa-individual',
       'individual-1v1',
@@ -30,6 +29,10 @@ describe('where a ladder is offered', () => {
       'team-3v3',
       'team-4v4',
       'team-5v5',
+      'team-2v2v2',
+      'team-3v3v3',
+      'team-2v2v2v2',
+      'team-2v2v2v2v2',
     ]);
     expect(LADDER_POOLING_PHASES).toEqual(['qual-table', 'none', 'swiss', 'group-stage']);
     expect(ladderGateRefusal({ gameFormat: 'ffa-individual', poolingPhase: 'qual-table' })).toBeNull();
@@ -53,21 +56,26 @@ describe('where a ladder is offered', () => {
     expect(generateLadder(31, { poolingPhase: 'none' }).status).toBe('generated');
   });
 
-  it('refuses a format of three or more teams a room, naming Kings Valley and the layered bracket, which play it', () => {
-    expect(ladderGateRefusal({ gameFormat: 'team-2v2v2v2', poolingPhase: 'qual-table' })).toBe(
-      `A ladder is not available for 2v2v2v2 yet: it is written for FFA or 1v1 or 2v2 or 3v3 or 4v4 or 5v5. Please pick Kings Valley, the layered bracket, ${OTHERS}.`,
-    );
-  });
+  it.each(TEAM_ROOMS)(
+    'offers %s, rooms of three to five teams, after a table and with no pooling phase',
+    (gameFormat) => {
+      for (const poolingPhase of ['qual-table', 'none'] as const) {
+        expect(ladderGateRefusal({ gameFormat, poolingPhase }), poolingPhase).toBeNull();
+        expect(generateLadder(31, { gameFormat, poolingPhase }).status, poolingPhase).toBe('generated');
+      }
+    },
+  );
 
   it.each([
-    ['team-2v2v2', '2v2v2'],
-    ['team-3v3v3', '3v3v3'],
-    ['team-2v2v2v2v2', '2v2v2v2v2'],
-  ] as const)('names the layered bracket for %s, rooms of three or five teams', (gameFormat, label) => {
-    expect(ladderGateRefusal({ gameFormat, poolingPhase: 'qual-table' })).toBe(
-      `A ladder is not available for ${label} yet: it is written for FFA or 1v1 or 2v2 or 3v3 or 4v4 or 5v5. Please pick Kings Valley, the layered bracket, ${OTHERS}.`,
-    );
-  });
+    ['swiss', "Swiss isn't available for 2v2v2v2"],
+    ['group-stage', "Group Stage isn't available for 2v2v2v2"],
+  ] as const)(
+    'leaves rooms of teams after "%s" to the pooling phase’s own refusal',
+    (poolingPhase, words) => {
+      const generated = generateLadder(31, { gameFormat: 'team-2v2v2v2', poolingPhase });
+      expect('message' in generated ? generated.message : '').toContain(words);
+    },
+  );
 
   it.each(['individual-1v1', 'team-2v2', 'team-3v3', 'team-4v4', 'team-5v5'] as const)(
     'offers head to head (%s) after any pooling phase',
@@ -171,6 +179,22 @@ describe('the numbers typed into the form', () => {
   ] as Array<[Setup, string]>)('refuses %j', (setup, message) => {
     expect(ladderTypedOf(ladderForm(setup), FIRST_LADDER_ROUND)).toEqual({ ok: false, message });
     expect(generateLadder(31, setup)).toEqual({ status: 'invalid', message });
+  });
+
+  it('take 0 out of a round of rooms of teams, and nowhere else in the form', () => {
+    const typed = { ladderOutCounts: 'Round 6: 0' };
+    const teams = ladderForm({ gameFormat: 'team-2v2v2v2', ...typed });
+    expect(ladderTypedOf(teams, FIRST_LADDER_ROUND)).toEqual({
+      ok: true,
+      typed: { outCounts: [{ round: 1, out: 0 }] },
+      orphans: [],
+    });
+    const planned = planLadderFor(teams, 31);
+    expect(planned.ok && planned.plan.rounds.map((round) => round.out)).toEqual([4, 0, 4, 4, 4]);
+    expect(ladderTypedOf(ladderForm(typed), FIRST_LADDER_ROUND)).toEqual({
+      ok: false,
+      message: 'The number out in Round 6 must be a whole number — got "0".',
+    });
   });
 
   it('numbers the rounds on from the table of the form', () => {
@@ -286,6 +310,19 @@ describe('"Games in all"', () => {
     expect(planOf(53, { gamesTarget: '19' }).bracketRounds.reason).toBe(
       '12 bracket rounds make 19 games, your games in all',
     );
+  });
+
+  it('in rooms of teams reaches the games by typed bracket rounds, the size of fewer rounds smaller', () => {
+    const teams = { gameFormat: 'team-2v2v2v2' } as const;
+    const shape = (gamesTarget: string) => {
+      const plan = planOf(31, { ...teams, gamesTarget });
+      return [plan.games, plan.bracketRounds.value, plan.inLadder.value];
+    };
+    expect(['', '12', '18'].map(shape)).toEqual([
+      [14, 7, 24],
+      [12, 5, 16],
+      [18, 11, 24],
+    ]);
   });
 
   it('says why the bracket rounds were taken: the games met, or the closest', () => {

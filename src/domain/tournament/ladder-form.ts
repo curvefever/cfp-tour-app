@@ -25,7 +25,8 @@ import {
   type LadderResult,
   type LadderTyped,
 } from './ladder-plan';
-import { LAYERED_FORMATS, layeredGamesOf } from './layered-form';
+import { inFullTeamRooms } from './ladder-plan-full-rooms';
+import { layeredGamesOf } from './layered-form';
 import { roundsBeforeBracket } from './pooling-rounds';
 import type { GameFormatKey, PersistedSetup, PoolingPhaseKey, RoomSize } from './types';
 import { isHeadToHeadRoom } from './upper-lower-wins';
@@ -36,7 +37,10 @@ import { isHeadToHeadRoom } from './upper-lower-wins';
  * where it is offered: widening it means adding entries.
  */
 
-/** The game formats a ladder is written for: free-for-all rooms, and head to head (rooms of two, one match each). */
+/**
+ * The game formats a ladder is written for: free-for-all rooms, head to head (rooms of two, one match each) and rooms of
+ * three or more teams.
+ */
 export const LADDER_FORMATS: readonly GameFormatKey[] = [
   'ffa-individual',
   'individual-1v1',
@@ -44,6 +48,10 @@ export const LADDER_FORMATS: readonly GameFormatKey[] = [
   'team-3v3',
   'team-4v4',
   'team-5v5',
+  'team-2v2v2',
+  'team-3v3v3',
+  'team-2v2v2v2',
+  'team-2v2v2v2v2',
 ];
 
 /**
@@ -58,18 +66,11 @@ export const LADDER_POOLING_PHASES: readonly PoolingPhaseKey[] = [
   'group-stage',
 ];
 
-/**
- * What to pick instead: Kings Valley where it plays the format (never head to head), the layered bracket where it is
- * written for a format the ladder is not, and the others.
- */
+/** What to pick instead: Kings Valley where it plays the format (never head to head), and the others. */
 function alternatives(gameFormat: GameFormatKey): string {
   const format = getGameFormat(gameFormat);
   const kingsValley = format && !isHeadToHeadRoom(deriveRoomSize(format)) ? 'Kings Valley, ' : '';
-  const layered =
-    LAYERED_FORMATS.includes(gameFormat) && !LADDER_FORMATS.includes(gameFormat)
-      ? 'the layered bracket, '
-      : '';
-  return `pick ${kingsValley}${layered}the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead`;
+  return `pick ${kingsValley}the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead`;
 }
 
 const GATE: AppGate = {
@@ -140,9 +141,12 @@ export function ladderTypedOf(form: LadderForm, firstRound: number): Typed {
   if (!numbers.ok) return numbers;
   const orphans: TypedLine[] = [];
   const outCounts: NonNullable<LadderTyped['outCounts']> = [];
+  const format = getGameFormat(form.gameFormat);
+  // A round of full rooms of teams may send nobody out.
+  const takesZero = format !== undefined && inFullTeamRooms(deriveRoomSize(format));
   for (const line of parseTypedLines(form.ladderOutCounts)) {
-    const out = typedWholeNumber(line.value);
-    if (!out) {
+    const out = takesZero && line.value === '0' ? 0 : typedWholeNumber(line.value);
+    if (out === null || out === undefined) {
       return {
         ok: false,
         message: `The number out in ${line.name} must be a whole number — got "${line.value}".`,

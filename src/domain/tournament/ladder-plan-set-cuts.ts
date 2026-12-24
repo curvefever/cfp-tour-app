@@ -47,6 +47,14 @@ const yours = (value: number): PlanNumber => ({ value, setBy: 'organiser', reaso
 export const unitsOf = (input: LadderInput): string => input.unitPlural ?? 'players';
 export const unitOf = (input: LadderInput): string => unitsOf(input).replace(/s$/, '');
 
+/** The words of the bracket rounds that were asked for, by typing them or by "Games in all". */
+export const askedRounds = (rounds: number, fromGames: boolean): string =>
+  fromGames ? `${rounds} bracket rounds for your games in all` : `your ${rounds} bracket rounds`;
+
+/** What the typed 0s leave out of "so many go out each ladder round". */
+export const butTypedZeros = (typedZeros: number): string =>
+  typedZeros > 0 ? ` but the ${typedZeros === 1 ? 'one' : typedZeros} you typed 0 for` : '';
+
 /** The fewest registered whose expected to play reach `play`. */
 export function leastRegisteredFor(play: number): number {
   let registered = play;

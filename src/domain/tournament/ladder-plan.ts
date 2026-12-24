@@ -3,6 +3,14 @@ import { expectedToPlay } from './bracket-entry-default';
 import { bracketGames, USUAL_GAMES, type LayeredGames } from './layered-plan';
 import { compareKeys, headToHeadRooms } from './layered-search';
 import {
+  FULL_ROOMS_LADDER_MAX_ROOMS,
+  FULL_ROOMS_LADDER_MIN_ROOMS,
+  fullRoomsLadderWords,
+  fullRoomsLimitRefusal,
+  inFullTeamRooms,
+  planFullRoomsLadder,
+} from './ladder-plan-full-rooms';
+import {
   HEAD_TO_HEAD_LADDER_MAX_IN,
   HEAD_TO_HEAD_LADDER_MIN_IN,
   HEAD_TO_HEAD_LADDER_MIN_PLAY,
@@ -10,12 +18,14 @@ import {
   headToHeadLimitRefusal,
   planHeadToHeadLadder,
 } from './ladder-plan-head-to-head';
+import type { SetCutOutcome } from './ladder-plan-set-cuts';
 import {
   afterTheLadder,
   COSTS_BEFORE_LENGTH,
   createLadderSearch,
   endingOf,
   type Ladder,
+  type LadderEnding,
   type LadderRound,
 } from './ladder-search';
 import type { RoomSize } from './types';
@@ -25,7 +35,8 @@ import type { RoomSize } from './types';
  * how many are in the ladder, the bracket rounds, and the rooms, moves and cut of every ladder round, each number with
  * who set it and the reason, or a refusal in plain words. Pure: no generation, no transition, no sync code, and nothing
  * here names a game format. `ladder-search.ts` finds the best ladder of one size; this file chooses the size and the
- * number of rounds. In head to head (`headToHeadRooms`) the size and the rounds are `ladder-plan-head-to-head.ts`'s.
+ * number of rounds. In head to head (`headToHeadRooms`) the size and the rounds are `ladder-plan-head-to-head.ts`'s, and
+ * in full rooms of teams (`inFullTeamRooms`) `ladder-plan-full-rooms.ts`'s: both are ladders with set cuts.
  */
 
 /** Fewer than this in the ladder has no ladder. */
@@ -89,8 +100,7 @@ export interface LadderPlan {
   games: number;
   /** The ladder rounds, before the two-room stage. */
   rounds: LadderRound[];
-  /** What the ending holds: the players of each room of the two-room stage, the semi-final and the Final, and how many go on from each room. */
-  ending: { room: number; goOn: number };
+  ending: LadderEnding;
   /** What was typed for the number out of a ladder round, each with whether this plan has that round: one that does not no longer applies. */
   outCounts: Array<TypedOutCount & { applies: boolean }>;
   /** Over the whole ladder: rooms of a last-resort size, and rounds whose bottom room loses more than half. */
@@ -298,18 +308,48 @@ function planOf(
   };
 }
 
+/** A ladder whose rounds each send out a set number or nobody: what it says for itself to this file. */
+interface SetCutKind {
+  limitRefusal: (input: LadderInput, play: number) => string | null;
+  plan: (input: LadderInput, play: PlanNumber) => SetCutOutcome;
+  roundsAtLeast: (size: number, units: string, rounds: number) => string;
+  leastInLadder: number;
+  leastPlay: number;
+  mostIn: number;
+}
+
+const HEAD_TO_HEAD_KIND: SetCutKind = {
+  limitRefusal: headToHeadLimitRefusal,
+  plan: planHeadToHeadLadder,
+  roundsAtLeast: HEAD_TO_HEAD_LADDER_WORDS.roundsAtLeast,
+  leastInLadder: HEAD_TO_HEAD_LADDER_MIN_IN,
+  leastPlay: HEAD_TO_HEAD_LADDER_MIN_PLAY,
+  mostIn: HEAD_TO_HEAD_LADDER_MAX_IN,
+};
+
+function fullRoomsKind(full: number): SetCutKind {
+  return {
+    limitRefusal: fullRoomsLimitRefusal,
+    plan: (input, play) => planFullRoomsLadder(input, play, LADDER_RECOMMENDED_BRACKET_ROUNDS),
+    roundsAtLeast: fullRoomsLadderWords(full).roundsAtLeast,
+    leastInLadder: FULL_ROOMS_LADDER_MIN_ROOMS * full,
+    leastPlay: FULL_ROOMS_LADDER_MIN_ROOMS * full,
+    mostIn: FULL_ROOMS_LADDER_MAX_ROOMS * full,
+  };
+}
+
+/** The set-cut ladder of the room size, or null for the one that is searched for. */
+function setCutKindOf(roomSize: RoomSize): SetCutKind | null {
+  if (headToHeadRooms(roomSize)) return HEAD_TO_HEAD_KIND;
+  return inFullTeamRooms(roomSize) ? fullRoomsKind(roomSize.ideal) : null;
+}
+
 const ALTERNATIVES = 'Use the layered bracket or Kings Valley instead.';
 /** Kings Valley does not play head to head. */
 const HEAD_TO_HEAD_ALTERNATIVES = 'Use the layered bracket instead.';
 
 const alternativesOf = (roomSize: RoomSize): string =>
   headToHeadRooms(roomSize) ? HEAD_TO_HEAD_ALTERNATIVES : ALTERNATIVES;
-
-/** The fewest in the ladder and the fewest who play. */
-const leastOf = (roomSize: RoomSize) =>
-  headToHeadRooms(roomSize)
-    ? { inLadder: HEAD_TO_HEAD_LADDER_MIN_IN, play: HEAD_TO_HEAD_LADDER_MIN_PLAY }
-    : { inLadder: LADDER_MIN_IN_LADDER, play: LADDER_MIN_IN_LADDER };
 
 function roundsRefusal(rounds: number | undefined): string | null {
   if (rounds === undefined || (rounds >= LADDER_MIN_BRACKET_ROUNDS && rounds <= LADDER_MAX_BRACKET_ROUNDS))
@@ -321,9 +361,8 @@ function roundsRefusal(rounds: number | undefined): string | null {
 function limitRefusal(input: LadderInput, play: number): string | null {
   const { registered, typed = {} } = input;
   if (play > registered) return `${play} are expected to play, but only ${registered} are registered.`;
-  if (headToHeadRooms(input.roomSize)) {
-    return headToHeadLimitRefusal(input, play) ?? roundsRefusal(typed.bracketRounds);
-  }
+  const setCut = setCutKindOf(input.roomSize);
+  if (setCut) return setCut.limitRefusal(input, play) ?? roundsRefusal(typed.bracketRounds);
   const size = typed.inLadder;
   // The app keeps at least one player out at the table; a typed number in the ladder may be everyone who plays.
   const outAtTable = !input.everyoneIn;
@@ -368,8 +407,8 @@ function typedOutCount(input: LadderInput, entry: TypedOutCount): TypedNumber {
   const hasTheRound = (plan: LadderPlan) => plan.rounds.length > entry.round;
   return {
     value: entry.out,
-    // In head to head a round may send nobody out.
-    lowest: headToHeadRooms(input.roomSize) ? 0 : 1,
+    // In a ladder with set cuts a round may send nobody out.
+    lowest: setCutKindOf(input.roomSize) ? 0 : 1,
     highest: input.roomSize.max,
     without: { ...typed, outCounts: others },
     with: (out) => ({ ...typed, outCounts: [...others, { round: entry.round, out }] }),
@@ -408,9 +447,13 @@ const takesRounds: TypedNumber['takes'] = (plan, value) => plan.bracketRounds.va
 /** The typed numbers of one value each, in the order a refusal looks for the cause. */
 function typedValues(input: LadderInput): TypedNumber[] {
   const typed = input.typed ?? {};
-  const least = leastOf(input.roomSize);
+  const setCut = setCutKindOf(input.roomSize);
+  const least = {
+    inLadder: setCut?.leastInLadder ?? LADDER_MIN_IN_LADDER,
+    play: setCut?.leastPlay ?? LADDER_MIN_IN_LADDER,
+  };
   const play = typed.play ?? expectedToPlay(input.registered);
-  const mostIn = headToHeadRooms(input.roomSize) ? Math.min(HEAD_TO_HEAD_LADDER_MAX_IN, play) : play;
+  const mostIn = setCut ? Math.min(setCut.mostIn, play) : play;
   return [
     ...typedField(
       typed,
@@ -464,23 +507,24 @@ function noLadderRefusal(input: LadderInput, play: number): string {
 }
 
 /**
- * In head to head, typed bracket rounds fewer than the typed size needs: refused in the words of the size, with the
- * nearest numbers of bracket rounds that work.
+ * In a ladder with set cuts, typed bracket rounds fewer than the typed size needs: refused in the words of the size, with
+ * the nearest numbers of bracket rounds that work.
  */
-function roundsAtLeastRefusal(input: LadderInput, need: number): string | null {
+function roundsAtLeastRefusal(input: LadderInput, kind: SetCutKind, need: number): string | null {
   const typed = input.typed ?? {};
   const units = input.unitPlural ?? 'players';
-  const cannot = () => HEAD_TO_HEAD_LADDER_WORDS.roundsAtLeast(typed.inLadder ?? 0, units, need);
+  const cannot = () => kind.roundsAtLeast(typed.inLadder ?? 0, units, need);
   const [field] = typedField(typed, 'bracketRounds', ROUNDS_LIMITS, cannot, takesRounds);
   return field ? causeRefusal(input, field) : null;
 }
 
-function planHeadToHead(input: LadderInput, play: PlanNumber, diagnose: boolean): LadderResult {
-  const made = planHeadToHeadLadder(input, play);
+function planSetCut(input: LadderInput, kind: SetCutKind, play: PlanNumber, diagnose: boolean): LadderResult {
+  const made = kind.plan(input, play);
   if (made.ok) return settled(input, made.plan, diagnose);
   if (made.message) return { ok: false, message: made.message };
   if (!diagnose) return { ok: false, message: '' };
-  const atLeast = made.roundsAtLeast === undefined ? null : roundsAtLeastRefusal(input, made.roundsAtLeast);
+  const atLeast =
+    made.roundsAtLeast === undefined ? null : roundsAtLeastRefusal(input, kind, made.roundsAtLeast);
   return { ok: false, message: atLeast ?? noLadderRefusal(input, play.value) };
 }
 
@@ -513,7 +557,8 @@ function planWithin(input: LadderInput, diagnose: boolean): LadderResult {
       : app(expectedToPlay(input.registered), `9 in 10 of the ${input.registered} registered`);
   const limit = limitRefusal(input, play.value);
   if (limit) return { ok: false, message: limit };
-  if (headToHeadRooms(input.roomSize)) return planHeadToHead(input, play, diagnose);
+  const setCut = setCutKindOf(input.roomSize);
+  if (setCut) return planSetCut(input, setCut, play, diagnose);
 
   const basis: Basis = {
     roomSize: input.roomSize,

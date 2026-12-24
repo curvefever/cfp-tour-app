@@ -40,10 +40,23 @@ const addCosts = (first: number[], second: number[]): number[] =>
 /** The players of the stage after the ladder: two full rooms. */
 export const afterTheLadder = (roomSize: RoomSize): number => 2 * roomSize.ideal;
 
-/** What the ending holds: the players of each room of the two-room stage, the semi-final and the Final, and how many go on from each room. */
-export const endingOf = (roomSize: RoomSize): { room: number; goOn: number } => ({
+/**
+ * What the ending holds: the players of each room of the two-room stage, the semi-final and the Final, and how many go on
+ * from each: Semi-Final A to the Final, the other room to Semi-Final B, Semi-Final B to the Final.
+ */
+export interface LadderEnding {
+  room: number;
+  fromSemiFinalA: number;
+  fromRoom2: number;
+  fromSemiFinalB: number;
+}
+
+/** Half a room goes on from each; an odd room sends one more from the two-room stage and one fewer from Semi-Final B. */
+export const endingOf = (roomSize: RoomSize): LadderEnding => ({
   room: roomSize.ideal,
-  goOn: Math.floor(roomSize.ideal / 2),
+  fromSemiFinalA: Math.ceil(roomSize.ideal / 2),
+  fromRoom2: Math.ceil(roomSize.ideal / 2),
+  fromSemiFinalB: Math.floor(roomSize.ideal / 2),
 });
 
 interface Step {
