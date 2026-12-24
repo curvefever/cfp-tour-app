@@ -181,7 +181,32 @@ describe('the numbers typed into the form', () => {
     expect(generateLadder(31, setup)).toEqual({ status: 'invalid', message });
   });
 
-  it('take 0 out of a round of rooms of teams, and nowhere else in the form', () => {
+  it.each(['individual-1v1', 'team-3v3'] as const)(
+    'take 0 out of a round in head to head (%s): that round sends nobody out',
+    (gameFormat) => {
+      const setup = { gameFormat, ladderOutCounts: 'Round 6: 0' };
+      expect(ladderTypedOf(ladderForm(setup), FIRST_LADDER_ROUND)).toEqual({
+        ok: true,
+        typed: { outCounts: [{ round: 1, out: 0 }] },
+        orphans: [],
+      });
+      const planned = planLadderFor(ladderForm(setup), 31);
+      if (!planned.ok) throw new Error(planned.message);
+      expect(planned.plan.rounds.map((round) => round.out)).toEqual([2, 0, 2, 2, 2, 2, 2, 2, 2, 2]);
+      expect(planned.plan.bracketRounds.value).toBe(13);
+    },
+  );
+
+  it('generates a head-to-head ladder with a typed 0: every match of that round goes on to the next', () => {
+    const state = builtLadder(31, { gameFormat: 'individual-1v1', ladderOutCounts: 'Round 6: 0' });
+    const playersIn = (round: string) =>
+      state.rounds
+        .filter((each) => each.customLabel?.startsWith(`${round} - `))
+        .reduce((total, each) => total + each.players, 0);
+    expect(['Round 5', 'Round 6', 'Round 7', 'Round 8'].map(playersIn)).toEqual([22, 20, 20, 18]);
+  });
+
+  it('take 0 out of a round of rooms of teams, and not of free-for-all rooms', () => {
     const typed = { ladderOutCounts: 'Round 6: 0' };
     const teams = ladderForm({ gameFormat: 'team-2v2v2v2', ...typed });
     expect(ladderTypedOf(teams, FIRST_LADDER_ROUND)).toEqual({

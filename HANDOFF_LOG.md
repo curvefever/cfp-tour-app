@@ -29,6 +29,7 @@ Rooms of three and five, and more or less predictable results (rooms of four, 2,
 2026-12-24:
 - The winner of a room goes up two rooms; the last places of the two lowest rooms go out.
 - At most 10 bracket rounds of the app's own; a larger field sends more teams out at the table; more rounds can be typed.
+- A bug found by stage 1's review, older than this build, is fixed in it ("Fix it now"): the one exception to "head to head does not change".
 
 ### Calls made while planning and building (open to correction)
 - The size is the full-room count nearest 80% of those who play, as "Advance to bracket" does for these formats, not head to head's "fewest rounds in 75-85%".
@@ -40,6 +41,7 @@ Rooms of three and five, and more or less predictable results (rooms of four, 2,
 1. **The skeleton shared with head to head** (`ladder-plan-set-cuts.ts`, `0752fb00`), no behaviour change.
 2. **The ladder of the four formats** (`ladder-plan-full-rooms.ts`, `upTwo` in `RoomMove`, the ending's three numbers; `cb625451`), with the tests a review asked for (`d6f8289e`).
 3. **Setup and the plan card** (stage 2): "1 up two rooms" in the rooms' boxes, the out field labelled with its two rooms and taking 0, and the versions panel, which needed no code: these formats now have two app-written brackets with no pooling phase, three after a table.
+4. **A typed 0 out of a head-to-head ladder round** (its own commit): the Setup form refused it ("must be a whole number"), although its field took 0 and the rules give it a round with nobody out. One condition in `ladderTypedOf`; the planner already handled the 0. FFA still refuses it.
 
 ### Testing
 - Stage 1: the app matches the model's tables at every registered count to 60, both phases; generation at 31, 37, 43 and 53 in all four formats; one tournament played to the Final per room size. Head to head and FFA unchanged.
@@ -47,6 +49,7 @@ Rooms of three and five, and more or less predictable results (rooms of four, 2,
 - Screenshots at 1280 and 390 from a fixture roster: 2v2v2v2 at 31 after a table, 2v2v2 at 53 after a table, 2v2v2v2 at 37 with no pooling phase, and its versions panel.
 - Every format and pooling phase Setup offers now has two or more app-written brackets, so the versions panel's "nothing to compare" case is reached only by a form Setup cannot hold.
 - eslint, prettier and types clean on stage 2's files; `vitest related` 70 files, 1256 tests passed.
+- The typed 0: in 1v1 and 3v3 at 31 it goes through the form and gives the round with nobody out, a generated 1v1 ladder sends everyone of that round on, and FFA refuses it as before. eslint, prettier and types clean; `vitest related` 369 files, 10686 tests passed.
 - Full suite: still to be recorded (shared code changed, `src/domain/`).
 - Live check on the test site: still to be recorded.
 
@@ -57,7 +60,6 @@ Rooms of three and five, and more or less predictable results (rooms of four, 2,
 - A Swiss or a group stage before these formats.
 - The app recommending one bracket over another (A2).
 - The shared-Final double elimination in full rooms (B2, its own plan).
-- A typed 0 out of a head-to-head ladder round is refused, older than this build: backlog B7.
 
 ---
 

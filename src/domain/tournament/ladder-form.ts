@@ -142,8 +142,9 @@ export function ladderTypedOf(form: LadderForm, firstRound: number): Typed {
   const orphans: TypedLine[] = [];
   const outCounts: NonNullable<LadderTyped['outCounts']> = [];
   const format = getGameFormat(form.gameFormat);
-  // A round of full rooms of teams may send nobody out.
-  const takesZero = format !== undefined && inFullTeamRooms(deriveRoomSize(format));
+  // A round of head-to-head matches, or of full rooms of teams, may send nobody out.
+  const roomSize = format && deriveRoomSize(format);
+  const takesZero = roomSize !== undefined && (isHeadToHeadRoom(roomSize) || inFullTeamRooms(roomSize));
   for (const line of parseTypedLines(form.ladderOutCounts)) {
     const out = takesZero && line.value === '0' ? 0 : typedWholeNumber(line.value);
     if (out === null || out === undefined) {
