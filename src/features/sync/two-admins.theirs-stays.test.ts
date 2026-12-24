@@ -293,6 +293,30 @@ describe.each(COUNTS)('%i players: after a failed send theirs stays', (count) =>
     expect(told(a)).toEqual([notSaved(stored, key, 7, 'replaced')]);
   });
 
+  it.each(['stored but not answered', 'never stored'])(
+    'and A is told, when it arrived while a second send of the box was out, the first %s',
+    async (first) => {
+      const { key, stored, a, b } = firstBoxHolds(count, null);
+      if (first === 'never stored') a.loseNextWrite();
+      else a.loseNextAnswer();
+      a.change(entered(key, 7));
+      await a.send();
+      await saves(b, entered(key, 9));
+      a.loseNextWrite();
+      a.change(entered(key, 8));
+      const sending = a.send();
+      a.deliver();
+      await sending;
+
+      await a.send();
+
+      await expectBoth(a, b, key, 9);
+      expect(a.stored).toHaveLength(first === 'never stored' ? 0 : 1);
+      expect(told(a)).toEqual([notSaved(stored, key, 8, 'replaced')]);
+      expect(toldOfAChange(a)).toBe(false);
+    },
+  );
+
   it('and A is told, when their equal score had arrived first and a newer one followed', async () => {
     const { key, stored, a, b } = firstBoxHolds(count, null);
     await saves(b, entered(key, 7));
