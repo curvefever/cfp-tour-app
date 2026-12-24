@@ -1469,6 +1469,33 @@ describe.each([31, 37, 43, 53])(
   },
 );
 
+describe.each([31, 37, 43, 53])(
+  'another box typed and cleared while a failed score is set back (%i players)',
+  (count) => {
+    it.each(['before the snapshot', 'with nothing left to send'])(
+      'keeps the score another admin saved in it: %s',
+      async (when) => {
+        const { first, second, a, b } = twoScoresMissing(count);
+        a.loseNextWrite();
+        a.change(entered(...first));
+        await a.send();
+        a.change(entered(first[0], null));
+        a.change(entered(...second));
+        a.change(entered(second[0], null));
+        if (when === 'with nothing left to send') await a.send();
+        b.change(entered(second[0], second[1] + 20));
+        await b.send();
+        a.deliver();
+        await a.send();
+
+        expect(storedTournament().scores[second[0]]).toBe(second[1] + 20);
+        expect(a.shown().scores[second[0]]).toBe(second[1] + 20);
+        expect(a.reports).toEqual([]);
+      },
+    );
+  },
+);
+
 /** Two values of an FFA 37 sent together: the one of `kind`, and a score that stays. */
 function laterSendCase(kind: 'title' | 'score') {
   const { stored, first, second, a } = twoScoresMissing(37);

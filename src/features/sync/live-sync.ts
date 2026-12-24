@@ -12,7 +12,7 @@ import {
   type Redo,
 } from './pending-edits';
 import { PushRetry } from './push-retry';
-import { SetBacks } from './set-backs';
+import { setBackSince, SetBacks } from './set-backs';
 import { StampHistory } from './stamp-history';
 import { buildTournamentPatch, withoutServerOwned, withWritten, writtenPaths } from './tournament-patch';
 import type { PatchOutcome, PatchStamp } from './tournament-write.shared';
@@ -476,9 +476,10 @@ export class SyncCoordinator {
     );
     const proven = this.unconfirmed.some((write) => !isStatusCall(write) && isProvenOurs(write, stored));
     landed.forEach((write) => this.pending.drop(write.edits));
+    // Read while the writes that landed still count, and `base` and the screen are those of before this snapshot.
+    const isSetBack =
+      !proven && this.base ? setBackSince(this.unconfirmed, this.base, this.current) : () => false;
     this.unconfirmed = this.unconfirmed.filter((write) => !landed.includes(write));
-    // Read before judging, which forgets what it has judged.
-    const isSetBack = proven ? () => false : this.setBacks.matcher();
     const judged = this.setBacks.judge(stored, new Set(landed.map((write) => write.id)), proven);
     return { judged, isSetBack };
   }

@@ -23,6 +23,21 @@ interface SetBack {
 const overlaps = (first: string, second: string) =>
   first === second || first.startsWith(`${second}/`) || second.startsWith(`${first}/`);
 
+/**
+ * Which paths of the pending changes are set back while a failed write is waiting to be settled: `now` holds there
+ * what `base` does, and no patch still on its way writes them. Applied to a newer tournament again, the change and the
+ * change back would write the old value over what another admin stored meanwhile.
+ */
+export function setBackSince(
+  writes: readonly (FailedWrite & { failed?: boolean })[],
+  base: TournamentState,
+  now: TournamentState,
+): (path: string) => boolean {
+  if (!writes.some((write) => write.failed)) return () => false;
+  const onTheirWay = writes.filter((write) => !write.failed).flatMap((write) => write.paths);
+  return (path) => holds(base, now, [path]) && !onTheirWay.some((other) => overlaps(other, path));
+}
+
 /** A set-back value that stays as it was sent: a score is named, anything else is a dropped change. */
 function tellSetBack({ path, sent, wanted }: SetBack, givenUp: GivenUp): void {
   const [map, key] = path.split('/');
@@ -60,15 +75,6 @@ export class SetBacks {
         this.byPath.set(path, { ...known, path, sent: write.state, wanted: now });
       }
     }
-  }
-
-  /**
-   * Which paths of a pending change hold a value set back, as noted now. A map written whole and one of its entries
-   * match each other.
-   */
-  matcher(): (path: string) => boolean {
-    const setBack = [...this.byPath.keys()];
-    return (path) => setBack.some((other) => overlaps(other, path));
   }
 
   /** A patch is about to be sent: what it writes again is no longer waiting to be judged. */
