@@ -6,7 +6,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
-## H6: what the several-admins build left open (built — 2026-12-24, final review to come)
+## H6: what the several-admins build left open (built — 2026-12-24)
 
 H1 ("several admins at once", below) left typed scores, corrections and texts that could still vanish or replace another admin's work without a word. Built in two stages: stage 1 at sync and tournament level, stage 2 in the ✎ box, the notice, the long text boxes and the docs. No stored field and no server function changed. The one change to what is sent: a write that changes nothing is left out.
 
@@ -45,7 +45,11 @@ H1 ("several admins at once", below) left typed scores, corrections and texts th
 - Stage 2: the box on screen (FFA 37, 31 teams of three), the lines' wording, two corrections of one room at 31, 37, 43 and 53, the notice's place, the text box and the locks. eslint, prettier and types clean; `vitest related` 76 files, 1438 tests passed.
 - Screenshots at 1280 and 390 from fixtures: the ✎ box with the line and when it can't be saved, the notice with 2 and 12 lines scrolled down, the account menu over it.
 - Full suite: passed on `9210b479` (472 files, 12090 tests, exit code 0, no unhandled errors). Smoke e2e on the same commit: 8 of 8 passed.
-- Not yet: the live check on the test site (after the push).
+- Live check on the test site at `3c31b8be`, two tabs of one account, a throwaway test run of 37 (FFA):
+  - ✎ open in tab 1 with one score typed, tab 2 corrected that seat and another one: the line named both values, and after Save both corrections were stored and shown in both tabs.
+  - A score typed and not left in tab 1, Finish in tab 2: the notice named it and stayed under the header while scrolling; after Reopen the score was entered and saved, and Dismiss closed the notice.
+  - Not done live: the rename while typing (the app asks for the name with `prompt()`, which the built-in browser doesn't support); covered by tests.
+  - Console: no errors from the app.
 - Found by a probe after stage 1 and fixed (`5985d0bb`): an admin's own earlier send was taken for another admin's score, and the newer one was not saved. A rarer form of it is left open (H17).
 - Stage 2's review did not pass (1 bug, 2 small fixes, 4 test gaps), fixed in `64df3113`:
   - The bug: a box blocked by Previous came back to life after a swap or a replaced member and Next Round, and Save stored the typed score for the new holder. The box now keeps the last tournament with the same holders, Save off for good (`handedOver`, `useSameHolders`). A rename is no change of holder.
