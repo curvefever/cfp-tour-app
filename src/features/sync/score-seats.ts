@@ -108,7 +108,7 @@ export function handOversOfPath(state: TournamentState, path: string): number {
 }
 
 /** Whether whoever a value was typed for in `typedOn` still sits in its box in `state`. */
-function holdsSeat(typedOn: TournamentState, state: TournamentState, path: string): boolean {
+export function holdsSeat(typedOn: TournamentState, state: TournamentState, path: string): boolean {
   const typed = boxOf(typedOn, path);
   if (!typed) return true;
   const now = boxOf(state, path);

@@ -11,6 +11,8 @@ import {
   scoreCurrentRound,
 } from '../../domain/tournament/__tests__/play-through';
 import { pointsByHandOf } from '../../domain/tournament/hand-points';
+import { detectTieBreaks } from '../../domain/tournament/room-ties';
+import { unitDisplay } from '../../domain/tournament/roster';
 import { goBack } from '../../domain/tournament/go-back';
 import { swapTeamMember } from '../../domain/tournament/member-swaps';
 import { setPointsByHand } from '../../domain/tournament/points-by-hand';
@@ -20,7 +22,7 @@ import { redrawAfterCorrection, wentOnBeforeCorrection } from '../../domain/tour
 import { swapSeats } from '../../domain/tournament/seat-swap';
 import { swapIndividual } from '../../domain/tournament/unit-swaps';
 import { withoutRoundsAsSent } from '../../domain/tournament/round-as-sent';
-import { SHARED_TIE_MARK, TIED_UNITS_MARK } from '../../domain/tournament/scoring';
+import { scoreKey, seatKeyPrefix, SHARED_TIE_MARK, TIED_UNITS_MARK } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
 import { unfoldEverything } from '../../test-support/bracket-rows';
 import { authOf, renderApp, testAppContext } from '../../test-support/test-app';
@@ -618,6 +620,11 @@ function teamsAfterFirstRound(): TournamentState {
   return pressNextRound(scoreCurrentRound(built, 3));
 }
 
+const finishedState = (state: TournamentState): TournamentState => ({
+  ...state,
+  lifecycle: { ...state.lifecycle, status: 'finished' } as TournamentState['lifecycle'],
+});
+
 /** The first score key of two different seats of Room A. */
 function twoSeats(state: TournamentState): [string, string] {
   const keys = Object.keys(state.scores).filter((key) => key.startsWith('r0-rm1-'));
@@ -737,11 +744,6 @@ describe('what the open box makes of another admin’s change (FFA 37)', () => {
     expect(stored().scores[key]).toBe(90002);
   });
 
-  const finishedState = (state: TournamentState): TournamentState => ({
-    ...state,
-    lifecycle: { ...state.lifecycle, status: 'finished' } as TournamentState['lifecycle'],
-  });
-
   it.each([
     ['Round 1 is in play again', goBack],
     ['the tournament is finished', finishedState],
@@ -834,21 +836,25 @@ describe.each([
     openRoomA(live.view);
     return { ...live, start, mine, name: box(live.view, mine).getAttribute('aria-label') };
   };
-  /** Previous, the first unit of Room A traded with one of Room B, the round scored and Next Round. */
-  const swapped = (start: TournamentState) => {
+  const unitOfRoom = (state: TournamentState, room: number) =>
+    state.assignments[0].find((entry) => entry.room === room)!.name;
+  /** Previous, two units trading seats, the round scored and Next Round. */
+  const traded = (start: TournamentState, first: string, second: string) => {
     const back = goBack(start);
-    const other = back.assignments[0].find((entry) => entry.room === 2)!.name;
-    const result = swapSeats(back, 0, unitOfSeat(start, 0), other);
+    const result = swapSeats(back, 0, first, second);
     if (!result.ok) throw new Error(result.error);
     return { back, traded: result.state, next: pressNextRound(scoreCurrentRound(result.state, members)) };
   };
+  /** A unit of Room A, by default the first, traded with one of Room B. */
+  const swapped = (start: TournamentState, position = 0) =>
+    traded(start, unitOfSeat(start, position), unitOfRoom(start, 2));
 
   it('keeps what was typed for its unit and switches Save off, step by step, also after a swap back', () => {
     const { view, stored, replace, start, mine, name } = open();
     typeScore(view, mine, '90002');
-    const { back, traded, next } = swapped(start);
+    const { back, traded: between, next } = swapped(start);
 
-    [back, traded, next].forEach(replace);
+    [back, between, next].forEach(replace);
 
     expect(view.getByText(HANDED_OVER)).toBeTruthy();
     expect(saveButton(view)?.disabled).toBe(true);
@@ -869,6 +875,59 @@ describe.each([
     expect(saveButton(view)?.disabled).toBe(true);
     expect(box(view, mine).value).toBe('90002');
     expect(box(view, mine).getAttribute('aria-label')).toBe(name);
+  });
+
+  it('does the same for a seat that is not the first of the room', () => {
+    const { view, replace, start } = open();
+    const theirs = twoSeats(start)[1];
+    typeScore(view, theirs, '90002');
+
+    replace(swapped(start, 1).next);
+
+    expect(view.getByText(HANDED_OVER)).toBeTruthy();
+    expect(saveButton(view)?.disabled).toBe(true);
+  });
+
+  it('still saves after a swap between two other rooms', () => {
+    const { view, stored, replace, start, mine } = open();
+    typeScore(view, mine, '90002');
+
+    replace(traded(start, unitOfRoom(start, 2), unitOfRoom(start, 3)).next);
+
+    expect(saveButton(view)?.disabled).toBe(false);
+    saveBox(view);
+    expect(stored().scores[mine]).toBe(90002);
+  });
+
+  it('keeps the name when a swap and Finish arrive in one snapshot', () => {
+    const { view, replace, start, mine, name } = open();
+    typeScore(view, mine, '90002');
+
+    replace(finishedState(swapped(start).next));
+
+    expect(saveButton(view)?.disabled).toBe(true);
+    expect(box(view, mine).getAttribute('aria-label')).toBe(name);
+  });
+
+  it('sees a swap that arrives with Next Round after Previous was shown', () => {
+    const { view, replace, start, mine, name } = open();
+    typeScore(view, mine, '90002');
+    const { back, next } = swapped(start);
+
+    [back, next].forEach(replace);
+
+    expect(view.getByText(HANDED_OVER)).toBeTruthy();
+    expect(box(view, mine).getAttribute('aria-label')).toBe(name);
+  });
+
+  it('sees a swap that arrives with the reopening after Finish was shown', () => {
+    const { view, replace, start, mine } = open();
+    typeScore(view, mine, '90002');
+
+    [finishedState(start), swapped(start).next].forEach(replace);
+
+    expect(view.getByText(HANDED_OVER)).toBeTruthy();
+    expect(saveButton(view)?.disabled).toBe(true);
   });
 
   it('closes when nothing was typed in it', () => {
@@ -917,6 +976,55 @@ describe('a player or member of the room replaced under the open box', () => {
     expect(box(view, mine).getAttribute('aria-label')).toBe(name);
   });
 
+  it('two players renamed and then swapped with each other, step by step (FFA 37)', () => {
+    const start = afterFirstRound();
+    const { view, replace, mine } = open(start);
+    typeScore(view, mine, '90002');
+    const other = start.assignments[0].find((entry) => entry.room === 2)!.name;
+    const first = renameIndividual(start, unitOfSeat(start, 0), 'First New');
+    const both = renameIndividual(first, other, 'Other New');
+    const back = goBack(both);
+    const result = swapSeats(back, 0, 'First New', 'Other New');
+    if (!result.ok) throw new Error(result.error);
+
+    [first, both, back, result.state, pressNextRound(scoreCurrentRound(result.state, 0))].forEach(replace);
+
+    expect(view.getByText(HANDED_OVER)).toBeTruthy();
+    expect(saveButton(view)?.disabled).toBe(true);
+    expect(box(view, mine).value).toBe('90002');
+  });
+
+  it('a player renamed and then replaced by a new name, step by step (FFA 37)', () => {
+    const start = afterFirstRound();
+    const { view, replace, mine } = open(start);
+    typeScore(view, mine, '90002');
+    const renamed = renameIndividual(start, unitOfSeat(start, 0), 'First New');
+    const back = goBack(renamed);
+    const replaced = swapIndividual(back, 'First New', 'Walk In');
+    expect(replaced).not.toBe(back);
+
+    [renamed, back, replaced, pressNextRound(scoreCurrentRound(replaced, 0))].forEach(replace);
+
+    expect(view.getByText(HANDED_OVER)).toBeTruthy();
+    expect(saveButton(view)?.disabled).toBe(true);
+    expect(box(view, mine).value).toBe('90002');
+  });
+
+  it('a player renamed twice is still the same player, and Save stores the score (FFA 37)', () => {
+    const start = afterFirstRound();
+    const live = liveBracket(start);
+    openRoomA(live.view);
+    const [mine] = twoSeats(start);
+    typeScore(live.view, mine, '90002');
+    const first = renameIndividual(start, unitOfSeat(start, 0), 'First New');
+
+    [first, renameIndividual(first, 'First New', 'Second New')].forEach(live.replace);
+
+    expect(saveButton(live.view)?.disabled).toBe(false);
+    saveBox(live.view);
+    expect(live.stored().scores[mine]).toBe(90002);
+  });
+
   /** Previous, the room's scores cleared, its first team's first member replaced, the round scored and Next Round. */
   const memberReplaced = (start: TournamentState) => {
     const went = goBack(start);
@@ -953,5 +1061,96 @@ describe('a player or member of the room replaced under the open box', () => {
     expect(box(view, mine).value).toBe('90002');
     expect(box(view, mine).getAttribute('aria-label')).toBe(name);
     expect(saveButton(view)?.disabled).toBe(true);
+  });
+});
+
+describe.each([
+  ['FFA 37', afterFirstRound],
+  ['teams of 31', teamsAfterFirstRound],
+])('a tie whose units change after a pick in the box (%s)', (_label, build) => {
+  const keysOfSeat = (state: TournamentState, position: number) =>
+    Object.keys(state.scores).filter(
+      (key) => key === scoreKey(0, 1, position) || key.startsWith(seatKeyPrefix(0, 1, position)),
+    );
+  /** The scores that give the seat `of` what `like` has. */
+  const level = (state: TournamentState, of: number, like: number) =>
+    Object.fromEntries(
+      keysOfSeat(state, of).map((key, index) => [
+        key,
+        state.scores[keysOfSeat(state, like)[index]] as number,
+      ]),
+    );
+  /** The open box, the first seat typed level with the second: a tie of the two. */
+  const open = () => {
+    const start = build();
+    const live = liveBracket(start);
+    openRoomA(live.view);
+    const type = (scores: Record<string, number>) =>
+      Object.entries(scores).forEach(([key, value]) => typeScore(live.view, key, String(value)));
+    type(level(start, 0, 1));
+    const units = [0, 1, 2].map((position) => unitOfSeat(start, position));
+    const ranksNext = (position: number) =>
+      live.view.queryByRole('button', { name: `${unitDisplay(start, units[position]).label} ranks next` });
+    const pick = (position: number) => fireEvent.click(ranksNext(position)!);
+    return { ...live, start, units, type, ranksNext, pick };
+  };
+  /** The stored ranking of the room's one tie decision. */
+  const rankedIn = (state: TournamentState) => {
+    const [list] = Object.entries(state.tieResolutions)
+      .filter(([key]) => key.startsWith('r0-rm1-'))
+      .map(([, names]) => names as string[]);
+    return list.slice(0, list.indexOf(TIED_UNITS_MARK));
+  };
+
+  it('asks again when their correction puts another unit in the place of one', () => {
+    const { view, stored, replace, start, units, ranksNext, pick } = open();
+    pick(0);
+    const out = Object.fromEntries(keysOfSeat(start, 1).map((key) => [key, 1]));
+
+    replace(theirCorrection(start, { ...out, ...level(start, 2, 1) }));
+
+    expect(ranksNext(0)).toBeTruthy();
+    expect(ranksNext(2)).toBeTruthy();
+    const theirs = stored();
+    saveBox(view);
+    expect(view.getByText('Decide the tie first.')).toBeTruthy();
+    expect(stored()).toBe(theirs);
+    pick(2);
+    saveBox(view);
+    expect(rankedIn(stored())).toEqual([units[2]]);
+  });
+
+  it('asks about all three when their correction brings a third unit into the tie', () => {
+    const { view, stored, replace, start, units, ranksNext, pick } = open();
+    pick(0);
+    const scores = level(start, 2, 1);
+    const tied = { ...start, scores: { ...start.scores, ...scores } };
+    const [key] = Object.keys(detectTieBreaks(0, tied.rounds[0], tied)).filter((name) =>
+      name.startsWith('r0-rm1-'),
+    );
+    const tieDecisions = [{ key, picks: [units[1]] }];
+
+    replace(corrected(start, { roundIndex: 0, room: 1, scores, tieDecisions }));
+
+    [0, 1, 2].forEach((position) => expect(ranksNext(position)).toBeTruthy());
+    saveBox(view);
+    expect(view.getByText('Decide the tie first.')).toBeTruthy();
+    pick(2);
+    pick(1);
+    saveBox(view);
+    expect(rankedIn(stored())).toEqual([units[2], units[1]]);
+  });
+
+  it('asks again, one admin alone, when a typed score brings a third unit into the tie', () => {
+    const { view, stored, start, units, type, ranksNext, pick } = open();
+    pick(0);
+
+    type(level(start, 2, 1));
+
+    [0, 1, 2].forEach((position) => expect(ranksNext(position)).toBeTruthy());
+    pick(2);
+    pick(0);
+    saveBox(view);
+    expect(rankedIn(stored())).toEqual([units[2], units[0]]);
   });
 });

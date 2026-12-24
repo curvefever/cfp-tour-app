@@ -1592,7 +1592,7 @@ describe.each([31, 37, 43, 53])('two corrections of one past room (%i players)',
 
   /** A Save of the ✎ box of the first room of Round 1 with one score typed in it. */
   const corrects = (key: string, value: number) =>
-    correctionSave({ roundIndex: 0, room: 1, edits: [entered(key, value)], decisions: {} }, Date.now()).redo;
+    correctionSave({ roundIndex: 0, room: 1, edits: [entered(key, value)] }, Date.now()).redo;
 
   /** Round 1 played and Round 2 in play, open for two admins. */
   function pastRound() {

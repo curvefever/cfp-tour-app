@@ -7,9 +7,14 @@ import {
   type PastRoomTieDecision,
 } from '../../domain/tournament/past-room-corrections';
 import { detectTieBreaks } from '../../domain/tournament/room-ties';
-import { roomKeyPrefix, scoredTeamSize, scoreKeysForPosition } from '../../domain/tournament/scoring';
+import {
+  heldTieDecision,
+  roomKeyPrefix,
+  scoredTeamSize,
+  scoreKeysForPosition,
+} from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
-import { lossOf } from '../sync/score-seats';
+import { holdsSeat } from '../sync/score-seats';
 
 /** One thing done in a correction box: a score, an answer, a tie pick or points by hand, as a change of a state. */
 export type DraftEdit = (current: TournamentState) => TournamentState;
@@ -45,23 +50,32 @@ export const roomDiffers = (
 ): boolean => !sameStoredValue(roomValues(first, roundIndex, room), roomValues(second, roundIndex, room));
 
 /**
- * Whether a box of the room has another holder in `state` than in `opened`: what was typed for one unit or member is
- * not for the next. A rename is no change of holder. The seats are compared whatever has become of the tournament.
+ * Whether a box of the room has another holder in `state` than in `seen`: what was typed for one unit or member is not
+ * for the next. A rename is no change of holder, so `seen` should be the state just before: two renames or more between
+ * the two can read as one. The seats are compared whatever has become of the tournament.
  */
 export function handedOver(
-  opened: TournamentState,
+  seen: TournamentState,
   state: TournamentState,
   roundIndex: number,
   room: number,
 ): boolean {
-  const seats = { ...state, lifecycle: opened.lifecycle };
-  const numGames = opened.rounds[roundIndex].numGames;
-  const teamSize = scoredTeamSize(opened);
-  return opened.assignments[roundIndex]
+  const numGames = seen.rounds[roundIndex].numGames;
+  const teamSize = scoredTeamSize(seen);
+  return seen.assignments[roundIndex]
     .filter((entry) => entry.room === room)
     .flatMap((_, position) => scoreKeysForPosition({ roundIndex, room, position, numGames, teamSize }))
-    .some((key) => lossOf(`scores/${key}`, opened, seats) === 'seat');
+    .some((key) => !holdsSeat(seen, state, `scores/${key}`));
 }
+
+/** A tie pick or share of the box: it counts only while exactly the units it was asked for are tied. */
+export const whileTied =
+  (roundIndex: number, key: string, tied: readonly string[], edit: DraftEdit): DraftEdit =>
+  (current) => {
+    const now = detectTieBreaks(roundIndex, current.rounds[roundIndex], current)[key]?.players ?? [];
+    const same = now.length === tied.length && now.every(({ name }) => tied.includes(name));
+    return same ? edit(current) : current;
+  };
 
 /** The room's score keys with the draft's value for each (no value for one the draft dropped). */
 function draftScores(state: TournamentState, draft: TournamentState, prefix: string) {
@@ -90,11 +104,21 @@ function draftHands(draft: TournamentState, roundIndex: number, room: number) {
   );
 }
 
+/** The decision the draft holds on each tie of the room: what the box shows. */
+function draftTieDecisions(draft: TournamentState, roundIndex: number, room: number): PastRoomTieDecision[] {
+  const prefix = roomKeyPrefix(roundIndex, room);
+  return Object.entries(detectTieBreaks(roundIndex, draft.rounds[roundIndex], draft))
+    .filter(([key]) => key.startsWith(prefix))
+    .map(([key, tie]) => {
+      const { ranked, shared } = heldTieDecision(draft, key, tie);
+      return { key, picks: ranked, ...(shared.length > 0 ? { share: shared } : {}) };
+    });
+}
+
 interface CorrectionBox {
   roundIndex: number;
   room: number;
   edits: readonly DraftEdit[];
-  decisions: Record<string, PastRoomTieDecision>;
 }
 
 /**
@@ -102,10 +126,9 @@ interface CorrectionBox {
  * as stored there, also when the Save is run again on a newer one: `run` says what it makes of a tournament, `redo`
  * is the change as the sync runs it (a refused one changes nothing).
  */
-export function correctionSave({ roundIndex, room, edits, decisions }: CorrectionBox, savedAt: number) {
+export function correctionSave({ roundIndex, room, edits }: CorrectionBox, savedAt: number) {
   const run = (current: TournamentState): PastRoomResult => {
     const draft = draftOf(current, edits);
-    const standing = detectTieBreaks(roundIndex, draft.rounds[roundIndex], draft);
     return correctPastRoom(
       current,
       {
@@ -114,7 +137,7 @@ export function correctionSave({ roundIndex, room, edits, decisions }: Correctio
         scores: draftScores(current, draft, roomKeyPrefix(roundIndex, room)),
         answers: draftAnswers(draft, roundIndex, room),
         pointsByHand: draftHands(draft, roundIndex, room),
-        tieDecisions: Object.values(decisions).filter((decision) => decision.key in standing),
+        tieDecisions: draftTieDecisions(draft, roundIndex, room),
       },
       savedAt,
     );

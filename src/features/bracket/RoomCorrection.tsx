@@ -2,7 +2,6 @@ import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { isTieResolved } from '../../domain/tournament/advancement';
 import type { bracketRoundLabels } from '../../domain/tournament/bracket';
 import { roomAwaitsAbsenceAnswer } from '../../domain/tournament/absences';
-import type { PastRoomTieDecision } from '../../domain/tournament/past-room-corrections';
 import { isPoolingRound } from '../../domain/tournament/pooling';
 import { detectTieBreaks } from '../../domain/tournament/room-ties';
 import { unitDisplay } from '../../domain/tournament/roster';
@@ -14,7 +13,14 @@ import { useTournamentApp } from '../tournament/TournamentProvider';
 import { roomRows } from '../../domain/tournament/room-rows';
 import { RoomCard } from './RoomCard';
 import { ScoreDraftProvider } from './ScoreDraftContext';
-import { correctionSave, draftOf, handedOver, roomDiffers, type DraftEdit } from './correction-draft';
+import {
+  correctionSave,
+  draftOf,
+  handedOver,
+  roomDiffers,
+  whileTied,
+  type DraftEdit,
+} from './correction-draft';
 import { correctRoomLabel, HANDED_OVER_TEXT, replacedByBox } from './correction-text';
 import { PastRoomAbsences } from './PastRoomAbsences';
 import { roundRoomContext } from './room-card-context';
@@ -37,7 +43,7 @@ function useSameHolders(newest: TournamentState, roundIndex: number, room: numbe
   const [opened] = useState(newest);
   const [held, setHeld] = useState({ state: newest, changed: false });
   if (!held.changed && held.state !== newest) {
-    const changed = handedOver(opened, newest, roundIndex, room);
+    const changed = handedOver(held.state, newest, roundIndex, room);
     setHeld(changed ? { ...held, changed } : { state: newest, changed });
   }
   return { opened, state: held.changed ? held.state : newest, changed: held.changed };
@@ -81,7 +87,6 @@ export function RoomCorrection({
   const setDraft = (edit: DraftEdit) => setEdits((current) => [...current, edit]);
   // A score box hands over its value when it is left: until then what is typed is nowhere but in the box.
   const [typing, setTyping] = useState(false);
-  const [decisions, setDecisions] = useState<Record<string, PastRoomTieDecision>>({});
   const [message, setMessage] = useState('');
   // The rows keep the order they had when the box opened: places and points follow the typed scores, the rows do not move.
   const [rowOrder] = useState(() => roomRows(state, roundIndex, room).rows.map((row) => row.position));
@@ -94,19 +99,14 @@ export function RoomCorrection({
     if (closes) onClose();
   }, [closes, onClose]);
 
-  function decide(key: string, change: (decision: PastRoomTieDecision) => PastRoomTieDecision) {
-    setDecisions((current) => ({ ...current, [key]: change(current[key] ?? { key, picks: [] }) }));
+  function pick(key: string, tied: string[], name: string) {
+    setDraft(whileTied(roundIndex, key, tied, (current) => resolveTournamentTie(current, key, name)));
   }
-  function pick(key: string, name: string) {
-    setDraft((current) => resolveTournamentTie(current, key, name));
-    decide(key, (decision) => ({ ...decision, picks: [...decision.picks, name] }));
-  }
-  function share(key: string, names: string[]) {
-    setDraft((current) => shareTiedPoints(current, key, names));
-    decide(key, (decision) => ({ ...decision, share: names }));
+  function share(key: string, tied: string[], names: string[]) {
+    setDraft(whileTied(roundIndex, key, tied, (current) => shareTiedPoints(current, key, names)));
   }
   function save() {
-    const correction = correctionSave({ roundIndex, room, edits, decisions }, Date.now());
+    const correction = correctionSave({ roundIndex, room, edits }, Date.now());
     const result = correction.run(app.state);
     if (result.status === 'refused') {
       setMessage(result.message);
@@ -139,6 +139,7 @@ export function RoomCorrection({
       <PastRoomAbsences draft={draft} room={room} roundIndex={roundIndex} setDraft={setDraft} />
       {ties.map(([key, tie]) => {
         const ranked = heldTieDecision(draft, key, tie).ranked;
+        const tied = tie.players.map((player) => player.name);
         const remaining = tie.players.filter((player) => !ranked.includes(player.name));
         return (
           <div className='rounded-xs bg-danger/12 px-3 py-2.5 outline-2 outline-danger/55' key={key}>
@@ -149,7 +150,12 @@ export function RoomCorrection({
             </div>
             <ButtonRow className='mt-2'>
               {remaining.map((player) => (
-                <Button key={player.name} onClick={() => pick(key, player.name)} size='sm' variant='warning'>
+                <Button
+                  key={player.name}
+                  onClick={() => pick(key, tied, player.name)}
+                  size='sm'
+                  variant='warning'
+                >
                   {unitDisplay(draft, player.name).label} ranks next
                 </Button>
               ))}
@@ -157,6 +163,7 @@ export function RoomCorrection({
                 onClick={() =>
                   share(
                     key,
+                    tied,
                     remaining.map((player) => player.name),
                   )
                 }
