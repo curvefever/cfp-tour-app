@@ -51,7 +51,13 @@ Rooms of three and five, and more or less predictable results (rooms of four, 2,
 - eslint, prettier and types clean on stage 2's files; `vitest related` 70 files, 1256 tests passed.
 - The typed 0: in 1v1 and 3v3 at 31 it goes through the form and gives the round with nobody out, a generated 1v1 ladder sends everyone of that round on, and FFA refuses it as before. eslint, prettier and types clean; `vitest related` 369 files, 10686 tests passed.
 - **Final review (2026-12-24).** Full suite: passed on `7776c958` (474 files, 12,222 tests), run in two shards at the same time with three workers each, both exit 0. eslint, prettier and types clean on every source and test file of the build. No code changed. The backlog's note on the "Advance to bracket (24)" refusal (B4) now names every format it shows in, and that only a form still holding the stored default 24 shows it, not a new tournament (probed at 31, 37, 43 and 53).
-- Live check on the test site: still to be recorded.
+- **Live check on the test site (2026-12-24)**, after the push of `96a557a4` (build `2026-12-24T19:53:03Z`): passed. One throwaway Test run, "B2 team ladder live check 2v2v2v2 (throwaway)" (id `1798142058275`), left ongoing at Round 5; no console errors. 31 teams, 2v2v2v2, "One score per team", a qualification table set to 2 rounds, scores entered by a page script.
+  - Setup: 28 expected, 24 in, 4 out at the table, 7 bracket rounds. Three teams (28, 29, 30) marked absent in Round 1: 28 play, no card.
+  - Then Team 27 withdrawn during Round 2: the card, "27 play now, and the plan in use was made for 28 who play", 24 in (4 out) against 20 in (7 out). Both ladders read "1 up two rooms"; the new plan's fields read "Out of Rooms 4 and 5", "3 and 4", "2 and 3". A single withdrawal with all 31 present leaves 30 playing, which plans 24 again, so by the rules it has no card (not tried). "Keep the current plan" closed the card.
+  - Round 3: the winners of Rooms 3 to 6 (Teams 11, 23, 19, 25) drawn in Round 4, Rooms 1 to 4. Round 4: the winners of Rooms 3 to 5 (19, 25, 22) in Round 5, Rooms 1 to 3. Every room of Rounds 4 and 5 held the teams the move table gives.
+  - Rankings: the four out of Round 3 ranked 21st to 24th (Room 5's 3rd and 4th, then Room 6's); of Round 4, 17th to 20th (Room 4's, then Room 5's).
+  - At 390 px the Bracket page's scroll width is 390.
+  - Seen, older than this build and not changed: at 390 px the folded chip of the finished rounds reads "R1–13" after Round 4. It counts every room as a round (`round-strip.ts`), while the rooms are named Round 1 to Round 4.
 
 ### Out of scope
 - Retiring Kings Valley or changing its rooms (B4).
