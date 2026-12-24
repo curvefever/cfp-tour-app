@@ -6,11 +6,23 @@ import {
   seatOf,
   swapPlaces,
 } from '../../domain/tournament/__tests__/past-room-fixtures';
-import { pressNextRound } from '../../domain/tournament/__tests__/play-through';
+import {
+  buildState,
+  pressNextRound,
+  scoreCurrentRound,
+} from '../../domain/tournament/__tests__/play-through';
+import { setPointsByHand } from '../../domain/tournament/points-by-hand';
+import type { TournamentState } from '../../domain/tournament/types';
 import { UPPER_LOWER_GRAPH } from '../../domain/tournament/__tests__/upper-lower-graph';
 import { bracketRoundLabels } from '../../domain/tournament/bracket';
 import { wentOnBeforeCorrection } from '../../domain/tournament/past-room-corrections';
-import { correctionDetails, correctionsOfRoom, correctRoomLabel, wentOnLine } from './correction-text';
+import {
+  correctionDetails,
+  correctionsOfRoom,
+  correctRoomLabel,
+  replacedByBox,
+  wentOnLine,
+} from './correction-text';
 
 const entry = atEntry(43, UPPER_LOWER_GRAPH);
 const [r4u, r4l] = [indexOf(entry, 'R4U'), indexOf(entry, 'R4L')];
@@ -102,5 +114,96 @@ describe('correctionDetails of an answer', () => {
     expect(correctionDetails(answered, record, 'UTC')).toMatch(/: \S+ played → absent$/);
     const first = { ...record, answers: [{ key: zeroKey, after: 'absent' as const }] };
     expect(correctionDetails(answered, first, 'UTC')).toMatch(/: \S+ absent$/);
+  });
+});
+
+describe('what the open box says when the room changed under it', () => {
+  const ffa = (() => {
+    const built = buildState({
+      label: 'FFA 37',
+      count: 37,
+      teams: false,
+      setup: { poolingPhase: 'qual-table', qualRoundsOverride: '4', nonCountingRounds: '0', qualAdv: '24' },
+    }) as TournamentState;
+    return pressNextRound(scoreCurrentRound(built, 0));
+  })();
+  const teams = (() => {
+    const built = buildState({
+      label: 'Teams 31',
+      count: 31,
+      teams: true,
+      setup: { gameFormat: 'team-3v3v3', scheduleLogic: 'single-elimination', poolingPhase: 'qual-table' },
+    }) as TournamentState;
+    return pressNextRound(scoreCurrentRound(built, 3));
+  })();
+  const key = 'r0-rm1-p1';
+  const withScore = (state: TournamentState, scoreKey: string, value: number | null): TournamentState => ({
+    ...state,
+    scores: { ...state.scores, [scoreKey]: value },
+  });
+  const nameAt = (state: TournamentState, position: number) =>
+    state.assignments[0].filter((entry) => entry.room === 1)[position].name;
+
+  it('says nothing while the room is as the box opened on it', () => {
+    expect(replacedByBox(ffa, ffa, withScore(ffa, key, 7), 0, 1)).toBeNull();
+  });
+
+  it('lists no score when Save would replace none', () => {
+    const theirs = withScore(ffa, key, 150);
+    expect(replacedByBox(ffa, theirs, theirs, 0, 1)).toEqual([]);
+  });
+
+  it('names a score both changed, and one of them emptied', () => {
+    const theirs = withScore(ffa, key, 150);
+    const name = nameAt(ffa, 1);
+    expect(replacedByBox(ffa, theirs, withScore(ffa, key, 160), 0, 1)).toEqual([
+      `${name} is now 150: Save replaces it with your 160.`,
+    ]);
+    expect(replacedByBox(ffa, withScore(ffa, key, null), withScore(ffa, key, 160), 0, 1)).toEqual([
+      `${name} is now no score: Save replaces it with your 160.`,
+    ]);
+    expect(replacedByBox(ffa, theirs, withScore(ffa, key, null), 0, 1)).toEqual([
+      `${name} is now 150: Save replaces it with your no score.`,
+    ]);
+  });
+
+  it('says only that the room changed for an answer of a 0', () => {
+    const zeroed = withScore(ffa, key, 0);
+    const answered = { ...zeroed, absences: { ...zeroed.absences, [key]: 'absent' as const } };
+    expect(replacedByBox(zeroed, answered, answered, 0, 1)).toEqual([]);
+  });
+
+  it('adds the member’s name in a member’s box', () => {
+    const memberKey = 'r0-rm1-p0-m1';
+    const [line] = replacedByBox(
+      teams,
+      withScore(teams, memberKey, 150),
+      withScore(teams, memberKey, 160),
+      0,
+      1,
+    ) as string[];
+    expect(line).toMatch(/^Team \d+, b\d+ is now 150: Save replaces it with your 160\.$/);
+  });
+
+  it('adds the game in a round of several games', () => {
+    const games: TournamentState = {
+      ...ffa,
+      rounds: ffa.rounds.map((round, index) => (index === 0 ? { ...round, numGames: 3 } : round)),
+    };
+    const gameKey = `${key}-g2`;
+    expect(
+      replacedByBox(games, withScore(games, gameKey, 150), withScore(games, gameKey, 160), 0, 1),
+    ).toEqual([`${nameAt(ffa, 1)} G2 is now 150: Save replaces it with your 160.`]);
+  });
+
+  it('names points by hand both set, by none where there are none', () => {
+    const name = nameAt(ffa, 2);
+    const hand = (points: number) => setPointsByHand(ffa, 0, name, { points, reason: 'late' });
+    expect(replacedByBox(ffa, hand(2), hand(0), 0, 1)).toEqual([
+      `${name}'s points by hand are now 2: Save replaces them with your 0.`,
+    ]);
+    expect(replacedByBox(hand(2), ffa, hand(2), 0, 1)).toEqual([
+      `${name}'s points by hand are now none: Save replaces them with your 2.`,
+    ]);
   });
 });

@@ -1,9 +1,8 @@
-import { useState } from 'react';
+import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { isTieResolved } from '../../domain/tournament/advancement';
 import type { bracketRoundLabels } from '../../domain/tournament/bracket';
-import { answerOf, roomAwaitsAbsenceAnswer, zeroScoresOfRoom } from '../../domain/tournament/absences';
-import { correctPastRoom, type PastRoomTieDecision } from '../../domain/tournament/past-room-corrections';
-import { pointsByHandOf } from '../../domain/tournament/hand-points';
+import { roomAwaitsAbsenceAnswer } from '../../domain/tournament/absences';
+import type { PastRoomTieDecision } from '../../domain/tournament/past-room-corrections';
 import { isPoolingRound } from '../../domain/tournament/pooling';
 import { detectTieBreaks } from '../../domain/tournament/room-ties';
 import { unitDisplay } from '../../domain/tournament/roster';
@@ -15,7 +14,8 @@ import { useTournamentApp } from '../tournament/TournamentProvider';
 import { roomRows } from '../../domain/tournament/room-rows';
 import { RoomCard } from './RoomCard';
 import { ScoreDraftProvider } from './ScoreDraftContext';
-import { correctRoomLabel } from './correction-text';
+import { correctionSave, draftOf, roomDiffers, type DraftEdit } from './correction-draft';
+import { correctRoomLabel, replacedByBox } from './correction-text';
 import { PastRoomAbsences } from './PastRoomAbsences';
 import { roundRoomContext } from './room-card-context';
 
@@ -29,36 +29,11 @@ function openRoomTies(draft: TournamentState, roundIndex: number, room: number) 
   );
 }
 
-/** The room's score keys with the draft's value for each (no value for one the draft dropped). */
-function draftScores(state: TournamentState, draft: TournamentState, prefix: string) {
-  const keys = new Set([...Object.keys(state.scores), ...Object.keys(draft.scores)]);
-  return Object.fromEntries(
-    [...keys].filter((key) => key.startsWith(prefix)).map((key) => [key, draft.scores[key] ?? null]),
-  );
-}
-
-/** The answer the draft holds for each score of 0 of the room (a 0 with none is left out: it is asked). */
-function draftAnswers(draft: TournamentState, roundIndex: number, room: number) {
-  return Object.fromEntries(
-    zeroScoresOfRoom(draft, roundIndex, room).flatMap(({ key }) => {
-      const answer = answerOf(draft, key);
-      return answer ? [[key, answer]] : [];
-    }),
-  );
-}
-
-/** The points by hand the draft holds for each unit of the room: the value as stored, or null for none. */
-function draftHands(draft: TournamentState, roundIndex: number, room: number) {
-  return Object.fromEntries(
-    (draft.assignments[roundIndex] ?? [])
-      .filter((entry) => entry.room === room)
-      .map(({ name }) => [name, pointsByHandOf(draft, roundIndex, name)]),
-  );
-}
-
 /**
  * A past room opened for correction: its card on a draft of the state, whose boxes write to the draft until Save keeps
  * them (`correctPastRoom`) or Cancel drops them. A tie the typed scores leave in a pooling room is decided here too.
+ * The draft is the tournament as it is now with what was done in the box, so it follows other admins' changes. When the
+ * room can no longer be corrected (`blocked` says why), a box with something typed stays readable, any other closes.
  */
 export function RoomCorrection({
   state,
@@ -66,6 +41,8 @@ export function RoomCorrection({
   roomIndex,
   followKey,
   labels,
+  blocked,
+  card,
   onClose,
 }: {
   state: TournamentState;
@@ -73,17 +50,33 @@ export function RoomCorrection({
   roomIndex: number;
   followKey: string | null;
   labels: ReturnType<typeof bracketRoundLabels>;
+  /** Why the room can no longer be corrected; null while it can. */
+  blocked: string | null;
+  /** The room's card, shown in place of the box in the spectator view. */
+  card: ReactNode;
   onClose: () => void;
 }) {
   const app = useTournamentApp();
   const room = roomIndex + 1;
-  const [draft, setDraft] = useState(state);
+  // What was done in the box, not a copy of the state: a seat not touched here always shows what is stored.
+  const [edits, setEdits] = useState<DraftEdit[]>([]);
+  const draft = useMemo(() => draftOf(state, edits), [state, edits]);
+  const setDraft = (edit: DraftEdit) => setEdits((current) => [...current, edit]);
+  const [opened] = useState(state);
+  // A score box hands over its value when it is left: until then what is typed is nowhere but in the box.
+  const [typing, setTyping] = useState(false);
   const [decisions, setDecisions] = useState<Record<string, PastRoomTieDecision>>({});
   const [message, setMessage] = useState('');
   // The rows keep the order they had when the box opened: places and points follow the typed scores, the rows do not move.
-  const [rowOrder] = useState(() => roomRows(state, roundIndex, room).rows.map((row) => row.name));
+  const [rowOrder] = useState(() => roomRows(state, roundIndex, room).rows.map((row) => row.position));
   // A tie at 0 only holds units that played: it is shown once no 0 waits for its answer.
   const ties = roomAwaitsAbsenceAnswer(draft, roundIndex, room) ? [] : openRoomTies(draft, roundIndex, room);
+
+  const replaced = blocked ? null : replacedByBox(opened, state, draft, roundIndex, room);
+  const closes = blocked !== null && !typing && !roomDiffers(state, draft, roundIndex, room);
+  useLayoutEffect(() => {
+    if (closes) onClose();
+  }, [closes, onClose]);
 
   function decide(key: string, change: (decision: PastRoomTieDecision) => PastRoomTieDecision) {
     setDecisions((current) => ({ ...current, [key]: change(current[key] ?? { key, picks: [] }) }));
@@ -97,31 +90,20 @@ export function RoomCorrection({
     decide(key, (decision) => ({ ...decision, share: names }));
   }
   function save() {
-    const prefix = roomKeyPrefix(roundIndex, room);
-    const standing = detectTieBreaks(roundIndex, draft.rounds[roundIndex], draft);
-    const correction = {
-      roundIndex,
-      room,
-      scores: draftScores(state, draft, prefix),
-      answers: draftAnswers(draft, roundIndex, room),
-      pointsByHand: draftHands(draft, roundIndex, room),
-      tieDecisions: Object.values(decisions).filter((decision) => decision.key in standing),
-    };
-    const savedAt = Date.now();
-    const result = correctPastRoom(app.state, correction, savedAt);
+    const correction = correctionSave({ roundIndex, room, edits, decisions }, Date.now());
+    const result = correction.run(app.state);
     if (result.status === 'refused') {
       setMessage(result.message);
       return;
     }
-    app.updateState((current) => {
-      const again = correctPastRoom(current, correction, savedAt);
-      return again.status === 'refused' ? current : again.state;
-    });
+    app.updateState(correction.redo);
     onClose();
   }
 
+  if (!app.unlocked || app.isViewer) return card;
+  if (closes) return null;
   return (
-    <div className='flex flex-col gap-2'>
+    <div className='flex flex-col gap-2' onBlur={() => setTyping(false)} onChange={() => setTyping(true)}>
       <div className='text-sm font-bold text-muted'>
         {correctRoomLabel(state, roundIndex, roomIndex, labels)}
       </div>
@@ -171,8 +153,17 @@ export function RoomCorrection({
         );
       })}
       {message ? <Alert tone='danger'>{message}</Alert> : null}
+      {replaced ? (
+        <Alert tone='warning'>
+          <p>Another admin corrected this room meanwhile.</p>
+          {replaced.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </Alert>
+      ) : null}
+      {blocked ? <Alert tone='danger'>{blocked}</Alert> : null}
       <ButtonRow className='mt-0'>
-        <Button onClick={save} variant='success'>
+        <Button disabled={blocked !== null} onClick={save} variant='success'>
           Save
         </Button>
         <Button onClick={onClose}>Cancel</Button>

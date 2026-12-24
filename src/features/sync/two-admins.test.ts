@@ -4,6 +4,7 @@ import { atEntry, indexOf, scoreRound } from '../../domain/tournament/__tests__/
 import { withDependencyPlay } from '../../domain/tournament/__tests__/qual-waterfall';
 import { UPPER_LOWER_GRAPH } from '../../domain/tournament/__tests__/upper-lower-graph';
 import { addAnnotation } from '../tournaments/annotations';
+import { correctionSave } from '../bracket/correction-draft';
 import { answerAbsence } from '../../domain/tournament/absence-answers';
 import { addWalkUpIndividual } from '../../domain/tournament/reserves';
 import { isCurrentRound } from '../../domain/tournament/round-columns';
@@ -1583,5 +1584,51 @@ describe.each([31, 37, 43, 53])('a tournament finished by another admin (%i play
 
     expect(a.outcomes).toEqual([]);
     expect(a.reports).toHaveLength(1);
+  });
+});
+
+describe.each([31, 37, 43, 53])('two corrections of one past room (%i players)', (count) => {
+  const [first, second] = ['r0-rm1-p0', 'r0-rm1-p1'];
+
+  /** A Save of the ✎ box of the first room of Round 1 with one score typed in it. */
+  const corrects = (key: string, value: number) =>
+    correctionSave({ roundIndex: 0, room: 1, edits: [entered(key, value)], decisions: {} }, Date.now()).redo;
+
+  /** Round 1 played and Round 2 in play, open for two admins. */
+  function pastRound() {
+    const result = advanceTournamentRound(scoreCurrentRound(ffa(count), 0));
+    if (result.status !== 'advanced') throw new Error('could not move on');
+    storeTournament(result.state);
+    return { a: createAdmin(), b: createAdmin() };
+  }
+
+  it('stores both when the second box is saved after the first one arrived', async () => {
+    const { a, b } = pastRound();
+    const theirs = corrects(second, 90002);
+    a.change(corrects(first, 90001));
+    await a.send();
+    b.deliver();
+
+    b.change(theirs);
+    await b.send();
+
+    expect(storedTournament().scores[first]).toBe(90001);
+    expect(storedTournament().scores[second]).toBe(90002);
+    expect(storedTournament().scoreCorrections).toHaveLength(2);
+    expect(b.reports).toEqual([]);
+  });
+
+  it('tells the one who saves before the other one arrived, and keeps theirs', async () => {
+    const { a, b } = pastRound();
+    a.change(corrects(first, 90001));
+    await a.send();
+
+    b.change(corrects(second, 90002));
+    await b.sendOutdated();
+
+    expect(storedTournament().scores[first]).toBe(90001);
+    expect(storedTournament().scores[second]).not.toBe(90002);
+    expect(b.shown().scores[first]).toBe(90001);
+    expect(b.reports.map((report) => report.changeDropped)).toEqual([true]);
   });
 });

@@ -74,23 +74,29 @@ export function AppShell() {
 
   return (
     <div className='min-h-screen bg-background text-foreground' data-look={lookOf(activeTab)}>
-      <AppHeader
-        account={
-          signedInAdmin
-            ? {
-                name: auth.username,
-                role: auth.roles.map(formatAccountRole).join(', '),
-                onSignOut: app.lockAdmin,
-                onViewAsSpectator: app.spectating ? undefined : () => app.setSpectating(true),
-              }
-            : null
-        }
-        activeTab={activeTab}
-        onHome={() => app.setActiveTab('tournaments')}
-        onSelectTab={app.setActiveTab}
-        tabs={tabs}
-        tournamentLoaded={tabContext.phase !== null}
-      />
+      {/* One block that stays at the top: the notice of what was not saved is in view wherever the page is. */}
+      <div className='sticky top-0 z-50 bg-background' data-sticky-top>
+        <AppHeader
+          account={
+            signedInAdmin
+              ? {
+                  name: auth.username,
+                  role: auth.roles.map(formatAccountRole).join(', '),
+                  onSignOut: app.lockAdmin,
+                  onViewAsSpectator: app.spectating ? undefined : () => app.setSpectating(true),
+                }
+              : null
+          }
+          activeTab={activeTab}
+          onHome={() => app.setActiveTab('tournaments')}
+          onSelectTab={app.setActiveTab}
+          tabs={tabs}
+          tournamentLoaded={tabContext.phase !== null}
+        />
+        {signedInAdmin && app.notSaved.length ? (
+          <NotSavedNotice onDismiss={app.dismissNotSaved} sections={app.notSaved} />
+        ) : null}
+      </div>
       {signedInViewer && app.syncStatus.kind === 'stale' ? (
         <Alert className={cn('mt-2.5', BANNER_WIDTH)} tone='danger'>
           ⚠ Live connection lost — what you&apos;re seeing may be out of date. Reload to try reconnecting.
@@ -100,9 +106,6 @@ export function AppShell() {
       {signedInAdmin && buildOutdated ? <NewVersionBanner /> : null}
       {signedInAdmin && auth.sessionExpired ? (
         <SessionExpiredBanner onSignIn={() => setLoginOpen(true)} />
-      ) : null}
-      {signedInAdmin && app.notSaved.length ? (
-        <NotSavedNotice onDismiss={app.dismissNotSaved} sections={app.notSaved} />
       ) : null}
       <main
         className={cn(PAGE_BOX, 'py-5 max-[700px]:py-3.5')}

@@ -191,7 +191,8 @@ describe('tapping a listed mistake on a phone', () => {
 
   it('leaves room above for the sticky header', () => {
     viewport.phone = true;
-    const header = document.body.appendChild(document.createElement('header'));
+    const header = document.body.appendChild(document.createElement('div'));
+    header.setAttribute('data-sticky-top', '');
     Object.defineProperty(header, 'offsetHeight', { value: 104 });
     qualPanel(HALF_EDITED, 37);
     lowerProblem();

@@ -35,7 +35,7 @@ const ROSTER_BOXES = [
 const textBox = (view: RenderResult, id: string) =>
   view.container.querySelector<HTMLTextAreaElement>(id) as HTMLTextAreaElement;
 
-async function open(fixture: FixtureTournament, tab: string, role: AppRole = 'admin'): Promise<RenderResult> {
+async function open(fixture: FixtureTournament, tab: string, role: AppRole = 'admin') {
   const view = renderProviderApp({ fixtures: [fixture], role, address: `?t=${fixture.id}` });
   await settle();
   const tabs = view.getByRole('navigation', { name: 'Tournament sections' });
@@ -218,6 +218,42 @@ describe('a long text and the admin in it', () => {
       expect(document.activeElement).toBe(textBox(view, id));
       act(() => textBox(view, id).blur());
     }
+  });
+
+  it('locks a roster box again that was removed under the cursor and shown again', async () => {
+    const view = await open(teams, 'Admin');
+    const format = view.container.querySelector('#cfg-game-format') as HTMLSelectElement;
+    const teamFormat = format.value;
+    act(() => textBox(view, '#cfg-reserve-individuals').focus());
+
+    // Removed while focused: no blur comes.
+    fireEvent.change(format, { target: { value: 'ffa' } });
+    expect(textBox(view, '#cfg-reserve-individuals')).toBeNull();
+    fireEvent.change(format, { target: { value: teamFormat } });
+    pushPresence([['Alex', 'reserveIndividuals']]);
+
+    expect(textBox(view, '#cfg-reserve-individuals').disabled).toBe(true);
+  });
+
+  /** The stored tournament as published or finished. */
+  const withStatus = (status: 'published' | 'finished') => {
+    const stored = storedState(drawn) as { lifecycle?: object };
+    return { ...stored, lifecycle: { ...stored.lifecycle, status } };
+  };
+
+  it.each([
+    ['#info-rules-text', 'info.rulesText'],
+    ['#info-round-note-0', 'info.roundNotes.0'],
+  ])('locks %s again after a finish and a reopen that sent no blur', async (id, field) => {
+    const view = await open(drawn, 'Admin');
+    act(() => textBox(view, id).focus());
+
+    view.sync.pushRemote(withStatus('finished'));
+    expect(textBox(view, id).disabled).toBe(true);
+    view.sync.pushRemote(withStatus('published'));
+    pushPresence([['Alex', field]]);
+
+    expect(textBox(view, id).disabled).toBe(true);
   });
 
   it('shows who is in a note under it, with a button that opens it', async () => {

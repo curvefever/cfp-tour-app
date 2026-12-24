@@ -113,10 +113,10 @@ function StartButtons({ onBlank, onExample }: { onBlank?: () => void; onExample:
   );
 }
 
-/** On a phone the editor sits above the list of mistakes, off the screen: brings its top just under the app's sticky header. */
+/** On a phone the editor sits above the list of mistakes, off the screen: brings its top just under what stays at the top of the app. */
 function scrollToEditorOnPhone(editor: HTMLElement) {
   if (!window.matchMedia('(width < 700px)').matches) return;
-  editor.style.scrollMarginTop = `${document.querySelector('header')?.offsetHeight ?? 0}px`;
+  editor.style.scrollMarginTop = `${document.querySelector<HTMLElement>('[data-sticky-top]')?.offsetHeight ?? 0}px`;
   editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 

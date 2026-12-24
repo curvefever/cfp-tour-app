@@ -5,7 +5,7 @@ import type { TournamentState } from '../../domain/tournament/types';
 import { CorrectRoomButton } from './CorrectionMarks';
 import { RoomCard } from './RoomCard';
 import { RoomCorrection } from './RoomCorrection';
-import { correctRoomLabel } from './correction-text';
+import { correctRoomLabel, uncorrectableText } from './correction-text';
 import type { RoundRoomContext } from './room-card-context';
 
 /** One room of a round: its card, with the ✎ that swaps it for the correction box while it is open (an admin, a past room). */
@@ -31,19 +31,7 @@ export function RoomCardSlot({
 }) {
   const [open, setOpen] = useState(false);
   const canCorrect = correctable && canCorrectRoom(state, roundIndex, roomIndex + 1);
-  if (open && canCorrect) {
-    return (
-      <RoomCorrection
-        followKey={followKey}
-        labels={labels}
-        onClose={() => setOpen(false)}
-        roomIndex={roomIndex}
-        roundIndex={roundIndex}
-        state={state}
-      />
-    );
-  }
-  return (
+  const card = (
     <RoomCard
       {...context}
       correctButton={
@@ -59,6 +47,20 @@ export function RoomCardSlot({
       roomIndex={roomIndex}
       roundIndex={roundIndex}
       rowsEditable={rowsEditable}
+      state={state}
+    />
+  );
+  // An open box outlives `canCorrect`: what was typed in it is not dropped without a word.
+  if (!open) return card;
+  return (
+    <RoomCorrection
+      blocked={canCorrect ? null : uncorrectableText(state, roundIndex, labels)}
+      card={card}
+      followKey={followKey}
+      labels={labels}
+      onClose={() => setOpen(false)}
+      roomIndex={roomIndex}
+      roundIndex={roundIndex}
       state={state}
     />
   );

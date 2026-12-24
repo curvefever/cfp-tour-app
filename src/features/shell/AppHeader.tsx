@@ -76,7 +76,7 @@ export function AppHeader({
 
   return (
     <header
-      className='sticky top-0 z-50 border-b border-cfp-mid-header-border bg-background px-6 max-[700px]:px-3.5'
+      className='border-b border-cfp-mid-header-border bg-background px-6 max-[700px]:px-3.5'
       data-look='middle'
     >
       <div

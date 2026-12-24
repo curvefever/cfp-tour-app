@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { atEntry, indexOf, scoreRound } from '../../domain/tournament/__tests__/dependency-play-fixtures';
 import { corrected, placesOf, swapPlaces } from '../../domain/tournament/__tests__/past-room-fixtures';
@@ -9,13 +10,20 @@ import {
   pressNextRound,
   scoreCurrentRound,
 } from '../../domain/tournament/__tests__/play-through';
+import { pointsByHandOf } from '../../domain/tournament/hand-points';
+import { goBack } from '../../domain/tournament/go-back';
+import { setPointsByHand } from '../../domain/tournament/points-by-hand';
+import { renameIndividual } from '../../domain/tournament/roster-edits';
 import { UPPER_LOWER_GRAPH } from '../../domain/tournament/__tests__/upper-lower-graph';
 import { redrawAfterCorrection, wentOnBeforeCorrection } from '../../domain/tournament/past-room-corrections';
 import { withoutRoundsAsSent } from '../../domain/tournament/round-as-sent';
 import { SHARED_TIE_MARK, TIED_UNITS_MARK } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
 import { unfoldEverything } from '../../test-support/bracket-rows';
-import { renderApp } from '../../test-support/test-app';
+import { authOf, renderApp, testAppContext } from '../../test-support/test-app';
+import { AuthProvider } from '../auth/AuthProvider';
+import { AppShell } from '../shell/AppShell';
+import { TournamentContext } from '../tournament/TournamentProvider';
 
 vi.mock('../sync/firebase-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../sync/firebase-client')>()),
@@ -534,5 +542,247 @@ describe('the box of a past Best-of-3 room', () => {
     expect(updates).toHaveLength(1);
     expect(updates[0].scores[key]).toBe(4321);
     expect(updates[0].scoreCorrections).toHaveLength(1);
+  });
+});
+
+/** The bracket on a tournament that can be replaced under an open box, as another admin's change replaces it. */
+function liveBracket(start: TournamentState) {
+  let stored = start;
+  let replace: (next: TournamentState) => void = () => {};
+  let spectate: () => void = () => {};
+  const fixture = {
+    id: 'room-correction',
+    state: { ...start, tournamentId: 'room-correction' },
+    status: 'published' as const,
+    tabs: ['Bracket'],
+  };
+  function Live() {
+    const [state, setState] = useState(start);
+    const [spectating, setSpectating] = useState(false);
+    stored = state;
+    replace = setState;
+    spectate = () => setSpectating(true);
+    return (
+      <AuthProvider initialAuth={authOf('admin')}>
+        <TournamentContext.Provider
+          value={{
+            ...testAppContext(fixture, 'admin', 'bracket', spectating),
+            state,
+            readOnly: state.lifecycle?.status === 'finished',
+            updateState: (value) =>
+              setState((current) => (typeof value === 'function' ? value(current) : value)),
+          }}
+        >
+          <AppShell />
+        </TournamentContext.Provider>
+      </AuthProvider>
+    );
+  }
+  const view = render(<Live />);
+  unfoldEverything(view.container);
+  return {
+    view,
+    stored: () => stored,
+    replace: (next: TournamentState) => act(() => replace(next)),
+    spectate: () => act(() => spectate()),
+  };
+}
+
+const box = (view: ReturnType<typeof bracketOf>, key: string) =>
+  view.container.querySelector<HTMLInputElement>(`input[data-key="${key}"]`) as HTMLInputElement;
+
+const openRoomA = (view: ReturnType<typeof bracketOf>) =>
+  fireEvent.click(view.getByRole('button', { name: 'Correct Room A of Round 1' }));
+
+const saveBox = (view: ReturnType<typeof bracketOf>) =>
+  fireEvent.click(view.getByRole('button', { name: 'Save' }));
+
+/** Another admin's Save of the first room of Round 1. */
+const theirCorrection = (
+  state: TournamentState,
+  scores: Record<string, number | null>,
+  answers?: Record<string, 'absent' | 'played'>,
+) => corrected(state, { roundIndex: 0, room: 1, scores, ...(answers ? { answers } : {}) });
+
+/** Teams of 31 with a score per member, their Round 1 played and Round 2 in play. */
+function teamsAfterFirstRound(): TournamentState {
+  const built = buildState({
+    label: 'Teams 31',
+    count: 31,
+    teams: true,
+    setup: { gameFormat: 'team-3v3v3', scheduleLogic: 'single-elimination', poolingPhase: 'qual-table' },
+  }) as TournamentState;
+  return pressNextRound(scoreCurrentRound(built, 3));
+}
+
+/** The first score key of two different seats of Room A. */
+function twoSeats(state: TournamentState): [string, string] {
+  const keys = Object.keys(state.scores).filter((key) => key.startsWith('r0-rm1-'));
+  const first = keys[0];
+  const second = keys.find((key) => !key.startsWith(first.slice(0, 'r0-rm1-p0'.length))) as string;
+  return [first, second];
+}
+
+const unitOfSeat = (state: TournamentState, position: number) =>
+  state.assignments[0].filter((entry) => entry.room === 1)[position].name;
+
+describe.each([
+  ['FFA 37', afterFirstRound],
+  ['teams of 31', teamsAfterFirstRound],
+])('another admin correcting the room while its box is open (%s)', (_label, build) => {
+  const open = () => {
+    const start = build();
+    const [mine, theirs] = twoSeats(start);
+    const live = liveBracket(start);
+    openRoomA(live.view);
+    return { ...live, start, mine, theirs };
+  };
+
+  it('shows their score on a seat not touched here, and Save keeps both', () => {
+    const { view, stored, replace, start, mine, theirs } = open();
+
+    replace(theirCorrection(start, { [theirs]: 90001 }));
+    expect(box(view, theirs).value).toBe('90001');
+    typeScore(view, mine, '90002');
+    saveBox(view);
+
+    expect(stored().scores[theirs]).toBe(90001);
+    expect(stored().scores[mine]).toBe(90002);
+    expect(stored().scoreCorrections).toHaveLength(2);
+    expect(stored().scoreCorrections?.[1].changes?.map((change) => change.key)).toEqual([mine]);
+  });
+
+  it('keeps my score in a box we both changed, names both values, and Save stores mine', () => {
+    const { view, stored, replace, start, mine } = open();
+    typeScore(view, mine, '90002');
+
+    replace(theirCorrection(start, { [mine]: 90001 }));
+
+    expect(box(view, mine).value).toBe('90002');
+    expect(view.getByText('Another admin corrected this room meanwhile.')).toBeTruthy();
+    expect(view.getByText(/ is now 90001: Save replaces it with your 90002\.$/)).toBeTruthy();
+    saveBox(view);
+    expect(stored().scores[mine]).toBe(90002);
+  });
+
+  it('does not disturb a score being typed when their change arrives', () => {
+    const { view, stored, replace, start, mine, theirs } = open();
+    fireEvent.focus(box(view, mine));
+    fireEvent.change(box(view, mine), { target: { value: '90002' } });
+
+    replace(theirCorrection(start, { [theirs]: 90001 }));
+
+    expect(box(view, mine).value).toBe('90002');
+    fireEvent.blur(box(view, mine));
+    saveBox(view);
+    expect(stored().scores[theirs]).toBe(90001);
+    expect(stored().scores[mine]).toBe(90002);
+  });
+});
+
+describe('what the open box makes of another admin’s change (FFA 37)', () => {
+  const key = 'r0-rm1-p0';
+  const other = 'r0-rm1-p1';
+  const open = (start = afterFirstRound()) => {
+    const live = liveBracket(start);
+    openRoomA(live.view);
+    return { ...live, start };
+  };
+
+  it('asks a tie the two corrections make together, and refuses Save until it is decided', () => {
+    const { view, stored, replace, start } = open();
+    typeScore(view, key, '90005');
+
+    replace(theirCorrection(start, { [other]: 90005 }));
+
+    expect(view.getByText(/^Tied on 90005/)).toBeTruthy();
+    saveBox(view);
+    expect(view.getByText('Decide the tie first.')).toBeTruthy();
+    fireEvent.click(view.getByRole('button', { name: 'Share points' }));
+    saveBox(view);
+    expect(stored().scores[key]).toBe(90005);
+    expect(stored().scores[other]).toBe(90005);
+  });
+
+  it('keeps their points by hand and answered 0 when I save', () => {
+    const { view, stored, replace, start } = open();
+    const unit = unitOfSeat(start, 2);
+    const withHand = setPointsByHand(start, 0, unit, { points: 2, reason: 'late' });
+
+    replace(theirCorrection(withHand, { [other]: 0 }, { [other]: 'absent' }));
+    typeScore(view, key, '90002');
+    saveBox(view);
+
+    expect(stored().scores[other]).toBe(0);
+    expect(stored().absences[other]).toBe('absent');
+    expect(pointsByHandOf(stored(), 0, unit)?.points).toBe(2);
+    expect(stored().scores[key]).toBe(90002);
+  });
+
+  it('keeps a score being typed when its player is renamed, and shows the new name', () => {
+    const { view, stored, replace, start } = open();
+    fireEvent.focus(box(view, key));
+    fireEvent.change(box(view, key), { target: { value: '90002' } });
+
+    replace(renameIndividual(start, unitOfSeat(start, 0), 'Renamed Elsewhere'));
+
+    expect(box(view, key).value).toBe('90002');
+    expect(view.getAllByText('Renamed Elsewhere').length).toBeGreaterThan(0);
+    fireEvent.blur(box(view, key));
+    saveBox(view);
+    expect(stored().scores[key]).toBe(90002);
+  });
+
+  const finishedState = (state: TournamentState): TournamentState => ({
+    ...state,
+    lifecycle: { ...state.lifecycle, status: 'finished' } as TournamentState['lifecycle'],
+  });
+
+  it.each([
+    ['Round 1 is in play again', goBack],
+    ['the tournament is finished', finishedState],
+  ])('stays with what was typed, says %s and switches Save off', (why, change) => {
+    const { view, replace, start } = open();
+    typeScore(view, key, '90002');
+
+    replace(change(start));
+
+    expect(
+      view.getByText(`This room can't be corrected any more: ${why}. Your scores were not saved.`),
+    ).toBeTruthy();
+    expect(box(view, key).value).toBe('90002');
+    expect((view.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
+    expect(view.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(view.queryByText(/can't be corrected/)).toBeNull();
+  });
+
+  it('stays while a score is still being typed', () => {
+    const { view, replace, start } = open();
+    fireEvent.focus(box(view, key));
+    fireEvent.change(box(view, key), { target: { value: '90002' } });
+
+    replace(finishedState(start));
+
+    expect(box(view, key).value).toBe('90002');
+    expect(view.getByText(/can't be corrected any more/)).toBeTruthy();
+  });
+
+  it.each([goBack, finishedState])('closes when nothing was typed in it', (change) => {
+    const { view, replace, start } = open();
+
+    replace(change(start));
+
+    expect(view.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(view.queryByText(/can't be corrected/)).toBeNull();
+  });
+
+  it('is not shown in the spectator view', () => {
+    const { view, spectate } = open();
+    typeScore(view, key, '90002');
+
+    spectate();
+
+    expect(view.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 });

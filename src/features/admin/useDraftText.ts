@@ -15,7 +15,9 @@ export function useDraftText(stored: string) {
     draft,
     setDraft,
     enter: () => {
-      entered.current = draft;
+      // Still set: the box was shut under the cursor and never left, so what it started from stands. Taking the
+      // typed text as the start would make leaving it count as unchanged, and drop the text.
+      entered.current ??= draft;
     },
     /** The text to save as the box is left; null when it was not changed there, and the stored text shows again. */
     leave: (): string | null => {

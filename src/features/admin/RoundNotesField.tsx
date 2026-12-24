@@ -44,7 +44,7 @@ function NoteBox({
 }) {
   const [error, setError] = useState('');
   const { readOnly } = useTournamentApp();
-  const lock = useTextLock(id);
+  const lock = useTextLock(id, readOnly);
   // `relative`: the picture picker opens against the whole box.
   return (
     <div className='relative min-w-0 flex-1'>

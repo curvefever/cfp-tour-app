@@ -6,12 +6,10 @@ import { parseTypedRoster, rosterBoxTexts } from '../../../domain/tournament/ros
 import { typedRosterProblem } from '../../../domain/tournament/player-names';
 import { rosterFitsFormat, rosterKeys } from '../../../domain/tournament/roster';
 import type { TournamentState } from '../../../domain/tournament/types';
-import { Button, ButtonRow, SectionPanel, Textarea } from '../../../components/ui';
-import { EditAnywayButton } from '../../presence/EditAnywayButton';
-import { PresenceField } from '../../presence/PresenceField';
-import { useTextLock } from '../../presence/useTextLock';
+import { Button, ButtonRow, SectionPanel } from '../../../components/ui';
 import { useTournamentApp } from '../../tournament/TournamentProvider';
 import { plural } from './plural';
+import { RosterBox } from './RosterBox';
 import {
   CANCELLED_LOAD_STATUS,
   clearConfirmation,
@@ -36,9 +34,6 @@ export function RosterPanel({ onLoaded }: { onLoaded: () => void }) {
   const updateSetup = useSetupUpdate();
   const numbering = useSetupNumbering();
   const [status, setStatus] = useState('');
-  const rosterLock = useTextLock('cfg-roster');
-  const reservesLock = useTextLock('cfg-reserves');
-  const individualsLock = useTextLock('cfg-reserve-individuals');
   const format = getGameFormat(setup.gameFormat);
   const teamSize = format?.teamSize;
   const unit = teamSize ? 'teams' : 'players';
@@ -96,60 +91,33 @@ export function RosterPanel({ onLoaded }: { onLoaded: () => void }) {
       }
       title='ROSTER'
     >
-      <PresenceField
-        className='mb-0'
-        htmlFor='cfg-roster'
+      <RosterBox
+        id='cfg-roster'
         label={`Roster — registered ${unit}, one per line`}
-        labelAction={rosterLock.lockedBy ? <EditAnywayButton lock={rosterLock} /> : null}
-      >
-        <Textarea
-          id='cfg-roster'
-          className='min-h-40'
-          value={setup.roster}
-          disabled={Boolean(rosterLock.lockedBy)}
-          onFocus={rosterLock.onFocus}
-          onBlur={rosterLock.onBlur}
-          onChange={(e) => change('roster', e.target.value)}
-          placeholder={
-            teamSize
-              ? `Team Rocket, ${Array.from({ length: teamSize }, (_, i) => `Player${i + 1}`).join(', ')}`
-              : 'Harald\nLagtop\nArisu\n...'
-          }
-        />
-      </PresenceField>
-      <PresenceField
-        className='mb-0'
-        htmlFor='cfg-reserves'
+        className='min-h-40'
+        value={setup.roster}
+        onChange={(value) => change('roster', value)}
+        placeholder={
+          teamSize
+            ? `Team Rocket, ${Array.from({ length: teamSize }, (_, i) => `Player${i + 1}`).join(', ')}`
+            : 'Harald\nLagtop\nArisu\n...'
+        }
+      />
+      <RosterBox
+        id='cfg-reserves'
         label='Reserves — one per line'
-        labelAction={reservesLock.lockedBy ? <EditAnywayButton lock={reservesLock} /> : null}
-      >
-        <Textarea
-          id='cfg-reserves'
-          className='min-h-15'
-          value={setup.reserves}
-          disabled={Boolean(reservesLock.lockedBy)}
-          onFocus={reservesLock.onFocus}
-          onBlur={reservesLock.onBlur}
-          onChange={(e) => change('reserves', e.target.value)}
-        />
-      </PresenceField>
+        className='min-h-15'
+        value={setup.reserves}
+        onChange={(value) => change('reserves', value)}
+      />
       {teamSize ? (
-        <PresenceField
-          className='mb-0'
-          htmlFor='cfg-reserve-individuals'
+        <RosterBox
+          id='cfg-reserve-individuals'
           label='Individual reserves — substitutes for one member'
-          labelAction={individualsLock.lockedBy ? <EditAnywayButton lock={individualsLock} /> : null}
-        >
-          <Textarea
-            id='cfg-reserve-individuals'
-            className='min-h-15'
-            value={setup.reserveIndividuals}
-            disabled={Boolean(individualsLock.lockedBy)}
-            onFocus={individualsLock.onFocus}
-            onBlur={individualsLock.onBlur}
-            onChange={(e) => change('reserveIndividuals', e.target.value)}
-          />
-        </PresenceField>
+          className='min-h-15'
+          value={setup.reserveIndividuals}
+          onChange={(value) => change('reserveIndividuals', value)}
+        />
       ) : null}
       <ButtonRow>
         <Button onClick={loadRoster}>Load roster & reserves</Button>

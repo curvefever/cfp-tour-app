@@ -448,6 +448,27 @@ describe('what was not saved because another admin changed the tournament', () =
     expect(view.getByText(/is no longer in play/)).toBeDefined();
   });
 
+  it('stays under the header, with Dismiss outside the part that scrolls', async () => {
+    const view = await open();
+    typeAndStay(view);
+    view.sync.pushRemote(theirs(nextRoundOf(stored())));
+    act(() => signalSessionExpired(Date.now()));
+
+    const shown = notice(view)!;
+    const stuck = shown.closest('.sticky') as HTMLElement;
+    const header = view.getByRole('banner');
+    expect(stuck.contains(header)).toBe(true);
+    expect(header.className).not.toContain('sticky');
+    const scrolls = within(shown).getByRole('region', { name: 'What was not saved' });
+    expect(scrolls.className).toContain('overflow-y-auto');
+    expect(scrolls.tabIndex).toBe(0);
+    expect(scrolls.contains(within(shown).getByRole('button', { name: 'Dismiss' }))).toBe(false);
+    // The other banners scroll with the page, below the notice.
+    const banner = view.getByText(/Your CFP session has expired —/);
+    expect(stuck.contains(banner)).toBe(false);
+    expect(stuck.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('is gone once dismissed', async () => {
     const view = await open();
     typeAndStay(view);

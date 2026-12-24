@@ -1,0 +1,107 @@
+import { sameStoredValue } from '../../domain/tournament/app-written-bracket';
+import { answerOf, zeroScoresOfRoom } from '../../domain/tournament/absences';
+import { pointsByHandOf } from '../../domain/tournament/hand-points';
+import {
+  correctPastRoom,
+  type PastRoomResult,
+  type PastRoomTieDecision,
+} from '../../domain/tournament/past-room-corrections';
+import { detectTieBreaks } from '../../domain/tournament/room-ties';
+import { roomKeyPrefix } from '../../domain/tournament/scoring';
+import type { TournamentState } from '../../domain/tournament/types';
+
+/** One thing done in a correction box: a score, an answer, a tie pick or points by hand, as a change of a state. */
+export type DraftEdit = (current: TournamentState) => TournamentState;
+
+/** What the box shows: the tournament as it is now, with what was done in the box done again. */
+export const draftOf = (state: TournamentState, edits: readonly DraftEdit[]): TournamentState =>
+  edits.reduce((current, edit) => edit(current), state);
+
+const ofRoom = <T>(map: Record<string, T>, prefix: string) =>
+  Object.fromEntries(
+    Object.entries(map).filter(
+      ([key, value]) => key.startsWith(prefix) && value !== null && value !== undefined,
+    ),
+  );
+
+/** What a Save of one room can change: its scores, its answers of a 0 and each seat's points by hand. */
+export function roomValues(state: TournamentState, roundIndex: number, room: number) {
+  const prefix = roomKeyPrefix(roundIndex, room);
+  return {
+    scores: ofRoom(state.scores, prefix),
+    absences: ofRoom(state.absences, prefix),
+    hands: (state.assignments[roundIndex] ?? [])
+      .filter((entry) => entry.room === room)
+      .map(({ name }) => pointsByHandOf(state, roundIndex, name)),
+  };
+}
+
+export const roomDiffers = (
+  first: TournamentState,
+  second: TournamentState,
+  roundIndex: number,
+  room: number,
+): boolean => !sameStoredValue(roomValues(first, roundIndex, room), roomValues(second, roundIndex, room));
+
+/** The room's score keys with the draft's value for each (no value for one the draft dropped). */
+function draftScores(state: TournamentState, draft: TournamentState, prefix: string) {
+  const keys = new Set([...Object.keys(state.scores), ...Object.keys(draft.scores)]);
+  return Object.fromEntries(
+    [...keys].filter((key) => key.startsWith(prefix)).map((key) => [key, draft.scores[key] ?? null]),
+  );
+}
+
+/** The answer the draft holds for each score of 0 of the room (a 0 with none is left out: it is asked). */
+function draftAnswers(draft: TournamentState, roundIndex: number, room: number) {
+  return Object.fromEntries(
+    zeroScoresOfRoom(draft, roundIndex, room).flatMap(({ key }) => {
+      const answer = answerOf(draft, key);
+      return answer ? [[key, answer]] : [];
+    }),
+  );
+}
+
+/** The points by hand the draft holds for each unit of the room: the value as stored, or null for none. */
+function draftHands(draft: TournamentState, roundIndex: number, room: number) {
+  return Object.fromEntries(
+    (draft.assignments[roundIndex] ?? [])
+      .filter((entry) => entry.room === room)
+      .map(({ name }) => [name, pointsByHandOf(draft, roundIndex, name)]),
+  );
+}
+
+interface CorrectionBox {
+  roundIndex: number;
+  room: number;
+  edits: readonly DraftEdit[];
+  decisions: Record<string, PastRoomTieDecision>;
+}
+
+/**
+ * A Save of the box. It is worked out from the tournament it is run on, so what was not touched in the box is written
+ * as stored there, also when the Save is run again on a newer one: `run` says what it makes of a tournament, `redo`
+ * is the change as the sync runs it (a refused one changes nothing).
+ */
+export function correctionSave({ roundIndex, room, edits, decisions }: CorrectionBox, savedAt: number) {
+  const run = (current: TournamentState): PastRoomResult => {
+    const draft = draftOf(current, edits);
+    const standing = detectTieBreaks(roundIndex, draft.rounds[roundIndex], draft);
+    return correctPastRoom(
+      current,
+      {
+        roundIndex,
+        room,
+        scores: draftScores(current, draft, roomKeyPrefix(roundIndex, room)),
+        answers: draftAnswers(draft, roundIndex, room),
+        pointsByHand: draftHands(draft, roundIndex, room),
+        tieDecisions: Object.values(decisions).filter((decision) => decision.key in standing),
+      },
+      savedAt,
+    );
+  };
+  const redo = (current: TournamentState) => {
+    const result = run(current);
+    return result.status === 'refused' ? current : result.state;
+  };
+  return { run, redo };
+}

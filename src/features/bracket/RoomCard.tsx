@@ -91,9 +91,9 @@ function isByeLikeRound(round: TournamentRound): boolean {
 }
 
 /** The rows in the order of `order` (a unit not in it goes last), their places and points as they are. */
-function inOrderOf<T extends { name: string }>(rows: T[], order: string[]): T[] {
+function inOrderOf<T extends { position: number }>(rows: T[], order: number[]): T[] {
   const at = (row: T) => {
-    const index = order.indexOf(row.name);
+    const index = order.indexOf(row.position);
     return index === -1 ? order.length : index;
   };
   return [...rows].sort((a, b) => at(a) - at(b));
@@ -228,11 +228,11 @@ export function RoomCard({
   correctButton?: ReactNode;
   /** The room as the correction box draws it: no corrected mark, no line of where its units were sent. */
   plain?: boolean;
-  /** The units in the order the rows keep whatever their places become (the correction box: a row does not jump away from the box being typed in). */
-  rowOrder?: string[];
+  /** The seats in the order the rows keep whatever their places become (the correction box: a row does not jump away from the box being typed in). */
+  rowOrder?: number[];
 }) {
-  // The unit whose points by hand are open under its row.
-  const [openHand, setOpenHand] = useState<string | null>(null);
+  // The row whose points by hand are open under it (`rowKeyOf`).
+  const [openHand, setOpenHand] = useState<string | number | null>(null);
   const round = state.rounds[roundIndex];
   const room = roomIndex + 1;
   const units = (state.assignments[roundIndex] ?? []).filter((entry) => entry.room === room);
@@ -282,6 +282,8 @@ export function RoomCard({
     if (!points) return undefined;
     return points.get(entry.name) ?? (walkoverEarned && entry.absent ? 0 : null);
   };
+  // In the correction box a row is its seat: a rename there must not remount the box a score is being typed in.
+  const rowKeyOf = (entry: (typeof rows)[number]) => (plain ? entry.position : entry.name);
   const memberInputs = scoredTeamSize(state);
   const placesRange = rankingPlaces?.byRoom.get(room);
   const placesNote = placesRange ? placesLine(placesRange) : undefined;
@@ -341,15 +343,16 @@ export function RoomCard({
           roundDecided: isRoundDone(state, roundIndex),
         });
         const canHand = rowsEditable && points !== null && canSetPointsByHand(state, roundIndex, entry.name);
+        const rowKey = rowKeyOf(entry);
         return (
-          <Fragment key={entry.name}>
+          <Fragment key={rowKey}>
             <RoomRow
               handButton={
                 canHand ? (
                   <PointsByHandButton
                     name={unitDisplay(state, entry.name).label}
-                    onOpen={() => setOpenHand((current) => (current === entry.name ? null : entry.name))}
-                    open={openHand === entry.name}
+                    onOpen={() => setOpenHand((current) => (current === rowKey ? null : rowKey))}
+                    open={openHand === rowKey}
                   />
                 ) : undefined
               }
@@ -380,7 +383,7 @@ export function RoomCard({
               team={teamInRound(state, entry.name, roundIndex)}
               teamSize={getGameFormat(state.gameFormat)?.teamSize ?? 0}
             />
-            {canHand && openHand === entry.name ? (
+            {canHand && openHand === rowKey ? (
               <PointsByHandPanel
                 name={entry.name}
                 onClose={() => setOpenHand(null)}

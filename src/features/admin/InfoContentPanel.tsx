@@ -22,7 +22,7 @@ export function RulesTextField() {
   const { state, updateState, readOnly } = useTournamentApp();
   const stored = state.info?.rulesText ?? '';
   const text = useDraftText(stored);
-  const lock = useTextLock('info-rules-text');
+  const lock = useTextLock('info-rules-text', readOnly);
   function save() {
     const rulesText = text.leave();
     if (rulesText === null || rulesText === stored) return;
