@@ -498,6 +498,19 @@ describe('a head-to-head plan where the top level rests a round', () => {
     expect(plan.rounds.map(roundText)).toEqual(FIFTY_SIX);
   });
 
+  // Here the clean size is only in the widened range, which the best-loser fallback never looks at.
+  it.each([
+    ['87 registered', { registered: 87 }, 56, '8/48'],
+    ['16 registered, 6 rounds typed', { registered: 16, typed: { bracketRounds: 6 } }, 12, '4/8'],
+  ])('widens to a clean size with a rest before best losers: %s', (_case, input, size, levels) => {
+    const plan = planned(input);
+    expect([
+      plan.inBracket.value,
+      plan.levels.map((level) => level.players).join('/'),
+      bestLosers(plan),
+    ]).toEqual([size, levels, 0]);
+  });
+
   it.each([31, 53, 80])('an FFA plan at %i registered has no field of a rest', (registered) => {
     const outcome = planLayered({
       registered,
