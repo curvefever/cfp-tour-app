@@ -503,8 +503,9 @@ export class SyncCoordinator {
   }
 
   private rebase(stored: TournamentState, screen: TournamentState, justSaved?: SentWrite) {
-    const { judged, isSetBack } = this.settleLanded(stored, screen, justSaved);
-    const rebased = this.pending.rebase(this.current, stored, this.base, this.ownIds, isSetBack);
+    const { judged, isSetBack, isReplaced } = this.settleLanded(stored, screen, justSaved);
+    const { current, base, ownIds } = this;
+    const rebased = this.pending.rebase(current, stored, base, ownIds, isSetBack, isReplaced);
     return {
       state: rebased.state,
       lateScores: [...judged.lateScores, ...rebased.lateScores],
@@ -538,12 +539,14 @@ export class SyncCoordinator {
       includesPath(proven, path),
     );
     const told = tellReplaced(replaced, screen);
+    const isReplaced = (path: string) => replaced.some((value) => value.path === path);
     return {
       judged: {
         lateScores: [...judged.lateScores, ...told.lateScores],
         changeDropped: judged.changeDropped || told.changeDropped,
       },
-      isSetBack: (path: string) => replaced.some((value) => value.path === path) || isTakenBack(path),
+      isReplaced,
+      isSetBack: (path: string) => isReplaced(path) || isTakenBack(path),
     };
   }
 

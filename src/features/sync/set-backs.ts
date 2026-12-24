@@ -1,6 +1,7 @@
 import type { TournamentState } from '../../domain/tournament/types';
 import {
   holds,
+  judgedPaths,
   layOver,
   oldestChanges,
   type GivenUp,
@@ -133,7 +134,7 @@ function isReplaced(write: FailedWrite, path: string, { base, now, stored, ours,
 export function replacedSince(failed: readonly FailedWrite[], arrival: Arrival): Replaced[] {
   const replaced = new Map<string, Replaced>();
   for (const write of failed) {
-    const edited = write.edits.flatMap((edit) => edit.paths).filter(isOwnValue);
+    const edited = write.edits.flatMap(judgedPaths).filter(isOwnValue);
     const paths = edited.filter(
       (path) => includesPath(write.paths, path) && isReplaced(write, path, arrival),
     );

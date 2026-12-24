@@ -185,6 +185,14 @@ function replay(
 export const carriesScores = (edit: PendingEdit) =>
   edit.kinds.includes('scores') && !edit.kinds.includes('draw');
 
+/** The paths a change is judged by: what a score change did to an answer or a tie decision goes with its score. */
+export function judgedPaths(edit: PendingEdit): string[] {
+  const scores = carriesScores(edit)
+    ? edit.paths.filter((path) => /^(scores|finalScores)\//u.test(path))
+    : [];
+  return scores.length ? scores : edit.paths;
+}
+
 /** A waiting Final score follows its finalist to a new name. */
 function followRenames(edit: PendingEdit, state: TournamentState): void {
   if (!carriesScores(edit)) return;
@@ -283,6 +291,7 @@ interface Newer {
   base: TournamentState | null;
   ownIds: ReadonlySet<string>;
   isSetBack: (path: string) => boolean;
+  isReplaced: (path: string) => boolean;
 }
 
 /**
@@ -295,10 +304,12 @@ interface Newer {
 function applyEdit(
   state: TournamentState,
   edit: PendingEdit,
-  { stored, base, ownIds, isSetBack }: Newer,
+  { stored, base, ownIds, isSetBack, isReplaced }: Newer,
   setBack: Set<string>,
   givenUp: GivenUp,
 ): TournamentState | null {
+  // A change of values another admin replaced is forgotten whole: nothing is worked out from it again.
+  if (carriesScores(edit) && judgedPaths(edit).every(isReplaced)) return null;
   const drawMoved =
     isStale(['draw'], (base ?? edit.previous).revision ?? {}, stored.revision ?? {}) &&
     !ownIds.has(stored.revision?.draw ?? '');
@@ -415,15 +426,17 @@ export class PendingEdits {
     base: TournamentState | null,
     ownIds: ReadonlySet<string>,
     isSetBack: (path: string) => boolean = () => false,
+    isReplaced: (path: string) => boolean = () => false,
   ): Rebased {
     const givenUp: GivenUp = { lateScores: [], changeDropped: false };
-    const newer = { stored, base, ownIds, isSetBack };
+    const newer = { stored, base, ownIds, isSetBack, isReplaced };
     const setBack = new Set<string>();
     const start = this.startingState(current, stored);
     let state = start;
     this.edits = this.edits.filter((edit) => {
       const applied = applyEdit(state, edit, newer, setBack, givenUp);
-      if (applied) state = applied;
+      // Put back at once, so that a Next Round after it is worked out from what is stored.
+      if (applied) state = putBack(applied, start, new Set(edit.paths.filter(isReplaced)));
       return applied !== null;
     });
     // Another admin's value stays there: what was typed over it has nothing left to go back to.
