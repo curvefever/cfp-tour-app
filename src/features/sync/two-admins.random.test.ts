@@ -10,12 +10,12 @@ import type { Redo } from './pending-edits';
  * Many random orders of typed scores, titles, notes, changes back, snapshots, lost sends and lost answers, each from
  * a fixed seed: a failure names its seed and lists its steps.
  *
- * Where another admin's score can still go without a word, the order is excused, each case named where it is:
- * - bug 5 of the H6 stage 1 review, a box cleared while its score is being sent, and the send then fails (here
- *   whatever score B saved, not only the same one);
- * - a box cleared after B's snapshot arrived while A's own unsaved score still covered B's;
- * - a box cleared, stored but not answered, which B then typed in: the clearing goes out again.
- * The last two are open. Bug 6, a note stored twice, is why notes are compared by their texts only.
+ * Another admin's score may only go without a word when the two type into one box and the later save wins. No order is
+ * excused. Two kinds of order can still lose one, where the app can't tell it from an ordinary save, and none is among
+ * these seeds (past them: 862, 1064, 1528, 1939):
+ * - a send stored but not answered, after which B types back the very value that was there before it;
+ * - the next send going out before a snapshot has brought B's value.
+ * Bug 6 of the H6 stage 1 review, a note stored twice, is why notes are compared by their texts only.
  */
 
 vi.mock('@tanstack/react-start', () => import('../../test-support/server-fn'));
@@ -89,12 +89,8 @@ class Order {
   /** B's saved scores that A has not knowingly replaced, and those of them A has had a snapshot of. */
   private readonly theirs = new Map<string, number>();
   private readonly seen = new Set<string>();
-  /** B's scores a snapshot has brought to A while A's own unsaved score stayed in the box, over them. */
-  private readonly hidden = new Set<string>();
   /** What A had in each box when the send that is on its way started. */
   private sentTyped = new Map<string, number | null>();
-  /** The boxes A cleared with a patch that was stored but not answered, so that A's app may send it again. */
-  private readonly unansweredClears = new Set<string>();
   private readonly theirNotes: string[] = [];
   private noteCount = 0;
 
@@ -113,19 +109,11 @@ class Order {
 
   private type(key: string, value: number | null): void {
     this.log.push(`A puts ${value} in ${key}`);
-    if (value === null && this.isClearingTheirs(key)) this.theirs.delete(key);
+    // Clearing or typing over B's score on the screen is meant to take it.
+    const showsTheirs = this.seen.has(key) && this.theirs.get(key) === this.score(this.a.shown(), key);
+    if (showsTheirs && value !== this.theirs.get(key)) this.theirs.delete(key);
     this.typed.set(key, value);
-    this.unansweredClears.delete(key);
     this.a.change(entered(key, value));
-  }
-
-  /**
-   * Whether clearing the box takes B's score with it: meant, when it is on the screen. An open case: A's own unsaved
-   * score still covered it when the snapshot that brought it arrived, so A never saw it.
-   */
-  private isClearingTheirs(key: string): boolean {
-    const onScreen = this.seen.has(key) && this.theirs.get(key) === this.score(this.a.shown(), key);
-    return onScreen || this.hidden.has(key);
   }
 
   /** A types into an empty box, or changes or clears one that still shows what A typed. */
@@ -172,10 +160,7 @@ class Order {
   private deliver(): void {
     this.log.push('A gets a snapshot');
     this.a.deliver();
-    this.theirs.forEach((value, key) => {
-      this.seen.add(key);
-      if (this.score(this.a.shown(), key) !== value) this.hidden.add(key);
-    });
+    this.theirs.forEach((_value, key) => this.seen.add(key));
   }
 
   /** B types into a box that is empty, adds a note or renames, and saves. */
@@ -199,12 +184,8 @@ class Order {
     await sending;
     if (what !== 'score' || !isEmpty) return;
     this.log.push(`B saves ${value} in ${key}`);
-    // An open case: A's clearing, stored but not answered, goes out again over what B typed there since.
-    this.noteUnansweredClears();
-    if (this.unansweredClears.has(key)) return;
     this.theirs.set(key, value);
     this.seen.delete(key);
-    this.hidden.delete(key);
   }
 
   private loseSomething(): void {
@@ -217,17 +198,10 @@ class Order {
     }
   }
 
-  private failures() {
-    const errors = this.a.statuses.filter((status) => status.kind === 'error').length;
-    return errors + this.a.outcomes.filter((outcome) => outcome === 'stale').length;
-  }
-
   /** A sends; in some orders A types, or a snapshot arrives, while the send is on its way. */
   private async send(withOthers: boolean): Promise<void> {
     this.loseSomething();
-    const sentScores = { ...this.a.shown().scores };
     this.sentTyped = new Map(this.typed);
-    const failedBefore = this.failures();
     this.log.push('A sends');
     const sending = this.a.send();
     if (this.random.chance(0.4)) {
@@ -240,23 +214,6 @@ class Order {
     await vi.advanceTimersByTimeAsync(10_000);
     await sending;
     this.log.push('the send is over');
-    if (this.failures() > failedBefore) this.excuseClearedOnTheWay(sentScores);
-  }
-
-  /** Bug 5, left open: A clears a box whose score is being sent, a snapshot brings B's score, and the send fails. */
-  private excuseClearedOnTheWay(sentScores: TournamentState['scores']): void {
-    this.theirs.forEach((_value, key) => {
-      if (this.typed.get(key) === null && typeof sentScores[key] === 'number') this.theirs.delete(key);
-    });
-  }
-
-  private noteUnansweredClears(): void {
-    this.a.unanswered.splice(0).forEach((patch) =>
-      this.boxes.forEach((key) => {
-        const sent = patch[`scores/${key}`];
-        if (sent !== undefined && typeof sent !== 'number') this.unansweredClears.add(key);
-      }),
-    );
   }
 
   /**
@@ -303,16 +260,21 @@ class Order {
 
   /** The first thing found wrong, or nothing. */
   async run(withOthers: boolean): Promise<string[]> {
+    const problems = await this.problems(withOthers);
+    // Left open, a retry of this order's admins would write into the next one's tournament.
+    this.a.dispose();
+    this.b.dispose();
+    return problems;
+  }
+
+  private async problems(withOthers: boolean): Promise<string[]> {
     for (let count = 0; count < STEPS; count += 1) {
       await this.step(withOthers);
       const lost = this.lostScores();
       if (lost.length) return lost;
     }
     await this.settle();
-    const problems = withOthers ? this.problemsForTwo() : this.problemsAlone();
-    this.a.dispose();
-    this.b.dispose();
-    return problems;
+    return withOthers ? this.problemsForTwo() : this.problemsAlone();
   }
 
   private screenProblems(): string[] {

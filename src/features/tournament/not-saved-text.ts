@@ -30,6 +30,7 @@ const FINISHED = 'Not saved: the tournament was finished before this was saved.'
 const REOPEN = 'Reopen the tournament to enter it.';
 const BOX_CLOSED = 'Not saved: the box closed before the score was saved.';
 const SET_BACK = 'Not saved: the connection failed while a score was being changed back.';
+const REPLACED = 'Not saved: the connection failed, and another admin changed the score meanwhile.';
 const CHECK_SCORE = 'Check the score, and enter it again if it is wrong.';
 
 /** Where the box of a lost score stood; `room` is 1-based and `position` null in the Final. */
@@ -68,6 +69,7 @@ function sectionOf(state: TournamentState, lost: LostScore, dropped: string): No
   if (lost.reason === 'round-not-opened') return { heading: dropped, lines };
   if (lost.reason === 'finished') return { heading: FINISHED, lines, footer: REOPEN };
   if (lost.reason === 'box-closed') return { heading: BOX_CLOSED, lines };
+  if (lost.reason === 'replaced') return { heading: REPLACED, lines, footer: CHECK_SCORE };
   if (lost.reason === 'set-back') return { heading: SET_BACK, lines, footer: CHECK_SCORE };
   const { roundIndex, room } = placeOf(state, lost.key);
   const round = destinationLabel(roundIndex, bracketRoundLabels(state));

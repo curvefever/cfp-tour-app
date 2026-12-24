@@ -2,6 +2,7 @@ import type { TournamentState } from '../../domain/tournament/types';
 import { changedDescription, type TournamentDescription } from '../tournaments/tournament-summary';
 import type { PatchTransport } from './sync-transport';
 import {
+  carriesScores,
   holds,
   layOver,
   mergeRemote,
@@ -12,7 +13,16 @@ import {
   type Redo,
 } from './pending-edits';
 import { PushRetry } from './push-retry';
-import { includesPath, setBackSince, SetBacks } from './set-backs';
+import {
+  backToStart,
+  carriedPaths,
+  coversStored,
+  includesPath,
+  replacedSince,
+  setBackSince,
+  SetBacks,
+  tellReplaced,
+} from './set-backs';
 import { StampHistory } from './stamp-history';
 import { buildTournamentPatch, withoutServerOwned, withWritten, writtenPaths } from './tournament-patch';
 import type { PatchOutcome, PatchStamp } from './tournament-write.shared';
@@ -59,14 +69,13 @@ interface SentWrite {
   known: string[];
   /** Its send ended in an error: it may have been stored all the same. */
   failed?: boolean;
+  builtOn: TournamentState | null;
+  /** A snapshot held its values before its answer, without its stamp. */
+  heard?: boolean;
 }
 
 /** A Start or back to draft call: it lists no paths. */
 const isStatusCall = (write: SentWrite) => write.paths.length === 0;
-
-/** The paths a write may store: a status call carries the changes that were waiting when it was made. */
-const carriedPaths = (write: SentWrite) =>
-  isStatusCall(write) ? write.edits.flatMap((edit) => edit.paths) : write.paths;
 
 /**
  * Whether what `stored` has of a patch is this tab's: every stamp the patch sets still holds its id. A patch that
@@ -251,7 +260,7 @@ export class SyncCoordinator {
       // Another tournament is open by now.
       if (history !== this.history) return;
       history.replace(sent.known, writtenStamps(['draw']), sent.id);
-      this.pending.drop(sent.edits);
+      this.forget([sent], sent.edits);
       // Nothing the call wrote may go out again, over what others write after it.
       if (this.base === base) this.base = base && withWritten(base, next);
       else if (this.base) this.adopt(this.base);
@@ -296,6 +305,8 @@ export class SyncCoordinator {
       this.schedulePush();
       return 'not-sent';
     }
+    // What another admin saved under a change since taken back is shown again, instead of replaced.
+    if (coversStored(this.pending.all(), base, this.current)) this.adopt(base);
     const stateAtPush = JSON.parse(JSON.stringify(this.current)) as TournamentState;
     const patch = this.patchFor(base, stateAtPush);
     if (!patch) return this.nothingToSend(base, stateAtPush);
@@ -321,6 +332,7 @@ export class SyncCoordinator {
       return outcome.status;
     } catch (error) {
       sent.failed = true;
+      this.readAgain(sent);
       this.fail(error instanceof Error ? error.message : String(error));
       return 'failed';
     } finally {
@@ -328,6 +340,14 @@ export class SyncCoordinator {
       this.inFlight = null;
       settleInFlight();
     }
+  }
+
+  /** A snapshot that arrived during a send that failed was read as if it might have been stored: it is read again. */
+  private readAgain(sent: SentWrite): void {
+    if (!this.remoteReceivedSincePush || !this.unconfirmed.includes(sent) || !this.base) return;
+    // The send is over: what was changed back during it is judged as after any failed one.
+    this.pushInFlight = false;
+    this.adopt(this.base);
   }
 
   /**
@@ -369,6 +389,7 @@ export class SyncCoordinator {
       paths,
       state,
       known: this.history.known(),
+      builtOn: this.base,
     };
     this.unconfirmed.push(sent);
     this.ownIds.add(sent.id);
@@ -377,8 +398,8 @@ export class SyncCoordinator {
 
   private confirm(sent: SentWrite, base: TournamentState, patch: Record<string, unknown>): void {
     // Whether a snapshot that carries the write has arrived: then it, or a later one, is what is stored.
-    const seen = !this.unconfirmed.includes(sent);
-    this.pending.drop(sent.edits);
+    const seen = !this.unconfirmed.includes(sent) || sent.heard;
+    this.forget([sent], sent.edits);
     // This patch covers the ones that failed before it. A status call still waiting stays: it may carry later changes.
     this.unconfirmed = this.unconfirmed.filter(isStatusCall);
     this.history.replace(sent.known, writtenStamps(kindsOf(patch)), sent.id);
@@ -391,8 +412,20 @@ export class SyncCoordinator {
     }
     // Only now: what was just laid over is no snapshot to judge a set-back on.
     this.setBacks.saved(sent.id);
+    // The changes kept in case it failed are not applied over what arrived since.
+    if (sent.heard && this.base) this.adopt(this.base, this.current, sent);
     this.retry.reset();
     this.showActive();
+  }
+
+  /** Forgets `edits`, which `writes` (oldest first) stored: what is still waiting starts from what they wrote. */
+  private forget(writes: readonly SentWrite[], edits: readonly PendingEdit[]): void {
+    const wrote = writes.flatMap(carriedPaths);
+    this.pending.drop(edits, (path) => includesPath(wrote, path));
+    for (const write of writes) {
+      const sent = carriedPaths(write);
+      this.pending.startFrom(write.state, (path) => includesPath(sent, path), write.edits);
+    }
   }
 
   private showActive(): void {
@@ -484,8 +517,8 @@ export class SyncCoordinator {
    * everything it wrote: its changes must not be applied a second time.
    *
    * What was set back cancels out, unless a write on its way or proven this tab's sent it: applied again, a change and
-   * the change back would write the old value over what another admin stored meanwhile. Returns which paths those are,
-   * and the set-back values to tell about.
+   * the change back would write the old value over what another admin stored meanwhile. So does what a failed write
+   * wanted where another admin has saved since. Returns which paths those are, and the values to tell about.
    */
   private settleLanded(stored: TournamentState, screen: TournamentState, justSaved?: SentWrite) {
     // A patch in flight may carry the value again: what was set back then goes out after it.
@@ -495,14 +528,52 @@ export class SyncCoordinator {
       (write) => stamps.has(write.id) || (write.paths.length > 0 && holds(stored, write.state, write.paths)),
     );
     const { proven, carried } = writtenByThisTab(this.unconfirmed, stored, justSaved);
-    landed.forEach((write) => this.pending.drop(write.edits));
-    // Read while `base` is still what was stored before this snapshot.
-    const isSetBack = this.base ? setBackSince(carried, this.base, screen) : () => false;
-    this.unconfirmed = this.unconfirmed.filter((write) => !landed.includes(write));
+    // Both read while every change is still there, and `base` is what was stored before this snapshot.
+    const replaced = this.replacedByOthers(stored, screen, { landed, carried, justSaved });
+    const isTakenBack = this.base
+      ? setBackSince(carried, this.base, screen, backToStart(this.pending.all(), screen))
+      : () => false;
+    this.forgetLanded(landed, stamps);
     const judged = this.setBacks.judge(stored, new Set(landed.map((write) => write.id)), (path) =>
       includesPath(proven, path),
     );
-    return { judged, isSetBack };
+    const told = tellReplaced(replaced, screen);
+    return {
+      judged: {
+        lateScores: [...judged.lateScores, ...told.lateScores],
+        changeDropped: judged.changeDropped || told.changeDropped,
+      },
+      isSetBack: (path: string) => replaced.some((value) => value.path === path) || isTakenBack(path),
+    };
+  }
+
+  /** What a failed write wanted where another admin has saved a different value since. */
+  private replacedByOthers(
+    stored: TournamentState,
+    screen: TournamentState,
+    known: { landed: readonly SentWrite[]; carried: readonly string[]; justSaved?: SentWrite },
+  ) {
+    const { landed, carried, justSaved } = known;
+    if (!this.base) return [];
+    const failed = this.unconfirmed.filter((write) => write.failed && !landed.includes(write));
+    const ours = [...this.unconfirmed, ...(justSaved ? [justSaved] : [])];
+    return replacedSince(failed, { base: this.base, now: screen, stored, ours, carried });
+  }
+
+  /**
+   * Forgets the writes `stored` has, and their changes. A score still on its way that only its value points to may be
+   * another admin's: the write keeps it until the answer, to be judged if the send fails.
+   */
+  private forgetLanded(landed: readonly SentWrite[], stamps: ReadonlySet<string>): void {
+    const awaited = landed.filter(
+      (write) => !write.failed && !stamps.has(write.id) && write.edits.some(carriesScores),
+    );
+    const stored = landed.flatMap((write) =>
+      awaited.includes(write) ? write.edits.filter((edit) => !carriesScores(edit)) : write.edits,
+    );
+    this.forget(landed, stored);
+    awaited.forEach((write) => (write.heard = true));
+    this.unconfirmed = this.unconfirmed.filter((write) => !landed.includes(write) || awaited.includes(write));
   }
 
   dispose(): void {

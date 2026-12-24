@@ -35,8 +35,16 @@ export interface LostScore {
    * `round-not-opened`: only a change that was not saved had opened its round.
    * `finished`: the tournament was finished. `box-closed`: its box went away before it was left, although its seat
    * could still take it. `set-back`: it was changed back after a send that failed, and the value sent is stored.
+   * `replaced`: its send failed, and another admin saved a different one there since.
    */
-  reason: 'round-closed' | 'seat-changed' | 'round-not-opened' | 'finished' | 'box-closed' | 'set-back';
+  reason:
+    | 'round-closed'
+    | 'seat-changed'
+    | 'round-not-opened'
+    | 'finished'
+    | 'box-closed'
+    | 'set-back'
+    | 'replaced';
   /** Who it was typed for: the unit as the draw names it, and the team member for a member's box. */
   unit: string | null;
   member?: string;
@@ -114,6 +122,13 @@ export function layOver(
   ) as TournamentState;
 }
 
+/** The oldest change waiting at each path: what it started from is what its box held before all of them. */
+export function oldestChanges(edits: readonly PendingEdit[]): Map<string, PendingEdit> {
+  const oldest = new Map<string, PendingEdit>();
+  for (const edit of edits) for (const path of edit.paths) if (!oldest.has(path)) oldest.set(path, edit);
+  return oldest;
+}
+
 /** A change run again; null when it cannot be worked out on this state. */
 function runAgain(redo: Redo, state: TournamentState): TournamentState | null {
   try {
@@ -167,7 +182,8 @@ function replay(
   return sameScores(edit.previous, state) ? layOver(state, edit.paths, edit.next) : null;
 }
 
-const carriesScores = (edit: PendingEdit) => edit.kinds.includes('scores') && !edit.kinds.includes('draw');
+export const carriesScores = (edit: PendingEdit) =>
+  edit.kinds.includes('scores') && !edit.kinds.includes('draw');
 
 /** A waiting Final score follows its finalist to a new name. */
 function followRenames(edit: PendingEdit, state: TournamentState): void {
@@ -358,8 +374,30 @@ export class PendingEdits {
     return [...this.edits];
   }
 
-  drop(done: readonly PendingEdit[]): void {
+  /**
+   * Forgets changes that are stored. At a box their write did not send (`isSent`), nothing was stored by it: a change
+   * left there started from what the oldest forgotten one did.
+   */
+  drop(done: readonly PendingEdit[], isSent: (path: string) => boolean): void {
+    const oldest = oldestChanges(this.edits);
     this.edits = this.edits.filter((edit) => !done.includes(edit));
+    for (const [path, first] of oldest) {
+      if (done.includes(first) && !isSent(path)) this.startFrom(first.previous, (other) => other === path);
+    }
+  }
+
+  /**
+   * The boxes `isStored` matches are known to be stored as `state` has them: the changes still waiting there start from
+   * that. A change `sent` with the value is left as it is.
+   */
+  startFrom(
+    state: TournamentState,
+    isStored: (path: string) => boolean,
+    sent: readonly PendingEdit[] = [],
+  ): void {
+    for (const [path, oldest] of oldestChanges(this.edits)) {
+      if (isStored(path) && !sent.includes(oldest)) oldest.previous = layOver(oldest.previous, [path], state);
+    }
   }
 
   clear(): void {
@@ -388,6 +426,8 @@ export class PendingEdits {
       if (applied) state = applied;
       return applied !== null;
     });
+    // Another admin's value stays there: what was typed over it has nothing left to go back to.
+    this.startFrom(start, (path) => setBack.has(path));
     return { state: putBack(state, start, setBack), ...givenUp };
   }
 

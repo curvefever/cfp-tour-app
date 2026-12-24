@@ -132,6 +132,16 @@ describe('a score lost to a finish, a failed connection or a closed box', () => 
     ]);
   });
 
+  it('says the connection failed and another admin changed the score, and to check it', () => {
+    expect(told(ffa, [lost({ reason: 'replaced', value: null })])).toEqual([
+      {
+        heading: 'Not saved: the connection failed, and another admin changed the score meanwhile.',
+        lines: ['Room B, P22: emptied'],
+        footer: 'Check the score, and enter it again if it is wrong.',
+      },
+    ]);
+  });
+
   it('says the connection failed while a score was changed back, and to check it', () => {
     expect(told(ffa, [lost({ reason: 'set-back', value: null })])).toEqual([
       {
