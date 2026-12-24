@@ -66,6 +66,7 @@ H1 ("several admins at once", below) left typed scores, corrections and texts th
 - Saving a score while it is being typed.
 - H3 (limited admins).
 - Left open: backlog H17.
+- A tie already stored that keeps its order after a ✎ Save although the box showed another (older than H6, and a fix changes how a correction is stored): backlog H18.
 
 ---
 

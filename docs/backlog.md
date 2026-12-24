@@ -9,12 +9,13 @@ The organiser's order. One implementer builds at a time (every build lands on `t
 
 1. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
 2. **H17**, a score replaced or lost unseen after a failed send.
-3. **A2**, once bundle B is done.
-4. **I3b**, the full Setup rework, then **I5**.
-5. **J4**.
-6. **G3**, then **G1**.
-7. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
-8. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
+3. **H18**, a stored tie that keeps its order after a ✎ Save.
+4. **A2**, once bundle B is done.
+5. **I3b**, the full Setup rework, then **I5**.
+6. **J4**.
+7. **G3**, then **G1**.
+8. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
+9. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
 **Later, bigger or unclear:** I4, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
 
@@ -70,6 +71,10 @@ Built: both recipes for FFA and head to head, the layered bracket for team forma
   - Another admin's score is replaced without a word when it equals one of this admin's own earlier sends (A types 7, then 8, both sends fail; B saves 7; A's 8 replaces it).
   - A Next Round drawn from a box that is put back afterwards, found by a probe after stage 1, a change tried outside the repo and not reviewed.
   - Not tested: a Final unit renamed during a failed send. Test gaps: the random-order test presses no Next Round; 24 of 53 mutations of the fourth round's code survived its review, none of them losing more of the other admin's scores in random orders.
+- **H18. Gap — A tie already stored can keep its order after a ✎ Save that showed another** (`withTieDecisions` in `past-room-corrections.ts`; needs no failed send and no second admin):
+  - Confirmed with a throwaway test of the box's Save (`correctionSave`, FFA 37): a tie is stored as A above B; in the box a tied score is changed and changed back, so the box asks again; B is picked and another score of the room is changed. The box shows B first, Save keeps A above B: the Save adds the pick behind the stored one.
+  - Read in the code, not tested: with the tie as the only change, Save stores nothing (no score, answer or points by hand changed); with nothing picked after the tie was remade, Save goes through with the stored order although the box asks; an order another admin stored for the same tie stays ahead of this box's pick (the box then shows theirs first, and the pick is lost without a word).
+  - Suggested fix, about 5 lines, not tried: `withTieDecisions` drops a tie's stored decision before applying the box's, so the box's replaces it. That covers the first case and the one with nothing picked (Save would be refused until the tie is decided). Not covered: a tie as the only change (the Save would have to look at ties before it finds nothing changed, and someone has to say whether that counts as a correction), and another admin's order ahead of the pick (the pick is applied after theirs).
 - **H3. To do — "Unofficial" tournaments, and admins limited to them**: a visible, listed mark for a tournament outside the official tour; later, a role below Tour Host with admin rights on Unofficial tournaments only, checked per tournament on the server (`requireTourAdminPermission`). With it, "Login tokens" under "Waiting on CFP".
 
 ### I. Screens and texts
