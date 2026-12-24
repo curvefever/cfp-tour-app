@@ -9,9 +9,10 @@ function OutCountInput({
   out: NonNullable<LadderBox['out']>;
   onOutCount: (round: string, value: string) => void;
 }) {
+  const from = out.from ? ` of ${out.from}` : '';
   return (
     <label className='mt-1 flex flex-col gap-0.5 text-xs text-muted'>
-      {out.typed ? 'Out, yours' : "Out, the app's"}
+      {`Out${from}, ${out.typed ? 'yours' : "the app's"}`}
       {/* As wide as its box allows: in a narrower one a click in the middle lands on the number arrows. */}
       <Input
         aria-label={`The number out of ${out.round}`}

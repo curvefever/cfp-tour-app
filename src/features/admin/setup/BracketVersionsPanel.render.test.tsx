@@ -70,10 +70,16 @@ describe('the versions panel', () => {
     expect(within(row('layered')).getByRole('button').textContent).toBe('Use this');
   });
 
-  it('is not there where the form allows one bracket the app writes at most', () => {
-    show(31, { gameFormat: 'team-2v2v2', poolingPhase: 'none', scheduleLogic: 'layered' });
-    expect(document.getElementById('bracket-versions')).toBeNull();
-    expect(screen.getByText('LAYERED BRACKET')).toBeTruthy();
+  it.each([
+    ['none', ['layered', 'ladder']],
+    ['qual-table', ['upper-lower', 'layered', 'ladder']],
+  ] as const)('2v2v2v2 with pooling %s: lists %j', (poolingPhase, logics) => {
+    show(31, { gameFormat: 'team-2v2v2v2', poolingPhase });
+    expect(
+      [...document.querySelectorAll('[data-version]')].map((line) => line.getAttribute('data-version')),
+    ).toEqual(logics);
+    expect(within(row('ladder')).queryByRole('button')).toBeNull();
+    expect(screen.getByText('LADDER')).toBeTruthy();
   });
 
   it('marks no line with a schedule logic the app does not write, and offers every one', () => {

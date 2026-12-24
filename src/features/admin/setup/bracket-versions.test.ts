@@ -60,8 +60,8 @@ describe('when there are versions to compare', () => {
     expect(names('team-2v2v2v2v2')).toEqual(['Layered bracket']);
   });
 
-  it('is nothing for 2v2v2 with no pooling phase, which allows at most one bracket the app writes', () => {
-    expect(bracketVersions(formOf({ gameFormat: 'team-2v2v2', poolingPhase: 'none' }), 31)).toBeNull();
+  it('is nothing where at most one bracket the app writes is allowed: a format neither recipe is written for', () => {
+    expect(bracketVersions(formOf({ gameFormat: 'team-6v6', poolingPhase: 'none' }), 31)).toBeNull();
   });
 
   it.each<[string, Setup]>([
@@ -95,12 +95,19 @@ describe('when there are versions to compare', () => {
     expect(line.shape).toEqual([22, 20, 18, 16, 14, 12, 10, 8, 6, 4, 2, 2]);
   });
 
-  it('compares the upper and lower bracket and the layered bracket for 2v2v2v2 after a table', () => {
-    const versions = bracketVersions(formOf({ gameFormat: 'team-2v2v2v2' }), 31);
-    if (versions?.kind !== 'ready') throw new Error(JSON.stringify(versions));
-    expect(versions.lines.map((line) => line.logic)).toContain('layered');
-    const layered = versions.lines.find((line) => line.logic === 'layered');
-    expect(layered && 'inBracket' in layered ? layered.inBracket : layered).toBe(24);
+  it('compares the layered bracket and the ladder for 2v2v2v2 with no pooling phase', () => {
+    const lines = linesOf(31, { gameFormat: 'team-2v2v2v2', poolingPhase: 'none' });
+    expect(lines.map((line) => line.logic)).toEqual(['layered', 'ladder']);
+    const ladder = plannedLine(31, 'ladder', { gameFormat: 'team-2v2v2v2', poolingPhase: 'none' });
+    expect([ladder.inBracket, ladder.outAtTable, ladder.flags]).toEqual([28, 0, []]);
+    expect(ladder.shape).toEqual([28, 24, 20, 16, 12, 8, 4, 4]);
+  });
+
+  it('compares all three for 2v2v2v2 after a table', () => {
+    const setup = { gameFormat: 'team-2v2v2v2' } as const;
+    expect(linesOf(31, setup).map((line) => line.logic)).toEqual(['upper-lower', 'layered', 'ladder']);
+    expect(plannedLine(31, 'layered', setup).inBracket).toBe(24);
+    expect(plannedLine(31, 'ladder', setup).shape).toEqual([24, 20, 16, 12, 8, 4, 4]);
   });
 
   it('waits for a head count in the words of the panels', () => {

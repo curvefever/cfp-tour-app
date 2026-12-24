@@ -28,15 +28,16 @@ export interface LadderBox {
   /** "Room 2" in a ladder round ("11 matches" in head to head); in the ending, the round's own name. */
   name: string;
   seats: number;
-  /** "2 up · 3 stay · 2 out". */
+  /** "2 up · 3 stay · 2 out"; in full rooms of teams "1 up two rooms · 1 stay · 2 down". */
   goes: string;
   /** The room is not there in the next round. */
   ends: boolean;
   /**
    * On the bottom room of a ladder round: the round's name, the number out in the plan, the number as typed ('' for
-   * none) and the least that can be typed (0 in head to head, where a round may send nobody out).
+   * none), the least that can be typed (0 in head to head and in full rooms of teams, where a round may send nobody
+   * out) and, in full rooms of teams, the two rooms the number is the total of ("Rooms 5 and 6").
    */
-  out: { round: string; planned: number; typed: string; least: number } | null;
+  out: { round: string; planned: number; typed: string; least: number; from?: string } | null;
 }
 
 export interface LadderColumn {
@@ -129,6 +130,7 @@ export function ladderFlags(plan: LadderPlan, roomSize: RoomSize): string[] {
 
 const goesText = (move: RoomMove): string =>
   [
+    [move.upTwo ?? 0, 'up two rooms'],
     [move.up, 'up'],
     [move.stay, 'stay'],
     [move.down, 'down'],
@@ -142,6 +144,15 @@ const roundName = (firstRound: number, index: number): string => `Round ${firstR
 
 /** A ladder round of rooms of two: head to head. */
 const roomsOfTwo = (round: LadderRound): boolean => round.rooms.every((move) => move.size === 2);
+
+/** A ladder round of full rooms of teams: its winners move up two rooms. */
+const winnersGoUpTwo = (round: LadderRound): boolean => round.rooms.some((move) => move.upTwo !== undefined);
+
+/** "Rooms 5 and 6" when the teams a round sends out are from two rooms. */
+function twoRoomsOut(round: LadderRound): string | undefined {
+  const rooms = round.rooms.flatMap((move, room) => (move.out > 0 ? [room + 1] : []));
+  return rooms.length === 2 ? `Rooms ${rooms[0]} and ${rooms[1]}` : undefined;
+}
 
 /** A head-to-head ladder round in one box: its matches, and the losers of its two lowest out, or nobody. */
 function matchesBox(round: LadderRound, out: NonNullable<LadderBox['out']>): LadderBox {
@@ -162,6 +173,8 @@ function roomBoxes(
   roomsNext: number,
   out: NonNullable<LadderBox['out']>,
 ): Array<LadderBox | null> {
+  const from = twoRoomsOut(round);
+  const roundOut = { ...out, least: winnersGoUpTwo(round) ? 0 : out.least, ...(from ? { from } : {}) };
   return rows.map((name, room): LadderBox | null => {
     const move = round.rooms[room];
     if (!move) return null;
@@ -170,7 +183,7 @@ function roomBoxes(
       seats: move.size,
       goes: goesText(move),
       ends: room >= roomsNext,
-      out: room === round.rooms.length - 1 ? out : null,
+      out: room === round.rooms.length - 1 ? roundOut : null,
     };
   });
 }

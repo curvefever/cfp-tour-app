@@ -83,6 +83,32 @@ describe('the Setup panel of a head-to-head ladder', () => {
   });
 });
 
+describe('the Setup panel of a ladder of full rooms of teams', () => {
+  const fours = { gameFormat: 'team-2v2v2v2' } as const;
+
+  it('2v2v2v2 at 31: the winner two rooms up, and one field, taking 0, for what two rooms send out', () => {
+    atCount(31, fours);
+    render(<LadderPanel />);
+    expect(box('Round 5 · Room 3').textContent).toContain('41 up two rooms · 1 stay · 2 down');
+    expect(box('Round 5 · Room 5').textContent).toBe('Room 541 up two rooms · 1 stay · 2 out');
+    expect(box('Round 5 · Room 6').textContent).toContain('2 outroom endsOut of Rooms 5 and 6, the app');
+    expect([outOf('Round 5').min, outOf('Round 5').placeholder]).toEqual(['0', '4']);
+    expect(document.querySelectorAll('[aria-label^="The number out of"]')).toHaveLength(4);
+    expect(document.getElementById('ladder-flags')).toBeNull();
+  });
+
+  it('names the two rooms beside a typed number too, and no room for a round with nobody out', () => {
+    atCount(31, { ...fours, ladderOutCounts: 'Round 5: 0' });
+    render(<LadderPanel />);
+    expect(box('Round 5 · Room 6').textContent).toContain('Out, yours');
+    expect(box('Round 6 · Room 6').textContent).toContain('Out of Rooms 5 and 6, the app');
+    cleanup();
+    atCount(31, { ...fours, ladderOutCounts: 'Round 5: 4' });
+    render(<LadderPanel />);
+    expect(box('Round 5 · Room 6').textContent).toContain('Out of Rooms 5 and 6, yours');
+  });
+});
+
 describe('the Setup panel of a ladder', () => {
   it('shows nothing for another schedule logic', () => {
     atCount(31, { scheduleLogic: 'layered' });
@@ -217,15 +243,14 @@ describe('the ladder in the format panel', () => {
     expect(offered).toContain('Kings Valley');
   });
 
-  it('is not offered for a team format of three or more teams a room, unless it is already chosen', () => {
-    atCount(31, { scheduleLogic: 'single-elimination', gameFormat: 'team-2v2v2v2' });
-    const { unmount } = formatPanel();
-    expect(logics()).not.toContain('Ladder (the app writes it)');
-    unmount();
-    atCount(31, { gameFormat: 'team-2v2v2v2' });
-    formatPanel();
-    expect(logics()).toContain('Ladder (the app writes it)');
-  });
+  it.each(['team-2v2v2', 'team-3v3v3', 'team-2v2v2v2', 'team-2v2v2v2v2'] as const)(
+    'is offered for %s, with three or more teams a room',
+    (gameFormat) => {
+      atCount(31, { scheduleLogic: 'single-elimination', gameFormat });
+      formatPanel();
+      expect(logics()).toContain('Ladder (the app writes it)');
+    },
+  );
 
   it('shows its three fields with the app’s numbers as placeholders, and the three format selects', () => {
     atCount(31);

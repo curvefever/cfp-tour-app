@@ -7,7 +7,7 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket.
+1. **B2** (the rest of it), **B6**, **B4**, then **B5**. B6 before B4, which folds upper and lower into the layered bracket. **B7**, a one-condition fix, fits anywhere among them.
 2. **H17**, a score replaced or lost unseen after a failed send.
 3. **H18**, a stored tie that keeps its order after a ✎ Save.
 4. **A2**, once bundle B is done.
@@ -26,15 +26,14 @@ A bundle groups entries that touch the same files or answer the same question, c
 - **A2. To do — Letting the app choose the best setup for a field.** The app already writes the layered bracket and the ladder side by side, works out "Advance to bracket" and plans to the games in all. Left: recommending the pooling (kind and counted rounds), the recipe and the ending for a mode and a head count, and how many games a stage gets. The pooling evidence is in (`HANDOFF_LOG.md`, "Which pooling system ranks best"); the bracket side is not simulated yet (whole tournaments to the Final, comparing the layered bracket, the ladder, a waterfall with second chances, double elimination and Kings Valley on the same measures). Needs bundle B.
 
 ### B. App-written brackets for every format (`layered-*.ts`, `ladder-*.ts`, `upper-lower*.ts`, `kings-valley.ts`, `bracket-versions.ts`)
-Built: both recipes for FFA and head to head, the layered bracket for team formats of three or more teams a room (`docs/rules.md`, "Layered bracket", "Ladder").
+Built: both recipes for FFA, head to head and the team formats of three or more teams a room (`docs/rules.md`, "Layered bracket", "Ladder").
 - **B2. Team formats, what is left** (each a plan of its own):
-  - **To do — Team ladder.** A ladder for team formats of three or more teams a room, Kings Valley's team rooms likely folded in (B4). A room ladder for rooms of four whose bottom room closes every round never lets a win gain ground, so the recipe needs other moves or another ending, simulated before any rule is proposed; `LADDER_FORMATS` widens then.
-  - **Idea — The versions panel for formats with one app-written bracket**, once team formats have a second recipe (Setup shows it only where two or more app-written brackets are allowed).
   - **To do — Full rooms for a team format's shared-Final double elimination**, which has short rooms after its first round (`docs/rules.md`, `double-elimination-shared-final`); needs a design of its own.
 - **B6. To do — A head-to-head layered bracket keeps best losers where a rest would do.** The top level before Semi-Final A may play, then rest a round, its losers joining the level below a round late. Decided and planned in four stages: `plans/2026-12-12-head-to-head-upper-rest.md`.
+- **B7. Gap — A typed 0 out of a head-to-head ladder round is refused** by the Setup form ("The number out in Round 5 must be a whole number"), although the box's field takes 0 and `docs/rules.md`, "Ladder", "Head to head", has it add a round with nobody out. The cause is one condition in `ladderTypedOf` (`ladder-form.ts`), which lets 0 through for full rooms of teams only.
 - **B4. To do — Retiring Kings Valley and the upper and lower bracket** once the recipes cover their formats: Kings Valley into the ladder (the same format with fixed numbers), upper and lower into the layered bracket; stored tournaments stay viewable. It lifts their limits in `docs/rules.md` (Kings Valley's size limit and a removal below the minimum, upper and lower's FFA 17–23 and above 32), and with them:
   - **Gap** — a Kings Valley team ladder plans its last round before the Final as two rooms of one team fewer (2v2v2 2 + 2, 2v2v2v2 3 + 3, 2v2v2v2v2 4 + 4);
-  - **Gap** — a 1v1 or 3v3 Setup form left at its defaults shows an upper and lower refusal nobody typed ("Advance to bracket (24) has no upper and lower bracket: use 8.", `upperLowerEntry`);
+  - **Gap** — a 1v1 or 3v3 Setup form left at its defaults shows an upper and lower refusal nobody typed ("Advance to bracket (24) has no upper and lower bracket: use 8.", `upperLowerEntry`; the versions panel shows the same for 2v2v2v2 at 31 registered, "… use 16.");
   - the round fields `kvPromoteCounts`, `kvDemoteCounts` and `kvEliminateCount`, written at generation but read only by `kings-valley.test.ts` and `room-exits.test.ts`;
   - **Gap** — three levels above 48 in the bracket are built and tested by invariants only; the organiser hasn't seen one. B4's live check shows one (an FFA field with more than 48 in the bracket), since the layered bracket then takes over upper and lower's large fields.
 - **B5. To do — Single elimination's Semis as a stage of its own**: its own size rules, `semisGames`/`semisBestOf` and the floor `getMinimumBracketUnits`, or one more elimination round, now that the written brackets choose between two endings. With it, **Gap** — a Semis size override smaller than the Final is accepted (FFA at 37 with Semis 6 cuts to 6 players that "advance 8" into an 8-seat Final; only the other direction is checked, `planSizeOverrides`, `generation-plan-bracket.ts`).

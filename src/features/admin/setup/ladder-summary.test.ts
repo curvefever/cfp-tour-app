@@ -178,6 +178,67 @@ describe('the summary of a ladder', () => {
   });
 });
 
+describe('the summary of a ladder of full rooms of teams', () => {
+  const outs = (summary: Ready) =>
+    summary.grid.columns.flatMap((column) => column.boxes.flatMap((box) => (box?.out ? [box.out] : [])));
+
+  it('2v2v2v2 at 31: the winner two rooms up, the two lowest rooms sending teams out, the bottom one ending', () => {
+    const summary = ready(31, { gameFormat: 'team-2v2v2v2' });
+    expect(summary.heading).toBe(
+      '31 registered · 28 expected to play · 24 in the ladder · 4 out at the table · 14 games',
+    );
+    expect(columnsText(summary)[0]).toEqual([
+      'Round 5',
+      [
+        'Room 1 4: 2 stay · 2 down',
+        'Room 2 4: 1 up · 1 stay · 2 down',
+        'Room 3 4: 1 up two rooms · 1 stay · 2 down',
+        'Room 4 4: 1 up two rooms · 1 stay · 2 down',
+        'Room 5 4: 1 up two rooms · 1 stay · 2 out',
+        'Room 6 4: 1 up two rooms · 1 up · 2 out (ends)',
+      ],
+      4,
+    ]);
+    expect(outs(summary).map((out) => [out.round, out.planned, out.least, out.from])).toEqual([
+      ['Round 5', 4, 0, 'Rooms 5 and 6'],
+      ['Round 6', 4, 0, 'Rooms 4 and 5'],
+      ['Round 7', 4, 0, 'Rooms 3 and 4'],
+      ['Round 8', 4, 0, 'Rooms 2 and 3'],
+    ]);
+  });
+
+  it('2v2v2v2v2 at 31: rooms of five send one of their top two up one room and one two', () => {
+    expect(columnsText(ready(31, { gameFormat: 'team-2v2v2v2v2' }))[0][1]).toEqual([
+      'Room 1 5: 2 stay · 3 down',
+      'Room 2 5: 2 up · 3 down',
+      'Room 3 5: 1 up two rooms · 1 up · 1 stay · 2 out',
+      'Room 4 5: 1 up two rooms · 1 up · 3 out (ends)',
+    ]);
+  });
+
+  it('names no rooms where one room alone loses teams: the uneven first round at 37 with no pooling phase', () => {
+    const summary = ready(37, { gameFormat: 'team-2v2v2v2', poolingPhase: 'none' });
+    expect(outs(summary)[0]).toEqual({ round: 'Round 3', planned: 1, typed: '', least: 0 });
+    expect(outs(summary)[1].from).toBe('Rooms 7 and 8');
+  });
+
+  it('takes 0 out of a round, and names no rooms where nobody is out', () => {
+    const summary = ready(31, { gameFormat: 'team-2v2v2v2', ladderOutCounts: 'Round 5: 0' });
+    expect(outs(summary)[0]).toEqual({ round: 'Round 5', planned: 0, typed: '0', least: 0 });
+    expect(columnsText(summary)[0][2]).toBe(0);
+  });
+
+  it.each(['team-2v2v2', 'team-3v3v3', 'team-2v2v2v2', 'team-2v2v2v2v2'] as const)(
+    'never flags a round that cuts over half of a bottom room: %s',
+    (gameFormat) => {
+      for (const count of [31, 37, 43, 53]) {
+        expect(ready(count, { gameFormat }).flags).toEqual([]);
+        expect(ready(count, { gameFormat, poolingPhase: 'none' }).flags).toEqual([]);
+      }
+    },
+  );
+});
+
 describe('the summary of a head-to-head ladder', () => {
   const oneVOne = { gameFormat: 'individual-1v1', poolingPhase: 'qual-table' } as const;
 

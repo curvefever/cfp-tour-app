@@ -6,6 +6,61 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## B2: a ladder for rooms of three to five teams (built — 2026-12-24)
+
+The ladder was written for FFA and head to head; 2v2v2, 3v3v3, 2v2v2v2 and 2v2v2v2v2 were refused. On 2026-12-06 a team ladder was set aside: with full rooms one room closes every round, so a win that moves a team up one room only keeps its distance from the closing rooms. Plan: `plans/2026-12-24-b2-team-ladder.md`; its model and expected tables: `plans/b2-ladder-model/`.
+
+### The simulation behind the move rule
+4,000 to 5,000 tournaments a cell on 2026-12-24, team-level randomness; the shares are of the field's strongest team. 28 play, 24 in, rooms of four:
+
+| Rule | Bracket rounds | Rooms one short | In the Final | In the Final when seeded last |
+|---|---|---|---|---|
+| Up one, down one | 7 | 0 | 83% | 49% |
+| **The winner up two rooms** (chosen) | 7 | 0 | 83% | 66% |
+| Up one, a round with nobody out before each cut | 11 | 0 | 84% | 73% |
+| Kings Valley today | 11 | 10 | 82% | 65% |
+| Layered bracket | 5 | 0 | 82% | 57% |
+
+Rooms of three and five, and more or less predictable results (rooms of four, 2,000 a cell), give the same picture. In rooms of three the chosen rule costs the strongest team some points against "up one" (28 play: 73% against 79% in the Final) and equals the layered bracket (73%).
+
+**The two rules not chosen.** "Up one, down one" recovers worst from a bad seed. A round with nobody out before each cut recovers best but is the slowest (11 bracket rounds against 7). The chosen rule is in between, level with Kings Valley or above it.
+
+### Decided by the organiser
+2026-12-24:
+- The winner of a room goes up two rooms; the last places of the two lowest rooms go out.
+- At most 10 bracket rounds of the app's own; a larger field sends more teams out at the table; more rounds can be typed.
+
+### Calls made while planning and building (open to correction)
+- The size is the full-room count nearest 80% of those who play, as "Advance to bracket" does for these formats, not head to head's "fewest rounds in 75-85%".
+- With no pooling phase everyone who plays is in, up to the 10 rounds' size; above it the best of the entry round go on.
+- Typed bracket rounds go up to 16, as everywhere in the ladder.
+- The out field's "Out of Rooms 5 and 6" label and its least of 0 are read off the round's moves (two rooms lose teams; winners move two rooms), not off the game format.
+
+### Parts (independently testable)
+1. **The skeleton shared with head to head** (`ladder-plan-set-cuts.ts`, `0752fb00`), no behaviour change.
+2. **The ladder of the four formats** (`ladder-plan-full-rooms.ts`, `upTwo` in `RoomMove`, the ending's three numbers; `cb625451`), with the tests a review asked for (`d6f8289e`).
+3. **Setup and the plan card** (stage 2): "1 up two rooms" in the rooms' boxes, the out field labelled with its two rooms and taking 0, and the versions panel, which needed no code: these formats now have two app-written brackets with no pooling phase, three after a table.
+
+### Testing
+- Stage 1: the app matches the model's tables at every registered count to 60, both phases; generation at 31, 37, 43 and 53 in all four formats; one tournament played to the Final per room size. Head to head and FFA unchanged.
+- Stage 2: the summary at 31 for rooms of four and five, the uneven first round at 37, a typed 0, no over-half flag for the four formats at 31, 37, 43 and 53; the panel and the versions panel on screen.
+- Screenshots at 1280 and 390 from a fixture roster: 2v2v2v2 at 31 after a table, 2v2v2 at 53 after a table, 2v2v2v2 at 37 with no pooling phase, and its versions panel.
+- Every format and pooling phase Setup offers now has two or more app-written brackets, so the versions panel's "nothing to compare" case is reached only by a form Setup cannot hold.
+- eslint, prettier and types clean on stage 2's files; `vitest related` 70 files, 1256 tests passed.
+- Full suite: still to be recorded (shared code changed, `src/domain/`).
+- Live check on the test site: still to be recorded.
+
+### Out of scope
+- Retiring Kings Valley or changing its rooms (B4).
+- The moves typed by the organiser; best losers, byes or rooms of different sizes in the ladder.
+- "The winner up two rooms" in FFA or head to head, both approved as they are.
+- A Swiss or a group stage before these formats.
+- The app recommending one bracket over another (A2).
+- The shared-Final double elimination in full rooms (B2, its own plan).
+- A typed 0 out of a head-to-head ladder round is refused, older than this build: backlog B7.
+
+---
+
 ## H6: what the several-admins build left open (built — 2026-12-24)
 
 H1 ("several admins at once", below) left typed scores, corrections and texts that could still vanish or replace another admin's work without a word. Built in two stages: stage 1 at sync and tournament level, stage 2 in the ✎ box, the notice, the long text boxes and the docs. No stored field and no server function changed. The one change to what is sent: a write that changes nothing is left out.
