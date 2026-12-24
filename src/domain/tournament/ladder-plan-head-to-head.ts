@@ -1,16 +1,26 @@
 import type { PlanNumber } from './app-written-bracket';
-import { expectedToPlay } from './bracket-entry-default';
 import type { RoomMove } from './ladder-moves';
-import type { LadderInput, LadderPlan, TypedOutCount } from './ladder-plan';
-import { endingOf, NO_COST, type Ladder, type LadderRound } from './ladder-search';
-import { bracketGames, USUAL_GAMES } from './layered-plan';
+import type { LadderInput } from './ladder-plan';
+import {
+  appNumber,
+  leastRegisteredFor,
+  planSetCutLadder,
+  setCutBracketRounds,
+  unitOf,
+  unitsOf,
+  type SetCutFailure,
+  type SetCutLadder,
+  type SetCutOutcome,
+} from './ladder-plan-set-cuts';
+import { NO_COST, type Ladder, type LadderRound } from './ladder-search';
 
 /**
  * The ladder's plan in head to head (rooms of two, `headToHeadRooms`): the ladder rounds, the size, the bracket rounds
  * and the words that differ from the plan of larger rooms (`docs/rules.md`, "Ladder", "Head to head"). A match's winner
  * moves up a room and its loser down a room; a ladder round sends out the losers of its two lowest matches, or nobody,
- * never one (that would leave a team without a match). Pure, and nothing here names a game format; `ladder-plan.ts`
- * reads it wherever the room size is head to head.
+ * never one (that would leave a team without a match). What it shares with the ladder of larger rooms is
+ * `ladder-plan-set-cuts.ts`. Pure, and nothing here names a game format; `ladder-plan.ts` reads it wherever the room size
+ * is head to head.
  */
 
 /** The fewest in a head-to-head ladder: one ladder round of 3 matches, then the ending. */
@@ -19,19 +29,12 @@ export const HEAD_TO_HEAD_LADDER_MIN_IN = 6;
 export const HEAD_TO_HEAD_LADDER_MAX_IN = 30;
 /** The fewest who play for a head-to-head ladder. */
 export const HEAD_TO_HEAD_LADDER_MIN_PLAY = 8;
-/** The two-room stage, Semi-Final B and the Final: the bracket rounds after the ladder rounds. */
-const ROUNDS_AFTER = 3;
 /** How many sizes the range widens by, at each end, while it holds no size. */
 const WIDENINGS = 3;
 
 /** The bracket rounds of a ladder of `size` with `noOut` rounds with nobody out. */
-export const headToHeadBracketRounds = (size: number, noOut = 0): number => size / 2 + 1 + noOut;
-
-/** The ladder rounds of `size` that send two out: from `size / 2` matches down to 3. */
-const twosOf = (size: number): number => size / 2 - 2;
-
-const unitsOf = (input: LadderInput): string => input.unitPlural ?? 'players';
-const unitOf = (input: LadderInput): string => unitsOf(input).replace(/s$/, '');
+export const headToHeadBracketRounds = (size: number, noOut = 0): number =>
+  setCutBracketRounds(size, 2, noOut);
 
 /** The words of the head-to-head plan: the reasons of the app's numbers and the refusals of typed ones. */
 export const HEAD_TO_HEAD_LADDER_WORDS = {
@@ -96,13 +99,6 @@ export function headToHeadLadder(size: number, outs: readonly number[]): Ladder 
   return { rounds, cost: NO_COST };
 }
 
-/** The fewest registered: the fewest whose expected to play reach 8. */
-function leastRegistered(): number {
-  let registered = HEAD_TO_HEAD_LADDER_MIN_PLAY;
-  while (expectedToPlay(registered) < HEAD_TO_HEAD_LADDER_MIN_PLAY) registered += 1;
-  return registered;
-}
-
 function typedSizeRefusal(size: number, play: number, input: LadderInput): string | null {
   if (size % 2 !== 0) return HEAD_TO_HEAD_LADDER_WORDS.odd(unitsOf(input));
   if (size > HEAD_TO_HEAD_LADDER_MAX_IN) return HEAD_TO_HEAD_LADDER_WORDS.tooMany(unitsOf(input));
@@ -113,7 +109,7 @@ function typedSizeRefusal(size: number, play: number, input: LadderInput): strin
 /** Too few registered or who play, or a typed number no head-to-head ladder can take whatever else is typed. */
 export function headToHeadLimitRefusal(input: LadderInput, play: number): string | null {
   const typed = input.typed ?? {};
-  const least = leastRegistered();
+  const least = leastRegisteredFor(HEAD_TO_HEAD_LADDER_MIN_PLAY);
   if (typed.play === undefined && input.registered < least) {
     return HEAD_TO_HEAD_LADDER_WORDS.registered(least, unitsOf(input));
   }
@@ -127,9 +123,6 @@ export function headToHeadLimitRefusal(input: LadderInput, play: number): string
   return null;
 }
 
-const app = (value: number, reason: string): PlanNumber => ({ value, setBy: 'app', reason });
-const yours = (value: number): PlanNumber => ({ value, setBy: 'organiser', reason: '' });
-
 const acceptsOf =
   (input: LadderInput) =>
   (size: number): boolean =>
@@ -139,9 +132,9 @@ const acceptsOf =
 function everyoneInSize(play: number): PlanNumber {
   const even = play - (play % 2);
   if (even > HEAD_TO_HEAD_LADDER_MAX_IN) {
-    return app(HEAD_TO_HEAD_LADDER_MAX_IN, HEAD_TO_HEAD_LADDER_WORDS.bestOfEntry);
+    return appNumber(HEAD_TO_HEAD_LADDER_MAX_IN, HEAD_TO_HEAD_LADDER_WORDS.bestOfEntry);
   }
-  return app(
+  return appNumber(
     even,
     even < play ? HEAD_TO_HEAD_LADDER_WORDS.everyoneInOdd : HEAD_TO_HEAD_LADDER_WORDS.everyoneIn,
   );
@@ -150,7 +143,7 @@ function everyoneInSize(play: number): PlanNumber {
 /** The largest size up to 30 the pooling exit can send, when every size in the range is larger. */
 function cappedSize(accepts: (size: number) => boolean): PlanNumber | null {
   for (let size = HEAD_TO_HEAD_LADDER_MAX_IN; size >= HEAD_TO_HEAD_LADDER_MIN_IN; size -= 1) {
-    if (accepts(size)) return app(size, HEAD_TO_HEAD_LADDER_WORDS.capped);
+    if (accepts(size)) return appNumber(size, HEAD_TO_HEAD_LADDER_WORDS.capped);
   }
   return null;
 }
@@ -172,7 +165,7 @@ function sizeAfterPooling(play: number, input: LadderInput): PlanNumber | null {
     if (sizes.length === 0) continue;
     const size = sizes.find((each) => each <= HEAD_TO_HEAD_LADDER_MAX_IN);
     if (size !== undefined) {
-      return app(
+      return appNumber(
         size,
         widened === 0 ? HEAD_TO_HEAD_LADDER_WORDS.fewest(play) : HEAD_TO_HEAD_LADDER_WORDS.nearest(play),
       );
@@ -186,118 +179,31 @@ function sizeAfterPooling(play: number, input: LadderInput): PlanNumber | null {
 const appSize = (input: LadderInput, play: number): PlanNumber | null =>
   input.everyoneIn ? everyoneInSize(play) : sizeAfterPooling(play, input);
 
-/** Why no plan: a refusal in plain words, the fewest bracket rounds a typed size needs, or nothing (the caller explains). */
-export type HeadToHeadFailure = { ok: false; message?: string; roundsAtLeast?: number };
-export type HeadToHeadOutcome = { ok: true; plan: LadderPlan } | HeadToHeadFailure;
-
-/** The size and the ladder rounds. */
-interface Shape {
-  inLadder: PlanNumber;
-  length: number;
-}
-
-const typedOuts = (input: LadderInput): TypedOutCount[] =>
-  [...(input.typed?.outCounts ?? [])].sort((first, second) => first.round - second.round);
-
-/** Whether a typed number out is in a ladder of `length` rounds: a 0 never in the last, which brings it to the ending. */
-const placed = (entry: TypedOutCount, length: number): boolean =>
-  entry.round < (entry.out === 0 ? length - 1 : length);
-
-/** The ladder rounds of `size` with the typed 0s: each one in a round the ladder has adds that round. */
-function lengthWithTypedZeros(size: number, input: LadderInput): number {
-  let length = twosOf(size);
-  for (const entry of typedOuts(input)) if (entry.out === 0 && entry.round < length) length += 1;
-  return length;
-}
-
-const typedZerosIn = (length: number, input: LadderInput): number =>
-  typedOuts(input).filter((entry) => entry.out === 0 && placed(entry, length)).length;
-
-/** The shape when the bracket rounds are typed: the size kept when they are enough, else the largest they take. */
-function shapeOfRounds(rounds: number, input: LadderInput, play: number): Shape | HeadToHeadFailure {
-  const length = rounds - ROUNDS_AFTER;
-  const zeros = typedZerosIn(length, input);
-  const typedSize = input.typed?.inLadder;
-  if (typedSize !== undefined) {
-    const need = headToHeadBracketRounds(typedSize, zeros);
-    return rounds < need ? { ok: false, roundsAtLeast: need } : { inLadder: yours(typedSize), length };
-  }
+/** The app's size for typed bracket rounds: its own when they are enough for it, else the largest they take. */
+function sizeOfRounds(
+  input: LadderInput,
+  play: number,
+  rounds: number,
+  typedZeros: number,
+): PlanNumber | SetCutFailure {
   const own = appSize(input, play);
   if (!own) return { ok: false, message: input.sendable?.refusal };
-  if (rounds >= headToHeadBracketRounds(own.value, zeros)) return { inLadder: own, length };
-  const size = 2 * (rounds - 1 - zeros);
+  if (rounds >= headToHeadBracketRounds(own.value, typedZeros)) return own;
+  const size = 2 * (rounds - 1 - typedZeros);
   if (size < HEAD_TO_HEAD_LADDER_MIN_IN || !acceptsOf(input)(size)) return { ok: false };
-  return { inLadder: app(size, HEAD_TO_HEAD_LADDER_WORDS.roundsSize(rounds)), length };
+  return appNumber(size, HEAD_TO_HEAD_LADDER_WORDS.roundsSize(rounds));
 }
 
-function shapeOf(input: LadderInput, play: number): Shape | HeadToHeadFailure {
-  const typed = input.typed ?? {};
-  if (typed.inLadder !== undefined && !acceptsOf(input)(typed.inLadder)) {
-    return { ok: false, message: input.sendable?.refusal };
-  }
-  if (typed.bracketRounds !== undefined) return shapeOfRounds(typed.bracketRounds, input, play);
-  const inLadder = typed.inLadder !== undefined ? yours(typed.inLadder) : appSize(input, play);
-  if (!inLadder) return { ok: false, message: input.sendable?.refusal };
-  return { inLadder, length: lengthWithTypedZeros(inLadder.value, input) };
-}
-
-/**
- * Each ladder round's number out: the typed ones in their rounds, then the other rounds with nobody out first among the
- * rest, the last round always sending two out. Null when the typed numbers leave no such ladder.
- */
-function outsOf(size: number, length: number, input: LadderInput): number[] | null {
-  const outs: Array<number | undefined> = Array.from({ length }, () => undefined);
-  for (const entry of typedOuts(input)) if (placed(entry, length)) outs[entry.round] = entry.out;
-  let zerosLeft = length - twosOf(size) - outs.filter((out) => out === 0).length;
-  const filled = outs.map((out, round) => {
-    if (out !== undefined) return out;
-    if (zerosLeft > 0 && round < length - 1) {
-      zerosLeft -= 1;
-      return 0;
-    }
-    return 2;
-  });
-  const twos = filled.filter((out) => out === 2).length;
-  return twos === twosOf(size) && filled[length - 1] === 2 ? filled : null;
-}
-
-function bracketRoundsNumber(input: LadderInput, size: number, length: number): PlanNumber {
-  const value = length + ROUNDS_AFTER;
-  const zeros = typedZerosIn(length, input);
-  if (input.typed?.bracketRounds === undefined) {
-    return app(value, HEAD_TO_HEAD_LADDER_WORDS.rounds(size, value, zeros));
-  }
-  const extra = value - headToHeadBracketRounds(size, zeros);
-  if (extra === 0) return yours(value);
-  const reason = HEAD_TO_HEAD_LADDER_WORDS.noOutFirst(value, extra, input.roundsFromGames === true);
-  return { value, setBy: 'organiser', reason };
-}
+const HEAD_TO_HEAD: SetCutLadder = {
+  perRoom: 2,
+  mostIn: HEAD_TO_HEAD_LADDER_MAX_IN,
+  words: HEAD_TO_HEAD_LADDER_WORDS,
+  appSize,
+  sizeOfRounds,
+  roundsOf: (size, outs) => headToHeadLadder(size, outs).rounds,
+};
 
 /** The plan in head to head, or why there is none. The limits (`headToHeadLimitRefusal`) are checked first. */
-export function planHeadToHeadLadder(input: LadderInput, play: PlanNumber): HeadToHeadOutcome {
-  const shape = shapeOf(input, play.value);
-  if ('ok' in shape) return shape;
-  const size = shape.inLadder.value;
-  const outs = outsOf(size, shape.length, input);
-  const bracketRounds = bracketRoundsNumber(input, size, shape.length);
-  if (!outs || bracketRounds.value > headToHeadBracketRounds(HEAD_TO_HEAD_LADDER_MAX_IN))
-    return { ok: false };
-  const { rounds } = headToHeadLadder(size, outs);
-  const plan: LadderPlan = {
-    registered: input.registered,
-    play,
-    inLadder: shape.inLadder,
-    outAtTable: play.value - size,
-    bracketRounds,
-    games: bracketGames(input.games ?? USUAL_GAMES, rounds.length + 1),
-    rounds,
-    ending: endingOf(input.roomSize),
-    outCounts: (input.typed?.outCounts ?? []).map((entry) => ({
-      ...entry,
-      applies: placed(entry, rounds.length),
-    })),
-    lastResortRooms: 0,
-    overHalfRounds: 0,
-  };
-  return { ok: true, plan };
+export function planHeadToHeadLadder(input: LadderInput, play: PlanNumber): SetCutOutcome {
+  return planSetCutLadder(HEAD_TO_HEAD, input, play);
 }
