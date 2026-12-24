@@ -6,6 +6,48 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## B6: a head-to-head layered bracket may rest its top level instead of keeping best losers (built — 2026-12-24)
+
+In head to head the search played every level every round and dropped a level's losers into the very next round of the level below. At some sizes and lengths its only way to keep every level even was best losers. The organiser built a 16-team bracket by hand with none: the top level plays, then rests a round while the Lower halves on its own, and its losers join the Lower a round late. The app now writes that, and says when a plan still has best losers.
+
+### Decided by the organiser (plan approved 2026-12-24)
+- Play, then rest. "Rest, then play" is not built.
+- A rest is used only where it saves best losers or for a typed length: with nothing typed, a bracket that is clean today stays as it is (39 to 50 registered keep 16/16 over 8 rounds, though 8/24 with a rest would take 7).
+- Best losers are the last resort, and Setup says so when a plan has them, naming what runs without them.
+- Match formats of the Upper's later rounds are not part of this: the per-round overrides cover them.
+
+### Calls made while planning and building (open to correction)
+- Planner: two levels only (in 75 typed three-level cases a rest changed nothing, and trying it made those plans more than twice as slow); no rules version and no mark, a stored bracket is never rewritten.
+- Implementer: the warning lists every number of bracket rounds that runs clean at the size, not only the nearest ones ("6 or 7" for 16 in the bracket with 9 typed, where the nearest to 9 alone would be 7). The alternatives are kept for the last eight inputs, as the plans are.
+
+### Parts (independently testable)
+1. **The engine** (`233747f1`, `2cbbb6db`): the search's `hold` and `rest` modes and its new comparison order (`layered-search.ts`), the size looking for a clean bracket without a rest first (`layered-plan.ts`), and the graph text sending the winners and held losers two rounds on with `COLUMN` (`layered-graph.ts`).
+2. **Setup and docs** (`010604ec`): the resting cell, the rest lines and the warning (`layered-summary.ts`, `LayeredGrid.tsx`, `LayeredTopCounts.tsx`, shown in the panel and the plan card), and `cleanAlternativesFor` (`layered-form.ts`).
+
+### Counts whose own plan changed (9 to 120 registered, two levels)
+- After a table: 77 to 87 only, all now 56 in the bracket (8/48), 8 bracket rounds, no best loser (7 to 11 before).
+- With no pooling phase: 29-30, 55-63 and 91-108, all to fewer best losers.
+- Three levels: none (checked 9 to 72).
+- "Games in all" at 43 registered: 11 to 13 now give the 7-round plan (14 games), 14 gives 7 rounds for exactly 14, 15 stays 8 rounds.
+
+A tournament whose table is running when this is deployed keeps its bracket. If its head count then changes, the card compares against the new planner's idea of the plan in use, so for a field in the changed counts a card can be missing or differ. Don't push to production while a head-to-head layered table of that kind is running.
+
+### Testing
+- Engine: the search's pinned brackets and keys ([8, 8] at 7 rounds, [8, 48], no rest where untyped, never two rests running nor after Semi-Final A, never with three levels), the plan table, 73 registered staying at 48 and 77 becoming 56, FFA plans without the new fields, no card between 26 and 28 in the bracket with 7 rounds typed, the graph text in full, and the 16-team and 56 brackets generated and played to the Final with every drawn round full. Related run 375 files, 10,907 tests passed. The stage review passed: every pinned number and the 9 to 120 survey match the plan.
+- Setup: the rest line and the resting cell for 16 teams at 7 rounds, on both grids, with no empty match box; the warning at 30 registered with 20 typed (16 or 24), 53 (32 or 48), 31 and 43 with no pooling phase (24; 32), 25 after a group stage (12, where 16 would run after a table), 60 with 16 and 9 rounds typed (6 or 7 rounds, or 48), no size at all, three levels; neither line in FFA and 2v2v2v2 or 2v2v2v2v2; the alternatives leaving the kept plans in place; the versions panel's shape counting who plays; the card. Related run 374 files, 10,928 tests passed, exit 0; eslint, prettier and types clean.
+- Time of the warning at 120 registered, measured once per case: about 0.5 s with no pooling phase (108 in the bracket) and about 0.4 s with 60 typed; 1.5 s with 8 rounds typed; 2.4 s with 12 rounds typed, where no size runs clean.
+- No test pins that the alternatives leave "Games in all" out: between 16 and 48 registered after a table, at 12, 14, 16 and 18 games, keeping it named the same sizes.
+- Full suite: to be run at the final review (the build touches `src/domain/`).
+- Live check on the test site: still to come.
+
+### Out of scope
+- "Rest, then play", and with it a clean 40; a rest with three levels, for the Middle or Lower, after Semi-Final A, or in other formats.
+- Match formats and names ("Quarter") of the Upper's later rounds; byes as another way to even a level.
+- Changing any stored tournament.
+- A Lower level of more than 26 rooms cannot be generated (room letters run past Z), found in review and older than this build: backlog B7.
+
+---
+
 ## B2: the shared-Final double elimination in full rooms (built — 2026-12-24)
 
 For 2v2v2, 3v3v3, 2v2v2v2 and 2v2v2v2v2 this format planned one gentle curve for the winners bracket and fitted the losers bracket round it: with 24 teams of 2v2v2v2, 16 bracket rounds with 22 rooms of three. In full rooms the same 24 take 9 bracket rounds with no short room: `W24>12, W12>8, L16>8, W8>4, L12>6, W4>2, L8>4, L4>2, Final`. Plan: `plans/2026-12-24-b2-shared-final-full-rooms.md`; its reference search and expected plans: `plans/b2-ladder-model/de-oracle.ts`, `expected-de.txt`.
