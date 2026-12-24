@@ -126,6 +126,20 @@ function boxName(state: TournamentState, key: string): string {
   return several && game !== null ? `${who} G${game}` : who;
 }
 
+/** "P16 is now 150: Save replaces it with your 160.", or what Save does where one of the two has no score. */
+function replacedLine(who: string, theirs: number | null, typed: number | null): string {
+  if (theirs === null) return `${who} now has no score: Save stores your ${typed}.`;
+  if (typed === null) return `${who} is now ${theirs}: Save clears it.`;
+  return `${who} is now ${theirs}: Save replaces it with your ${typed}.`;
+}
+
+/** The same for one unit's points by hand. */
+function replacedHandLine(who: string, theirs: number | null, typed: number | null): string {
+  if (theirs === null) return `${who} now has no points by hand: Save stores your ${typed}.`;
+  if (typed === null) return `${who}'s points by hand are now ${theirs}: Save clears them.`;
+  return `${who}'s points by hand are now ${theirs}: Save replaces them with your ${typed}.`;
+}
+
 /** A line per score the box would replace: stored differs from what the box opened on, and from what it shows. */
 function replacedScores(
   [opened, stored, draft]: TournamentState[],
@@ -138,8 +152,8 @@ function replacedScores(
     .sort((first, second) => first.localeCompare(second, 'en', { numeric: true }))
     .filter((key) => before.scores[key] !== now.scores[key] && mine.scores[key] !== now.scores[key])
     .map((key) => {
-      const [theirs, typed] = [now.scores[key] ?? 'no score', mine.scores[key] ?? 'no score'];
-      return `${boxName(stored, key)} is now ${theirs}: Save replaces it with your ${typed}.`;
+      const [theirs, typed] = [now, mine].map((values) => (values.scores[key] as number | undefined) ?? null);
+      return replacedLine(boxName(stored, key), theirs, typed);
     });
 }
 
@@ -152,17 +166,13 @@ function replacedHands(
   const names = (state: TournamentState) =>
     (state.assignments[roundIndex] ?? []).filter((entry) => entry.room === room).map((entry) => entry.name);
   const [openedNames, storedNames, draftNames] = [opened, stored, draft].map(names);
-  const points = (state: TournamentState, name: string) =>
-    pointsByHandOf(state, roundIndex, name)?.points ?? 'none';
   return storedNames.flatMap((name, seat) => {
     const before = pointsByHandOf(opened, roundIndex, openedNames[seat]);
     const now = pointsByHandOf(stored, roundIndex, name);
     const mine = pointsByHandOf(draft, roundIndex, draftNames[seat]);
     if (sameStoredValue(before, now) || sameStoredValue(mine, now)) return [];
-    const label = unitDisplay(stored, name).label;
-    return [
-      `${label}'s points by hand are now ${points(stored, name)}: Save replaces them with your ${points(draft, draftNames[seat])}.`,
-    ];
+    const who = unitDisplay(stored, name).label;
+    return [replacedHandLine(who, now?.points ?? null, mine?.points ?? null)];
   });
 }
 
@@ -182,6 +192,11 @@ export function replacedByBox(
   return [...replacedScores(states, roundIndex, room), ...replacedHands(states, roundIndex, room)];
 }
 
+const cannotBeSaved = (why: string) =>
+  `This room can't be corrected any more: ${why}. Your scores were not saved.`;
+
+export const HANDED_OVER_TEXT = cannotBeSaved('another admin changed who plays in it');
+
 /** Why an open box can not be saved: its room is no longer one to correct. */
 export function uncorrectableText(state: TournamentState, roundIndex: number, labels: RoundLabels): string {
   const round = destinationLabel(roundIndex, labels);
@@ -192,5 +207,5 @@ export function uncorrectableText(state: TournamentState, roundIndex: number, la
       : isCurrentRound(state, roundIndex)
         ? `${round} is in play again`
         : `${round} is no longer a past round`;
-  return `This room can't be corrected any more: ${why}. Your scores were not saved.`;
+  return cannotBeSaved(why);
 }

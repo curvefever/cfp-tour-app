@@ -12,10 +12,13 @@ import {
 } from '../../domain/tournament/__tests__/play-through';
 import { pointsByHandOf } from '../../domain/tournament/hand-points';
 import { goBack } from '../../domain/tournament/go-back';
+import { swapTeamMember } from '../../domain/tournament/member-swaps';
 import { setPointsByHand } from '../../domain/tournament/points-by-hand';
 import { renameIndividual } from '../../domain/tournament/roster-edits';
 import { UPPER_LOWER_GRAPH } from '../../domain/tournament/__tests__/upper-lower-graph';
 import { redrawAfterCorrection, wentOnBeforeCorrection } from '../../domain/tournament/past-room-corrections';
+import { swapSeats } from '../../domain/tournament/seat-swap';
+import { swapIndividual } from '../../domain/tournament/unit-swaps';
 import { withoutRoundsAsSent } from '../../domain/tournament/round-as-sent';
 import { SHARED_TIE_MARK, TIED_UNITS_MARK } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
@@ -728,6 +731,7 @@ describe('what the open box makes of another admin’s change (FFA 37)', () => {
 
     expect(box(view, key).value).toBe('90002');
     expect(view.getAllByText('Renamed Elsewhere').length).toBeGreaterThan(0);
+    expect(view.queryByText(/can't be corrected/)).toBeNull();
     fireEvent.blur(box(view, key));
     saveBox(view);
     expect(stored().scores[key]).toBe(90002);
@@ -777,6 +781,32 @@ describe('what the open box makes of another admin’s change (FFA 37)', () => {
     expect(view.queryByText(/can't be corrected/)).toBeNull();
   });
 
+  it('does not speak of their correction while the box is blocked', () => {
+    const { view, replace, start } = open();
+    typeScore(view, key, '90002');
+    const theirs = theirCorrection(start, { [other]: 90001 });
+    replace(theirs);
+    expect(view.getByText('Another admin corrected this room meanwhile.')).toBeTruthy();
+
+    replace(finishedState(theirs));
+
+    expect(view.getByText(/can't be corrected any more/)).toBeTruthy();
+    expect(view.queryByText('Another admin corrected this room meanwhile.')).toBeNull();
+  });
+
+  it('closes after a box that was left with nothing changed in it', () => {
+    const { view, replace, start } = open();
+    const stored = String(start.scores[key]);
+    fireEvent.focus(box(view, key));
+    fireEvent.change(box(view, key), { target: { value: '9' } });
+    fireEvent.change(box(view, key), { target: { value: stored } });
+    fireEvent.blur(box(view, key));
+
+    replace(goBack(start));
+
+    expect(view.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
   it('is not shown in the spectator view', () => {
     const { view, spectate } = open();
     typeScore(view, key, '90002');
@@ -784,5 +814,144 @@ describe('what the open box makes of another admin’s change (FFA 37)', () => {
     spectate();
 
     expect(view.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+});
+
+const HANDED_OVER =
+  "This room can't be corrected any more: another admin changed who plays in it. Your scores were not saved.";
+
+const saveButton = (view: ReturnType<typeof bracketOf>) =>
+  view.queryByRole('button', { name: 'Save' }) as HTMLButtonElement | null;
+
+describe.each([
+  ['FFA 37', afterFirstRound, 0],
+  ['teams of 31', teamsAfterFirstRound, 3],
+])('a seat of the room that changes hands under the open box (%s)', (_label, build, members) => {
+  const open = () => {
+    const start = build();
+    const [mine] = twoSeats(start);
+    const live = liveBracket(start);
+    openRoomA(live.view);
+    return { ...live, start, mine, name: box(live.view, mine).getAttribute('aria-label') };
+  };
+  /** Previous, the first unit of Room A traded with one of Room B, the round scored and Next Round. */
+  const swapped = (start: TournamentState) => {
+    const back = goBack(start);
+    const other = back.assignments[0].find((entry) => entry.room === 2)!.name;
+    const result = swapSeats(back, 0, unitOfSeat(start, 0), other);
+    if (!result.ok) throw new Error(result.error);
+    return { back, traded: result.state, next: pressNextRound(scoreCurrentRound(result.state, members)) };
+  };
+
+  it('keeps what was typed for its unit and switches Save off, step by step, also after a swap back', () => {
+    const { view, stored, replace, start, mine, name } = open();
+    typeScore(view, mine, '90002');
+    const { back, traded, next } = swapped(start);
+
+    [back, traded, next].forEach(replace);
+
+    expect(view.getByText(HANDED_OVER)).toBeTruthy();
+    expect(saveButton(view)?.disabled).toBe(true);
+    expect(box(view, mine).value).toBe('90002');
+    expect(box(view, mine).getAttribute('aria-label')).toBe(name);
+    replace(start);
+    expect(saveButton(view)?.disabled).toBe(true);
+    expect(stored().scores[mine]).toBe(start.scores[mine]);
+  });
+
+  it('does the same when the swap arrives in one snapshot', () => {
+    const { view, replace, start, mine, name } = open();
+    typeScore(view, mine, '90002');
+
+    replace(swapped(start).next);
+
+    expect(view.getByText(HANDED_OVER)).toBeTruthy();
+    expect(saveButton(view)?.disabled).toBe(true);
+    expect(box(view, mine).value).toBe('90002');
+    expect(box(view, mine).getAttribute('aria-label')).toBe(name);
+  });
+
+  it('closes when nothing was typed in it', () => {
+    const { view, replace, start } = open();
+
+    replace(swapped(start).next);
+
+    expect(saveButton(view)).toBeNull();
+    expect(view.queryByText(/can't be corrected/)).toBeNull();
+  });
+
+  it('still saves after Previous and Next Round with the same seats', () => {
+    const { view, stored, replace, start, mine } = open();
+    typeScore(view, mine, '90002');
+
+    replace(goBack(start));
+    replace(start);
+
+    expect(saveButton(view)?.disabled).toBe(false);
+    saveBox(view);
+    expect(stored().scores[mine]).toBe(90002);
+  });
+});
+
+describe('a player or member of the room replaced under the open box', () => {
+  const open = (start: TournamentState) => {
+    const [mine] = twoSeats(start);
+    const live = liveBracket(start);
+    openRoomA(live.view);
+    return { ...live, mine, name: box(live.view, mine).getAttribute('aria-label') };
+  };
+
+  it('a reserve takes a player’s seat: the typed score stays with the player, Save off (FFA 37)', () => {
+    const start: TournamentState = { ...afterFirstRound(), reserves: ['Reserve One'] };
+    const { view, replace, mine, name } = open(start);
+    typeScore(view, mine, '90002');
+    const back = goBack(start);
+    const replaced = swapIndividual(back, unitOfSeat(start, 0), 'Reserve One');
+    expect(replaced).not.toBe(back);
+
+    [back, replaced, pressNextRound(scoreCurrentRound(replaced, 0))].forEach(replace);
+
+    expect(view.getByText(HANDED_OVER)).toBeTruthy();
+    expect(saveButton(view)?.disabled).toBe(true);
+    expect(box(view, mine).value).toBe('90002');
+    expect(box(view, mine).getAttribute('aria-label')).toBe(name);
+  });
+
+  /** Previous, the room's scores cleared, its first team's first member replaced, the round scored and Next Round. */
+  const memberReplaced = (start: TournamentState) => {
+    const went = goBack(start);
+    const outside = Object.entries(went.scores).filter(([key]) => !key.startsWith('r0-rm1-'));
+    const back = { ...went, scores: Object.fromEntries(outside), absences: {} };
+    const replaced = swapTeamMember(back, unitOfSeat(start, 0), 0, { name: 'Newcomer' });
+    expect(replaced).not.toBe(back);
+    return [back, replaced, pressNextRound(scoreCurrentRound(replaced, 3))];
+  };
+
+  it('a member is replaced: the typed score stays with the member, Save off (teams of 31)', () => {
+    const start = teamsAfterFirstRound();
+    const { view, replace, mine, name } = open(start);
+    typeScore(view, mine, '90002');
+
+    memberReplaced(start).forEach(replace);
+
+    expect(view.getByText(HANDED_OVER)).toBeTruthy();
+    expect(saveButton(view)?.disabled).toBe(true);
+    expect(box(view, mine).value).toBe('90002');
+    expect(box(view, mine).getAttribute('aria-label')).toBe(name);
+  });
+
+  it('a member is replaced with the cursor in the box: what was typed stays visible', () => {
+    const start = teamsAfterFirstRound();
+    const { view, replace, mine, name } = open(start);
+    fireEvent.focus(box(view, mine));
+    fireEvent.change(box(view, mine), { target: { value: '90002' } });
+
+    memberReplaced(start).forEach(replace);
+
+    expect(box(view, mine).value).toBe('90002');
+    fireEvent.blur(box(view, mine));
+    expect(box(view, mine).value).toBe('90002');
+    expect(box(view, mine).getAttribute('aria-label')).toBe(name);
+    expect(saveButton(view)?.disabled).toBe(true);
   });
 });

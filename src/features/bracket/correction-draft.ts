@@ -7,8 +7,9 @@ import {
   type PastRoomTieDecision,
 } from '../../domain/tournament/past-room-corrections';
 import { detectTieBreaks } from '../../domain/tournament/room-ties';
-import { roomKeyPrefix } from '../../domain/tournament/scoring';
+import { roomKeyPrefix, scoredTeamSize, scoreKeysForPosition } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
+import { lossOf } from '../sync/score-seats';
 
 /** One thing done in a correction box: a score, an answer, a tie pick or points by hand, as a change of a state. */
 export type DraftEdit = (current: TournamentState) => TournamentState;
@@ -42,6 +43,25 @@ export const roomDiffers = (
   roundIndex: number,
   room: number,
 ): boolean => !sameStoredValue(roomValues(first, roundIndex, room), roomValues(second, roundIndex, room));
+
+/**
+ * Whether a box of the room has another holder in `state` than in `opened`: what was typed for one unit or member is
+ * not for the next. A rename is no change of holder. The seats are compared whatever has become of the tournament.
+ */
+export function handedOver(
+  opened: TournamentState,
+  state: TournamentState,
+  roundIndex: number,
+  room: number,
+): boolean {
+  const seats = { ...state, lifecycle: opened.lifecycle };
+  const numGames = opened.rounds[roundIndex].numGames;
+  const teamSize = scoredTeamSize(opened);
+  return opened.assignments[roundIndex]
+    .filter((entry) => entry.room === room)
+    .flatMap((_, position) => scoreKeysForPosition({ roundIndex, room, position, numGames, teamSize }))
+    .some((key) => lossOf(`scores/${key}`, opened, seats) === 'seat');
+}
 
 /** The room's score keys with the draft's value for each (no value for one the draft dropped). */
 function draftScores(state: TournamentState, draft: TournamentState, prefix: string) {

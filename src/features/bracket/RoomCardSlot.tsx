@@ -54,7 +54,7 @@ export function RoomCardSlot({
   if (!open) return card;
   return (
     <RoomCorrection
-      blocked={canCorrect ? null : uncorrectableText(state, roundIndex, labels)}
+      closed={canCorrect ? null : uncorrectableText(state, roundIndex, labels)}
       card={card}
       followKey={followKey}
       labels={labels}

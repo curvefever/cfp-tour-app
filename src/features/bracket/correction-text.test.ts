@@ -148,6 +148,16 @@ describe('what the open box says when the room changed under it', () => {
     expect(replacedByBox(ffa, ffa, withScore(ffa, key, 7), 0, 1)).toBeNull();
   });
 
+  it('does not list what the other admin left alone, nor points by hand Save would not change', () => {
+    const theirs = withScore(ffa, key, 150);
+    const name = nameAt(ffa, 2);
+    const hand = (points: number) => setPointsByHand(ffa, 0, name, { points, reason: 'late' });
+    expect(replacedByBox(ffa, theirs, withScore(theirs, 'r0-rm1-p3', 160), 0, 1)).toEqual([]);
+    const mine = setPointsByHand(theirs, 0, name, { points: 3, reason: 'late' });
+    expect(replacedByBox(ffa, theirs, mine, 0, 1)).toEqual([]);
+    expect(replacedByBox(ffa, hand(2), hand(2), 0, 1)).toEqual([]);
+  });
+
   it('lists no score when Save would replace none', () => {
     const theirs = withScore(ffa, key, 150);
     expect(replacedByBox(ffa, theirs, theirs, 0, 1)).toEqual([]);
@@ -160,10 +170,10 @@ describe('what the open box says when the room changed under it', () => {
       `${name} is now 150: Save replaces it with your 160.`,
     ]);
     expect(replacedByBox(ffa, withScore(ffa, key, null), withScore(ffa, key, 160), 0, 1)).toEqual([
-      `${name} is now no score: Save replaces it with your 160.`,
+      `${name} now has no score: Save stores your 160.`,
     ]);
     expect(replacedByBox(ffa, theirs, withScore(ffa, key, null), 0, 1)).toEqual([
-      `${name} is now 150: Save replaces it with your no score.`,
+      `${name} is now 150: Save clears it.`,
     ]);
   });
 
@@ -203,7 +213,10 @@ describe('what the open box says when the room changed under it', () => {
       `${name}'s points by hand are now 2: Save replaces them with your 0.`,
     ]);
     expect(replacedByBox(hand(2), ffa, hand(2), 0, 1)).toEqual([
-      `${name}'s points by hand are now none: Save replaces them with your 2.`,
+      `${name} now has no points by hand: Save stores your 2.`,
+    ]);
+    expect(replacedByBox(ffa, hand(2), ffa, 0, 1)).toEqual([
+      `${name}'s points by hand are now 2: Save clears them.`,
     ]);
   });
 });

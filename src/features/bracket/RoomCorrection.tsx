@@ -14,8 +14,8 @@ import { useTournamentApp } from '../tournament/TournamentProvider';
 import { roomRows } from '../../domain/tournament/room-rows';
 import { RoomCard } from './RoomCard';
 import { ScoreDraftProvider } from './ScoreDraftContext';
-import { correctionSave, draftOf, roomDiffers, type DraftEdit } from './correction-draft';
-import { correctRoomLabel, replacedByBox } from './correction-text';
+import { correctionSave, draftOf, handedOver, roomDiffers, type DraftEdit } from './correction-draft';
+import { correctRoomLabel, HANDED_OVER_TEXT, replacedByBox } from './correction-text';
 import { PastRoomAbsences } from './PastRoomAbsences';
 import { roundRoomContext } from './room-card-context';
 
@@ -30,18 +30,33 @@ function openRoomTies(draft: TournamentState, roundIndex: number, room: number) 
 }
 
 /**
+ * The tournament the box shows: the newest, until a box of the room changes hands. From then on it is, for good, the
+ * last one that had the same holders, so that what was typed stays beside the name it was typed for.
+ */
+function useSameHolders(newest: TournamentState, roundIndex: number, room: number) {
+  const [opened] = useState(newest);
+  const [held, setHeld] = useState({ state: newest, changed: false });
+  if (!held.changed && held.state !== newest) {
+    const changed = handedOver(opened, newest, roundIndex, room);
+    setHeld(changed ? { ...held, changed } : { state: newest, changed });
+  }
+  return { opened, state: held.changed ? held.state : newest, changed: held.changed };
+}
+
+/**
  * A past room opened for correction: its card on a draft of the state, whose boxes write to the draft until Save keeps
  * them (`correctPastRoom`) or Cancel drops them. A tie the typed scores leave in a pooling room is decided here too.
  * The draft is the tournament as it is now with what was done in the box, so it follows other admins' changes. When the
- * room can no longer be corrected (`blocked` says why), a box with something typed stays readable, any other closes.
+ * room can no longer be corrected (`closed` says why), or another player or member holds one of its boxes, a box with
+ * something typed stays readable, any other closes.
  */
 export function RoomCorrection({
-  state,
+  state: newest,
   roundIndex,
   roomIndex,
   followKey,
   labels,
-  blocked,
+  closed,
   card,
   onClose,
 }: {
@@ -51,18 +66,19 @@ export function RoomCorrection({
   followKey: string | null;
   labels: ReturnType<typeof bracketRoundLabels>;
   /** Why the room can no longer be corrected; null while it can. */
-  blocked: string | null;
+  closed: string | null;
   /** The room's card, shown in place of the box in the spectator view. */
   card: ReactNode;
   onClose: () => void;
 }) {
   const app = useTournamentApp();
   const room = roomIndex + 1;
+  const { opened, state, changed } = useSameHolders(newest, roundIndex, room);
+  const blocked = closed ?? (changed ? HANDED_OVER_TEXT : null);
   // What was done in the box, not a copy of the state: a seat not touched here always shows what is stored.
   const [edits, setEdits] = useState<DraftEdit[]>([]);
   const draft = useMemo(() => draftOf(state, edits), [state, edits]);
   const setDraft = (edit: DraftEdit) => setEdits((current) => [...current, edit]);
-  const [opened] = useState(state);
   // A score box hands over its value when it is left: until then what is typed is nowhere but in the box.
   const [typing, setTyping] = useState(false);
   const [decisions, setDecisions] = useState<Record<string, PastRoomTieDecision>>({});
