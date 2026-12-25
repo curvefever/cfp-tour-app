@@ -85,7 +85,7 @@ export function chooseShortSize(
 export const shortRounds = (bracket: Bracket): number =>
   bracket.rounds.length + ROUNDS_AFTER_THE_BRACKET_ROUNDS;
 
-const NUMBER_WORDS: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five' };
+const NUMBER_WORDS: Record<number, string> = { 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five' };
 /** A small number in words ("four"), else in figures. */
 export const inWords = (value: number): string => NUMBER_WORDS[value] ?? `${value}`;
 

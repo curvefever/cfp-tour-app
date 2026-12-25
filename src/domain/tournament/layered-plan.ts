@@ -486,16 +486,35 @@ type ExtraRound = { usualSize: number | null } | { typedSize: number } | { every
 
 type Sized = { chosen: Chosen; basis: Basis; extra?: ExtraRound };
 
+/** With full rooms and no typed rounds, what does not seat at the usual bracket rounds is tried longer. */
+const triesLonger = (basis: Basis): boolean =>
+  basis.roomSize.fullRooms === true &&
+  !headToHeadRooms(basis.roomSize) &&
+  basis.typed?.bracketRounds === undefined;
+
+/** The basis with one bracket round more at a time, while a bracket may have that many. */
+function longerBases(basis: Basis): Basis[] {
+  const usual = usualRounds(basis.typed?.levels ?? 2, basis.roomSize);
+  return Array.from({ length: Math.max(0, MAX_BRACKET_ROUNDS - usual) }, (_, index) => ({
+    ...basis,
+    extraRounds: index + 1,
+    searches: new Map(),
+  }));
+}
+
 /**
- * With full rooms, the size when the usual number of bracket rounds gives none: the size one more round gives, when it
- * is from 75% to 85% of those who play (no widening) with no room of a last-resort size.
+ * With full rooms, the size when the usual number of bracket rounds gives none: the size of the first longer bracket
+ * that is from 75% to 85% of those who play (no widening) with no room of a last-resort size.
  */
 function fullRoomsLonger(play: number, registered: number, basis: Basis): Sized | null {
-  if (!basis.roomSize.fullRooms || basis.typed?.bracketRounds !== undefined) return null;
-  const longer: Basis = { ...basis, extraRounds: 1, searches: new Map() };
-  const more = chooseSize(play, registered, longer);
-  const fits = more && more.widened === 0 && more.bracket.key[0] === 0;
-  return fits ? { chosen: more, basis: longer, extra: { usualSize: null } } : null;
+  if (!triesLonger(basis)) return null;
+  for (const longer of longerBases(basis)) {
+    const more = chooseSize(play, registered, longer);
+    if (more && more.widened === 0 && more.bracket.key[0] === 0) {
+      return { chosen: more, basis: longer, extra: { usualSize: null } };
+    }
+  }
+  return null;
 }
 
 /**
@@ -698,7 +717,7 @@ function bracketRoundsNumber(
       return app(
         value,
         value > usual
-          ? `${value} bracket rounds, one more than the usual ${usual} for ${levelWords(levelCount)} levels: ${held}`
+          ? `${value} bracket rounds, ${inWords(value - usual)} more than the usual ${usual} for ${levelWords(levelCount)} levels: ${held}`
           : `${value} bracket rounds, the usual ${usual} for ${levelWords(levelCount)} levels, one fewer than the ${usual + 1} the app tried: ${held}`,
       );
     }
@@ -938,27 +957,23 @@ function roundsWords(size: number, basis: Basis): string {
     return typed === undefined ? `${from} to ${to} bracket rounds` : `${typed} bracket rounds`;
   }
   const rounds = wantedRounds(basis, basis.typed?.levels ?? usualLevels(size, basis.roomSize));
-  return triesOneMore(basis)
-    ? `${rounds - 1} to ${rounds + 1} bracket rounds`
+  return triesLonger(basis)
+    ? `${rounds - 1} to ${MAX_BRACKET_ROUNDS} bracket rounds`
     : `${rounds - 1} or ${rounds} bracket rounds`;
 }
 
-/** With full rooms and no typed rounds, a typed size that does not seat at the usual rounds tries one more. */
-const triesOneMore = (basis: Basis): boolean =>
-  basis.roomSize.fullRooms === true &&
-  !headToHeadRooms(basis.roomSize) &&
-  basis.typed?.bracketRounds === undefined;
-
-/** The bracket for a typed size: at the usual rounds, else (`triesOneMore`) with one more round. */
+/** The bracket for a typed size: at the usual rounds, else (`triesLonger`) with as few more as seat it. */
 function typedSizeBracket(
   size: number,
   basis: Basis,
 ): { bracket: Bracket; basis: Basis; extra?: ExtraRound } | null {
   const bracket = bracketForSize(size, basis);
-  if (bracket || !triesOneMore(basis)) return bracket && { bracket, basis };
-  const longer: Basis = { ...basis, extraRounds: 1, searches: new Map() };
-  const more = bracketForSize(size, longer);
-  return more && { bracket: more, basis: longer, extra: { typedSize: size } };
+  if (bracket || !triesLonger(basis)) return bracket && { bracket, basis };
+  for (const longer of longerBases(basis)) {
+    const more = bracketForSize(size, longer);
+    if (more) return { bracket: more, basis: longer, extra: { typedSize: size } };
+  }
+  return null;
 }
 
 const roundNameOf = (first: number, entry: TypedTopCount): string =>

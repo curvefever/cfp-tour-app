@@ -67,6 +67,29 @@ const TABLE_REFUSAL =
 const NONE_REFUSAL =
   'A layered bracket for 2v2v2v2 needs at least 7 teams who play with no pooling phase, or 8 after a qualification table, so that its rooms are full. For a smaller field use a single elimination, or build the bracket by hand with the Custom bracket.';
 
+describe('large fields of rooms of four teams: more bracket rounds until a size seats', () => {
+  it('keeps one round more than usual at 82 registered', () => {
+    expect(planned({ registered: 82 }).bracketRounds.value).toBe(6);
+  });
+
+  it.each([83, 97, 109])('%i registered: at most 8 bracket rounds, every room full', (registered) => {
+    const plan = planned({ registered });
+    expect(plan.bracketRounds.value).toBe(7);
+    expect(plan.bracketRounds.reason).toContain('two more than the usual 5');
+    const rooms = plan.rounds.flatMap((round) => round.levels.flatMap((level) => level.rooms));
+    expect(rooms.every((seats) => seats === 4)).toBe(true);
+  });
+
+  it('takes a typed 64 in the bracket at 83 registered', () => {
+    const plan = planned({ registered: 83, typed: { inBracket: 64 } });
+    expect([plan.inBracket.value, plan.bracketRounds.value]).toEqual([64, 7]);
+  });
+
+  it('still refuses a typed 6 bracket rounds at 97 registered', () => {
+    expect(result({ registered: 97, typed: { bracketRounds: 6 } }).ok).toBe(false);
+  });
+});
+
 describe('the layered plan for rooms of four teams, after a table', () => {
   it.each([
     [12, '12:4/8:4'],
@@ -212,11 +235,11 @@ describe('typed numbers with rooms of four teams', () => {
     );
   });
 
-  it('refuses a typed size that seats in neither the usual rounds nor one more, naming sizes that do', () => {
+  it('refuses a typed size that seats in neither the usual rounds nor longer ones, naming sizes that do', () => {
     expect(result({ registered: 53, typed: { inBracket: 42 } })).toEqual({
       ok: false,
       message:
-        'No layered bracket seats 42 in the bracket in 4 to 6 bracket rounds. 40 or 44 in the bracket can be seated; or try another number of bracket rounds.',
+        'No layered bracket seats 42 in the bracket in 4 to 8 bracket rounds. 40 or 44 in the bracket can be seated; or try another number of bracket rounds.',
     });
   });
 

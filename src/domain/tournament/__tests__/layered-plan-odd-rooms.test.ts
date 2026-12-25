@@ -258,11 +258,11 @@ describe('the floors and the gaps', () => {
     },
   );
 
-  it('names the rounds tried after a table: 5 to 7 for rooms of three', () => {
+  it('names the rounds tried after a table: 5 to 8 for rooms of three', () => {
     const outcome = result(THREE, { registered: 60, typed: { inBracket: 13 } });
     expect(outcome.ok).toBe(false);
     expect(!outcome.ok && outcome.message).toContain(
-      'No layered bracket seats 13 in the bracket in 5 to 7 bracket rounds.',
+      'No layered bracket seats 13 in the bracket in 5 to 8 bracket rounds.',
     );
   });
 });
