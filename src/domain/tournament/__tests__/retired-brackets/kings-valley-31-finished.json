@@ -1,0 +1,2664 @@
+{
+  "title": "Frozen Kings Valley",
+  "players": [
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "P7",
+    "P8",
+    "P9",
+    "P10",
+    "P11",
+    "P12",
+    "P13",
+    "P14",
+    "P15",
+    "P16",
+    "P17",
+    "P18",
+    "P19",
+    "P20",
+    "P21",
+    "P22",
+    "P23",
+    "P24",
+    "P25",
+    "P26",
+    "P27",
+    "P28",
+    "P29",
+    "P30",
+    "P31"
+  ],
+  "reserves": [],
+  "reserveIndividuals": [],
+  "confirmations": {},
+  "confirmedCount": 31,
+  "tournamentId": "test-tournament-id",
+  "rounds": [
+    {
+      "byeCount": 0,
+      "isQual": true,
+      "isNoElim": true,
+      "isSemis": false,
+      "isFinal": false,
+      "advPerRoom": null,
+      "luckyCount": 0,
+      "roundNum": 1,
+      "players": 31,
+      "rooms": [8, 8, 8, 7],
+      "advTotal": 31
+    },
+    {
+      "byeCount": 0,
+      "isQual": true,
+      "isNoElim": true,
+      "isSemis": false,
+      "isFinal": false,
+      "advPerRoom": null,
+      "luckyCount": 0,
+      "roundNum": 2,
+      "players": 31,
+      "rooms": [8, 8, 8, 7],
+      "advTotal": 31
+    },
+    {
+      "byeCount": 0,
+      "isQual": true,
+      "isNoElim": true,
+      "isSemis": false,
+      "isFinal": false,
+      "advPerRoom": null,
+      "luckyCount": 0,
+      "roundNum": 3,
+      "players": 31,
+      "rooms": [8, 8, 8, 7],
+      "advTotal": 31
+    },
+    {
+      "byeCount": 0,
+      "isQual": false,
+      "isNoElim": false,
+      "isSemis": false,
+      "isFinal": false,
+      "advPerRoom": null,
+      "luckyCount": 0,
+      "roundNum": 4,
+      "players": 24,
+      "rooms": [8, 8, 8],
+      "advTotal": 20,
+      "isKingsValley": true,
+      "kvPromoteCounts": [2, 2, 2],
+      "kvDemoteCounts": [3, 4, 0],
+      "kvEliminateCount": 4
+    },
+    {
+      "byeCount": 0,
+      "isQual": false,
+      "isNoElim": false,
+      "isSemis": false,
+      "isFinal": false,
+      "advPerRoom": null,
+      "luckyCount": 0,
+      "roundNum": 5,
+      "players": 20,
+      "rooms": [7, 7, 6],
+      "advTotal": 18,
+      "isKingsValley": true,
+      "kvPromoteCounts": [2, 2, 2],
+      "kvDemoteCounts": [3, 4, 0],
+      "kvEliminateCount": 2
+    },
+    {
+      "byeCount": 0,
+      "isQual": false,
+      "isNoElim": false,
+      "isSemis": false,
+      "isFinal": false,
+      "advPerRoom": null,
+      "luckyCount": 0,
+      "roundNum": 6,
+      "players": 18,
+      "rooms": [6, 6, 6],
+      "advTotal": 15,
+      "isKingsValley": true,
+      "kvPromoteCounts": [2, 2, 3],
+      "kvDemoteCounts": [0, 0, 0],
+      "kvEliminateCount": 3
+    },
+    {
+      "byeCount": 0,
+      "isQual": false,
+      "isNoElim": false,
+      "isSemis": false,
+      "isFinal": false,
+      "advPerRoom": null,
+      "luckyCount": 0,
+      "roundNum": 7,
+      "players": 15,
+      "rooms": [8, 7],
+      "advTotal": 12,
+      "isKingsValley": true,
+      "kvPromoteCounts": [2, 2],
+      "kvDemoteCounts": [4, 0],
+      "kvEliminateCount": 3
+    },
+    {
+      "byeCount": 0,
+      "isQual": false,
+      "isNoElim": false,
+      "isSemis": false,
+      "isFinal": false,
+      "advPerRoom": null,
+      "luckyCount": 0,
+      "roundNum": 8,
+      "players": 12,
+      "rooms": [6, 6],
+      "advTotal": 8,
+      "isKingsValley": true,
+      "kvPromoteCounts": [2, 2],
+      "kvDemoteCounts": [0, 0],
+      "kvEliminateCount": 4
+    },
+    {
+      "byeCount": 0,
+      "isQual": false,
+      "isNoElim": false,
+      "isSemis": false,
+      "isFinal": true,
+      "advPerRoom": 1,
+      "luckyCount": 0,
+      "roundNum": 9,
+      "players": 8,
+      "rooms": [8],
+      "advTotal": 1,
+      "numGames": 3
+    }
+  ],
+  "curRound": 8,
+  "scores": {
+    "r0-rm1-p0": 9890,
+    "r0-rm1-p1": 9950,
+    "r0-rm1-p2": 9710,
+    "r0-rm1-p3": 9930,
+    "r0-rm1-p4": 10000,
+    "r0-rm1-p5": 9800,
+    "r0-rm1-p6": 9870,
+    "r0-rm1-p7": 9780,
+    "r0-rm2-p0": 9700,
+    "r0-rm2-p1": 9730,
+    "r0-rm2-p2": 9790,
+    "r0-rm2-p3": 9880,
+    "r0-rm2-p4": 9910,
+    "r0-rm2-p5": 9960,
+    "r0-rm2-p6": 9720,
+    "r0-rm2-p7": 9770,
+    "r0-rm3-p0": 9820,
+    "r0-rm3-p1": 9750,
+    "r0-rm3-p2": 9920,
+    "r0-rm3-p3": 9840,
+    "r0-rm3-p4": 9980,
+    "r0-rm3-p5": 9990,
+    "r0-rm3-p6": 9830,
+    "r0-rm3-p7": 9860,
+    "r0-rm4-p0": 9810,
+    "r0-rm4-p1": 9760,
+    "r0-rm4-p2": 9850,
+    "r0-rm4-p3": 9940,
+    "r0-rm4-p4": 9900,
+    "r0-rm4-p5": 9970,
+    "r0-rm4-p6": 9740,
+    "r1-rm1-p0": 9760,
+    "r1-rm4-p0": 9700,
+    "r1-rm2-p0": 9730,
+    "r1-rm3-p0": 9710,
+    "r1-rm1-p1": 9720,
+    "r1-rm2-p1": 9750,
+    "r1-rm3-p1": 9910,
+    "r1-rm4-p1": 9770,
+    "r1-rm3-p2": 9960,
+    "r1-rm2-p2": 9740,
+    "r1-rm1-p2": 9950,
+    "r1-rm4-p2": 9920,
+    "r1-rm1-p3": 9800,
+    "r1-rm3-p3": 9780,
+    "r1-rm2-p3": 9930,
+    "r1-rm1-p4": 9980,
+    "r1-rm4-p3": 9810,
+    "r1-rm2-p4": 9940,
+    "r1-rm3-p4": 9830,
+    "r1-rm1-p5": 10000,
+    "r1-rm4-p4": 9790,
+    "r1-rm3-p5": 9970,
+    "r1-rm2-p5": 9840,
+    "r1-rm2-p6": 9880,
+    "r1-rm4-p5": 9990,
+    "r1-rm1-p6": 9820,
+    "r1-rm3-p6": 9850,
+    "r1-rm3-p7": 9900,
+    "r1-rm1-p7": 9870,
+    "r1-rm4-p6": 9890,
+    "r1-rm2-p7": 9860,
+    "r2-rm1-p0": 9790,
+    "r2-rm2-p0": 9780,
+    "r2-rm3-p0": 9760,
+    "r2-rm4-p0": 9810,
+    "r2-rm1-p1": 9800,
+    "r2-rm4-p1": 9770,
+    "r2-rm3-p1": 9740,
+    "r2-rm2-p1": 9720,
+    "r2-rm3-p2": 9750,
+    "r2-rm2-p2": 9980,
+    "r2-rm1-p2": 9990,
+    "r2-rm1-p3": 9730,
+    "r2-rm2-p3": 10000,
+    "r2-rm3-p3": 9970,
+    "r2-rm4-p2": 9960,
+    "r2-rm3-p4": 9820,
+    "r2-rm2-p4": 9950,
+    "r2-rm4-p3": 9940,
+    "r2-rm1-p4": 9930,
+    "r2-rm3-p5": 9840,
+    "r2-rm4-p4": 9920,
+    "r2-rm2-p5": 9830,
+    "r2-rm1-p5": 9860,
+    "r2-rm2-p6": 9880,
+    "r2-rm1-p6": 9850,
+    "r2-rm4-p5": 9890,
+    "r2-rm3-p6": 9870,
+    "r2-rm2-p7": 9910,
+    "r2-rm3-p7": 9700,
+    "r2-rm4-p6": 9710,
+    "r2-rm1-p7": 9900,
+    "r3-rm1-p0": 9790,
+    "r3-rm1-p1": 9840,
+    "r3-rm1-p2": 9980,
+    "r3-rm1-p3": 9780,
+    "r3-rm1-p4": 9930,
+    "r3-rm1-p5": 9960,
+    "r3-rm1-p6": 9940,
+    "r3-rm1-p7": 9830,
+    "r3-rm2-p0": 9860,
+    "r3-rm2-p1": 9770,
+    "r3-rm2-p2": 9870,
+    "r3-rm2-p3": 9920,
+    "r3-rm2-p4": 9800,
+    "r3-rm2-p5": 9810,
+    "r3-rm2-p6": 9970,
+    "r3-rm2-p7": 9950,
+    "r3-rm3-p0": 9850,
+    "r3-rm3-p1": 9990,
+    "r3-rm3-p2": 10000,
+    "r3-rm3-p3": 9910,
+    "r3-rm3-p4": 9900,
+    "r3-rm3-p5": 9820,
+    "r3-rm3-p6": 9890,
+    "r3-rm3-p7": 9880,
+    "r4-rm1-p0": 9880,
+    "r4-rm1-p1": 9900,
+    "r4-rm1-p2": 9920,
+    "r4-rm1-p3": 9930,
+    "r4-rm1-p4": 9980,
+    "r4-rm1-p5": 9890,
+    "r4-rm1-p6": 9910,
+    "r4-rm2-p0": 9970,
+    "r4-rm2-p1": 9830,
+    "r4-rm2-p2": 9840,
+    "r4-rm2-p3": 9940,
+    "r4-rm2-p4": 9990,
+    "r4-rm2-p5": 9860,
+    "r4-rm2-p6": 9870,
+    "r4-rm3-p0": 10000,
+    "r4-rm3-p1": 9810,
+    "r4-rm3-p2": 9820,
+    "r4-rm3-p3": 9850,
+    "r4-rm3-p4": 9950,
+    "r4-rm3-p5": 9960,
+    "r5-rm1-p0": 9930,
+    "r5-rm1-p1": 9850,
+    "r5-rm1-p2": 9860,
+    "r5-rm1-p3": 9910,
+    "r5-rm1-p4": 9960,
+    "r5-rm1-p5": 9940,
+    "r5-rm2-p0": 9920,
+    "r5-rm2-p1": 9890,
+    "r5-rm2-p2": 9900,
+    "r5-rm2-p3": 9880,
+    "r5-rm2-p4": 9950,
+    "r5-rm2-p5": 9970,
+    "r5-rm3-p0": 9830,
+    "r5-rm3-p1": 9840,
+    "r5-rm3-p2": 10000,
+    "r5-rm3-p3": 9980,
+    "r5-rm3-p4": 9870,
+    "r5-rm3-p5": 9990,
+    "r6-rm1-p0": 9980,
+    "r6-rm1-p1": 9970,
+    "r6-rm1-p2": 9960,
+    "r6-rm1-p3": 9900,
+    "r6-rm1-p4": 9870,
+    "r6-rm1-p5": 9880,
+    "r6-rm1-p6": 10000,
+    "r6-rm1-p7": 9990,
+    "r6-rm2-p0": 9890,
+    "r6-rm2-p1": 9910,
+    "r6-rm2-p2": 9920,
+    "r6-rm2-p3": 9860,
+    "r6-rm2-p4": 9940,
+    "r6-rm2-p5": 9950,
+    "r6-rm2-p6": 9930,
+    "r7-rm1-p0": 9960,
+    "r7-rm1-p1": 9920,
+    "r7-rm1-p2": 9930,
+    "r7-rm1-p3": 9940,
+    "r7-rm1-p4": 9900,
+    "r7-rm1-p5": 9910,
+    "r7-rm2-p0": 9950,
+    "r7-rm2-p1": 9970,
+    "r7-rm2-p2": 9990,
+    "r7-rm2-p3": 10000,
+    "r7-rm2-p4": 9890,
+    "r7-rm2-p5": 9980
+  },
+  "finalScores": {
+    "game1-P9": 100,
+    "game1-P1": 93,
+    "game1-P4": 86,
+    "game1-P5": 79,
+    "game1-P28": 72,
+    "game1-P29": 65,
+    "game1-P11": 58,
+    "game1-P10": 51,
+    "game2-P9": 100,
+    "game2-P1": 93,
+    "game2-P4": 86,
+    "game2-P5": 79,
+    "game2-P28": 72,
+    "game2-P29": 65,
+    "game2-P11": 58,
+    "game2-P10": 51,
+    "game3-P9": 100,
+    "game3-P1": 93,
+    "game3-P4": 86,
+    "game3-P5": 79,
+    "game3-P28": 72,
+    "game3-P29": 65,
+    "game3-P11": 58,
+    "game3-P10": 51
+  },
+  "assignments": [
+    [
+      {
+        "name": "P27",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P22",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P5",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P21",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P29",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P10",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P26",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P9",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P4",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P7",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P11",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P17",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P20",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P23",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P6",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P8",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P12",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P2",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P19",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P15",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P30",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P28",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P24",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P14",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P13",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P3",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P25",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P18",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P16",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P31",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P1",
+        "room": 4,
+        "isLucky": false
+      }
+    ],
+    [
+      {
+        "name": "P23",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P29",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P31",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P28",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P30",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P20",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P18",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P22",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P17",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P21",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P16",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P19",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P27",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P25",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P14",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P11",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P26",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P15",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P8",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P13",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P24",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P10",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P7",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P3",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P12",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P9",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P6",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P1",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P4",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P2",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P5",
+        "room": 2,
+        "isLucky": false
+      }
+    ],
+    [
+      {
+        "name": "P12",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P13",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P15",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P10",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P11",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P14",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P17",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P19",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P16",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P2",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P3",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P18",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P1",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P5",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P4",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P26",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P7",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P6",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P9",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P24",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P8",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P27",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P22",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P20",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P25",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P21",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P23",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P29",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P31",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P30",
+        "room": 4,
+        "isLucky": false
+      },
+      {
+        "name": "P28",
+        "room": 1,
+        "isLucky": false
+      }
+    ],
+    [
+      {
+        "name": "P23",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P3",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P15",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P28",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P10",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P17",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P11",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P1",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P5",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P29",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P4",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P13",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P22",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P20",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P14",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P16",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P2",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P18",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P19",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P12",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P9",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P26",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P6",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P7",
+        "room": 3,
+        "isLucky": false
+      }
+    ],
+    [
+      {
+        "name": "P15",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P17",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P11",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P10",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P3",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P14",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P16",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P1",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P23",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P28",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P13",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P4",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P19",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P18",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P5",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P20",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P22",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P29",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P12",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P9",
+        "room": 3,
+        "isLucky": false
+      }
+    ],
+    [
+      {
+        "name": "P3",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P10",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P11",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P16",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P4",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P1",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P17",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P14",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P15",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P13",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P5",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P9",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P18",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P19",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P28",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P23",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P12",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "P29",
+        "room": 3,
+        "isLucky": false
+      }
+    ],
+    [
+      {
+        "name": "P4",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P1",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P3",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P16",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P11",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P10",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P9",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P5",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P17",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P15",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P14",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P13",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P28",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P29",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P23",
+        "room": 2,
+        "isLucky": false
+      }
+    ],
+    [
+      {
+        "name": "P9",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P5",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P4",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P1",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P29",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P28",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P3",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P16",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P10",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P11",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P23",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "P14",
+        "room": 2,
+        "isLucky": false
+      }
+    ],
+    [
+      {
+        "name": "P9",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P1",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P4",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P5",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P28",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P29",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P11",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "P10",
+        "room": 1,
+        "isLucky": false
+      }
+    ]
+  ],
+  "luckyLosers": [[], [], [], [], [], [], [], [], []],
+  "byes": [[], [], [], [], [], [], [], [], []],
+  "poolingByeCounts": {},
+  "roomHistory": {
+    "P22|P27": 0,
+    "P27|P5": 0,
+    "P21|P27": 0,
+    "P27|P29": 2,
+    "P10|P27": 0,
+    "P26|P27": 0,
+    "P27|P9": 1,
+    "P22|P5": 0,
+    "P21|P22": 0,
+    "P22|P29": 1,
+    "P10|P22": 0,
+    "P22|P26": 1,
+    "P22|P9": 2,
+    "P21|P5": 1,
+    "P29|P5": 0,
+    "P10|P5": 0,
+    "P26|P5": 2,
+    "P5|P9": 0,
+    "P21|P29": 0,
+    "P10|P21": 2,
+    "P21|P26": 0,
+    "P21|P9": 0,
+    "P10|P29": 0,
+    "P26|P29": 1,
+    "P29|P9": 0,
+    "P10|P26": 0,
+    "P10|P9": 0,
+    "P26|P9": 0,
+    "P4|P7": 0,
+    "P11|P4": 1,
+    "P17|P4": 0,
+    "P20|P4": 0,
+    "P23|P4": 1,
+    "P4|P6": 2,
+    "P4|P8": 2,
+    "P11|P7": 0,
+    "P17|P7": 0,
+    "P20|P7": 2,
+    "P23|P7": 0,
+    "P6|P7": 0,
+    "P7|P8": 0,
+    "P11|P17": 0,
+    "P11|P20": 0,
+    "P11|P23": 1,
+    "P11|P6": 0,
+    "P11|P8": 0,
+    "P17|P20": 0,
+    "P17|P23": 2,
+    "P17|P6": 1,
+    "P17|P8": 1,
+    "P20|P23": 0,
+    "P20|P6": 0,
+    "P20|P8": 0,
+    "P23|P6": 0,
+    "P23|P8": 0,
+    "P6|P8": 2,
+    "P12|P2": 1,
+    "P12|P19": 1,
+    "P12|P15": 0,
+    "P12|P30": 0,
+    "P12|P28": 2,
+    "P12|P24": 1,
+    "P12|P14": 0,
+    "P19|P2": 2,
+    "P15|P2": 0,
+    "P2|P30": 0,
+    "P2|P28": 0,
+    "P2|P24": 1,
+    "P14|P2": 0,
+    "P15|P19": 0,
+    "P19|P30": 0,
+    "P19|P28": 0,
+    "P19|P24": 1,
+    "P14|P19": 0,
+    "P15|P30": 0,
+    "P15|P28": 0,
+    "P15|P24": 2,
+    "P14|P15": 1,
+    "P28|P30": 0,
+    "P24|P30": 0,
+    "P14|P30": 2,
+    "P24|P28": 0,
+    "P14|P28": 0,
+    "P14|P24": 0,
+    "P13|P3": 0,
+    "P13|P25": 0,
+    "P13|P18": 0,
+    "P13|P16": 1,
+    "P13|P31": 0,
+    "P1|P13": 2,
+    "P25|P3": 2,
+    "P18|P3": 2,
+    "P16|P3": 0,
+    "P3|P31": 1,
+    "P1|P3": 0,
+    "P18|P25": 2,
+    "P16|P25": 0,
+    "P25|P31": 0,
+    "P1|P25": 1,
+    "P16|P18": 0,
+    "P18|P31": 0,
+    "P1|P18": 1,
+    "P16|P31": 2,
+    "P1|P16": 0,
+    "P1|P31": 0,
+    "P23|P30": 1,
+    "P16|P23": 2,
+    "P23|P27": 1,
+    "P13|P23": 1,
+    "P23|P9": 1,
+    "P16|P30": 1,
+    "P27|P30": 1,
+    "P11|P30": 1,
+    "P13|P30": 1,
+    "P30|P9": 1,
+    "P30|P4": 2,
+    "P16|P27": 1,
+    "P11|P16": 1,
+    "P16|P9": 1,
+    "P16|P4": 1,
+    "P11|P27": 1,
+    "P13|P27": 2,
+    "P27|P4": 1,
+    "P11|P13": 1,
+    "P11|P9": 2,
+    "P13|P9": 1,
+    "P13|P4": 1,
+    "P4|P9": 1,
+    "P19|P29": 2,
+    "P24|P29": 1,
+    "P12|P29": 1,
+    "P2|P29": 2,
+    "P19|P22": 1,
+    "P22|P24": 1,
+    "P12|P22": 2,
+    "P2|P22": 1,
+    "P19|P26": 1,
+    "P24|P26": 2,
+    "P12|P26": 1,
+    "P2|P26": 1,
+    "P20|P31": 1,
+    "P21|P31": 1,
+    "P14|P31": 1,
+    "P15|P31": 2,
+    "P31|P7": 1,
+    "P31|P5": 2,
+    "P20|P21": 1,
+    "P14|P20": 1,
+    "P15|P20": 1,
+    "P20|P3": 1,
+    "P20|P5": 1,
+    "P14|P21": 2,
+    "P15|P21": 1,
+    "P21|P7": 1,
+    "P21|P3": 1,
+    "P14|P7": 1,
+    "P14|P3": 1,
+    "P14|P5": 1,
+    "P15|P7": 1,
+    "P15|P3": 1,
+    "P15|P5": 2,
+    "P3|P7": 1,
+    "P5|P7": 1,
+    "P3|P5": 1,
+    "P18|P28": 2,
+    "P17|P28": 1,
+    "P25|P28": 2,
+    "P28|P8": 1,
+    "P10|P28": 1,
+    "P28|P6": 1,
+    "P1|P28": 1,
+    "P17|P18": 1,
+    "P18|P8": 1,
+    "P10|P18": 1,
+    "P18|P6": 1,
+    "P17|P25": 1,
+    "P10|P17": 1,
+    "P1|P17": 1,
+    "P25|P8": 1,
+    "P10|P25": 1,
+    "P25|P6": 1,
+    "P10|P8": 2,
+    "P1|P8": 1,
+    "P10|P6": 2,
+    "P1|P10": 1,
+    "P1|P6": 1,
+    "P11|P12": 2,
+    "P12|P3": 2,
+    "P12|P18": 2,
+    "P12|P9": 2,
+    "P12|P25": 2,
+    "P11|P3": 2,
+    "P11|P18": 2,
+    "P11|P22": 2,
+    "P11|P25": 2,
+    "P11|P28": 2,
+    "P3|P9": 2,
+    "P22|P3": 2,
+    "P28|P3": 2,
+    "P18|P9": 2,
+    "P18|P22": 2,
+    "P25|P9": 2,
+    "P28|P9": 2,
+    "P22|P25": 2,
+    "P22|P28": 2,
+    "P13|P19": 2,
+    "P13|P2": 2,
+    "P13|P7": 2,
+    "P13|P20": 2,
+    "P13|P29": 2,
+    "P1|P19": 2,
+    "P19|P7": 2,
+    "P19|P27": 2,
+    "P19|P20": 2,
+    "P1|P2": 2,
+    "P2|P7": 2,
+    "P2|P27": 2,
+    "P2|P20": 2,
+    "P1|P7": 2,
+    "P1|P27": 2,
+    "P1|P20": 2,
+    "P1|P29": 2,
+    "P27|P7": 2,
+    "P29|P7": 2,
+    "P20|P27": 2,
+    "P20|P29": 2,
+    "P15|P17": 2,
+    "P15|P16": 2,
+    "P15|P26": 2,
+    "P15|P23": 2,
+    "P16|P17": 2,
+    "P17|P5": 2,
+    "P17|P26": 2,
+    "P17|P24": 2,
+    "P17|P31": 2,
+    "P16|P5": 2,
+    "P16|P26": 2,
+    "P16|P24": 2,
+    "P24|P5": 2,
+    "P23|P5": 2,
+    "P23|P26": 2,
+    "P26|P31": 2,
+    "P23|P24": 2,
+    "P24|P31": 2,
+    "P23|P31": 2,
+    "P10|P14": 2,
+    "P10|P4": 2,
+    "P10|P30": 2,
+    "P14|P4": 2,
+    "P14|P6": 2,
+    "P14|P8": 2,
+    "P21|P4": 2,
+    "P21|P6": 2,
+    "P30|P6": 2,
+    "P21|P8": 2,
+    "P30|P8": 2,
+    "P21|P30": 2
+  },
+  "pendingBracketSeeds": {},
+  "qualTable": [
+    {
+      "name": "P23",
+      "totalFP": 20,
+      "totalScore": 29590,
+      "played": 3,
+      "roomShare": 1.0038857927037972,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9960,
+          "rank": 1,
+          "points": 10,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9760,
+          "rank": 7,
+          "points": 2,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9870,
+          "rank": 2,
+          "points": 8,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P3",
+      "totalFP": 18,
+      "totalScore": 29630,
+      "played": 3,
+      "roomShare": 1.0029496242935503,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9760,
+          "rank": 6,
+          "points": 2,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9880,
+          "rank": 3,
+          "points": 6,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9990,
+          "rank": 1,
+          "points": 10,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P15",
+      "totalFP": 18,
+      "totalScore": 29540,
+      "played": 3,
+      "roomShare": 1.000890030955357,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9840,
+          "rank": 5,
+          "points": 4,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9940,
+          "rank": 1,
+          "points": 10,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9760,
+          "rank": 5,
+          "points": 4,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P28",
+      "totalFP": 17,
+      "totalScore": 29600,
+      "played": 3,
+      "roomShare": 1.0002083573568754,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9990,
+          "rank": 1,
+          "points": 10,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9710,
+          "rank": 8,
+          "points": 1,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9900,
+          "rank": 3,
+          "points": 6,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P10",
+      "totalFP": 16.5,
+      "totalScore": 29580,
+      "played": 3,
+      "roomShare": 0.999758115338309,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9800,
+          "rank": 6,
+          "points": 3,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9970,
+          "rank": 1,
+          "points": 10,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9810,
+          "rank": 5,
+          "points": 3.5,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P17",
+      "totalFP": 16,
+      "totalScore": 29580,
+      "played": 3,
+      "roomShare": 1.0034647861441137,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9880,
+          "rank": 3,
+          "points": 6,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9960,
+          "rank": 2,
+          "points": 8,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9740,
+          "rank": 7,
+          "points": 2,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P11",
+      "totalFP": 16,
+      "totalScore": 29570,
+      "played": 3,
+      "roomShare": 1.0014741425206268,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9790,
+          "rank": 4,
+          "points": 5,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9980,
+          "rank": 2,
+          "points": 8,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9800,
+          "rank": 6,
+          "points": 3,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P1",
+      "totalFP": 16,
+      "totalScore": 29640,
+      "played": 3,
+      "roomShare": 1.0014128425681201,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9740,
+          "rank": 7,
+          "points": 1,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9900,
+          "rank": 4,
+          "points": 5,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 10000,
+          "rank": 1,
+          "points": 10,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P5",
+      "totalFP": 16,
+      "totalScore": 29540,
+      "played": 3,
+      "roomShare": 1.0011770316937172,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9710,
+          "rank": 8,
+          "points": 1,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9860,
+          "rank": 4,
+          "points": 5,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9970,
+          "rank": 1,
+          "points": 10,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P29",
+      "totalFP": 16,
+      "totalScore": 29610,
+      "played": 3,
+      "roomShare": 1.00079378653256,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 10000,
+          "rank": 1,
+          "points": 10,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9700,
+          "rank": 7,
+          "points": 1,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9910,
+          "rank": 4,
+          "points": 5,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P4",
+      "totalFP": 16,
+      "totalScore": 29530,
+      "played": 3,
+      "roomShare": 1.0000780798823936,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9700,
+          "rank": 8,
+          "points": 1,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9870,
+          "rank": 4,
+          "points": 5,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9960,
+          "rank": 1,
+          "points": 10,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P13",
+      "totalFP": 15.5,
+      "totalScore": 29590,
+      "played": 3,
+      "roomShare": 0.9997817672556931,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9810,
+          "rank": 5,
+          "points": 3.5,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 10000,
+          "rank": 1,
+          "points": 10,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9780,
+          "rank": 7,
+          "points": 2,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P22",
+      "totalFP": 15,
+      "totalScore": 29580,
+      "played": 3,
+      "roomShare": 1.0006331168067397,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9950,
+          "rank": 2,
+          "points": 8,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9770,
+          "rank": 6,
+          "points": 2,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9860,
+          "rank": 4,
+          "points": 5,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P20",
+      "totalFP": 15,
+      "totalScore": 29540,
+      "played": 3,
+      "roomShare": 1.000602698274471,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9910,
+          "rank": 2,
+          "points": 8,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9750,
+          "rank": 6,
+          "points": 3,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9880,
+          "rank": 5,
+          "points": 4,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P14",
+      "totalFP": 15,
+      "totalScore": 29560,
+      "played": 3,
+      "roomShare": 0.999851519936577,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9860,
+          "rank": 4,
+          "points": 5,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9930,
+          "rank": 2,
+          "points": 8,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9770,
+          "rank": 6,
+          "points": 2,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P16",
+      "totalFP": 14.5,
+      "totalScore": 29600,
+      "played": 3,
+      "roomShare": 1.0026401803961649,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9900,
+          "rank": 3,
+          "points": 5.5,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9950,
+          "rank": 3,
+          "points": 6,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9750,
+          "rank": 6,
+          "points": 3,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P2",
+      "totalFP": 14.5,
+      "totalScore": 29620,
+      "played": 3,
+      "roomShare": 1.000895894187214,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9750,
+          "rank": 8,
+          "points": 1,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9890,
+          "rank": 3,
+          "points": 5.5,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9980,
+          "rank": 2,
+          "points": 8,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P18",
+      "totalFP": 14.5,
+      "totalScore": 29580,
+      "played": 3,
+      "roomShare": 1.0002413933077396,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9940,
+          "rank": 2,
+          "points": 7.5,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9910,
+          "rank": 3,
+          "points": 6,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9730,
+          "rank": 8,
+          "points": 1,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P19",
+      "totalFP": 14.5,
+      "totalScore": 29560,
+      "played": 3,
+      "roomShare": 0.9988806048516438,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9920,
+          "rank": 3,
+          "points": 6,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9920,
+          "rank": 2,
+          "points": 7.5,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9720,
+          "rank": 8,
+          "points": 1,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P12",
+      "totalFP": 14,
+      "totalScore": 29600,
+      "played": 3,
+      "roomShare": 1.0010753221948347,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9820,
+          "rank": 7,
+          "points": 2,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9990,
+          "rank": 1,
+          "points": 10,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9790,
+          "rank": 7,
+          "points": 2,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P9",
+      "totalFP": 14,
+      "totalScore": 29530,
+      "played": 3,
+      "roomShare": 0.9981437954617153,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9780,
+          "rank": 7,
+          "points": 2,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9820,
+          "rank": 5,
+          "points": 4,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9930,
+          "rank": 2,
+          "points": 8,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P26",
+      "totalFP": 13.5,
+      "totalScore": 29500,
+      "played": 3,
+      "roomShare": 0.9996260761777233,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9870,
+          "rank": 5,
+          "points": 4,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9810,
+          "rank": 4,
+          "points": 4.5,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9820,
+          "rank": 4,
+          "points": 5,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P6",
+      "totalFP": 13.5,
+      "totalScore": 29510,
+      "played": 3,
+      "roomShare": 0.999363353460363,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9720,
+          "rank": 7,
+          "points": 2,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9850,
+          "rank": 5,
+          "points": 4,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9940,
+          "rank": 2,
+          "points": 7.5,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P7",
+      "totalFP": 13,
+      "totalScore": 29520,
+      "played": 3,
+      "roomShare": 0.9998970241067284,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9730,
+          "rank": 6,
+          "points": 3,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9840,
+          "rank": 5,
+          "points": 4,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9950,
+          "rank": 3,
+          "points": 6,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P21",
+      "totalFP": 12.5,
+      "totalScore": 29560,
+      "played": 3,
+      "roomShare": 1.000087086834202,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9930,
+          "rank": 3,
+          "points": 6,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9740,
+          "rank": 7,
+          "points": 2,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9890,
+          "rank": 4,
+          "points": 4.5,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P8",
+      "totalFP": 12.5,
+      "totalScore": 29520,
+      "played": 3,
+      "roomShare": 0.9997105292144028,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9770,
+          "rank": 5,
+          "points": 4,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9830,
+          "rank": 6,
+          "points": 3,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9920,
+          "rank": 3,
+          "points": 5.5,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P24",
+      "totalFP": 12.5,
+      "totalScore": 29460,
+      "played": 3,
+      "roomShare": 0.9980246348183406,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9830,
+          "rank": 6,
+          "points": 3,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9790,
+          "rank": 5,
+          "points": 3.5,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9840,
+          "rank": 3,
+          "points": 6,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P31",
+      "totalFP": 12,
+      "totalScore": 29400,
+      "played": 3,
+      "roomShare": 0.996834633362854,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9970,
+          "rank": 1,
+          "points": 10,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9730,
+          "rank": 8,
+          "points": 1,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9700,
+          "rank": 8,
+          "points": 1,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P27",
+      "totalFP": 11,
+      "totalScore": 29520,
+      "played": 3,
+      "roomShare": 0.996961156623267,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9890,
+          "rank": 4,
+          "points": 5,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9800,
+          "rank": 6,
+          "points": 3,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9830,
+          "rank": 6,
+          "points": 3,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P25",
+      "totalFP": 10.5,
+      "totalScore": 29480,
+      "played": 3,
+      "roomShare": 0.9968617392828635,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9850,
+          "rank": 4,
+          "points": 4.5,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9780,
+          "rank": 7,
+          "points": 2,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9850,
+          "rank": 5,
+          "points": 4,
+          "bye": false
+        }
+      ]
+    },
+    {
+      "name": "P30",
+      "totalFP": 10,
+      "totalScore": 29410,
+      "played": 3,
+      "roomShare": 0.9937948834570425,
+      "rounds": [
+        {
+          "roundIndex": 0,
+          "score": 9980,
+          "rank": 2,
+          "points": 8,
+          "bye": false
+        },
+        {
+          "roundIndex": 1,
+          "score": 9720,
+          "rank": 8,
+          "points": 1,
+          "bye": false
+        },
+        {
+          "roundIndex": 2,
+          "score": 9710,
+          "rank": 7,
+          "points": 1,
+          "bye": false
+        }
+      ]
+    }
+  ],
+  "groups": [],
+  "groupStandings": {},
+  "tieResolutions": {},
+  "absences": {},
+  "backFromAbsence": {},
+  "declaredAbsent": {},
+  "waterfallSteps": [],
+  "defenderChanges": {},
+  "withdrawnUnits": [],
+  "returnedUnits": [],
+  "membersWhoLeftAfterPlaying": [],
+  "memberChanges": {},
+  "anonymousFinalists": [],
+  "reserveOpen": false,
+  "started": true,
+  "cfg": {
+    "n": 31,
+    "poolingPhase": "qual-table",
+    "qualAdv": 24,
+    "groupSize": 4,
+    "roundRobinMode": "single",
+    "qualifiersPerGroup": 2
+  },
+  "scheduleLogic": "kings-valley",
+  "gameFormat": "ffa-individual",
+  "gamemodeConfig": {
+    "qualRounds": 3,
+    "swissRounds": 5,
+    "nonCountingRounds": 0,
+    "teamScoringRule": "sum-members",
+    "roomSize": {
+      "min": 6,
+      "max": 8,
+      "ideal": 8,
+      "lastResort": [5, 9, 4, 10]
+    },
+    "semisSize": 16,
+    "finalSize": 8,
+    "scoring": "fairpoints",
+    "rulesVersion": 3,
+    "drawPublication": "adaptive",
+    "bracketPhase": "kings-valley",
+    "finalsGames": 3,
+    "semisGames": 1,
+    "grandFinalWbTarget": 2,
+    "grandFinalLbTarget": 3
+  },
+  "roundsAsSent": {},
+  "scoreCorrections": [],
+  "pointsByHand": {},
+  "missedGroupMatches": {},
+  "settings": {
+    "scheduleLogic": "kings-valley",
+    "gameFormat": "ffa-individual",
+    "scoring": "fairpoints",
+    "positionalPointsTable": "",
+    "matchResultPoints": "3, 2, 1, 0",
+    "tieMargin": "",
+    "drawPublication": "adaptive",
+    "poolingPhase": "qual-table",
+    "poolingDefaultsVersion": "",
+    "qualAdv": "24",
+    "nonCountingRounds": "0",
+    "groupSize": "4",
+    "roundRobinMode": "single",
+    "qualifiersPerGroup": "2",
+    "groupExit": "per-group",
+    "finalsGames": "3",
+    "semisGames": "1",
+    "finalsBestOf": "",
+    "semisBestOf": "",
+    "poolingGames": "1",
+    "poolingBestOf": "",
+    "bracketGames": "1",
+    "bracketBestOf": "",
+    "losersGames": "1",
+    "losersBestOf": "",
+    "matchOverrides": "",
+    "grandFinalWbTarget": "2",
+    "grandFinalLbTarget": "3",
+    "lbQualifiers": "2",
+    "semisOverride": "",
+    "finalOverride": "",
+    "qualRoundsOverride": "",
+    "swissRoundsOverride": "",
+    "eliminationRoundTargets": "",
+    "eliminationSeedingOverrides": "",
+    "waterfallGraph": "",
+    "waterfallNumberedFrom": "",
+    "finalsUnevenWins": "",
+    "finalsUpperWins": "",
+    "finalsLowerWins": "",
+    "layeredExpected": "",
+    "layeredInBracket": "",
+    "layeredRounds": "",
+    "layeredLevels": "",
+    "layeredTop": "",
+    "layeredTopCounts": "",
+    "layeredSemiOthers": "",
+    "ladderExpected": "",
+    "ladderInLadder": "",
+    "ladderRounds": "",
+    "ladderOutCounts": "",
+    "gamesTarget": "",
+    "oddCountStrategy": "",
+    "teamScoringRule": ""
+  }
+}
