@@ -6,6 +6,37 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## B4 stage 1: the layered bracket covers what upper and lower had (built — 2026-12-25)
+
+B4 retires Kings Valley and the upper and lower bracket in three stages (`plans/2026-12-25-b4-retire-kings-valley-upper-lower.md`, approved by the organiser on 2026-12-25). This stage gives the layered bracket what upper and lower had and removes nothing. Three independent parts, one commit each.
+
+**A. A short layered bracket for small fields** (`550a8fc2`). One full room on top (Semi-Final A in the first bracket round), everyone else in the Lower level, 3 or 4 bracket rounds; the search itself is unchanged (`wantRounds` 4). New file `layered-plan-short.ts` (the sizes that seat, the size the app chooses, the words). Who play, the floor: FFA 18 to 14, rooms of three 12/11 to 6, of four 12/10 to 8 (7 with no pooling phase), of five 15/13 to 10, head to head 8 to 4. A plan from the old floors up is what it was: `usualMinInBracket` keeps them, and the short bracket is planned only below them or for a typed size below them.
+
+**B. Large 2v2v2v2 fields** (`54d4b54a`). From 83 registered after a table no size seated: only one extra bracket round was tried. Now one more at a time up to 8, so 83 to 120 registered take 7 rounds, and a typed 64 at 83 to 100 seats. The number's reason says how many rounds more than usual.
+
+**C. The uneven-wins Final in the layered bracket and the ladder** (`8f48c5d7`). `upper-lower-wins.ts` is now `finals-wins.ts` with neutral names; `isHeadToHeadRoom` moved to `formats.ts`. Both graph writers take the two numbers through one helper (`finalLine`, `bandsText` in `app-graph-text.ts`), and every caller passes them: generation, "Adjust rounds by hand" and "Use the new plan". `ladderGraphText` takes an options object. The Final counts a + b − 1 games.
+
+**Decisions** (implementer, open to correction):
+- The refusal for too few who play now ends with the way out (single elimination, double elimination in head to head, or the Custom bracket), as the registered one already did. With rooms of three and five both phases have the same floor, and the sentence names one number.
+- In FFA a number in the bracket typed from 18 up is still planned with fewer than 14 expected to play, as before.
+- A typed "In the bracket" from the old floor up, with those who play between the new floor and the old one, is planned like any typed size above those who play (it was refused).
+- The best-losers warning of a head-to-head plan may now name a short size (4 or 6) as a clean one.
+- The Finals boxes keep their labels ("Upper finalist needs", "Lower finalist needs") and refusal words; only the hints name Semi-Final A and B in the layered bracket and the ladder.
+- A tournament generated before this build that still holds `finalsUnevenWins` from an earlier upper and lower choice in Setup would get uneven wins if its layered or ladder bracket is planned again during pooling.
+
+**Testing.**
+- Plan invariant (part A, then again after B): every plan of every format and pooling phase from the old floors to 120 registered was dumped before the change and compared after. None of the 4107 plans that existed changed; the new ones are under the old floors and large 2v2v2v2 fields; refusal texts changed where they name a floor.
+- `layered-plan-short.test.ts` (new): the size table row by row, every new floor and one under it, the registered floors, typed 16 at 31, 37, 43 and 53 registered, a typed 17 refused with the nearest, a group exit that can send 4 and one that can't, full play-throughs at FFA 17, 2v2v2v2 9 and 1v1 7 registered, and the card both ways across the old floor. Expected floors updated in the existing layered tests.
+- `layered-plan-teams.test.ts`: 82 registered unchanged at 6 rounds; 83, 97 and 109 in 7 with every room full; 64 typed at 83; a typed 6 rounds at 97 refused.
+- `finals-wins.test.ts` (replaces `upper-lower-wins.test.ts`; layered at 5, 9 and 31 registered, ladder at 9, 31 and 37): the graph lines, the targets after both semi-finals, a Final decided 1-0 and one 0-2, "Use the new plan" and "Adjust rounds by hand" keep them, the games count, 10 refused, FFA ignores the fields. `UnevenWinsFinal.render.test.tsx` now runs on the layered bracket and the ladder.
+- The stage's test files: 41 files, 1971 tests, all passed. `vitest related` was run for each part. Lint, format and types clean on the changed files.
+- Live check: not done yet, the local site needs a sign-in.
+- Full suite: not run (the stage touches `src/domain/`; the reviewer runs it at the final review).
+
+**Out of scope.** Stages 2 and 3 (removing upper and lower, then Kings Valley). Playing on in stored Kings Valley and planning stored upper and lower again; ranking rooms in layered; layered under the new floors and the 2v2v2v2v2 gaps with no pooling phase (16, 22, 23 and 24 who play); small ladders; Semis as a stage (B5); changing a drawn round's uneven wins (bundle G).
+
+---
+
 ## B7: room and group letters go on past Z (built — 2026-12-25)
 
 The Bracket already named room 27 "Room AA" (`roomLetter`), but two other places turned a number into a letter on their own and broke after 26:
