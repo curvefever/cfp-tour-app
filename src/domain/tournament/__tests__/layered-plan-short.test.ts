@@ -186,6 +186,9 @@ describe('the typed numbers of a short bracket', () => {
     expect(refusalOf({ registered: 31, roomSize: FFA, typed: { inBracket: 17, bracketRounds: 5 } })).toBe(
       'No layered bracket seats 17 in the bracket. 18 in the bracket can be seated.',
     );
+    expect(refusalOf({ registered: 31, roomSize: FFA, typed: { inBracket: 17, bracketRounds: 3 } })).toBe(
+      'No layered bracket seats 17 in the bracket. 16 in the bracket can be seated.',
+    );
     expect(refusalOf({ registered: 53, roomSize: FFA, typed: { inBracket: 18, topLevel: 16 } })).toBe(
       'No layered bracket seats 18 in the bracket in 4 or 5 bracket rounds. 21 in the bracket can be seated; or try another number of bracket rounds.',
     );

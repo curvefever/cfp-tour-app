@@ -604,4 +604,9 @@ describe('a short bracket', () => {
     expect(shortTopRoom(form({ layeredInBracket: '14' }), 31)).toBe(8);
     expect(shortTopRoom(form({ layeredInBracket: 'x' }), 18)).toBeUndefined();
   });
+
+  it('is read from "Expected to play" and from the phase as the plan reads them', () => {
+    expect(shortTopRoom(form({ layeredExpected: '14', layeredTop: '16' }), 31)).toBe(8);
+    expect(shortTopRoom(form({ gameFormat: 'team-2v2v2', poolingPhase: 'none' }), 12)).toBeUndefined();
+  });
 });
