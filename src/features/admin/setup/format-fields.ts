@@ -130,8 +130,10 @@ export function visibleFormatFields(choices: FormatChoices): ReadonlySet<FormatF
   // An upper and lower bracket has its own optional "Advance to bracket" after any pooling phase; left empty it reads the pooling setting (qualAdv, 24 by default, behind its placeholder).
   add((poolingPhase === 'qual-table' || poolingPhase === 'swiss') && !isAppWritten, 'qualAdv');
   add(isUpperLower && poolingPhase !== 'none', 'upperLowerAdvance', 'upperLowerUpper');
-  // The Final's uneven wins: an upper and lower bracket of a head-to-head format, where the Final is two finalists.
-  add(isUpperLower && isHeadToHead(format), 'finalsUnevenWins', 'finalsUpperWins', 'finalsLowerWins');
+  // The Final's uneven wins: an upper and lower, layered or ladder bracket of a head-to-head format (two finalists).
+  const unevenFinal =
+    (isUpperLower || isLayered || choices.scheduleLogic === 'ladder') && isHeadToHead(format);
+  add(unevenFinal, 'finalsUnevenWins', 'finalsUpperWins', 'finalsLowerWins');
   add(isLayered, 'layeredExpected', 'layeredInBracket', 'layeredRounds', 'layeredLevels', 'layeredTop');
   add(isLayered, 'layeredTopCounts', 'layeredSemiOthers');
   // "Games in all" is set in the versions panel, not the Format panel; the recap lists it once it is typed.

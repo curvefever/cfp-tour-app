@@ -14,7 +14,8 @@ import {
   type TypedLine,
 } from './app-plan-form';
 import { formHasEntryRound } from './entry-round';
-import { deriveRoomSize, getGameFormat, unitLabelPluralLower } from './formats';
+import { appFinalWins, finalWinsOf, type AppFinalWinsFields } from './finals-wins';
+import { deriveRoomSize, getGameFormat, isHeadToHeadRoom, unitLabelPluralLower } from './formats';
 import { ladderGraphText } from './ladder-graph';
 import {
   LADDER_MAX_BRACKET_ROUNDS,
@@ -29,7 +30,6 @@ import { inFullTeamRooms } from './ladder-plan-full-rooms';
 import { layeredGamesOf } from './layered-form';
 import { roundsBeforeBracket } from './pooling-rounds';
 import type { GameFormatKey, PersistedSetup, PoolingPhaseKey, RoomSize } from './types';
-import { isHeadToHeadRoom } from './upper-lower-wins';
 
 /**
  * What the Setup form and a head count make of a ladder: the gate (which game formats and which pooling phases it is
@@ -108,6 +108,7 @@ export type LadderForm = Pick<
   | 'ladderRounds'
   | 'ladderOutCounts'
   | 'gamesTarget'
+  | keyof AppFinalWinsFields
 > & {
   /** The form is generated as the table its entry round is (`entryRoundForm`): everyone who plays is in the ladder. */
   entryRound?: boolean;
@@ -212,6 +213,8 @@ export function planLadderForUncached(
   if (!typed.ok) return typed;
   const games = gamesTargetOf(form.gamesTarget);
   if (!games.ok) return games;
+  const uneven = appFinalWins(form, roomSize);
+  if (!uneven.ok) return uneven;
   const input = {
     registered,
     roomSize,
@@ -236,7 +239,10 @@ export function ladderGraphFor(
   if (!planned.ok) return planned;
   return {
     ok: true,
-    text: ladderGraphText(planned.plan, planned.firstRound, undefined, poolingSourceOf(form)),
+    text: ladderGraphText(planned.plan, planned.firstRound, {
+      source: poolingSourceOf(form),
+      finalWins: finalWinsOf(form),
+    }),
     play: planned.plan.play.value,
   };
 }
@@ -253,11 +259,10 @@ export function ladderByHand(
   if (!planned.ok) return planned;
   return {
     ok: true,
-    text: ladderGraphText(
-      planned.plan,
-      planned.firstRound,
-      (roundName) => roundFormatToken(roundName, form, 'ladder'),
-      poolingSourceOf(form),
-    ),
+    text: ladderGraphText(planned.plan, planned.firstRound, {
+      formatOf: (roundName) => roundFormatToken(roundName, form, 'ladder'),
+      source: poolingSourceOf(form),
+      finalWins: finalWinsOf(form),
+    }),
   };
 }

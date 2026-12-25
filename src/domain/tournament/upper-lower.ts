@@ -3,7 +3,7 @@ import { groupExitIsTotal } from './group-exit';
 import { groupSettingsOf, groupSizesOf } from './group-settings';
 import { roundsBeforeBracket } from './pooling-rounds';
 import { splitEvenly } from './room-size-policy';
-import { upperLowerFinalWins, type UpperLowerFinalWins, type UpperLowerWinsFields } from './upper-lower-wins';
+import { appFinalWins, type AppFinalWins, type AppFinalWinsFields } from './finals-wins';
 import type { PersistedSetup, RoomSize } from './types';
 import { GROUPS_LABEL, QUAL_LABEL, type StandingsSourceKind } from './waterfall-graph-text';
 import { roomLetter } from './room-letter';
@@ -303,7 +303,7 @@ function routeLines(entry: UpperLowerRound, bandWins: number | null): string[] {
 function winsOfSource(
   entry: UpperLowerRound,
   sources: UpperLowerFinalSources,
-  wins: UpperLowerFinalWins | null,
+  wins: AppFinalWins | null,
 ): number | null {
   if (!wins) return null;
   if (entry.name === sources.upper) return wins.upper;
@@ -315,7 +315,7 @@ function winsOfSource(
  * it: `Qual` after a qualification table or a Swiss, `Groups` after a group stage. The Custom bracket engine plays it.
  * `formatOf` gives the match format token of a round's ROUNDS line ("BO3", "GAMES 2", or none): the derived text has
  * none, the one "Adjust rounds by hand" writes carries the formats the Setup selects said. `finalWins` (a head-to-head
- * bracket with uneven wins, `upper-lower-wins.ts`) makes the Final `WINS` and gives the two bands into it their numbers.
+ * bracket with uneven wins, `finals-wins.ts`) makes the Final `WINS` and gives the two bands into it their numbers.
  */
 export function upperLowerGraphText(
   entry: number,
@@ -324,7 +324,7 @@ export function upperLowerGraphText(
   source: StandingsSourceKind = 'qual',
   upperTotal: number | null = null,
   formatOf: (round: UpperLowerRound) => string = () => '',
-  finalWins: UpperLowerFinalWins | null = null,
+  finalWins: AppFinalWins | null = null,
 ): string {
   const shape = upperLowerShape(entry, roomSize, firstRoundNumber, upperTotal);
   const tokenOf = (round: UpperLowerRound) => (finalWins && round.isFinal ? 'WINS' : formatOf(round));
@@ -353,7 +353,7 @@ export type UpperLowerForm = Pick<
   | 'groupExit'
   | 'upperLowerAdvance'
   | 'upperLowerUpper'
-  | keyof UpperLowerWinsFields
+  | keyof AppFinalWinsFields
   | 'qualAdv'
   | 'qualifiersPerGroup'
 >;
@@ -432,7 +432,7 @@ export type UpperLowerPlan =
       firstRound: number;
       source: StandingsSourceKind;
       /** The Final's two targets when it plays uneven wins (head-to-head only), else null. */
-      finalWins: UpperLowerFinalWins | null;
+      finalWins: AppFinalWins | null;
     }
   | { ok: false; message: string };
 
@@ -460,7 +460,7 @@ export function planUpperLower(
   if (!entry.ok) return entry;
   const upper = upperLowerUpper(entry.entry, form.upperLowerUpper, roomSize);
   if (!upper.ok) return upper;
-  const finalWins = upperLowerFinalWins(form, roomSize);
+  const finalWins = appFinalWins(form, roomSize);
   if (!finalWins.ok) return finalWins;
   const perGroup = !form.groupExit || form.groupExit === 'per-group';
   if (afterGroups && perGroup && entry.entry % groupCount !== 0) {

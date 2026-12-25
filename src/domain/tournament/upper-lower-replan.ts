@@ -13,7 +13,7 @@ import {
 } from './rule-versions';
 import type { RoomSize, TournamentState } from './types';
 import { resolveUpperLowerEntry, upperLowerEntry, upperLowerGraphText, upperLowerUpper } from './upper-lower';
-import { upperLowerFinalWins, type UpperLowerFinalWins } from './upper-lower-wins';
+import { appFinalWins, type AppFinalWins } from './finals-wins';
 import { applyWaterfallGraphEdit } from './waterfall-live-edit';
 
 const sameOf = (before: TournamentState, after: TournamentState): boolean =>
@@ -70,7 +70,7 @@ export interface UpperLowerPlanned {
   /** The typed "Upper rooms" that cannot be seated with `entry`, so that the rooms are split evenly; null otherwise. */
   unseatedUpper: string | null;
   firstRound: number;
-  finalWins: UpperLowerFinalWins | null;
+  finalWins: AppFinalWins | null;
 }
 
 /**
@@ -88,7 +88,7 @@ function planFor(
   if (!entry.ok) return entry;
   const upper = upperLowerUpper(entry.entry, state.settings?.upperLowerUpper ?? '', bracket.roomSize);
   if (!upper.ok && strict) return upper;
-  const finalWins = upperLowerFinalWins(state.settings, bracket.roomSize);
+  const finalWins = appFinalWins(state.settings, bracket.roomSize);
   return {
     ok: true,
     plan: {

@@ -9,6 +9,7 @@ import {
 } from './app-plan-replan';
 import { layeredReplannable } from './app-written-bracket';
 import { poolingSourceOf } from './app-plan-form';
+import { finalWinsOf } from './finals-wins';
 import { planLayeredFor } from './layered-form';
 import { layeredGraphText } from './layered-graph';
 import type { LayeredPlan } from './layered-plan';
@@ -113,7 +114,10 @@ const LAYERED: AppPlanKind<LayeredPlan> = {
   expectedKey: 'layeredExpected',
   planFor: (settings, registered, firstRound) => planLayeredFor(settings, registered, firstRound),
   graphText: (plan, firstRound, settings) =>
-    layeredGraphText(plan, firstRound, { source: poolingSourceOf(settings) }),
+    layeredGraphText(plan, firstRound, {
+      source: poolingSourceOf(settings),
+      finalWins: finalWinsOf(settings),
+    }),
   // A card is for a change in the bracket's shape: not for one that only moves the first Lower rooms, unless the plan in
   // use can no longer be played (fewer play than it has in the bracket).
   needsNoCard: (inUse, next, playNow) =>

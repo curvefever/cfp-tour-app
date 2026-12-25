@@ -21,11 +21,7 @@ import type { TournamentSettings, TournamentState } from '../../domain/tournamen
 import { parseMatchFormatToken } from '../../domain/tournament/match-format';
 import { waterfallGraphQualAdvance } from '../../domain/tournament/waterfall-draft';
 import { standingsKindOfSetup } from '../../domain/tournament/waterfall-numbering';
-import {
-  DEFAULT_LOWER_WINS,
-  DEFAULT_UPPER_WINS,
-  UNEVEN_WINS_ON,
-} from '../../domain/tournament/upper-lower-wins';
+import { DEFAULT_LOWER_WINS, DEFAULT_UPPER_WINS, UNEVEN_WINS_ON } from '../../domain/tournament/finals-wins';
 import {
   DRAW_PUBLICATION_LABELS,
   GROUP_EXIT_LABELS,
@@ -102,7 +98,7 @@ type RecapField = Exclude<
   | 'finalsLowerWins'
 >;
 
-/** The Finals format: the stage's games or Best of N, or in an upper and lower bracket of a head-to-head format with uneven wins "Uneven wins: upper finalist 1, lower finalist 2" (an empty box is its default, 1 and 2). */
+/** The Finals format: the stage's games or Best of N, or where uneven wins are offered and chosen "Uneven wins: upper finalist 1, lower finalist 2" (an empty box is its default, 1 and 2). */
 function finalsFormatText(settings: TournamentSettings): string {
   if (settings.finalsUnevenWins === UNEVEN_WINS_ON && visibleFormatFields(settings).has('finalsUnevenWins')) {
     const upper = orDefault(settings.finalsUpperWins, String(DEFAULT_UPPER_WINS));

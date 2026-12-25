@@ -1,4 +1,13 @@
-import { bandsText, graphTextOf, qualLine, roundLine, type Band, type Goers } from './app-graph-text';
+import {
+  bandsText,
+  finalLine,
+  graphTextOf,
+  qualLine,
+  roundLine,
+  type Band,
+  type Goers,
+} from './app-graph-text';
+import type { AppFinalWins } from './finals-wins';
 import type { LayeredPlan } from './layered-plan';
 import type { BracketRound, EntryLevel, LevelName, LevelRound } from './layered-search';
 import { BY_POOLING_PLACE } from './waterfall-best';
@@ -106,6 +115,8 @@ export interface LayeredGraphOptions {
   formatOf?: (roundName: string) => string;
   /** The `Qual` line after a table or a Swiss (the default), the `Groups` line after a group stage. */
   source?: StandingsSourceKind;
+  /** The Final's uneven wins (head to head), or none. */
+  finalWins?: AppFinalWins | null;
 }
 
 /**
@@ -116,7 +127,7 @@ export interface LayeredGraphOptions {
 export function layeredGraphText(
   plan: LayeredPlan,
   firstRoundNumber: number,
-  { formatOf = () => '', source = 'qual' }: LayeredGraphOptions = {},
+  { formatOf = () => '', source = 'qual', finalWins = null }: LayeredGraphOptions = {},
 ): string {
   const names = new RoundNames(plan.rounds, firstRoundNumber);
   const full = plan.finalPlayers;
@@ -129,7 +140,7 @@ export function layeredGraphText(
       roundLines.push(roundLine(SEMI_FINAL_A, `${full}`, formatOf) + columnAfterRest(plan.rounds, index));
       routes.push(
         `${SEMI_FINAL_A}: ${bandsText([
-          { first: 1, last: toFinal, to: upperHalf },
+          { first: 1, last: toFinal, to: upperHalf, wins: finalWins?.upper },
           { first: toFinal + 1, last: full, to: others },
         ])}`,
       );
@@ -148,7 +159,8 @@ export function layeredGraphText(
       if (level.best > 0) routes.push(bestLine(level, name, topDestination(level, index, names)));
     });
   });
-  roundLines.push(roundLine(SEMI_FINAL_B, `${full}`, formatOf), `${FINAL} = ${full} FINAL`);
-  routes.push(`${SEMI_FINAL_B}: ${bandsText([{ first: 1, last: plan.lastSemiFinal.toFinal, to: FINAL }])}`);
+  roundLines.push(roundLine(SEMI_FINAL_B, `${full}`, formatOf), finalLine(FINAL, full, finalWins));
+  const lastSemiFinal = { first: 1, last: plan.lastSemiFinal.toFinal, to: FINAL, wins: finalWins?.lower };
+  routes.push(`${SEMI_FINAL_B}: ${bandsText([lastSemiFinal])}`);
   return graphTextOf(roundLines, routes);
 }

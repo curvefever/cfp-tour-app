@@ -1,3 +1,4 @@
+import type { AppFinalWins } from './finals-wins';
 import { SOURCE_LINE, type StandingsSourceKind } from './waterfall-graph-text';
 
 /**
@@ -5,25 +6,27 @@ import { SOURCE_LINE, type StandingsSourceKind } from './waterfall-graph-text';
  * Pure: the caller says every round and who goes where.
  */
 
-/** A rank band of a room, and the round it goes to. */
+/** A rank band of a room, and the round it goes to; into a Final with uneven wins, the game wins it needs there. */
 export interface Band {
   first: number;
   last: number;
   to: string;
+  wins?: number;
 }
 
-/** A number of players of a room, in rank order from the best, and the round they go to. */
+/** A number of players of a room, in rank order from the best, and the round they go to (with `Band.wins`). */
 export interface Goers {
   players: number;
   to: string;
+  wins?: number;
 }
 
 /** The rank bands of players taken from the top of a ranking in the order given; a group of none has no band, and the ranks left over have no line: they are out. */
 export function bandsOf(groups: Goers[]): Band[] {
   let next = 1;
-  return groups.flatMap(({ players, to }) => {
+  return groups.flatMap(({ players, to, wins }) => {
     if (players === 0) return [];
-    const band = { first: next, last: next + players - 1, to };
+    const band = { first: next, last: next + players - 1, to, wins };
     next += players;
     return [band];
   });
@@ -31,7 +34,10 @@ export function bandsOf(groups: Goers[]): Band[] {
 
 export const bandsText = (bands: Band[]): string =>
   bands
-    .map((band) => `${band.first === band.last ? band.first : `${band.first}-${band.last}`}->${band.to}`)
+    .map((band) => {
+      const ranks = band.first === band.last ? `${band.first}` : `${band.first}-${band.last}`;
+      return `${ranks}->${band.to}${band.wins === undefined ? '' : ` WINS ${band.wins}`}`;
+    })
     .join(', ');
 
 /** A ROUNDS line: the name, the seats and the round's match format token when there is one (the Final carries none). */
@@ -39,6 +45,10 @@ export function roundLine(name: string, seats: string, formatOf: (roundName: str
   const token = formatOf(name);
   return `${name} = ${seats}${token ? ` ${token}` : ''}`;
 }
+
+/** The Final's ROUNDS line: `WINS` when its two finalists race to their own numbers of game wins (`finals-wins.ts`). */
+export const finalLine = (name: string, seats: number, wins: AppFinalWins | null): string =>
+  `${name} = ${seats} FINAL${wins ? ' WINS' : ''}`;
 
 /**
  * The `Qual` line (the `Groups` line after a group stage): the pooling ranks go to the first rounds in the order given;

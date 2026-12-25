@@ -244,6 +244,11 @@ function copyRoomSize({ lastResort, ...sizes }: RoomSize): RoomSize {
   return lastResort ? { ...sizes, lastResort: [...lastResort] } : sizes;
 }
 
+/** Whether the format's rooms hold two units: only then is the Final two finalists (a multi-team or FFA Final holds more). */
+export function isHeadToHeadRoom(roomSize: RoomSize): boolean {
+  return roomSize.ideal === 2;
+}
+
 export function deriveRoomSize(
   format: Readonly<GameFormatDefinition>,
   oddCountStrategy?: OddCountStrategyKey,

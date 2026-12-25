@@ -30,7 +30,7 @@ import {
   DEFAULT_LOWER_WINS,
   DEFAULT_UPPER_WINS,
   UNEVEN_WINS_ON,
-} from '../../../domain/tournament/upper-lower-wins';
+} from '../../../domain/tournament/finals-wins';
 import {
   DRAW_PUBLICATION_LABELS,
   GROUP_EXIT_LABELS,
@@ -160,6 +160,11 @@ export function FormatPanel({
   const bracketCount = writtenBracketCount(loadedUnitCount(state), appPlan);
   const format = getGameFormat(setup.gameFormat);
   const shown = visibleFormatFields(setup);
+  // Who each uneven-wins number is for: the semi-finals by name, where an upper and lower bracket has two shapes.
+  const [upperFinalist, lowerFinalist] =
+    setup.scheduleLogic === 'upper-lower'
+      ? ['the finalist the upper side sends straight to the Final', 'the winner of the last Semi-Final']
+      : ["Semi-Final A's winner", "Semi-Final B's winner"];
   const entryRound = formHasEntryRound(setup);
   const layeredOffered = layeredGateRefusal(setup) === null;
   const ladderOffered = ladderGateRefusal(setup) === null;
@@ -465,8 +470,7 @@ export function FormatPanel({
                 onChange={(e) => change('finalsUpperWins', e.target.value)}
               />
               <p className='text-xs text-muted'>
-                Game wins the finalist the upper side sends straight to the Final needs. Empty:{' '}
-                {DEFAULT_UPPER_WINS}.
+                Game wins {upperFinalist} needs. Empty: {DEFAULT_UPPER_WINS}.
               </p>
             </PresenceField>
             <PresenceField htmlFor='cfg-finals-lower-wins' label='Lower finalist needs'>
@@ -480,8 +484,8 @@ export function FormatPanel({
                 onChange={(e) => change('finalsLowerWins', e.target.value)}
               />
               <p className='text-xs text-muted'>
-                Game wins the winner of the last Semi-Final needs. Empty: {DEFAULT_LOWER_WINS}. Applies when
-                the schedule is generated.
+                Game wins {lowerFinalist} needs. Empty: {DEFAULT_LOWER_WINS}. Applies when the schedule is
+                generated.
               </p>
             </PresenceField>
           </>

@@ -16,6 +16,7 @@ import {
 } from './app-plan-form';
 import { nearestText } from './app-written-bracket';
 import { formHasEntryRound } from './entry-round';
+import { appFinalWins, finalWinsOf, type AppFinalWinsFields } from './finals-wins';
 import { getGameFormat, unitLabelPluralLower } from './formats';
 import { layeredGraphText } from './layered-graph';
 import { headToHeadRooms } from './layered-search';
@@ -110,6 +111,7 @@ export type LayeredForm = Pick<
   | 'layeredTopCounts'
   | 'layeredSemiOthers'
   | 'gamesTarget'
+  | keyof AppFinalWinsFields
 > & {
   /** The form is generated as the table its entry round is (`entryRoundForm`): everyone who plays is in the bracket. */
   entryRound?: boolean;
@@ -146,6 +148,9 @@ const LAYERED_FORM_FIELDS: Record<keyof LayeredForm, true> = {
   layeredTopCounts: true,
   layeredSemiOthers: true,
   gamesTarget: true,
+  finalsUnevenWins: true,
+  finalsUpperWins: true,
+  finalsLowerWins: true,
   entryRound: true,
 };
 
@@ -238,6 +243,14 @@ function gamesOfStage(games: string, bestOf: string, roomUnits: number): number 
   return best ? bestOfGameCount(best, roomUnits) : Number.parseInt(games, 10) || 1;
 }
 
+/** The Final's games: with uneven wins one short of the two targets together, else the Finals format's. */
+function finalGames(form: PlanGamesForm, roomSize: RoomSize): number {
+  const uneven = appFinalWins(form, roomSize);
+  return uneven.ok && uneven.wins
+    ? uneven.wins.upper + uneven.wins.lower - 1
+    : gamesOfStage(form.finalsGames, form.finalsBestOf, roomSize.ideal);
+}
+
 /**
  * How the form's formats count the games of the whole tournament: every table round (pooling format), an ordinary
  * bracket round (bracket rounds format), a Semi-Final and the Final. Per-round overrides are not counted.
@@ -250,7 +263,7 @@ export function layeredGamesOf(form: PlanGamesForm, roomSize: RoomSize, register
     table,
     bracket: gamesOfStage(form.bracketGames, form.bracketBestOf, room),
     semis: gamesOfStage(form.semisGames, form.semisBestOf, room),
-    final: gamesOfStage(form.finalsGames, form.finalsBestOf, room),
+    final: finalGames(form, roomSize),
   };
 }
 
@@ -371,6 +384,8 @@ export function planLayeredForUncached(
   if (!typed.ok) return typed;
   const games = gamesTargetOf(form.gamesTarget);
   if (!games.ok) return games;
+  const uneven = appFinalWins(form, roomSize);
+  if (!uneven.ok) return uneven;
   const input = {
     registered,
     roomSize,
@@ -449,7 +464,10 @@ export function layeredGraphFor(
   if (!planned.ok) return planned;
   return {
     ok: true,
-    text: layeredGraphText(planned.plan, planned.firstRound, { source: poolingSourceOf(form) }),
+    text: layeredGraphText(planned.plan, planned.firstRound, {
+      source: poolingSourceOf(form),
+      finalWins: finalWinsOf(form),
+    }),
     play: planned.plan.play.value,
   };
 }
@@ -469,6 +487,7 @@ export function layeredByHand(
     text: layeredGraphText(planned.plan, planned.firstRound, {
       formatOf: (roundName) => roundFormatToken(roundName, form, 'layered'),
       source: poolingSourceOf(form),
+      finalWins: finalWinsOf(form),
     }),
   };
 }

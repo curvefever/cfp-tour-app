@@ -3,7 +3,7 @@ import { deriveRoomSize, getGameFormat } from '../../../domain/tournament/format
 import { groupSettingsOf, groupSizesOf } from '../../../domain/tournament/group-settings';
 import type { PersistedSetup, RoomSize } from '../../../domain/tournament/types';
 import { planUpperLowerFor } from '../../../domain/tournament/upper-lower-form';
-import type { UpperLowerFinalWins } from '../../../domain/tournament/upper-lower-wins';
+import type { AppFinalWins } from '../../../domain/tournament/finals-wins';
 import {
   automaticRequest,
   upperLowerShape,
@@ -66,7 +66,7 @@ function roomsText(real: number[]): string {
 }
 
 /** Where the units of a round go: its first room's bands, the ranks no band covers (eliminated) named last. */
-function goesText(round: UpperLowerRound, finalWins: UpperLowerFinalWins | null): string {
+function goesText(round: UpperLowerRound, finalWins: AppFinalWins | null): string {
   if (round.isFinal) {
     return finalWins
       ? `the title is decided here: the upper finalist needs ${finalWins.upper}, the lower finalist ${finalWins.lower} ${finalWins.lower === 1 ? 'win' : 'wins'}`
@@ -83,7 +83,7 @@ function goesText(round: UpperLowerRound, finalWins: UpperLowerFinalWins | null)
 
 /** The rooms and rounds of a bracket with `entry` units in it, as they are listed. */
 export function upperLowerRoomLines(
-  plan: { entry: number; upper: number | null; firstRound: number; finalWins: UpperLowerFinalWins | null },
+  plan: { entry: number; upper: number | null; firstRound: number; finalWins: AppFinalWins | null },
   roomSize: RoomSize,
 ): UpperLowerRoomLines {
   const shape = upperLowerShape(plan.entry, roomSize, plan.firstRound, plan.upper);

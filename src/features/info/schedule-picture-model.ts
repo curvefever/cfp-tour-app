@@ -1,6 +1,6 @@
 import { bracketRoundLabels } from '../../domain/tournament/bracket';
 import { getGameFormat } from '../../domain/tournament/formats';
-import { isHeadToHeadRoom } from '../../domain/tournament/upper-lower-wins';
+import { isHeadToHeadRoom } from '../../domain/tournament/formats';
 import { roundColumn } from '../../domain/tournament/round-columns';
 import type { TournamentState } from '../../domain/tournament/types';
 import { unitCountLabel } from '../tournaments/tournaments-list';
