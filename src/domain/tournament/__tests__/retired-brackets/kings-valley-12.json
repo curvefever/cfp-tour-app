@@ -1,0 +1,732 @@
+{
+  "title": "Kings Valley 12",
+  "players": [
+    {
+      "teamId": "t1",
+      "teamName": "Team 1",
+      "members": [
+        {
+          "name": "T1-a"
+        },
+        {
+          "name": "T1-b"
+        }
+      ]
+    },
+    {
+      "teamId": "t2",
+      "teamName": "Team 2",
+      "members": [
+        {
+          "name": "T2-a"
+        },
+        {
+          "name": "T2-b"
+        }
+      ]
+    },
+    {
+      "teamId": "t3",
+      "teamName": "Team 3",
+      "members": [
+        {
+          "name": "T3-a"
+        },
+        {
+          "name": "T3-b"
+        }
+      ]
+    },
+    {
+      "teamId": "t4",
+      "teamName": "Team 4",
+      "members": [
+        {
+          "name": "T4-a"
+        },
+        {
+          "name": "T4-b"
+        }
+      ]
+    },
+    {
+      "teamId": "t5",
+      "teamName": "Team 5",
+      "members": [
+        {
+          "name": "T5-a"
+        },
+        {
+          "name": "T5-b"
+        }
+      ]
+    },
+    {
+      "teamId": "t6",
+      "teamName": "Team 6",
+      "members": [
+        {
+          "name": "T6-a"
+        },
+        {
+          "name": "T6-b"
+        }
+      ]
+    },
+    {
+      "teamId": "t7",
+      "teamName": "Team 7",
+      "members": [
+        {
+          "name": "T7-a"
+        },
+        {
+          "name": "T7-b"
+        }
+      ]
+    },
+    {
+      "teamId": "t8",
+      "teamName": "Team 8",
+      "members": [
+        {
+          "name": "T8-a"
+        },
+        {
+          "name": "T8-b"
+        }
+      ]
+    },
+    {
+      "teamId": "t9",
+      "teamName": "Team 9",
+      "members": [
+        {
+          "name": "T9-a"
+        },
+        {
+          "name": "T9-b"
+        }
+      ]
+    },
+    {
+      "teamId": "t10",
+      "teamName": "Team 10",
+      "members": [
+        {
+          "name": "T10-a"
+        },
+        {
+          "name": "T10-b"
+        }
+      ]
+    },
+    {
+      "teamId": "t11",
+      "teamName": "Team 11",
+      "members": [
+        {
+          "name": "T11-a"
+        },
+        {
+          "name": "T11-b"
+        }
+      ]
+    },
+    {
+      "teamId": "t12",
+      "teamName": "Team 12",
+      "members": [
+        {
+          "name": "T12-a"
+        },
+        {
+          "name": "T12-b"
+        }
+      ]
+    }
+  ],
+  "reserves": [],
+  "reserveIndividuals": [],
+  "confirmations": {},
+  "confirmedCount": 12,
+  "tournamentId": "fixture",
+  "rounds": [
+    {
+      "byeCount": 0,
+      "isQual": false,
+      "isNoElim": true,
+      "isSemis": false,
+      "isFinal": false,
+      "advPerRoom": null,
+      "luckyCount": 0,
+      "roundNum": 1,
+      "players": 12,
+      "rooms": [4, 4, 4],
+      "advTotal": 12
+    },
+    {
+      "byeCount": 0,
+      "isQual": false,
+      "isNoElim": true,
+      "isSemis": false,
+      "isFinal": false,
+      "advPerRoom": null,
+      "luckyCount": 0,
+      "roundNum": 2,
+      "players": 12,
+      "rooms": [4, 4, 4],
+      "advTotal": 12
+    },
+    {
+      "byeCount": 0,
+      "isQual": false,
+      "isNoElim": false,
+      "isSemis": false,
+      "isFinal": false,
+      "advPerRoom": null,
+      "luckyCount": 0,
+      "roundNum": 3,
+      "players": 12,
+      "rooms": [4, 4, 4],
+      "advTotal": 10,
+      "isKingsValley": true,
+      "kvPromoteCounts": [1, 1, 1],
+      "kvDemoteCounts": [1, 2, 0],
+      "kvEliminateCount": 2
+    },
+    {
+      "byeCount": 0,
+      "isQual": false,
+      "isNoElim": false,
+      "isSemis": false,
+      "isFinal": false,
+      "advPerRoom": null,
+      "luckyCount": 0,
+      "roundNum": 4,
+      "players": 10,
+      "rooms": [4, 3, 3],
+      "advTotal": 8,
+      "isKingsValley": true,
+      "kvPromoteCounts": [1, 1, 1],
+      "kvDemoteCounts": [1, 0, 0],
+      "kvEliminateCount": 2
+    },
+    {
+      "byeCount": 0,
+      "isQual": false,
+      "isNoElim": false,
+      "isSemis": false,
+      "isFinal": false,
+      "advPerRoom": null,
+      "luckyCount": 0,
+      "roundNum": 5,
+      "players": 8,
+      "rooms": [4, 4],
+      "advTotal": 6,
+      "isKingsValley": true,
+      "kvPromoteCounts": [1, 1],
+      "kvDemoteCounts": [2, 0],
+      "kvEliminateCount": 2
+    },
+    {
+      "byeCount": 0,
+      "isQual": false,
+      "isNoElim": false,
+      "isSemis": false,
+      "isFinal": false,
+      "advPerRoom": null,
+      "luckyCount": 0,
+      "roundNum": 6,
+      "players": 6,
+      "rooms": [3, 3],
+      "advTotal": 4,
+      "isKingsValley": true,
+      "kvPromoteCounts": [1, 1],
+      "kvDemoteCounts": [0, 0],
+      "kvEliminateCount": 2
+    },
+    {
+      "byeCount": 0,
+      "isQual": false,
+      "isNoElim": false,
+      "isSemis": false,
+      "isFinal": true,
+      "advPerRoom": 1,
+      "luckyCount": 0,
+      "roundNum": 7,
+      "players": 4,
+      "rooms": [4],
+      "advTotal": 1,
+      "numGames": 3
+    }
+  ],
+  "curRound": 2,
+  "scores": {
+    "r0-rm1-p0-m0": 14,
+    "r0-rm1-p0-m1": 13,
+    "r0-rm1-p1-m0": 15,
+    "r0-rm1-p1-m1": 14,
+    "r0-rm1-p2-m0": 21,
+    "r0-rm1-p2-m1": 20,
+    "r0-rm1-p3-m0": 25,
+    "r0-rm1-p3-m1": 24,
+    "r0-rm2-p0-m0": 26,
+    "r0-rm2-p0-m1": 26,
+    "r0-rm2-p1-m0": 15,
+    "r0-rm2-p1-m1": 15,
+    "r0-rm2-p2-m0": 22,
+    "r0-rm2-p2-m1": 22,
+    "r0-rm2-p3-m0": 12,
+    "r0-rm2-p3-m1": 12,
+    "r0-rm3-p0-m0": 16,
+    "r0-rm3-p0-m1": 15,
+    "r0-rm3-p1-m0": 26,
+    "r0-rm3-p1-m1": 25,
+    "r0-rm3-p2-m0": 13,
+    "r0-rm3-p2-m1": 13,
+    "r0-rm3-p3-m0": 20,
+    "r0-rm3-p3-m1": 20,
+    "r1-rm1-p0-m0": 16,
+    "r1-rm1-p0-m1": 15,
+    "r1-rm1-p1-m0": 22,
+    "r1-rm1-p1-m1": 21,
+    "r1-rm1-p2-m0": 27,
+    "r1-rm1-p2-m1": 27,
+    "r1-rm1-p3-m0": 12,
+    "r1-rm1-p3-m1": 12,
+    "r1-rm2-p0-m0": 15,
+    "r1-rm2-p0-m1": 15,
+    "r1-rm2-p1-m0": 10,
+    "r1-rm2-p1-m1": 10,
+    "r1-rm2-p2-m0": 22,
+    "r1-rm2-p2-m1": 21,
+    "r1-rm2-p3-m0": 26,
+    "r1-rm2-p3-m1": 25,
+    "r1-rm3-p0-m0": 12,
+    "r1-rm3-p0-m1": 11,
+    "r1-rm3-p1-m0": 18,
+    "r1-rm3-p1-m1": 17,
+    "r1-rm3-p2-m0": 23,
+    "r1-rm3-p2-m1": 22,
+    "r1-rm3-p3-m0": 26,
+    "r1-rm3-p3-m1": 25,
+    "r2-rm1-p0-m0": 10,
+    "r2-rm1-p0-m1": 10,
+    "r2-rm1-p1-m0": 27,
+    "r2-rm1-p1-m1": 27,
+    "r2-rm1-p2-m0": 22,
+    "r2-rm1-p2-m1": 21,
+    "r2-rm1-p3-m0": 17,
+    "r2-rm1-p3-m1": 16
+  },
+  "finalScores": {},
+  "assignments": [
+    [
+      {
+        "name": "t11",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "t3",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "t1",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "t10",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "t9",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "t5",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "t8",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "t2",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "t12",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "t7",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "t4",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "t6",
+        "room": 3,
+        "isLucky": false
+      }
+    ],
+    [
+      {
+        "name": "t9",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "t7",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "t10",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "t8",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "t1",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "t6",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "t12",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "t5",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "t3",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "t11",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "t4",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "t2",
+        "room": 3,
+        "isLucky": false
+      }
+    ],
+    [
+      {
+        "name": "t12",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "t1",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "t9",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "t11",
+        "room": 1,
+        "isLucky": false
+      },
+      {
+        "name": "t4",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "t3",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "t7",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "t8",
+        "room": 2,
+        "isLucky": false
+      },
+      {
+        "name": "t2",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "t5",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "t6",
+        "room": 3,
+        "isLucky": false
+      },
+      {
+        "name": "t10",
+        "room": 3,
+        "isLucky": false
+      }
+    ]
+  ],
+  "luckyLosers": [[], [], [], [], [], [], []],
+  "byes": [[], [], [], [], [], [], []],
+  "poolingByeCounts": {},
+  "roomHistory": {
+    "t11|t3": 0,
+    "t1|t11": 1,
+    "t10|t11": 0,
+    "t1|t3": 0,
+    "t10|t3": 0,
+    "t1|t10": 0,
+    "t5|t9": 0,
+    "t8|t9": 0,
+    "t2|t9": 0,
+    "t5|t8": 0,
+    "t2|t5": 1,
+    "t2|t8": 0,
+    "t12|t7": 0,
+    "t12|t4": 0,
+    "t12|t6": 0,
+    "t4|t7": 1,
+    "t6|t7": 0,
+    "t4|t6": 0,
+    "t1|t9": 1,
+    "t12|t9": 1,
+    "t11|t9": 1,
+    "t1|t12": 1,
+    "t11|t12": 1,
+    "t7|t8": 1,
+    "t3|t7": 1,
+    "t3|t8": 1,
+    "t4|t8": 1,
+    "t3|t4": 1,
+    "t10|t6": 1,
+    "t10|t5": 1,
+    "t10|t2": 1,
+    "t5|t6": 1,
+    "t2|t6": 1
+  },
+  "pendingBracketSeeds": {},
+  "qualTable": [
+    {
+      "name": "t1",
+      "totalFP": null,
+      "totalScore": 0,
+      "played": 0
+    },
+    {
+      "name": "t2",
+      "totalFP": null,
+      "totalScore": 0,
+      "played": 0
+    },
+    {
+      "name": "t3",
+      "totalFP": null,
+      "totalScore": 0,
+      "played": 0
+    },
+    {
+      "name": "t4",
+      "totalFP": null,
+      "totalScore": 0,
+      "played": 0
+    },
+    {
+      "name": "t5",
+      "totalFP": null,
+      "totalScore": 0,
+      "played": 0
+    },
+    {
+      "name": "t6",
+      "totalFP": null,
+      "totalScore": 0,
+      "played": 0
+    },
+    {
+      "name": "t7",
+      "totalFP": null,
+      "totalScore": 0,
+      "played": 0
+    },
+    {
+      "name": "t8",
+      "totalFP": null,
+      "totalScore": 0,
+      "played": 0
+    },
+    {
+      "name": "t9",
+      "totalFP": null,
+      "totalScore": 0,
+      "played": 0
+    },
+    {
+      "name": "t10",
+      "totalFP": null,
+      "totalScore": 0,
+      "played": 0
+    },
+    {
+      "name": "t11",
+      "totalFP": null,
+      "totalScore": 0,
+      "played": 0
+    },
+    {
+      "name": "t12",
+      "totalFP": null,
+      "totalScore": 0,
+      "played": 0
+    }
+  ],
+  "groups": [],
+  "groupStandings": {},
+  "tieResolutions": {},
+  "absences": {},
+  "backFromAbsence": {},
+  "declaredAbsent": {},
+  "waterfallSteps": [],
+  "defenderChanges": {},
+  "withdrawnUnits": [],
+  "returnedUnits": [],
+  "membersWhoLeftAfterPlaying": [],
+  "memberChanges": {},
+  "anonymousFinalists": [],
+  "reserveOpen": true,
+  "started": true,
+  "cfg": {
+    "n": 12,
+    "poolingPhase": "none",
+    "qualAdv": 12,
+    "groupSize": 4,
+    "roundRobinMode": "single",
+    "qualifiersPerGroup": 2
+  },
+  "scheduleLogic": "kings-valley",
+  "gameFormat": "team-2v2v2v2",
+  "gamemodeConfig": {
+    "qualRounds": 3,
+    "swissRounds": 4,
+    "nonCountingRounds": 0,
+    "teamScoringRule": "sum-members",
+    "roomSize": {
+      "min": 3,
+      "max": 4,
+      "ideal": 4,
+      "fullRooms": true
+    },
+    "semisSize": 8,
+    "finalSize": 4,
+    "scoring": "fairpoints",
+    "rulesVersion": 3,
+    "drawPublication": "adaptive",
+    "bracketPhase": "kings-valley",
+    "finalsGames": 3,
+    "semisGames": 1,
+    "grandFinalWbTarget": 2,
+    "grandFinalLbTarget": 3
+  },
+  "roundsAsSent": {},
+  "scoreCorrections": [],
+  "pointsByHand": {},
+  "missedGroupMatches": {},
+  "settings": {
+    "scheduleLogic": "kings-valley",
+    "gameFormat": "team-2v2v2v2",
+    "scoring": "fairpoints",
+    "positionalPointsTable": "",
+    "matchResultPoints": "3, 2, 1, 0",
+    "tieMargin": "",
+    "drawPublication": "adaptive",
+    "poolingPhase": "none",
+    "poolingDefaultsVersion": "",
+    "qualAdv": "24",
+    "nonCountingRounds": "0",
+    "groupSize": "4",
+    "roundRobinMode": "single",
+    "qualifiersPerGroup": "2",
+    "groupExit": "per-group",
+    "finalsGames": "3",
+    "semisGames": "1",
+    "finalsBestOf": "",
+    "semisBestOf": "",
+    "poolingGames": "1",
+    "poolingBestOf": "",
+    "bracketGames": "1",
+    "bracketBestOf": "",
+    "losersGames": "1",
+    "losersBestOf": "",
+    "matchOverrides": "",
+    "grandFinalWbTarget": "2",
+    "grandFinalLbTarget": "3",
+    "lbQualifiers": "2",
+    "semisOverride": "",
+    "finalOverride": "",
+    "qualRoundsOverride": "",
+    "swissRoundsOverride": "",
+    "eliminationRoundTargets": "",
+    "eliminationSeedingOverrides": "",
+    "waterfallGraph": "",
+    "waterfallNumberedFrom": "",
+    "finalsUnevenWins": "",
+    "finalsUpperWins": "",
+    "finalsLowerWins": "",
+    "layeredExpected": "",
+    "layeredInBracket": "",
+    "layeredRounds": "",
+    "layeredLevels": "",
+    "layeredTop": "",
+    "layeredTopCounts": "",
+    "layeredSemiOthers": "",
+    "ladderExpected": "",
+    "ladderInLadder": "",
+    "ladderRounds": "",
+    "ladderOutCounts": "",
+    "gamesTarget": "",
+    "oddCountStrategy": "",
+    "teamScoringRule": ""
+  }
+}
