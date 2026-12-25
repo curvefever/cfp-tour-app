@@ -165,9 +165,9 @@ describe('the status box of a running graph', () => {
   });
 });
 
-/** A started layered bracket of 31, its first bracket rounds drawn and not scored. */
-function layered(): TournamentState {
-  const form = createDefaultSetup({ scheduleLogic: 'layered', poolingPhase: 'qual-table' });
+/** A started bracket of 31 that the app wrote, its first bracket rounds drawn and not scored. */
+function appWritten(scheduleLogic: 'layered' | 'ladder'): TournamentState {
+  const form = createDefaultSetup({ scheduleLogic, poolingPhase: 'qual-table' });
   const current = createDefaultTournamentState({
     confirmedCount: 31,
     players: rosterFor(form.gameFormat, 31),
@@ -201,14 +201,14 @@ function expectSavedAsCustomBracket(): void {
 
 describe('both saves of Edit graph make a layered bracket a Custom bracket', () => {
   it('a plain save hands over a state without the mark', () => {
-    expect(open(layered()).gamemodeConfig.layeredVersion).toBe(1);
+    expect(open(appWritten('layered')).gamemodeConfig.layeredVersion).toBe(1);
     press('Edit graph');
     press('Save');
     expectSavedAsCustomBracket();
   });
 
   it('a save that re-draws asks first, and the confirmed one hands over a state without the mark', () => {
-    expect(open(withStaleLineUps(layered())).gamemodeConfig.layeredVersion).toBe(1);
+    expect(open(withStaleLineUps(appWritten('layered'))).gamemodeConfig.layeredVersion).toBe(1);
     press('Edit graph');
     press('Save');
     expect(app.updateState).not.toHaveBeenCalled();
@@ -219,15 +219,18 @@ describe('both saves of Edit graph make a layered bracket a Custom bracket', () 
 });
 
 describe('what Edit graph says a save does to the bracket', () => {
-  it('a layered bracket: it becomes a Custom bracket, and the app stops working the rooms out', () => {
-    open(layered());
-    press('Edit graph');
-    expect(
-      screen.getByText(
-        'Saving here makes this a Custom bracket: the app stops working the rooms out when the head count changes.',
-      ),
-    ).toBeTruthy();
-  });
+  it.each(['layered', 'ladder'] as const)(
+    'a %s bracket: it becomes a Custom bracket, and the app stops working the rooms out',
+    (scheduleLogic) => {
+      expect(open(appWritten(scheduleLogic)).settings?.scheduleLogic).toBe(scheduleLogic);
+      press('Edit graph');
+      expect(
+        screen.getByText(
+          'Saving here makes this a Custom bracket: the app stops working the rooms out when the head count changes.',
+        ),
+      ).toBeTruthy();
+    },
+  );
 
   it('a stored upper and lower bracket: it becomes a Custom bracket, with no word about the rooms', () => {
     open(storedUpperLower());
