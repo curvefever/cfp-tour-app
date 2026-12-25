@@ -43,7 +43,7 @@ Those are the floors before stage 1; its short layered bracket closed the small 
 - Related tests of the 60 changed files, in four shards: 406 files, 11165 tests, all passed. Lint, format and types of the changed files clean.
 - `pnpm run test:screens`: 107 passed, 1 skipped.
 - Full suite: passed on `6094f8e5` (470 files, 11773 tests), at the final review, run in three shards at the same time with two workers each, all exit 0.
-- Live check on the test site (after the push): Setup lists neither retired bracket; FFA with 80 registered shows the three-level layered bracket (60 in it, 7 bracket rounds), with a screenshot for the organiser; FFA at 18 generated and sent on into the short bracket. Never on production.
+- Live check on the test site (2026-12-25, after the push of `217fac99`): passed, with no console messages. Setup lists neither retired bracket in FFA, 1v1 or 2v2. FFA with 80 registered: 72 expected to play, 60 in the bracket, three levels (Upper 16, Middle 12, Lower 32), 7 bracket rounds. FFA with 18 registered: 16 expected, 14 in the bracket, 3 bracket rounds; the table was played with two players answered absent, and Next Round filled Semi-Final A with ranks 1-8 and "Round 5 - Lower" with ranks 9-14. One throwaway Test run, "B4 live check (throwaway)" (id `1798201398786`), published and left ongoing at that round.
 
 **Found in B4's reviews, older than it, settled apart.** `unit-return.test.ts` failed now and then from an unseeded draw (fixed in `c63cadc7`; the bye rule is right). Three screen tests failed on `scrollbar-gutter: stable` in `styles.css` (the "3 failed" of the stage 2 entry below); another session settled them (`9f797040`, `d6d25e14`).
 
