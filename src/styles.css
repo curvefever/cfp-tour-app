@@ -145,6 +145,12 @@
     --app-background: var(--color-cfp-game-page);
   }
 
+  /* A window's overlay (`Modal`: `bg-black/75`) can't cover the reserved strip, so the strip is dimmed as much. Only the root's
+     background colour is painted there, not an image; `!important` because `html` has the utility `bg-background`. */
+  html:has([aria-modal="true"]) {
+    background-color: color-mix(in srgb, var(--app-background) 25%, black) !important;
+  }
+
   body {
     margin: 0;
     background: var(--app-background);

@@ -341,6 +341,36 @@ async function expectViewOnTop(page: Page): Promise<void> {
   expect(covered, 'points where something is drawn over the full-size view').toEqual([]);
 }
 
+/** The colour painted at a point of the screen: [red, green, blue]. */
+async function paintedColour(page: Page, x: number, y: number): Promise<number[]> {
+  const png = await page.screenshot({ clip: { x, y, width: 1, height: 1 } });
+  return page.evaluate(
+    async (source) => {
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      const context = document.createElement('canvas').getContext('2d');
+      if (!context) throw new Error('no canvas to read the colour with');
+      context.drawImage(image, 0, 0);
+      return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    },
+    `data:image/png;base64,${png.toString('base64')}`,
+  );
+}
+
+/** The strip kept for the scrollbar, beside the overlay, has the colour of the dimmed page (seen in its left margin). */
+async function expectScrollbarStripDimmed(page: Page, width: number): Promise<void> {
+  expect(await pageWidth(page), 'a strip is kept for the scrollbar').toBeLessThan(width);
+  const margin = await paintedColour(page, 4, 896);
+  const strip = await paintedColour(page, width - 4, 896);
+  // The overlay and the strip's own colour round differently.
+  const difference = Math.max(...strip.map((channel, index) => Math.abs(channel - (margin[index] ?? 0))));
+  expect(
+    difference,
+    `the strip (${strip.join()}) is dimmed as the page (${margin.join()})`,
+  ).toBeLessThanOrEqual(1);
+}
+
 function servedFor(fixture: FixtureTournament): ServedPage {
   return {
     index: { [fixture.id]: fixtureIndexEntry(fixture) },
@@ -491,6 +521,7 @@ test.describe('screenshots of the viewer tabs', () => {
       await expect(dialog).toContainText('Final · Game 1');
       await expect(dialog).toContainText('Powers: Ghost');
       await expectViewOnTop(page);
+      await expectScrollbarStripDimmed(page, width);
       const box = await dialog.boundingBox();
       if (!box) throw new Error('the full-size view has no box');
       // The pop-up must stay open under the view while the mouse moves over it.
