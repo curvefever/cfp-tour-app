@@ -29,6 +29,11 @@ export interface PlanNumber {
   reason: string;
 }
 
+/** A number the app worked out, with why. */
+export const appNumber = (value: number, reason: string): PlanNumber => ({ value, setBy: 'app', reason });
+/** A number the organiser typed. */
+export const typedNumber = (value: number): PlanNumber => ({ value, setBy: 'organiser', reason: '' });
+
 /** "27 or 29", "29" or "": the nearest number below and above a number that cannot be used, among those that can. */
 export function nearestText(
   works: (value: number) => boolean,

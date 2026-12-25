@@ -72,7 +72,7 @@ describe('typed numbers', () => {
   });
 
   it('a field too small for a bracket is refused in words', () => {
-    const planned = planLayeredFor(formOf(), 17);
+    const planned = planLayeredFor(formOf(), 14);
     expect(planned.ok).toBe(false);
   });
 });

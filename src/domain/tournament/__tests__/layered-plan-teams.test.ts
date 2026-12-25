@@ -42,14 +42,14 @@ const bestLevels = (plan: LayeredPlan): number =>
 
 /** The model's results: "who play:in the bracket:levels:bracket rounds", or "who play:none". */
 const MODEL_AFTER_TABLE =
-  '10:none 11:none 12:12:4/8:4 13:12:4/8:4 14:12:4/8:4 15:12:4/8:4 16:12:4/8:4 17:12:4/8:4 18:16:8/8:5 19:16:8/8:5 ' +
+  '7:none 8:8:4/4:3 9:8:4/4:3 10:8:4/4:3 11:8:4/4:3 12:12:4/8:4 13:12:4/8:4 14:12:4/8:4 15:12:4/8:4 16:12:4/8:4 17:12:4/8:4 18:16:8/8:5 19:16:8/8:5 ' +
   '20:16:8/8:5 21:16:8/8:5 22:16:8/8:5 23:20:8/12:5 24:20:8/12:5 25:20:8/12:5 26:20:8/12:5 27:20:8/12:5 28:24:8/16:5 ' +
   '29:24:8/16:5 30:24:8/16:5 31:24:8/16:5 32:24:8/16:5 33:28:8/20:6 34:28:8/20:6 35:28:8/20:6 36:28:8/20:6 ' +
   '37:28:8/20:6 38:32:16/16:6 39:32:16/16:6 40:32:16/16:6 41:32:16/16:6 42:32:16/16:6 43:36:8/28:6 44:36:8/28:6 ' +
   '45:36:8/28:6 46:36:8/28:6 47:36:8/28:6 48:40:8/32:6 49:40:8/32:6 50:40:8/32:6 51:40:8/32:6 52:40:8/32:6 ' +
   '53:40:8/32:6';
 const MODEL_EVERYONE_IN =
-  '8:none 9:none 10:10:4/6:4 11:11:4/7:4 12:12:4/8:4 13:13:4/9:4 14:14:8/6:5 15:15:8/7:5 16:16:8/8:5 17:17:8/9:5 ' +
+  '6:none 7:7:4/3:3 8:8:4/4:3 9:8:4/4:3 10:10:4/6:4 11:11:4/7:4 12:12:4/8:4 13:13:4/9:4 14:14:8/6:5 15:15:8/7:5 16:16:8/8:5 17:17:8/9:5 ' +
   '18:18:8/10:5 19:19:8/11:5 20:20:8/12:5 21:21:8/13:5 22:22:8/14:5 23:23:8/15:5 24:24:8/16:5 25:25:8/17:6 ' +
   '26:26:8/18:6 27:27:8/19:6 28:28:8/20:6 29:29:8/21:6 30:30:8/22:6 31:31:8/23:6 32:32:16/16:6 33:33:8/25:6 ' +
   '34:34:8/26:6 35:35:8/27:6 36:36:8/28:6 37:37:8/29:6 38:38:8/30:6 39:39:8/31:6 40:40:8/32:6 41:41:8/33:6 ' +
@@ -63,9 +63,9 @@ const modelRows = (table: string): Array<[number, string]> =>
   });
 
 const TABLE_REFUSAL =
-  'A layered bracket for 2v2v2v2 needs at least 12 teams who play after a qualification table, or 10 with no pooling phase, so that its rooms are full.';
+  'A layered bracket for 2v2v2v2 needs at least 8 teams who play after a qualification table, or 7 with no pooling phase, so that its rooms are full. For a smaller field use a single elimination, or build the bracket by hand with the Custom bracket.';
 const NONE_REFUSAL =
-  'A layered bracket for 2v2v2v2 needs at least 10 teams who play with no pooling phase, or 12 after a qualification table, so that its rooms are full.';
+  'A layered bracket for 2v2v2v2 needs at least 7 teams who play with no pooling phase, or 8 after a qualification table, so that its rooms are full. For a smaller field use a single elimination, or build the bracket by hand with the Custom bracket.';
 
 describe('the layered plan for rooms of four teams, after a table', () => {
   it.each([
@@ -113,21 +113,21 @@ describe('the layered plan for rooms of four teams, after a table', () => {
     );
   });
 
-  it.each([10, 11])('refuses %i who play', (play) => {
+  it.each([6, 7])('refuses %i who play', (play) => {
     expect(afterTable(play)).toEqual({ ok: false, message: TABLE_REFUSAL });
   });
 
-  it('refuses 12 registered (10.8 expected to play) and takes 13', () => {
-    expect(result({ registered: 12 })).toEqual({
+  it('refuses 8 registered (7.2 expected to play) and takes 9', () => {
+    expect(result({ registered: 8 })).toEqual({
       ok: false,
       message:
-        'A layered bracket needs at least 13 teams registered. For a smaller field use a single elimination, or build the bracket by hand with the Custom bracket.',
+        'A layered bracket needs at least 9 teams registered. For a smaller field use a single elimination, or build the bracket by hand with the Custom bracket.',
     });
-    expect(shapeOf(planned({ registered: 13 }))).toBe('12:4/8:4');
+    expect(shapeOf(planned({ registered: 9 }))).toBe('8:4/4:3');
   });
 
-  it('plans 12 registered when 12 are typed as playing: the registered floor is not checked then', () => {
-    expect(shapeOf(planned({ registered: 12, typed: { play: 12 } }))).toBe('12:4/8:4');
+  it('plans 8 registered when 8 are typed as playing: the registered floor is not checked then', () => {
+    expect(shapeOf(planned({ registered: 8, typed: { play: 8 } }))).toBe('8:4/4:3');
   });
 
   it.each(modelRows(MODEL_AFTER_TABLE))('%i who play give the model’s %s', (play, shape) => {
@@ -176,7 +176,7 @@ describe('the layered plan for rooms of four teams, with no pooling phase', () =
     expect(plan.bracketRounds.reason).toContain('so that everyone who plays seats in full rooms');
   });
 
-  it.each([8, 9])('refuses %i who play', (play) => {
+  it.each([5, 6])('refuses %i who play', (play) => {
     expect(everyoneIn(play)).toEqual({ ok: false, message: NONE_REFUSAL });
   });
 

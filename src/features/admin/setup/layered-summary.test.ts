@@ -8,6 +8,7 @@ import {
   layeredFlags,
   layeredPlaceholders,
   layeredSummary,
+  shortTopRoom,
   topLevelHint,
   type GridColumn,
   type LayeredSummary,
@@ -62,10 +63,10 @@ describe('the Setup panel of a layered bracket', () => {
     expect(ready.numbers.find((number) => number.key === 'inBracket')?.value).toBe('33');
   });
 
-  it('is refused in the words of the plan under 18 registered', () => {
-    expect(layeredSummary(form(), 17)).toMatchObject({
+  it('is refused in the words of the plan under 15 registered', () => {
+    expect(layeredSummary(form(), 14)).toMatchObject({
       kind: 'refused',
-      message: expect.stringMatching(/^A layered bracket needs at least 18 players registered/),
+      message: expect.stringMatching(/^A layered bracket needs at least 15 players registered/),
     });
   });
 
@@ -581,5 +582,17 @@ describe('the warning of a head-to-head layered bracket with best losers', () =>
     const kept = planLayeredFor(typed, 61);
     expect(readyOf(layeredSummary(typed, 61)).lastResort).not.toBeNull();
     expect(planLayeredFor(typed, 61)).toBe(kept);
+  });
+});
+
+describe('a short bracket', () => {
+  it('shows Semi-Final A on top, the Lower level under it, and the one top level in the hint', () => {
+    const summary = readyOf(layeredSummary(form(), 18));
+    expect(summary.grid.columns.map((column) => column.title)).toEqual(['Round 4', 'Semi-Final B', 'Final']);
+    expect(lineOf(summary.grid.columns[0])).toBe('Round 4: Semi-Final A 8/4 | Lower 6/4 · wait 0 · out 2');
+    expect(topLevelHint(form(), shortTopRoom(form(), 18))).toBe(
+      'One full room (8 players): a short bracket.',
+    );
+    expect(shortTopRoom(form(), 31)).toBeUndefined();
   });
 });

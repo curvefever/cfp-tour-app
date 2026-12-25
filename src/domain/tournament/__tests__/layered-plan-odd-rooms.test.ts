@@ -4,6 +4,7 @@ import {
   minInBracket,
   minRegistered,
   planLayered,
+  usualMinInBracket,
   type LayeredInput,
   type LayeredPlan,
   type LayeredResult,
@@ -60,7 +61,7 @@ const roomsOf = (plan: LayeredPlan): number[][] =>
 /** The model's results: "who play:in the bracket:levels:bracket rounds:best", or "who play:none". */
 const MODEL = {
   threeAfterTable:
-    '7:none 8:none 9:none 10:none 11:none 12:12:6/6:5:3 13:12:6/6:5:3 14:12:6/6:5:3 15:12:6/6:5:3 16:12:6/6:5:3 ' +
+    '5:none 6:6:3/3:3:0 7:6:3/3:3:0 8:6:3/3:3:0 9:9:3/6:3:0 10:9:3/6:3:0 11:9:3/6:3:0 12:12:6/6:5:3 13:12:6/6:5:3 14:12:6/6:5:3 15:12:6/6:5:3 16:12:6/6:5:3 ' +
     '17:15:6/9:5:1 18:15:6/9:5:1 19:15:6/9:5:1 20:15:6/9:5:1 21:18:9/9:6:1 22:18:9/9:6:1 23:18:9/9:6:1 ' +
     '24:18:9/9:6:1 25:21:9/12:6:2 26:21:9/12:6:2 27:21:9/12:6:2 28:21:9/12:6:2 29:24:9/15:6:2 30:24:9/15:6:2 ' +
     '31:24:9/15:6:2 32:24:9/15:6:2 33:27:9/18:6:2 34:27:9/18:6:2 35:27:9/18:6:2 36:27:9/18:6:2 37:30:6/24:6:3 ' +
@@ -69,7 +70,7 @@ const MODEL = {
     '52:42:6/36:6:4 53:45:9/36:6:2 54:45:9/36:6:2 55:45:9/36:6:2 56:45:9/36:6:2 57:45:9/36:6:2 58:45:9/36:6:2 ' +
     '59:45:9/36:6:2 60:45:9/36:6:2',
   threeEveryoneIn:
-    '5:none 6:none 7:none 8:none 9:none 10:none 11:11:6/5:5:3 12:12:6/6:5:3 13:13:6/7:5:2 14:14:6/8:5:2 ' +
+    '5:none 6:6:3/3:3:0 7:7:3/4:3:0 8:8:3/5:3:0 9:9:3/6:3:0 10:10:3/7:4:0 11:11:6/5:5:3 12:12:6/6:5:3 13:13:6/7:5:2 14:14:6/8:5:2 ' +
     '15:15:6/9:5:1 16:16:6/10:5:2 17:17:6/11:5:2 18:18:9/9:6:1 19:19:9/10:6:2 20:20:9/11:6:2 21:21:9/12:6:2 ' +
     '22:22:9/13:6:2 23:23:9/14:6:2 24:24:9/15:6:2 25:25:9/16:6:1 26:26:9/17:6:1 27:27:9/18:6:2 28:28:6/22:6:3 ' +
     '29:29:6/23:6:3 30:30:6/24:6:3 31:31:6/25:6:2 32:32:6/26:6:2 33:33:6/27:6:3 34:34:9/25:6:2 35:35:9/26:6:2 ' +
@@ -78,7 +79,7 @@ const MODEL = {
     '50:50:9/41:6:3 51:51:6/45:6:3 52:52:9/43:6:2 53:53:9/44:6:2 54:54:9/45:6:3 55:55:9/46:7:4 56:56:9/47:7:4 ' +
     '57:57:9/48:7:4 58:58:9/49:8:3 59:59:9/50:8:3 60:60:6/54:8:3',
   fiveAfterTable:
-    '12:none 13:none 14:none 15:15:5/10:4:1 16:15:5/10:4:1 17:15:5/10:4:1 18:15:5/10:4:1 19:15:5/10:4:1 ' +
+    '9:none 10:10:5/5:3:0 11:10:5/5:3:0 12:10:5/5:3:0 13:10:5/5:3:0 14:10:5/5:3:0 15:15:5/10:4:1 16:15:5/10:4:1 17:15:5/10:4:1 18:15:5/10:4:1 19:15:5/10:4:1 ' +
     '20:15:5/10:4:1 21:15:5/10:4:1 22:20:10/10:5:3 23:20:10/10:5:3 24:20:10/10:5:3 25:20:10/10:5:3 26:20:10/10:5:3 ' +
     '27:20:10/10:5:3 28:20:10/10:5:3 29:25:10/15:5:4 30:25:10/15:5:4 31:25:10/15:5:4 32:25:10/15:5:4 ' +
     '33:25:10/15:5:4 34:25:10/15:5:4 35:30:10/20:5:3 36:30:10/20:5:3 37:30:10/20:5:3 38:30:10/20:5:3 ' +
@@ -87,7 +88,7 @@ const MODEL = {
     '51:40:10/30:5:3 52:40:10/30:5:3 53:40:10/30:5:3 54:45:10/35:5:3 55:45:10/35:5:3 56:45:10/35:5:3 ' +
     '57:45:10/35:5:3 58:45:10/35:5:3 59:45:10/35:5:3 60:45:10/35:5:3',
   fiveEveryoneIn:
-    '10:none 11:none 12:none 13:13:5/8:4:1 14:14:5/9:4:1 15:15:5/10:4:1 16:none 17:17:5/12:4:2 18:18:10/8:5:3 ' +
+    '9:none 10:10:5/5:3:0 11:10:5/5:3:0 12:10:5/5:3:0 13:13:5/8:4:1 14:14:5/9:4:1 15:15:5/10:4:1 16:none 17:17:5/12:4:2 18:18:10/8:5:3 ' +
     '19:19:10/9:5:3 20:20:10/10:5:3 21:21:5/16:4:1 22:none 23:none 24:none 25:25:10/15:5:4 26:26:10/16:5:4 ' +
     '27:27:10/17:5:4 28:28:10/18:5:4 29:29:10/19:5:4 30:30:10/20:6:5 31:31:10/21:5:3 32:32:10/22:5:3 ' +
     '33:33:10/23:5:3 34:34:10/24:5:3 35:35:10/25:6:4 36:36:10/26:6:5 37:37:10/27:6:5 38:38:10/28:6:5 ' +
@@ -204,42 +205,49 @@ describe('the awkward counts (9 in 10 of the registered play)', () => {
 });
 
 describe('the floors and the gaps', () => {
-  it('computes the fewest in the bracket from the smallest bracket the usual rounds seat', () => {
-    expect([minInBracket(THREE.roomSize, false), minInBracket(THREE.roomSize, true)]).toEqual([12, 11]);
-    expect([minInBracket(FIVE.roomSize, false), minInBracket(FIVE.roomSize, true)]).toEqual([15, 13]);
+  const floors = (of: typeof minInBracket, format: Format) => [
+    of(format.roomSize, false),
+    of(format.roomSize, true),
+  ];
+
+  it('computes the usual floor from the smallest bracket the usual rounds seat', () => {
+    expect(floors(usualMinInBracket, THREE)).toEqual([12, 11]);
+    expect(floors(usualMinInBracket, FIVE)).toEqual([15, 13]);
+  });
+
+  it('computes the fewest in the bracket from the sizes a short bracket seats', () => {
+    expect(floors(minInBracket, THREE)).toEqual([6, 6]);
+    expect(floors(minInBracket, FIVE)).toEqual([10, 10]);
   });
 
   it('works out the fewest registered from them', () => {
-    expect([minRegistered(THREE.roomSize, false), minRegistered(THREE.roomSize, true)]).toEqual([13, 12]);
-    expect([minRegistered(FIVE.roomSize, false), minRegistered(FIVE.roomSize, true)]).toEqual([17, 14]);
+    expect(floors(minRegistered, THREE)).toEqual([7, 7]);
+    expect(floors(minRegistered, FIVE)).toEqual([11, 11]);
   });
 
   it('refuses rooms of three under the floor, after a table and with no pooling phase', () => {
-    expect(afterTable(THREE, 11)).toEqual({
+    const refusal = {
       ok: false,
       message:
-        'A layered bracket for 2v2v2 needs at least 12 teams who play after a qualification table, or 11 with no pooling phase, so that its rooms are full.',
-    });
-    expect(everyoneIn(THREE, 10)).toEqual({
-      ok: false,
-      message:
-        'A layered bracket for 2v2v2 needs at least 11 teams who play with no pooling phase, or 12 after a qualification table, so that its rooms are full.',
-    });
+        'A layered bracket for 2v2v2 needs at least 6 teams who play, so that its rooms are full. For a smaller field use a single elimination, or build the bracket by hand with the Custom bracket.',
+    };
+    expect(afterTable(THREE, 5)).toEqual(refusal);
+    expect(everyoneIn(THREE, 5)).toEqual(refusal);
   });
 
   it('refuses rooms of five under the floor', () => {
-    expect(afterTable(FIVE, 14)).toEqual({
+    expect(afterTable(FIVE, 9)).toEqual({
       ok: false,
       message:
-        'A layered bracket for 2v2v2v2v2 needs at least 15 teams who play after a qualification table, or 13 with no pooling phase, so that its rooms are full.',
+        'A layered bracket for 2v2v2v2v2 needs at least 10 teams who play, so that its rooms are full. For a smaller field use a single elimination, or build the bracket by hand with the Custom bracket.',
     });
   });
 
   it('refuses too few registered for rooms of three', () => {
-    expect(result(THREE, { registered: 12 })).toEqual({
+    expect(result(THREE, { registered: 6 })).toEqual({
       ok: false,
       message:
-        'A layered bracket needs at least 13 teams registered. For a smaller field use a single elimination, or build the bracket by hand with the Custom bracket.',
+        'A layered bracket needs at least 7 teams registered. For a smaller field use a single elimination, or build the bracket by hand with the Custom bracket.',
     });
   });
 

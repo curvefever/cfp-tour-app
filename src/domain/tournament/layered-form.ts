@@ -21,6 +21,8 @@ import { layeredGraphText } from './layered-graph';
 import { headToHeadRooms } from './layered-search';
 import {
   bracketRoundsRange,
+  isShortBracket,
+  minInBracket,
   planLayered,
   USUAL_GAMES,
   type LayeredGames,
@@ -29,7 +31,6 @@ import {
   type LayeredResult,
   type LayeredTyped,
 } from './layered-plan';
-import { HEAD_TO_HEAD_MIN_IN_BRACKET } from './layered-plan-head-to-head';
 import { bestOfGameCount } from './match-format';
 import { poolingRoundsOf, roundsBeforeBracket } from './pooling-rounds';
 import type { GameFormatKey, PersistedSetup, PoolingPhaseKey, RoomSize } from './types';
@@ -304,10 +305,12 @@ function keepsTypedRounds(candidate: LayeredPlan, own: LayeredPlan | null): bool
 
 /**
  * The plan, its bracket rounds chosen by "Games in all" when that is typed and the bracket rounds are not: every number
- * of bracket rounds the kind of rooms allows (`bracketRoundsRange`) is tried.
+ * of bracket rounds the kind of rooms allows (`bracketRoundsRange`) is tried. A short bracket has one plan only.
  */
 export function layeredToGames(input: LayeredInput, target: number | undefined): LayeredResult {
-  if (target === undefined || input.typed?.bracketRounds !== undefined) return planLayered(input);
+  if (target === undefined || input.typed?.bracketRounds !== undefined || isShortBracket(input)) {
+    return planLayered(input);
+  }
   const range = bracketRoundsRange(input.roomSize);
   const planWith = (bracketRounds?: number): LayeredResult =>
     planLayered(
@@ -428,7 +431,7 @@ function cleanAlternativesForUncached(
     sizes: nearestText(
       (other) => runsClean({ layeredInBracket: `${other}` }),
       size,
-      HEAD_TO_HEAD_MIN_IN_BRACKET,
+      minInBracket(roomSize, everyoneInOf(form)),
       plan.play.value,
     ),
   };

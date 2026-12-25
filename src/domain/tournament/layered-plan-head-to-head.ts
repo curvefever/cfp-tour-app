@@ -6,7 +6,7 @@ import type { EntryLevel } from './layered-search';
  * nothing here names a game format; `layered-plan.ts` reads it wherever the room size is head to head.
  */
 
-/** The fewest in a head-to-head bracket: an Upper level of 4 over a Lower level of 4. */
+/** The usual floor in head to head, an Upper level of 4 over a Lower level of 4: under it the bracket is a short one. */
 export const HEAD_TO_HEAD_MIN_IN_BRACKET = 8;
 /** The top levels a head-to-head bracket can start with. */
 export const HEAD_TO_HEAD_TOP_LEVELS = [4, 8, 16];
@@ -83,6 +83,6 @@ export const HEAD_TO_HEAD_WORDS = {
   lastResort: `${LAST_RESORT}.`,
   lastResortWithout: (ways: string) => `${LAST_RESORT}. Without them: ${ways}.`,
   lastResortEverywhere: `${LAST_RESORT}: no size near this one runs without them.`,
-  tooFew: (unit: string) =>
-    `A layered bracket for head to head needs at least ${HEAD_TO_HEAD_MIN_IN_BRACKET} ${unit} who play.`,
+  tooFew: (least: number, unit: string) =>
+    `A layered bracket for head to head needs at least ${least} ${unit} who play.`,
 };

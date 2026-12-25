@@ -195,8 +195,16 @@ function levelNote(level: LevelRound): string {
   return `${top}${best ? ` and ${best}` : ''} go to Semi-Final B`;
 }
 
-/** The hint under "Top level": the top levels the format's room size allows. */
-export function topLevelHint(form: Pick<LayeredForm, 'gameFormat'>): string {
+/** The room on top of the short bracket planned for this form and head count, or undefined when it is not one. */
+export function shortTopRoom(form: LayeredForm, registered: number | null): number | undefined {
+  const planned = registered === null ? null : planLayeredFor(form, registered);
+  return planned?.ok && planned.plan.short ? planned.plan.finalPlayers : undefined;
+}
+
+/** The hint under "Top level": the top levels the format's room size allows, or the one a short bracket has. */
+export function topLevelHint(form: Pick<LayeredForm, 'gameFormat'>, shortRoom?: number): string {
+  if (shortRoom)
+    return `One full room (${shortRoom} ${unitLabelPluralLower(form.gameFormat)}): a short bracket.`;
   const format = getGameFormat(form.gameFormat);
   const roomSize = format && deriveRoomSize(format);
   if (roomSize && headToHeadRooms(roomSize)) {

@@ -2,7 +2,7 @@ import { Select } from '../../../components/ui';
 import type { PersistedSetup } from '../../../domain/tournament/types';
 import { formHasEntryRound } from '../../../domain/tournament/entry-round';
 import { PresenceField } from '../../presence/PresenceField';
-import { layeredPlaceholders, topLevelHint } from './layered-summary';
+import { layeredPlaceholders, shortTopRoom, topLevelHint } from './layered-summary';
 import { PlanNumberField } from './PlanParts';
 
 type NumberKey = 'layeredExpected' | 'layeredInBracket' | 'layeredRounds' | 'layeredTop';
@@ -81,7 +81,13 @@ export function LayeredFields({
           <option value='3'>3</option>
         </Select>
       </PresenceField>
-      {number('layeredTop', 'layered-top', 'Top level (optional)', placeholders.topLevel, topLevelHint(form))}
+      {number(
+        'layeredTop',
+        'layered-top',
+        'Top level (optional)',
+        placeholders.topLevel,
+        topLevelHint(form, shortTopRoom(form, registered)),
+      )}
     </>
   );
 }

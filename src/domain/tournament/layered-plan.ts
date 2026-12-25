@@ -1,4 +1,4 @@
-import { nearestText, type PlanNumber } from './app-written-bracket';
+import { appNumber as app, nearestText, typedNumber as yours, type PlanNumber } from './app-written-bracket';
 import { expectedToPlay } from './bracket-entry-default';
 import {
   everyoneInEven,
@@ -8,6 +8,16 @@ import {
   HEAD_TO_HEAD_WORDS,
   headToHeadShapes,
 } from './layered-plan-head-to-head';
+import {
+  chooseShortSize,
+  inWords,
+  SHORT_WORDS,
+  shortBrackets,
+  shortFloor,
+  shortRounds,
+  shortSizeReason,
+  type ShortBracket,
+} from './layered-plan-short';
 import {
   compareKeys,
   topKey,
@@ -33,10 +43,11 @@ import type { RoomSize } from './types';
  * who set it and the reason, or a refusal in plain words. Pure: no generation, no transition, no sync code, and
  * nothing here names a game format. The shape of a bracket is fixed by rules (`layered-search.ts`); this file chooses
  * the number in the bracket and puts a plan together. In head to head (`headToHeadRooms`) the entry shapes, the size
- * rule, the floors and the words are their own (`layered-plan-head-to-head.ts`).
+ * rule, the floors and the words are their own (`layered-plan-head-to-head.ts`). A field under the usual floor gets a
+ * short bracket (`layered-plan-short.ts`).
  */
 
-/** Fewer than this in the bracket (and fewer registered than this) has no layered bracket, unless its rooms are full ones. */
+/** The usual floor, unless rooms are full ones: under it in the bracket a layered bracket is a short one. */
 export const LAYERED_MIN_IN_BRACKET = 18;
 /** Up to this many in the bracket a plan has two levels; from one more, three. */
 export const TWO_LEVEL_MAX_IN_BRACKET = 40;
@@ -149,6 +160,8 @@ export interface LayeredPlan {
   topCounts: Array<TypedTopCount & { applies: boolean }>;
   /** What the first semi-final's other half do ("last-semi": it is in the last round, where they go to the last semi-final whatever is chosen), and who set it. */
   semiOthers: { value: SemiOthers; setBy: 'app' | 'organiser' };
+  /** A short bracket (`layered-plan-short.ts`); absent otherwise. */
+  short?: true;
   /** The first semi-final's players to the Final: the larger half of its full room (2 of 3, 2 of 4, 3 of 5). */
   firstSemiFinal: { toFinal: number };
   /** The last semi-final and the Final: a full room each, the smaller half of the semi-final to the Final, completing it. */
@@ -160,9 +173,6 @@ export interface LayeredPlan {
 }
 
 export type LayeredResult = { ok: true; plan: LayeredPlan } | { ok: false; message: string };
-
-const app = (value: number, reason: string): LayeredNumber => ({ value, setBy: 'app', reason });
-const yours = (value: number): LayeredNumber => ({ value, setBy: 'organiser', reason: '' });
 
 /** The games a bracket of `rounds` rounds before the last semi-final takes, the table's included. */
 export function bracketGames(games: LayeredGames, rounds: number): number {
@@ -184,10 +194,6 @@ const oneRoomTop = (roomSize: RoomSize): number => roomSize.ideal;
 /** With full rooms, a top level of as many full rooms as a room holds: their winners alone make the first semi-final (16 for rooms of four). */
 const roomOfRoomsTop = (roomSize: RoomSize): number => roomSize.ideal * roomSize.ideal;
 
-const NUMBER_WORDS: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five' };
-/** A small number in words ("four"), else in figures. */
-const inWords = (value: number): string => NUMBER_WORDS[value] ?? `${value}`;
-
 /**
  * With full rooms, the top levels there can be, one, two or as many full rooms as a room holds (3, 6, 9 for rooms of
  * three), and the number of rooms of the last in words ("three"), for the refusal and Setup's hint.
@@ -201,12 +207,12 @@ export function fullRoomTopLevels(roomSize: RoomSize): { tops: number[]; mostRoo
 const belowTopIsBigEnough = (top: number, below: number): boolean => 4 * below >= 3 * top;
 
 /**
- * The fewest in the bracket. With full rooms it is the smallest bracket the usual bracket rounds seat with nothing
- * typed, looked for from a top level of one full room over two full rooms after a table (12 for rooms of four), or over
- * two rooms one short with everyone in (10) (rooms of three: 12 after a table and 11 with everyone in; rooms of five:
- * 15 and 13); else `LAYERED_MIN_IN_BRACKET`.
+ * The usual floor: under it in the bracket a layered bracket is a short one. With full rooms it is the smallest bracket
+ * the usual bracket rounds seat with nothing typed, looked for from a top level of one full room over two full rooms
+ * after a table (12 for rooms of four), or over two rooms one short with everyone in (10) (rooms of three: 12 after a
+ * table and 11 with everyone in; rooms of five: 15 and 13); else `LAYERED_MIN_IN_BRACKET`, in head to head its own.
  */
-export function minInBracket(roomSize: RoomSize, everyoneIn: boolean): number {
+export function usualMinInBracket(roomSize: RoomSize, everyoneIn: boolean): number {
   if (headToHeadRooms(roomSize)) return HEAD_TO_HEAD_MIN_IN_BRACKET;
   if (!roomSize.fullRooms) return LAYERED_MIN_IN_BRACKET;
   const id = `${roomSize.min}|${roomSize.max}|${roomSize.ideal}|${everyoneIn}`;
@@ -217,7 +223,7 @@ export function minInBracket(roomSize: RoomSize, everyoneIn: boolean): number {
   return floor;
 }
 
-/** `minInBracket` with full rooms, by room size and phase: it searches, so it is worked out once. */
+/** `usualMinInBracket` with full rooms, by room size and phase: it searches, so it is worked out once. */
 const fullRoomsFloors = new Map<string, number>();
 
 /** How far above the smallest bracket there is the floor is looked for: past it the field seats at every size. */
@@ -230,7 +236,7 @@ function smallestSeatedBracket(roomSize: RoomSize, everyoneIn: boolean): number 
     roomSize,
     games: USUAL_GAMES,
     everyoneIn,
-    minInBracket: from,
+    usualMin: from,
     extraRounds: 0,
     searches: new Map(),
   };
@@ -240,9 +246,12 @@ function smallestSeatedBracket(roomSize: RoomSize, everyoneIn: boolean): number 
   return from;
 }
 
-/** The fewest registered: with full rooms, the fewest whose expected to play reach `minInBracket` (13 for 12, 11 for 10). */
+/** The fewest in the bracket: the smallest short bracket that seats. */
+export const minInBracket = (roomSize: RoomSize, everyoneIn: boolean): number =>
+  shortFloor(roomSize, everyoneIn, usualMinInBracket(roomSize, everyoneIn));
+
+/** The fewest registered: the fewest whose expected to play reach `minInBracket` (15 for 14, 9 for 8). */
 export function minRegistered(roomSize: RoomSize, everyoneIn: boolean): number {
-  if (!roomSize.fullRooms) return LAYERED_MIN_IN_BRACKET;
   const floor = minInBracket(roomSize, everyoneIn);
   let registered = floor;
   while (expectedToPlay(registered) < floor) registered += 1;
@@ -342,8 +351,8 @@ interface Basis {
   roundsFromGames?: boolean;
   /** See `LayeredInput.everyoneIn`. */
   everyoneIn: boolean;
-  /** The fewest in the bracket: `minInBracket`. */
-  minInBracket: number;
+  /** The usual floor (`usualMinInBracket`): the fewest in a bracket that is not a short one. */
+  usualMin: number;
   /** Bracket rounds more than the usual: one when the usual number cannot seat the share of those who play, more when everyone plays on and rooms lose more than half. */
   extraRounds: number;
   /** The search of each number of levels, made when first asked for: a plan asks it for many sizes and shapes. */
@@ -448,7 +457,7 @@ function chooseSize(play: number, registered: number, basis: Basis): Chosen | nu
   const bestOf = (from: number, to: number, widened: number, underShare: boolean): Chosen | null => {
     let top: (Chosen & { key: number[] }) | null = null;
     const most = Math.min(to, play, registered);
-    for (let size = Math.max(basis.minInBracket, from); size <= most; size += 1) {
+    for (let size = Math.max(basis.usualMin, from); size <= most; size += 1) {
       const bracket = bracketForSize(size, basis);
       if (!bracket) continue;
       const key = sizeKey(bracket, basis.roomSize);
@@ -543,7 +552,7 @@ function chooseHeadToHeadSize(play: number, registered: number, basis: Basis): C
   ): Chosen | null => {
     let top: Chosen | null = null;
     const most = Math.min(to, play, registered);
-    for (let size = Math.max(basis.minInBracket, from); size <= most; size += 1) {
+    for (let size = Math.max(basis.usualMin, from); size <= most; size += 1) {
       const bracket = bracketForSize(size, basis);
       if (!bracket || !accepts(bracket)) continue;
       // On an equal key the larger size wins (three levels at 27 registered: 18 and 20 tie, 20 is taken).
@@ -571,7 +580,7 @@ const EVERYONE_IN_REASON = 'everyone who plays goes on after the entry round';
  * half do not stay and adds no room of a last-resort size. A typed number of rounds turns this off.
  */
 function chooseEveryoneIn(play: number, basis: Basis): Sized | null {
-  if (play < basis.minInBracket) return null;
+  if (play < basis.usualMin) return null;
   if (headToHeadRooms(basis.roomSize)) {
     const size = everyoneInEven(play);
     const bracket = bracketForSize(size, basis);
@@ -758,33 +767,54 @@ function semiOthersOf(bracket: Bracket, typed: 'play-on' | 'wait' | undefined): 
   return { value: others, setBy: typed ? 'organiser' : 'app' };
 }
 
+/** The numbers of a plan that are worded by the kind of bracket, and the mark of a short one. */
+type ShapeNumbers = Pick<LayeredPlan, 'bracketRounds' | 'levelCount' | 'topLevel' | 'short'>;
+
+function usualNumbers(
+  basis: Basis,
+  play: number,
+  size: number,
+  bracket: Bracket,
+  extra?: ExtraRound,
+): ShapeNumbers {
+  const { roomSize, typed } = basis;
+  const levelCount = bracket.entry.length as LevelCount;
+  return {
+    bracketRounds: bracketRoundsNumber(bracket, typed?.bracketRounds, levelCount, extra, play, roomSize),
+    levelCount: levelCountNumber(bracket, size, basis),
+    topLevel: topLevelNumber(bracket, roomSize, typed?.topLevel !== undefined),
+  };
+}
+
+function shortNumbers(basis: Basis, bracket: Bracket): ShapeNumbers {
+  const { typed, roomSize } = basis;
+  const rounds = shortRounds(bracket);
+  const top = roomSize.ideal;
+  return {
+    short: true,
+    bracketRounds: typed?.bracketRounds ? yours(rounds) : app(rounds, SHORT_WORDS.rounds(rounds)),
+    levelCount: typed?.levels ? yours(2) : app(2, SHORT_WORDS.levels),
+    topLevel: typed?.topLevel ? yours(top) : app(top, SHORT_WORDS.topLevel(top)),
+  };
+}
+
 function planOf(
   input: LayeredInput,
   basis: Basis,
   play: LayeredNumber,
   inBracket: LayeredNumber,
   bracket: Bracket,
-  extra?: ExtraRound,
+  numbers: ShapeNumbers,
 ): LayeredPlan {
   const { roomSize } = input;
   const levelRounds = bracket.rounds.flatMap((round) => round.levels);
-  const levelCount = bracket.entry.length as LevelCount;
   return {
     registered: input.registered,
     play,
     inBracket,
     outAtTable: play.value - inBracket.value,
-    bracketRounds: bracketRoundsNumber(
-      bracket,
-      basis.typed?.bracketRounds,
-      levelCount,
-      extra,
-      play.value,
-      roomSize,
-    ),
+    ...numbers,
     games: bracketGames(basis.games, bracket.rounds.length),
-    levelCount: levelCountNumber(bracket, inBracket.value, basis),
-    topLevel: topLevelNumber(bracket, roomSize, basis.typed?.topLevel !== undefined),
     levels: bracket.entry,
     rounds: bracket.rounds,
     topCounts: (basis.typed?.topCounts ?? []).map((entry) => ({
@@ -816,13 +846,14 @@ function topLevelRefusal(top: number, roomSize: RoomSize, unit: string): string 
   return `The top level is two equal rooms: ${topLevels(roomSize).reverse().join(', ')} ${unit}, or one full room: ${one}.`;
 }
 
-const typedRefusal = (input: LayeredInput, play: number, least: number): string | null => {
+const typedRefusal = (input: LayeredInput, play: number, least: number, short: boolean): string | null => {
   const { typed, registered, roomSize } = input;
   if (play > registered) return `${play} are expected to play, but only ${registered} are registered.`;
   const size = typed?.inBracket;
   if (size !== undefined && (size < least || size > registered)) {
     return `${size} in the bracket is outside what a layered bracket takes: from ${least} up to the ${registered} registered.`;
   }
+  if (short) return shortTypedRefusal(typed, roomSize, unitsOf(input)) ?? headToHeadRefusalOf(input);
   const top = typed?.topLevel;
   const topRefusal = top === undefined ? null : topLevelRefusal(top, roomSize, unitsOf(input));
   if (topRefusal) return topRefusal;
@@ -833,8 +864,19 @@ const typedRefusal = (input: LayeredInput, play: number, least: number): string 
       ? HEAD_TO_HEAD_WORDS.roundsRefusal
       : `A bracket has from ${MIN_BRACKET_ROUNDS} to ${MAX_BRACKET_ROUNDS} bracket rounds (the last semi-final and the Final included).`;
   }
-  return headToHeadRooms(roomSize) ? headToHeadTypedRefusal(input) : null;
+  return headToHeadRefusalOf(input);
 };
+
+const headToHeadRefusalOf = (input: LayeredInput): string | null =>
+  headToHeadRooms(input.roomSize) ? headToHeadTypedRefusal(input) : null;
+
+/** What a short bracket refuses of the typed numbers: any top level but one full room, and a third level. */
+function shortTypedRefusal(typed: LayeredTyped | undefined, roomSize: RoomSize, unit: string): string | null {
+  if (typed?.topLevel !== undefined && typed.topLevel !== roomSize.ideal) {
+    return SHORT_WORDS.topLevelRefusal(roomSize.ideal, unit);
+  }
+  return typed?.levels === 3 ? SHORT_WORDS.levelsRefusal : null;
+}
 
 /** What head to head refuses of the typed numbers: an odd number in the bracket, and any top places of a room. */
 function headToHeadTypedRefusal(input: LayeredInput): string | null {
@@ -847,18 +889,46 @@ function headToHeadTypedRefusal(input: LayeredInput): string | null {
 const levelsWords = (levels: LevelCount | undefined): string =>
   levels === undefined ? '' : ` with ${levels === 2 ? 'two' : 'three'} levels`;
 
-/** The bracket rounds a bracket of `size` in the bracket is designed with, for a refusal's words. */
 /** What to try instead of a number in the bracket no bracket seats: the nearest numbers that do have one. */
 function neighbours(size: number, registered: number, basis: Basis): string {
-  const nearest = nearestText(
-    (value) => typedSizeBracket(value, basis) !== null,
-    size,
-    basis.minInBracket,
-    registered,
-  );
+  const nearest = nearestSeated(size, registered, basis);
   return nearest
     ? `${nearest} in the bracket can be seated; or try another number of bracket rounds.`
     : 'Try another number of bracket rounds.';
+}
+
+/** The nearest numbers in the bracket below and above `size` that seat, short brackets included, or ''. */
+function nearestSeated(size: number, registered: number, basis: Basis): string {
+  const seats = (value: number) =>
+    sendableSize(value, basis) &&
+    (value < basis.usualMin ? shortSeats(value, basis) : usualSeats(value, basis));
+  return nearestText(seats, size, minInBracket(basis.roomSize, basis.everyoneIn), registered);
+}
+
+/** Whether a short bracket of this size takes everything typed. */
+function shortSeats(size: number, basis: Basis): boolean {
+  const { typed, roomSize } = basis;
+  const bracket = shortTypedRefusal(typed, roomSize, '') === null ? shortBracketsOf(basis)(size) : null;
+  return bracket !== null && (typed?.bracketRounds ?? shortRounds(bracket)) === shortRounds(bracket);
+}
+
+/** Whether a bracket from the usual floor up of this size takes everything typed (a short one takes less). */
+function usualSeats(size: number, basis: Basis): boolean {
+  const { topLevel, bracketRounds } = basis.typed ?? {};
+  const range = bracketRoundsRange(basis.roomSize);
+  if (topLevel !== undefined && topLevelRefusal(topLevel, basis.roomSize, '') !== null) return false;
+  if (bracketRounds !== undefined && (bracketRounds < range.from || bracketRounds > range.to)) return false;
+  return typedSizeBracket(size, basis) !== null;
+}
+
+/** The short brackets of what was typed, by size. */
+const shortBracketsOf = (basis: Basis) => shortBrackets(searchSettings(basis, 2), basis.usualMin);
+
+/** Why the short bracket has none for this typed size: the nearest numbers that do have one. */
+function shortSizeRefusal(size: number, registered: number, basis: Basis): string {
+  const nearest = nearestSeated(size, registered, basis);
+  const ways = nearest ? ` ${nearest} in the bracket can be seated.` : '';
+  return `No layered bracket seats ${size} in the bracket.${ways}`;
 }
 
 function roundsWords(size: number, basis: Basis): string {
@@ -942,25 +1012,45 @@ export function planLayered(input: LayeredInput): LayeredResult {
 
 const unitsOf = (input: LayeredInput): string => input.unitPlural ?? 'players';
 
-/** Too few registered. With full rooms it is checked only when the number expected to play is the app's. */
+/** The way out for a field under the floor. */
+const smallerField = (roomSize: RoomSize): string =>
+  `For a smaller field use a ${headToHeadRooms(roomSize) ? 'double' : 'single'} elimination, or build the bracket by hand with the Custom bracket.`;
+
+/** Too few registered. It is checked only when the number expected to play is the app's. */
 function registeredRefusal(input: LayeredInput, everyoneIn: boolean): string | null {
   const { registered, roomSize, typed } = input;
   const least = minRegistered(roomSize, everyoneIn);
-  if (registered >= least || (roomSize.fullRooms && typed?.play !== undefined)) return null;
-  return `A layered bracket needs at least ${least} ${unitsOf(input)} registered. For a smaller field use a single elimination, or build the bracket by hand with the Custom bracket.`;
+  if (registered >= least || typed?.play !== undefined) return null;
+  return `A layered bracket needs at least ${least} ${unitsOf(input)} registered. ${smallerField(roomSize)}`;
 }
 
-/** With full rooms, too few who play: fewer than the smallest bracket there is, after a table or with no pooling phase. */
-function fullRoomsRefusal(input: LayeredInput, play: number, everyoneIn: boolean): string | null {
+/**
+ * Too few who play for the smallest bracket there is. Without full rooms, a number in the bracket typed from the usual
+ * floor up is still planned.
+ */
+function tooFewRefusal(input: LayeredInput, play: number, everyoneIn: boolean): string | null {
+  const { roomSize, typed } = input;
+  if (play >= minInBracket(roomSize, everyoneIn)) return null;
+  const usualSize =
+    typed?.inBracket !== undefined && typed.inBracket >= usualMinInBracket(roomSize, everyoneIn);
+  if (usualSize && !roomSize.fullRooms) return null;
+  return `${tooFewWords(input, everyoneIn)} ${smallerField(roomSize)}`;
+}
+
+function tooFewWords(input: LayeredInput, everyoneIn: boolean): string {
   const { roomSize, formatLabel } = input;
-  if (!roomSize.fullRooms || play >= minInBracket(roomSize, everyoneIn)) return null;
-  if (headToHeadRooms(roomSize)) return HEAD_TO_HEAD_WORDS.tooFew(unitsOf(input));
-  const table = `${minInBracket(roomSize, false)}`;
-  const none = `${minInBracket(roomSize, true)}`;
+  const units = unitsOf(input);
+  if (headToHeadRooms(roomSize)) return HEAD_TO_HEAD_WORDS.tooFew(minInBracket(roomSize, everyoneIn), units);
+  if (!roomSize.fullRooms) {
+    return `A layered bracket needs at least ${minInBracket(roomSize, everyoneIn)} ${units} who play.`;
+  }
+  const table = minInBracket(roomSize, false);
+  const none = minInBracket(roomSize, true);
   const which = everyoneIn
-    ? `${none} ${unitsOf(input)} who play with no pooling phase, or ${table} after a qualification table`
-    : `${table} ${unitsOf(input)} who play after a qualification table, or ${none} with no pooling phase`;
-  return `A layered bracket${formatLabel ? ` for ${formatLabel}` : ''} needs at least ${which}, so that its rooms are full.`;
+    ? `${none} ${units} who play with no pooling phase, or ${table} after a qualification table`
+    : `${table} ${units} who play after a qualification table, or ${none} with no pooling phase`;
+  const least = table === none ? `${table} ${units} who play` : which;
+  return `A layered bracket${formatLabel ? ` for ${formatLabel}` : ''} needs at least ${least}, so that its rooms are full.`;
 }
 
 /**
@@ -992,18 +1082,118 @@ function noPlanRefusal(input: LayeredInput, play: number, basis: Basis): string 
   return `No layered bracket fits ${units}${levelsWords(input.typed?.levels)} in ${roundsWords(Math.ceil((3 * play) / 4), basis)}. Try another number of bracket rounds, or build the bracket by hand with the Custom bracket.`;
 }
 
+/** Those who play: the typed number, else 9 in 10 of those registered. */
+const playNumber = ({ registered, typed }: LayeredInput): LayeredNumber =>
+  typed?.play !== undefined
+    ? yours(typed.play)
+    : app(expectedToPlay(registered), `9 in 10 of the ${registered} registered`);
+
+/** Whether the plan is a short bracket: the number in the bracket typed, else those who play, is under the usual floor. */
+export function isShortBracket(input: LayeredInput): boolean {
+  const size = input.typed?.inBracket ?? playNumber(input).value;
+  return size < usualMinInBracket(input.roomSize, input.everyoneIn === true);
+}
+
+/** The refusal a typed number for the top places of each room causes, when one does and it is asked for. */
+const typedTopRefusal = (input: LayeredInput, diagnose: boolean): string | null =>
+  diagnose ? topCountRefusal(input, input.typed?.topCounts ?? [], true) : null;
+
+/** The short bracket of a typed number in the bracket, or of the number the app chooses. */
+function shortChoice(basis: Basis, play: number, registered: number): ShortBracket | null {
+  const short = shortBracketsOf(basis);
+  const size = basis.typed?.inBracket;
+  if (size !== undefined) {
+    const bracket = short(size);
+    return bracket && { size, bracket };
+  }
+  const sent = (value: number) => (sendableSize(value, basis) ? short(value) : null);
+  return chooseShortSize(sent, Math.min(play, registered), basis.everyoneIn);
+}
+
+function shortPlan(input: LayeredInput, basis: Basis, play: LayeredNumber, diagnose: boolean): LayeredResult {
+  const typedSize = input.typed?.inBracket;
+  const choice = shortChoice(basis, play.value, input.registered);
+  if (!choice) {
+    const message =
+      typedTopRefusal(input, diagnose) ??
+      (typedSize !== undefined
+        ? shortSizeRefusal(typedSize, input.registered, basis)
+        : (sendableRefusal(input, play.value) ?? noPlanRefusal(input, play.value, basis)));
+    return { ok: false, message };
+  }
+  const { size, bracket } = choice;
+  const rounds = input.typed?.bracketRounds;
+  if (rounds !== undefined && rounds !== shortRounds(bracket)) {
+    return { ok: false, message: SHORT_WORDS.roundsRefusal(size, shortRounds(bracket), rounds) };
+  }
+  const inBracket =
+    typedSize !== undefined
+      ? yours(size)
+      : app(size, shortSizeReason(choice, play.value, input.roomSize, basis.everyoneIn));
+  return settled(
+    input,
+    planOf(input, basis, play, inBracket, bracket, shortNumbers(basis, bracket)),
+    diagnose,
+  );
+}
+
+/** The plan of the number in the bracket the organiser typed, from the usual floor up. */
+function typedSizePlan(
+  input: LayeredInput,
+  basis: Basis,
+  play: LayeredNumber,
+  size: number,
+  diagnose: boolean,
+): LayeredResult {
+  const found = typedSizeBracket(size, basis);
+  if (!found) {
+    const message =
+      typedTopRefusal(input, diagnose) ??
+      `No layered bracket seats ${size} in the bracket${levelsWords(basis.typed?.levels)} in ${roundsWords(size, basis)}. ${neighbours(size, input.registered, basis)}`;
+    return { ok: false, message };
+  }
+  const numbers = usualNumbers(found.basis, play.value, size, found.bracket, found.extra);
+  return settled(input, planOf(input, found.basis, play, yours(size), found.bracket, numbers), diagnose);
+}
+
+/** The plan of the number in the bracket the app chooses, from the usual floor up. */
+function chosenSizePlan(
+  input: LayeredInput,
+  basis: Basis,
+  play: LayeredNumber,
+  diagnose: boolean,
+): LayeredResult {
+  const sized = basis.everyoneIn
+    ? chooseEveryoneIn(play.value, basis)
+    : chooseSizeAndRounds(play.value, input.registered, basis);
+  if (!sized) {
+    return {
+      ok: false,
+      message:
+        typedTopRefusal(input, diagnose) ??
+        sendableRefusal(input, play.value) ??
+        noPlanRefusal(input, play.value, basis),
+    };
+  }
+  const { chosen, extra } = sized;
+  const inBracket = basis.everyoneIn
+    ? app(chosen.size, chosen.size < play.value ? HEAD_TO_HEAD_WORDS.everyoneInOdd : EVERYONE_IN_REASON)
+    : app(chosen.size, inBracketReason(chosen, play.value, sized.basis.roomSize));
+  const numbers = usualNumbers(sized.basis, play.value, chosen.size, chosen.bracket, extra);
+  return settled(input, planOf(input, sized.basis, play, inBracket, chosen.bracket, numbers), diagnose);
+}
+
 /** `diagnose` is off while a refusal is being explained: asking why a number cannot be used must not ask again. */
 function planWithin(input: LayeredInput, diagnose: boolean): LayeredResult {
-  const { registered, roomSize, typed } = input;
+  const { roomSize, typed } = input;
   const everyoneIn = input.everyoneIn === true;
   const tooFew = registeredRefusal(input, everyoneIn);
   if (tooFew) return { ok: false, message: tooFew };
-  const play =
-    typed?.play !== undefined
-      ? yours(typed.play)
-      : app(expectedToPlay(registered), `9 in 10 of the ${registered} registered`);
-  const least = minInBracket(roomSize, everyoneIn);
-  const refusal = fullRoomsRefusal(input, play.value, everyoneIn) ?? typedRefusal(input, play.value, least);
+  const play = playNumber(input);
+  const short = isShortBracket(input);
+  const refusal =
+    tooFewRefusal(input, play.value, everyoneIn) ??
+    typedRefusal(input, play.value, minInBracket(roomSize, everyoneIn), short);
   if (refusal) return { ok: false, message: refusal };
 
   const basis: Basis = {
@@ -1012,7 +1202,7 @@ function planWithin(input: LayeredInput, diagnose: boolean): LayeredResult {
     typed,
     roundsFromGames: input.roundsFromGames,
     everyoneIn,
-    minInBracket: least,
+    usualMin: usualMinInBracket(roomSize, everyoneIn),
     extraRounds: 0,
     searches: new Map(),
     sendable: input.sendable,
@@ -1020,34 +1210,7 @@ function planWithin(input: LayeredInput, diagnose: boolean): LayeredResult {
   if (typed?.inBracket !== undefined && !sendableSize(typed.inBracket, basis)) {
     return { ok: false, message: input.sendable?.refusal ?? '' };
   }
-  if (typed?.inBracket !== undefined) {
-    const found = typedSizeBracket(typed.inBracket, basis);
-    if (!found) {
-      return {
-        ok: false,
-        message:
-          (diagnose ? topCountRefusal(input, input.typed?.topCounts ?? [], true) : null) ??
-          `No layered bracket seats ${typed.inBracket} in the bracket${levelsWords(typed.levels)} in ${roundsWords(typed.inBracket, basis)}. ${neighbours(typed.inBracket, registered, basis)}`,
-      };
-    }
-    const { bracket, extra } = found;
-    return settled(input, planOf(input, found.basis, play, yours(typed.inBracket), bracket, extra), diagnose);
-  }
-  const sized = input.everyoneIn
-    ? chooseEveryoneIn(play.value, basis)
-    : chooseSizeAndRounds(play.value, registered, basis);
-  if (!sized) {
-    return {
-      ok: false,
-      message:
-        (diagnose ? topCountRefusal(input, input.typed?.topCounts ?? [], true) : null) ??
-        sendableRefusal(input, play.value) ??
-        noPlanRefusal(input, play.value, basis),
-    };
-  }
-  const { chosen, extra } = sized;
-  const inBracket = input.everyoneIn
-    ? app(chosen.size, chosen.size < play.value ? HEAD_TO_HEAD_WORDS.everyoneInOdd : EVERYONE_IN_REASON)
-    : app(chosen.size, inBracketReason(chosen, play.value, sized.basis.roomSize));
-  return settled(input, planOf(input, sized.basis, play, inBracket, chosen.bracket, extra), diagnose);
+  if (short) return shortPlan(input, basis, play, diagnose);
+  if (typed?.inBracket !== undefined) return typedSizePlan(input, basis, play, typed.inBracket, diagnose);
+  return chosenSizePlan(input, basis, play, diagnose);
 }

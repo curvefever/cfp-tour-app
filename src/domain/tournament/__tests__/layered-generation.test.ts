@@ -123,11 +123,11 @@ describe('generating a layered bracket', () => {
     expect(routes).toHaveLength(plan.inBracket.value);
   });
 
-  it('a field of 17 has no layered bracket, in the words of the plan', () => {
-    expect(generate(17)).toEqual({
+  it('a field of 14 has no layered bracket, in the words of the plan', () => {
+    expect(generate(14)).toEqual({
       status: 'invalid',
       message:
-        'A layered bracket needs at least 18 players registered. For a smaller field use a single elimination, or build the bracket by hand with the Custom bracket.',
+        'A layered bracket needs at least 15 players registered. For a smaller field use a single elimination, or build the bracket by hand with the Custom bracket.',
     });
   });
 

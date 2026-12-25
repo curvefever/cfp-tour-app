@@ -325,3 +325,12 @@ describe('the layered line of a head-to-head bracket that rests its top level', 
     expect(line.shape).toEqual([16, 12, 4, 6, 2, 2, 2]);
   });
 });
+
+describe('a short layered bracket', () => {
+  it('has no line in three levels', () => {
+    const names = linesOf(18)
+      .filter((line) => line.logic === 'layered')
+      .map((line) => line.name);
+    expect(names).toEqual(['Layered bracket']);
+  });
+});

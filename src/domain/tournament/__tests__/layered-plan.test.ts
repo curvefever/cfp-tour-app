@@ -483,10 +483,10 @@ describe('who set each number, and why', () => {
 
 describe('what the organiser typed is kept, and a bracket that cannot be planned is refused in words', () => {
   it('refuses a field under the floor, naming the single elimination and the Custom bracket', () => {
-    const result = planLayered({ registered: LAYERED_MIN_IN_BRACKET - 1, roomSize: FFA });
+    const result = planLayered({ registered: 14, roomSize: FFA });
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.message).toContain(`at least ${LAYERED_MIN_IN_BRACKET}`);
+    expect(result.message).toContain('at least 15 players registered');
     expect(result.message).toContain('single elimination');
     expect(result.message).toContain('Custom bracket');
   });
@@ -497,8 +497,8 @@ describe('what the organiser typed is kept, and a bracket that cannot be planned
       return result.ok ? null : result.message;
     };
     expect(refused({ play: 40 })).toContain('only 37 are registered');
-    expect(refused({ inBracket: 17 })).toContain('from 18 up to the 37 registered');
-    expect(refused({ inBracket: 38 })).toContain('from 18 up to the 37 registered');
+    expect(refused({ inBracket: 13 })).toContain('from 14 up to the 37 registered');
+    expect(refused({ inBracket: 38 })).toContain('from 14 up to the 37 registered');
     expect(refused({ topLevel: 11 })).toContain('two equal rooms: 12, 14, 16');
     expect(refused({ topLevel: 13 })).toContain('two equal rooms: 12, 14, 16');
     expect(refused({ topLevel: 17 })).toContain('two equal rooms: 12, 14, 16');
@@ -711,6 +711,8 @@ describe('every plan keeps the rules: each field from 18 to 80 registered', () =
         expect(result.message.length, `${registered}: the refusal says something`).toBeGreaterThan(20);
         continue;
       }
+      // A short bracket (18 and 19 registered) has its own shape: `layered-plan-short.test.ts`.
+      if (result.plan.short) continue;
       expectPlanKeepsTheRules(result.plan, `${registered} registered`);
     }
   });

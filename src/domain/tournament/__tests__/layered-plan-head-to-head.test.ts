@@ -311,13 +311,13 @@ describe('typed numbers in head to head', () => {
 });
 
 describe('the floors in head to head', () => {
-  it('needs 9 registered, and 8 who play', () => {
-    expect(planned({ registered: 9 }).inBracket.value).toBe(8);
-    expect(refusal({ registered: 8 })).toBe(
-      'A layered bracket needs at least 9 teams registered. For a smaller field use a single elimination, or build the bracket by hand with the Custom bracket.',
+  it('needs 4 registered, and 4 who play, and names the double elimination', () => {
+    expect(planned({ registered: 4 }).inBracket.value).toBe(4);
+    expect(refusal({ registered: 3 })).toBe(
+      'A layered bracket needs at least 4 teams registered. For a smaller field use a double elimination, or build the bracket by hand with the Custom bracket.',
     );
-    expect(refusal({ registered: 20, typed: { play: 7 } })).toBe(
-      'A layered bracket for head to head needs at least 8 teams who play.',
+    expect(refusal({ registered: 20, typed: { play: 3 } })).toBe(
+      'A layered bracket for head to head needs at least 4 teams who play. For a smaller field use a double elimination, or build the bracket by hand with the Custom bracket.',
     );
   });
 });
