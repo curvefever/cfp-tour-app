@@ -37,7 +37,7 @@ Both now go through one new file, `room-letter.ts`, which imports nothing: `room
 - How a very big bracket looks on screen (a column of 45 rooms), and the planner's speed (about 0.1 s at 109 registered, 0.6 s at 220).
 - The ladder: each of its rooms is a round of its own, with no room letters.
 
-Full suite: not run yet (`src/domain/` changed; the reviewer runs it at the final review).
+Full suite: passed on `4ce122af` (478 files, 12,362 tests), run at the final review as three `--shard` thirds at the same time (`--maxWorkers=2` each), all exit 0. eslint, prettier and types clean on the 33 changed source files.
 
 ---
 
