@@ -11,12 +11,14 @@ import type { TournamentState } from './types';
 /**
  * The rounds not yet reached, planned again for the roster count after a unit leaves or a reserve joins. A round drawn
  * ahead that has scores (Next Round, a score, then Previous) is not one of them: it stays as it is, with every round
- * before it, and the replan starts after it (`firstRoundLeft`).
+ * before it, and the replan starts after it (`firstRoundLeft`). A stored Kings Valley keeps its rounds as drawn: it
+ * has no generator left to plan them with.
  */
 
 export function rebuildFutureRounds(state: TournamentState): TournamentState | null {
   const round = state.rounds[state.curRound];
   if (!round?.isNoElim || state.cfg.poolingPhase === 'group-stage') return state;
+  if (state.scheduleLogic === 'kings-valley') return state;
   const format = getGameFormat(state.gameFormat);
   if (!format) return null;
   const config = generatedConfig(state);

@@ -7,6 +7,7 @@ import { withLoadedRoster } from '../../src/domain/tournament/tournament-resets'
 import { advanceTournamentRound } from '../../src/domain/tournament/transitions';
 import { currentColumn, roundColumn, roundsInPlay } from '../../src/domain/tournament/round-columns';
 import { goBack } from '../../src/domain/tournament/go-back';
+import kingsValley12 from '../../src/domain/tournament/__tests__/retired-brackets/kings-valley-12.json' with { type: 'json' };
 import { retiredUpperLower } from '../../src/domain/tournament/__tests__/retired-brackets/retired-upper-lower';
 import { UPPER_LOWER_GRAPH } from '../../src/domain/tournament/__tests__/upper-lower-graph';
 import { WATERFALL_EXAMPLES } from '../../src/domain/tournament/waterfall-examples';
@@ -576,16 +577,11 @@ function teams2v2(): TournamentState {
   };
 }
 
+/**
+ * A stored 12-team Kings Valley, which the app no longer makes: in its third round, the first room scored.
+ */
 function kingsValley(): TournamentState {
-  const start = generate(
-    12,
-    { gameFormat: 'team-2v2v2v2', scheduleLogic: 'kings-valley', poolingPhase: 'none' },
-    2,
-  );
-  return scoreCurrentRound(
-    playUntil(start, (_round, index) => index === 2, 1),
-    { seed: 6, rooms: [1] },
-  );
+  return structuredClone(kingsValley12) as unknown as TournamentState;
 }
 
 function doubleElimination(): TournamentState {

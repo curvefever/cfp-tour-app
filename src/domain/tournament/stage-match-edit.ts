@@ -4,7 +4,7 @@
  * a Best of N. Every round that plays another format goes through `changeRoundMatchFormat` (score keys moved, the
  * "fewer games than typed" refusal, absence answers, tie re-check); the stage formats and the overrides are written to
  * `gamemodeConfig` and the settings snapshot too, so "Copy settings" copies what was played and every rebuilt round
- * (a re-fitted Kings Valley tail, a live advancement edit) keeps them. A round already finished never changes, and a
+ * (a live advancement edit) keeps them. A round already finished never changes, and a
  * graph round of a Custom bracket changes through Edit graph.
  */
 import {

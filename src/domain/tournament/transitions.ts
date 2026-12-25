@@ -3,16 +3,16 @@ import { withFinalistAliasesForLineup } from './anonymous-finalists';
 import { hasPendingColumnTies, refreshRoundStandings, roomBasedComputeAdvancement } from './advancement';
 import { isStandingsCutoffRound } from './cutoff-rounds';
 import { advanceFromStandings, advanceWaterfallBracket } from './waterfall-advance';
-import { advanceKingsValley, fitKingsValleyTail } from './kings-valley-advance';
 import { advanceDoubleElimination } from './double-elimination-advance';
 import { nextPowerOf2AndRounds } from './double-elimination';
 import { lateJoinersOf } from './late-joiners';
 import { likelyAbsentees } from './likely-absentees';
 import { seedFromGroupStageRound } from './pooling';
 import { discardDrawsAfter, drawnAheadStatus } from './redraw';
+import { retiredPlayRefusal } from './retired-brackets';
 import { withoutRedrawOffer, withoutRoundsAsSent } from './round-as-sent';
 import { swissPair } from './swiss-pairing';
-import { avoidSameGroupInFirstBracketRound, sequentialSeed, type SeedCandidate } from './seeding';
+import type { SeedCandidate } from './seeding';
 import { selectPoolingBye, seedFromPoolingExit } from './pooling-exit-draw';
 import { pairsAbsenteesInRound, tieredSeed } from './wave-draw';
 import { recordRoomHistory } from './room-history';
@@ -33,9 +33,9 @@ import { advanceDependencyPlay, withPressesResumed } from './waterfall-steps';
 
 /**
  * Next Round. `advanceTournamentRound` is the entry point; `advanceRound` makes the checks every format shares and
- * hands the press to its format (`double-elimination-advance.ts`, `kings-valley-advance.ts`,
- * `waterfall-advance.ts`, `waterfall-steps.ts` for dependency play). The ordinary round, of no format of its own,
- * is advanced here.
+ * hands the press to its format (`double-elimination-advance.ts`, `waterfall-advance.ts`, `waterfall-steps.ts`
+ * for dependency play). The ordinary round, of no format of its own, is advanced here. A stored tournament of a
+ * retired format that can't play on is refused (`retired-brackets.ts`).
  */
 
 function uniqueKeepingLast(candidates: SeedCandidate[]): SeedCandidate[] {
@@ -135,9 +135,6 @@ function finishOrdinaryRound(
   result: Advancement,
   seeded: RoundAssignment[],
 ): RoundAdvanceResult {
-  // Set after the next round is seated, whatever its kind, the first Kings Valley one included -- its own
-  // fitKingsValleyTail can rebuild state.luckyLosers wholesale when it
-  // re-fits the tail, which would otherwise clobber an earlier write here.
   if (result.luckyNames !== null) {
     state.luckyLosers[roundIndex + 1] = result.luckyNames;
   }
@@ -215,33 +212,6 @@ function seatSwissRound({ state, roundIndex, nextRound, advancing }: NextSeating
   const seeded = paired.seeded;
   state.poolingByeCounts = paired.poolingByeCounts;
   state.byes[roundIndex + 1] = paired.byeName ? [paired.byeName] : [];
-  return { ok: true, seeded };
-}
-
-function seatFirstKingsValleyRound(seating: NextSeating): Seating {
-  const { input, state, roundIndex, round, advancing, groupExit } = seating;
-  // Kings Valley's room sizes are fixed at generation time (distributeRooms()
-  // over the shrinking survivor count, no byes), so the units are seated into
-  // them exactly with sequentialSeed, as advanceKingsValley does for every
-  // later hop; this is the hop into the first Kings Valley round. A removal
-  // during pooling (or a reserve added while this round's window is open) can
-  // leave a survivor count that differs from the plan, and replan-future-rounds.ts's
-  // rebuildFutureRounds re-plans with state.cfg.qualAdv, not the real number
-  // reaching the cutoff. So fitKingsValleyTail re-plans the whole ladder
-  // (Final included) to the real count first.
-  // The reshape at a roster change (rebuildFutureRounds) is a preview, so the Bracket shows the room sizes ahead:
-  // it may fail or be skipped, and a removal is never blocked by it. Next Round fits each round to the units that
-  // really arrive, and that is the rule.
-  const fitFailure = fitKingsValleyTail(state, roundIndex + 1, advancing.length);
-  if (fitFailure) return { ok: false, refusal: { status: 'blocked', ...fitFailure, state: input } };
-  const fittedNextRound = state.rounds[roundIndex + 1];
-  let seeded = sequentialSeed(
-    advancing.map((entry) => entry.name),
-    fittedNextRound.rooms,
-  );
-  if (round.isGroupStage) {
-    seeded = avoidSameGroupInFirstBracketRound(seeded, state.groups, groupExit);
-  }
   return { ok: true, seeded };
 }
 
@@ -351,7 +321,6 @@ function seatNextRound(seating: NextSeating): Seating {
   if (nextRound.fixedRoomAssignments) return seatFixedDraw(seating, nextRound.fixedRoomAssignments);
   if (nextRound.isGroupStage) return seatGroupRound(seating);
   if (nextRound.isSwiss) return seatSwissRound(seating);
-  if (nextRound.isKingsValley) return seatFirstKingsValleyRound(seating);
   return seatSeededRound(seating);
 }
 
@@ -394,6 +363,8 @@ function advanceRound(input: TournamentState): RoundAdvanceResult {
   if (!round || !nextRound) {
     return { status: 'noop', reason: 'last-round', state: input };
   }
+  const retired = retiredPlayRefusal(input.scheduleLogic);
+  if (retired) return { status: 'blocked', reason: 'retired-format', message: retired, state: input };
 
   const column = currentColumn(input);
   let prepared = input;
@@ -429,9 +400,6 @@ function advanceRound(input: TournamentState): RoundAdvanceResult {
   );
   if (round.bracket) {
     return advanceDoubleElimination(base, roundIndex, round);
-  }
-  if (round.isKingsValley) {
-    return advanceKingsValley(base, roundIndex);
   }
   if (round.isWaterfall) {
     return advanceWaterfallBracket(base);

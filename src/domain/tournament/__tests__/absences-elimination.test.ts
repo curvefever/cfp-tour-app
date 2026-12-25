@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { answerAbsence } from '../absence-answers';
-import {
-  buildAdvancementTiers,
-  doubleEliminationComputeAdvancement,
-  kingsValleyComputeAdvancement,
-} from '../advancement';
-import { roomFinishOrder, roundLineUps } from '../room-results';
+import { buildAdvancementTiers, doubleEliminationComputeAdvancement } from '../advancement';
+import { roundLineUps } from '../room-results';
 import { routeWaterfallRound } from '../bracket-replay';
 import { fairCutAdvancement, sizePools } from '../fair-cut';
 import { removeRosterUnit } from '../unit-removal';
@@ -114,31 +110,6 @@ describe('a double elimination (shared Final)', () => {
     const result = doubleEliminationComputeAdvancement(state, roundIndex);
     expect(result.losers.map((entry) => entry.name)).toEqual(expect.arrayContaining(['R1P7', 'R1P8']));
     expect(result.winners.map((entry) => entry.name)).not.toContain('R1P7');
-  });
-});
-
-describe("Kings Valley: an absentee moves down as the room's last place", () => {
-  it('ranks an absentee below a present unit that also scored 0', () => {
-    const start = generate('KV 37', 37, {
-      gameFormat: 'ffa-individual',
-      scheduleLogic: 'kings-valley',
-      poolingPhase: 'none',
-    });
-    const roundIndex = start.rounds.findIndex((round) => round.isKingsValley);
-    const lastRoom = start.rounds[roundIndex].rooms.length;
-    const size = start.rounds[roundIndex].rooms[lastRoom - 1];
-    // The last two seats scored 0: the earlier of them was absent, the later one played.
-    let state = playedRound(start, roundIndex, { [lastRoom]: [size - 2] });
-    state = answerAbsence(
-      { ...state, scores: { ...state.scores, [`r${roundIndex}-rm${lastRoom}-p${size - 1}`]: 0 } },
-      [`r${roundIndex}-rm${lastRoom}-p${size - 1}`],
-      'played',
-    );
-    const order = roomFinishOrder(state, roundIndex, lastRoom);
-    expect(order.at(-1)).toBe(`R${lastRoom}P${size - 1}`);
-    expect(order.at(-2)).toBe(`R${lastRoom}P${size}`);
-    const { eliminatedNames } = kingsValleyComputeAdvancement(state, roundIndex);
-    expect(eliminatedNames).toContain(`R${lastRoom}P${size - 1}`);
   });
 });
 

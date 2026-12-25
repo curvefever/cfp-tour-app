@@ -3,13 +3,12 @@ import { generateTournament } from '../generation';
 import { bestOfGameCount, roomMatch } from '../match-format';
 import { isFinalComplete } from '../rankings';
 import { createTournamentRuntime } from '../runtime';
-import { removeRosterUnit } from '../unit-removal';
 import { applyStageMatchEdit, stageMatchScope } from '../stage-match-edit';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
-import { advanceTournamentRound } from '../transitions';
 import type { PersistedSetup, TournamentState } from '../types';
 import { pressNextRound, scoreCurrentRound } from './play-through';
 import { startedState } from './test-fixtures';
+import { retiredKingsValley } from './retired-brackets/retired-kings-valley';
 
 function generated(count: number, setup: Partial<PersistedSetup>): TournamentState {
   return startedState(
@@ -50,6 +49,12 @@ function finalScores(state: TournamentState, games: Record<string, number>): Tou
   );
   return { ...state, finalScores: { ...state.finalScores, ...typed } };
 }
+
+/** A stored FFA Kings Valley, started. */
+const storedKingsValley = (count: number): TournamentState => ({
+  ...retiredKingsValley(count, { poolingPhase: 'none' }),
+  started: true,
+});
 
 function edit(
   state: TournamentState,
@@ -112,11 +117,7 @@ describe('stageMatchScope', () => {
       const scope = stageMatchScope(state);
       return scope.kind === 'stages' ? scope.stages.map((entry) => entry.stage) : scope.kind;
     };
-    expect(stagesOf(generated(24, { scheduleLogic: 'kings-valley', gameFormat: 'ffa-individual' }))).toEqual([
-      'pooling',
-      'bracket',
-      'finals',
-    ]);
+    expect(stagesOf(storedKingsValley(24))).toEqual(['pooling', 'bracket', 'finals']);
     expect(
       stagesOf(
         generated(37, { scheduleLogic: 'double-elimination-shared-final', gameFormat: 'ffa-individual' }),
@@ -246,9 +247,18 @@ describe('changing the Semis', () => {
   });
 });
 
-describe('the Kings Valley Final', () => {
-  it('takes the new format, and the config keeps it for a re-fit', () => {
-    const state = generated(24, { scheduleLogic: 'kings-valley', gameFormat: 'ffa-individual' });
+describe('a stored Kings Valley changed live', () => {
+  it('takes a new format in every ladder round', () => {
+    const next = edit(storedKingsValley(24), { bracket: { games: 1, bestOf: 3 } });
+    const ladder = next.rounds.filter((round) => round.isKingsValley);
+    expect(ladder.length).toBeGreaterThan(1);
+    for (const round of ladder) {
+      expect(round).toMatchObject({ bestOf: 3, numGames: bestOfGameCount(3, Math.max(...round.rooms)) });
+    }
+  });
+
+  it('takes a new format in its Final, and the config keeps it', () => {
+    const state = storedKingsValley(24);
     const next = edit(state, { finals: { games: 3, bestOf: 3 } });
     const final = next.rounds.find((round) => round.isFinal);
     expect(final).toMatchObject({ bestOf: 3 });
@@ -359,33 +369,5 @@ describe('the stages and rounds before the Semis, 1v1 at 37', () => {
     expect(refusalOf(applyStageMatchEdit(state, {}, { 'Round 99': { games: 2 } }))).toBe(
       'Can\'t save: the schedule has no round "Round 99".',
     );
-  });
-});
-
-describe('a Kings Valley ladder changed live', () => {
-  it('keeps the new format on the tail the next advance re-plans', () => {
-    const state = generated(24, { scheduleLogic: 'kings-valley', gameFormat: 'ffa-individual' });
-    const changed = edit(state, { bracket: { games: 1, bestOf: 3 } });
-    const victim = changed.assignments[changed.curRound].find((entry) => entry.room !== null)?.name as string;
-    const advanced = advanceTournamentRound(scoreCurrentRound(removeRosterUnit(changed, victim), 0));
-    if (advanced.status !== 'advanced') throw new Error(`could not advance: ${JSON.stringify(advanced)}`);
-    const ladder = advanced.state.rounds
-      .slice(advanced.state.curRound)
-      .filter((round) => round.isKingsValley);
-    expect(ladder.length).toBeGreaterThan(0);
-    for (const round of ladder) {
-      expect(round).toMatchObject({ bestOf: 3, numGames: bestOfGameCount(3, Math.max(...round.rooms)) });
-    }
-  });
-
-  it('keeps a round override of the Final on the re-planned tail (the config holds it)', () => {
-    const state = generated(24, { scheduleLogic: 'kings-valley', gameFormat: 'ffa-individual' });
-    const changed = edit(state, {}, { Final: { games: 1, bestOf: 5 } });
-    expect(changed.gamemodeConfig.matchOverrides).toEqual({ Final: 'BO5' });
-    const victim = changed.assignments[changed.curRound].find((entry) => entry.room !== null)?.name as string;
-    const advanced = advanceTournamentRound(scoreCurrentRound(removeRosterUnit(changed, victim), 0));
-    if (advanced.status !== 'advanced') throw new Error(`could not advance: ${JSON.stringify(advanced)}`);
-    const final = advanced.state.rounds.find((round) => round.isFinal);
-    expect(final).toMatchObject({ bestOf: 5, numGames: bestOfGameCount(5, final?.players ?? 0) });
   });
 });

@@ -1600,13 +1600,6 @@ describe('swaps close once anyone is eliminated', () => {
     );
   });
 
-  it('Kings Valley, 53: open until the first Kings Valley round that eliminates', () => {
-    expectBoundaryAt(
-      individual(53, { gameFormat: 'ffa-individual', scheduleLogic: 'kings-valley', poolingPhase: 'none' }),
-      3,
-    );
-  });
-
   it('double elimination, 31: open while losers only drop to the losers bracket, closed at the first unit knocked out of it', () => {
     const start = individual(31, {
       gameFormat: 'individual-1v1',

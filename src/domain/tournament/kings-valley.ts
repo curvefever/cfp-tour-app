@@ -1,15 +1,14 @@
-import { newRound } from './new-round';
 import { distributeRooms, isSeatable } from './room-distribution';
 import { normalSizesOnly } from './room-size-policy';
-import type { RoomSize, TournamentRound } from './types';
+import type { RoomSize } from './types';
+
+/**
+ * The moves of a stored Kings Valley round, for its exit chips (`room-exits.ts`). The format is no longer in the app:
+ * nothing generates or advances it.
+ */
 
 const KINGS_VALLEY_MOVE_FRACTION = 0.25;
 const KINGS_VALLEY_ELIMINATION_FRACTION = 0.5;
-export const MAX_KINGS_VALLEY_ROUNDS = 14;
-
-export interface KingsValleyConfig {
-  roomSize: RoomSize;
-}
 
 function bandCount(roomSize: number, fraction: number): number {
   return Math.max(1, Math.round(roomSize * fraction));
@@ -79,10 +78,7 @@ function bottomCut(total: number, bottomSize: number, bottomPromote: number, roo
 /**
  * One round of the ladder: every room's promote/cut counts AND the next
  * round's room sizes, solved together so the moves land exactly on those
- * sizes. Shared by generation (kingsValleyBracketPhase), the real advance
- * (kingsValleyComputeAdvancement, advancement.ts) and the exit chips
- * (room-exits.ts), so chips, placeholders and the real seating can't
- * disagree.
+ * sizes.
  *
  * Promotions stay at the default 25% of each room. The bottom room alone
  * eliminates, by the seatable cut nearest half of it (so the survivors can
@@ -128,91 +124,4 @@ export function kingsValleyRoundMoves(
       : { promote: promote[index], cut: eliminated, eliminates: true },
   );
   return { bands, nextRooms };
-}
-
-/**
- * The largest entry count whose ladder reaches a Final that fits one room
- * within MAX_KINGS_VALLEY_ROUNDS; above it the force-ended Final would be
- * bigger than the room maximum. Counts are monotonic, so the first failure
- * ends the search.
- */
-export function kingsValleyMaxEntrants(roomSize: RoomSize): number {
-  const config: KingsValleyConfig = { roomSize };
-  let count = roomSize.max;
-  while (true) {
-    const rounds = kingsValleyBracketPhase(count + 1, 1, config);
-    if (rounds[rounds.length - 1].rooms[0] > roomSize.max) return count;
-    count += 1;
-  }
-}
-
-function finalRound(roundNum: number, players: number): TournamentRound {
-  return newRound({ roundNum, players, rooms: [players], isFinal: true, advPerRoom: 1, advTotal: 1 });
-}
-
-/**
- * Rooms are ranked 1 (top) .. R (bottom). Each round, a room's top band
- * promotes to the room above (room 1's promote band has nowhere to go and
- * stays instead), a bottom band demotes to the room below, and the rest
- * stay. Only the *effective bottom* -- the last room (by ladder position)
- * that still has a real match, not necessarily the literal last room -- is
- * actually eliminated; any literal-last room left with fewer than 2 units
- * (an odd head-to-head field, or a removal) holds instead, per
- * holdingRoundMoves above. The bottom room cuts about half of itself,
- * nudged so the survivors can always be seated in legal rooms, and the next
- * round's room sizes come from kingsValleyRoundMoves too, so the demotions
- * land the units exactly on them. Once the population fits in one room,
- * that becomes the dedicated Final round and the simulation stops.
- *
- * `capStartRoundNum` anchors the MAX_KINGS_VALLEY_ROUNDS cap -- defaults to
- * `startRoundNum`, but a mid-tournament re-fit (fitKingsValleyTail,
- * kings-valley-advance.ts) passes the FIRST Kings Valley round's own roundNum instead,
- * so re-planning the tail from a later round doesn't hand a stuck field a
- * fresh 14-round budget it already partly spent.
- */
-export function kingsValleyBracketPhase(
-  seedTotal: number,
-  startRoundNum: number,
-  config: KingsValleyConfig,
-  capStartRoundNum: number = startRoundNum,
-): TournamentRound[] {
-  const rounds: TournamentRound[] = [];
-  let total = seedTotal;
-  let roundNum = startRoundNum;
-  let roomSizes = distributeRooms(total, normalSizesOnly(config.roomSize));
-
-  while (true) {
-    if (roomSizes.length <= 1) {
-      rounds.push(finalRound(roundNum, total));
-      break;
-    }
-
-    // Stored on the round for the tests; the advance works the moves out again from the rooms as they are.
-    const moves = kingsValleyRoundMoves(roomSizes, config.roomSize);
-    const kvPromoteCounts = moves.bands.map((band) => band.promote);
-    const kvDemoteCounts = moves.bands.map((band) => (band.eliminates ? 0 : band.cut));
-    const kvEliminateCount = moves.bands.find((band) => band.eliminates)?.cut ?? 0;
-
-    rounds.push(
-      newRound({
-        roundNum,
-        players: total,
-        rooms: roomSizes,
-        advTotal: total - kvEliminateCount,
-        isKingsValley: true,
-        kvPromoteCounts,
-        kvDemoteCounts,
-        kvEliminateCount,
-      }),
-    );
-
-    total -= kvEliminateCount;
-    roomSizes = moves.nextRooms;
-    roundNum += 1;
-    if (roundNum - capStartRoundNum >= MAX_KINGS_VALLEY_ROUNDS) {
-      rounds.push(finalRound(roundNum, total));
-      break;
-    }
-  }
-  return rounds;
 }

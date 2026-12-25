@@ -172,7 +172,7 @@ describe('an entry round: no pooling phase before a Custom bracket, a layered br
     },
   );
 
-  it.each(['single-elimination', 'upper-lower', 'kings-valley'] as const)(
+  it.each(['single-elimination', 'upper-lower'] as const)(
     'stays the 2 warm-ups, none uncounted, for %s',
     (scheduleLogic) => {
       expect(poolingRoundsOf(createDefaultSetup({ ...none, scheduleLogic }), 37)).toEqual({

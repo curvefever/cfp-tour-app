@@ -15,6 +15,7 @@ import { poolingBlockOf } from '../info/schedule-picture-pooling';
 import { modelOf } from '../info/schedule-picture-test-support';
 import { TournamentContext } from '../tournament/TournamentProvider';
 import { BracketView } from './BracketView';
+import { retiredKingsValley } from '../../domain/tournament/__tests__/retired-brackets/retired-kings-valley';
 
 vi.mock('../sync/firebase-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../sync/firebase-client')>()),
@@ -47,7 +48,8 @@ const GROUPS: Setup = {
   qualAdv: '6',
   groupExit: 'fair-cut',
 };
-const KINGS: Setup = { gameFormat: 'team-2v2v2v2', scheduleLogic: 'kings-valley', poolingPhase: 'none' };
+/** A stored 12-team Kings Valley with no pooling phase. */
+const storedKings = () => retiredKingsValley(12, { gameFormat: 'team-2v2v2v2', poolingPhase: 'none' });
 
 /** The state of a fixture the organiser published and has not started (the screens' published fixtures). */
 function publishedState(id: string): TournamentState {
@@ -159,7 +161,7 @@ describe('the qualification block before the start, as a viewer', () => {
   });
 
   it('shows a Warm-up block of a tournament with warm-ups only: everyone goes on', () => {
-    const state = notStarted(generated(12, KINGS));
+    const state = notStarted(storedKings());
     const view = renderBracket(state, 'viewer');
     const column = columnOf(view) as HTMLElement;
     const labels = bracketRoundLabels(state);
@@ -231,7 +233,7 @@ describe('the qualification block as an admin and once the tournament has starte
 
   it('leaves out the Warm-up block once the tournament has started', () => {
     for (const role of ['viewer', 'admin'] as const) {
-      const view = renderBracket(startedAt(generated(12, KINGS)), role);
+      const view = renderBracket(startedAt(storedKings()), role);
       expect(columnOf(view)).toBeNull();
       expect(titlesOf(view)).not.toContain('Warm-up');
       view.unmount();
@@ -239,7 +241,7 @@ describe('the qualification block as an admin and once the tournament has starte
   });
 
   it('shows an admin the Warm-up block before the start', () => {
-    const view = renderBracket(notStarted(generated(12, KINGS)), 'admin');
+    const view = renderBracket(notStarted(storedKings()), 'admin');
     expect(columnOf(view)?.querySelector('h2')?.textContent).toBe('Warm-up');
   });
 
@@ -421,11 +423,11 @@ describe('the qualification block on the phone strip', () => {
   });
 
   it('has a Warm-up item for a viewer before the start, and none once started', () => {
-    const before = renderBracket(notStarted(generated(12, KINGS)), 'viewer');
+    const before = renderBracket(notStarted(storedKings()), 'viewer');
     expect(tabsOf(before).map((tab) => tab.textContent)).toContain('Warm-up');
     before.unmount();
 
-    const after = renderBracket(startedAt(generated(12, KINGS)), 'viewer');
+    const after = renderBracket(startedAt(storedKings()), 'viewer');
     expect(tabsOf(after).map((tab) => tab.textContent)).not.toContain('Warm-up');
   });
 });

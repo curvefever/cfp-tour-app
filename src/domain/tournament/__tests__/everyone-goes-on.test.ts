@@ -9,7 +9,7 @@ import { buildState, scoreCurrentRound, type SweepConfig } from './play-through'
  * Everyone may go on, after any pooling phase and in any bracket style: the pooling phase then only decides who starts
  * where. A pooling phase never refuses it. Each case is generated with everyone going on and played to the Final with the
  * real transitions, every unit once in Rankings; a bracket style that cannot take that many for its own reasons (a room
- * size, a Kings Valley limit) refuses the fewer-by-one case the same way, so the refusal is not about everyone.
+ * size) refuses the fewer-by-one case the same way, so the refusal is not about everyone.
  */
 
 type Setup = SweepConfig['setup'];
@@ -18,7 +18,6 @@ const LOGICS: ScheduleLogicKey[] = [
   'single-elimination',
   'double-elimination',
   'double-elimination-shared-final',
-  'kings-valley',
 ];
 
 const label = (parts: Array<string | number>) => parts.join(' / ');

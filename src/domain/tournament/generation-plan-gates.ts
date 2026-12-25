@@ -1,22 +1,8 @@
-import { MAX_KINGS_VALLEY_ROUNDS, kingsValleyMaxEntrants } from './kings-valley';
 import { type PlanAfterScoring, type Planned, refuse } from './generation-plan-types';
-
-function kingsValleyTooLargeMessage(input: {
-  limit: number;
-  entrants: number;
-  unitPlural: string;
-  formatLabel: string;
-  hasQualification: boolean;
-}): string {
-  const fix = input.hasQualification
-    ? 'Lower "Advance to bracket", or add a qualification phase.'
-    : 'Add a qualification phase to cut the field first, or pick another schedule logic.';
-  return `Kings Valley can take at most ${input.limit} ${input.unitPlural} into the ladder in ${input.formatLabel}: it has to reach the Final within ${MAX_KINGS_VALLEY_ROUNDS} rounds, and ${input.entrants} would enter. ${fix}`;
-}
 
 /** What each bracket phase and odd-count strategy allows: refuses, and adds nothing to the plan. */
 export function checkFormatGates(plan: PlanAfterScoring): Planned<PlanAfterScoring> {
-  const { format, schedule, config, oddCountStrategy, roomSize, bracketEntryCount, unitPlural } = plan;
+  const { format, schedule, config, oddCountStrategy, bracketEntryCount, unitPlural } = plan;
 
   // Defense-in-depth: the Setup UI only ever offers 'double-elimination' as
   // an option when the format/odd-count-strategy combination is compatible,
@@ -34,32 +20,6 @@ export function checkFormatGates(plan: PlanAfterScoring): Planned<PlanAfterScori
     if (oddCountStrategy === 'flex') {
       return refuse(
         `Double elimination doesn't support the "Flex" odd-count strategy — a 3-unit room isn't double elimination. Pick "None" or "Bye" instead, or switch to "Double elimination — FFA/Team".`,
-      );
-    }
-  }
-  // Defense-in-depth, same shape as the double-elimination gate above: the
-  // Setup UI only ever offers 'kings-valley' when the format isn't
-  // head-to-head, but a stale selection can survive a format change made
-  // after schedule logic was picked (the option disappears from the
-  // dropdown without resetting an already-selected value). Head-to-head
-  // Kings Valley tournaments generated before this gate keep working --
-  // this only blocks new generation.
-  if (schedule === 'kings-valley' && format.idealRoomSize === 2) {
-    return refuse(
-      `Kings Valley isn't available for ${format.label} — a head-to-head room shape (exactly 2 units per room) cuts only one unit per round, too slow to reach a Final. Pick another schedule logic.`,
-    );
-  }
-  if (schedule === 'kings-valley') {
-    const limit = kingsValleyMaxEntrants(roomSize);
-    if (bracketEntryCount > limit) {
-      return refuse(
-        kingsValleyTooLargeMessage({
-          limit,
-          entrants: bracketEntryCount,
-          unitPlural,
-          formatLabel: format.label,
-          hasQualification: config.poolingPhase !== 'none',
-        }),
       );
     }
   }

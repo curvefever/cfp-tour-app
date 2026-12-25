@@ -7,7 +7,7 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **B4**, then **B5**.
+1. **B5**.
 2. **H17**, a score replaced or lost unseen after a failed send.
 3. **H18**, a stored tie that keeps its order after a ✎ Save.
 4. **A2**, once bundle B is done.
@@ -23,15 +23,10 @@ The organiser's order. One implementer builds at a time (every build lands on `t
 A bundle groups entries that touch the same files or answer the same question, cut into chunks, each a plan of its own, listed in the order that saves rework. The bundles are a suggestion; the organiser places the chunks in the queue.
 
 ### A. Evidence, then the app's recommendation (`scripts/seeding-simulation/`, then Setup)
-- **A2. To do — Letting the app choose the best setup for a field.** The app already writes the layered bracket and the ladder side by side, works out "Advance to bracket" and plans to the games in all. Left: recommending the pooling (kind and counted rounds), the recipe and the ending for a mode and a head count, and how many games a stage gets. The pooling evidence is in (`HANDOFF_LOG.md`, "Which pooling system ranks best"); the bracket side is not simulated yet (whole tournaments to the Final, comparing the layered bracket, the ladder, a waterfall with second chances, double elimination and Kings Valley on the same measures). Needs bundle B.
+- **A2. To do — Letting the app choose the best setup for a field.** The app already writes the layered bracket and the ladder side by side, works out "Advance to bracket" and plans to the games in all. Left: recommending the pooling (kind and counted rounds), the recipe and the ending for a mode and a head count, and how many games a stage gets. The pooling evidence is in (`HANDOFF_LOG.md`, "Which pooling system ranks best"); the bracket side is not simulated yet (whole tournaments to the Final, comparing the layered bracket, the ladder, a waterfall with second chances and double elimination on the same measures). Needs bundle B.
 
-### B. App-written brackets for every format (`layered-*.ts`, `ladder-*.ts`, `upper-lower*.ts`, `kings-valley.ts`, `bracket-versions.ts`)
+### B. App-written brackets for every format (`layered-*.ts`, `ladder-*.ts`, `bracket-versions.ts`)
 Built: both recipes for FFA, head to head and the team formats of three or more teams a room (`docs/rules.md`, "Layered bracket", "Ladder").
-- **B4. To do — Retiring Kings Valley and the upper and lower bracket** once the recipes cover their formats: Kings Valley into the ladder (the same format with fixed numbers), upper and lower into the layered bracket; stored tournaments stay viewable. It lifts their limits in `docs/rules.md` (Kings Valley's size limit and a removal below the minimum, upper and lower's FFA 17–23 and above 32), and with them:
-  - **Gap** — a Kings Valley team ladder plans its last round before the Final as two rooms of one team fewer (2v2v2 2 + 2, 2v2v2v2 3 + 3, 2v2v2v2v2 4 + 4);
-  - **Gap** — a Setup form that still holds "Advance to bracket" 24, the plain default that fills older stored setups (`createDefaultSetup`), shows an upper and lower refusal nobody typed, in its panel and in the versions panel, in every format but FFA ("Advance to bracket (24) has no upper and lower bracket: use 8." in head to head, "use 12." in 2v2v2 and 3v3v3, "use 16." in 2v2v2v2, "use 20." in 2v2v2v2v2; `upperLowerEntry`). A new tournament leaves the field empty and gets a bracket;
-  - the round fields `kvPromoteCounts`, `kvDemoteCounts` and `kvEliminateCount`, written at generation but read only by `kings-valley.test.ts` and `room-exits.test.ts`;
-  - **Gap** — three levels above 48 in the bracket are built and tested by invariants only; the organiser hasn't seen one. B4's live check shows one (an FFA field with more than 48 in the bracket), since the layered bracket then takes over upper and lower's large fields.
 - **B5. To do — Single elimination's Semis as a stage of its own**: its own size rules, `semisGames`/`semisBestOf` and the floor `getMinimumBracketUnits`, or one more elimination round, now that the written brackets choose between two endings. With it, **Gap** — a Semis size override smaller than the Final is accepted (FFA at 37 with Semis 6 cuts to 6 players that "advance 8" into an 8-seat Final; only the other direction is checked, `planSizeOverrides`, `generation-plan-bracket.ts`).
 
 ### D. Points, ties and match results (`match-results.ts`, `round-match-formats.ts`, `scoring.ts`)
@@ -52,7 +47,7 @@ Built: both recipes for FFA, head to head and the team formats of three or more 
 ### G. Custom bracket editing and double elimination (`waterfall-*.ts`, the graph editor, `double-elimination*.ts`)
 - **G1. Uneven wins:**
   - **To do — The uneven wins typed on the round that plays them.** The graph editor shows each finalist's target as "Wins needed in Final" under its source round (`WinsNeededBox`, `WaterfallRoundEditor.tsx`); wanted on the `WINS` round itself, one box per arriving band, named by its source ("From Semi A: wins needed"). The graph text doesn't change.
-  - **Gap — A drawn round's uneven wins can't change before it has a score.** A drawn `WINS` round keeps the targets its seats were stamped with (`RoundAssignment.winsNeeded`) and refuses a change. Wanted: a drawn round with no score takes any format change, its targets restamped from the new graph; the seat must then keep its source round after the draw (`seedRoundFromPendingPool` deletes it). To check in the plan: the same for "Correct current round" → "Match format", and whether upper and lower's uneven-wins Final can change live.
+  - **Gap — A drawn round's uneven wins can't change before it has a score.** A drawn `WINS` round keeps the targets its seats were stamped with (`RoundAssignment.winsNeeded`) and refuses a change. Wanted: a drawn round with no score takes any format change, its targets restamped from the new graph; the seat must then keep its source round after the draw (`seedRoundFromPendingPool` deletes it). To check in the plan: the same for "Correct current round" → "Match format", and whether an uneven-wins Final (layered, ladder, a stored upper and lower one) can change live.
   - **To do — The race Grand Final on the uneven-wins format** (`WINS`).
 - **G3. To do — Double elimination after a pooling phase, entering by place**: the top qualifiers into the Winners bracket, the lower ones straight into the Losers bracket (today every qualifier enters the Winners bracket; in head to head the two-level layered bracket already covers it). Raised on test tournament `1793550672870`, whose double-elimination columns were also found poorly organised: to look at with the organiser. Touches `double-elimination.ts`, `double-elimination-shared-final.ts`, `seedFromPoolingExit`.
 - **G4. Ideas for the graph editor:**

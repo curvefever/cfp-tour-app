@@ -70,7 +70,7 @@ describe('the team format rule', () => {
     expect(requireGameFormat('team-4v4').defaultOddCountStrategy).toBe('bye');
   });
 
-  it('asks for full rooms from three teams per room up only, a mark Kings Valley plans without', () => {
+  it('asks for full rooms from three teams per room up only, a mark the normal sizes leave out', () => {
     const marked = GAME_FORMAT_LIST.filter((format) => deriveRoomSize(format).fullRooms);
     expect(marked.map((format) => format.key)).toEqual(
       GAME_FORMAT_LIST.filter((format) => (format.teamsPerRoom ?? 0) >= 3).map((format) => format.key),
@@ -204,18 +204,6 @@ describe('generation for the new team formats at awkward counts', () => {
       expect(validateRoomCap(state.rounds, requireGameFormat('team-2v2v2v2v2'))).toBeNull();
     },
   );
-
-  it('2v2v2, 31 teams, qualification table + Kings Valley: rooms of 2-3 teams', () => {
-    const state = generatedState(
-      generate('team-2v2v2', 31, {
-        poolingPhase: 'qual-table',
-        scheduleLogic: 'kings-valley',
-        qualAdv: '16',
-      }),
-    );
-    expect(state.rounds[0].rooms.reduce((sum, room) => sum + room, 0)).toBe(31);
-    for (const room of state.rounds[0].rooms) expect([2, 3]).toContain(room);
-  });
 });
 
 describe('isOneScorePerTeam', () => {

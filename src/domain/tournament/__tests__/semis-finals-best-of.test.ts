@@ -140,12 +140,12 @@ describe('Best of N in a format with more than two units per room', () => {
   });
 
   it('ignores a Best of N setting whose select is hidden: the Semis in other schedules, the race Grand Final', () => {
-    const kings = generated(24, 0, {
+    const shared = generated(24, 0, {
       gameFormat: 'ffa-individual',
-      scheduleLogic: 'kings-valley',
+      scheduleLogic: 'double-elimination-shared-final',
       semisBestOf: '3',
     });
-    expect(kings.gamemodeConfig).not.toHaveProperty('semisBestOf');
+    expect(shared.gamemodeConfig).not.toHaveProperty('semisBestOf');
     const race = generated(16, 0, {
       gameFormat: 'individual-1v1',
       scheduleLogic: 'double-elimination',
@@ -166,17 +166,6 @@ describe('Best of N in a format with more than two units per room', () => {
 });
 
 describe('the Final of the other bracket formats', () => {
-  it('Kings Valley: the Final is a Best of 3 worked out for its room', () => {
-    const state = generated(24, 0, {
-      gameFormat: 'ffa-individual',
-      scheduleLogic: 'kings-valley',
-      finalsBestOf: '3',
-    });
-    const final = finalOf(state);
-    expect(final).toMatchObject({ bestOf: 3 });
-    expect(final.numGames).toBe(bestOfGameCount(3, final.players));
-  });
-
   it('shared-Final double elimination: the shared Final is a Best of 3', () => {
     const state = generated(37, 0, {
       gameFormat: 'ffa-individual',

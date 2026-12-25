@@ -34,7 +34,8 @@ type RoundAdvanceBlockReason =
   | 'malformed-final'
   | 'missing-room-size'
   | 'malformed-waterfall-round'
-  | 'too-few-units';
+  | 'too-few-units'
+  | 'retired-format';
 
 type RoundAdvanceNoopReason = 'last-round' | 'grand-final';
 

@@ -183,14 +183,6 @@ const CHECKS = {
     },
     message: /doesn't support the "Flex" odd-count strategy/,
   },
-  kingsValleyHeadToHead: {
-    breaks: { count: 13, form: { ...ONE_V_ONE, scheduleLogic: 'kings-valley' } },
-    message: /Kings Valley isn't available for 1v1/,
-  },
-  kingsValleyTooLarge: {
-    breaks: { count: 200, form: { scheduleLogic: 'kings-valley' } },
-    message: /Kings Valley can take at most 60 players/,
-  },
   noneStrategyCountNotMultiple: {
     breaks: {
       count: 13,
@@ -361,8 +353,7 @@ const PAIRS: Array<[CheckName, CheckName, Attempt?]> = [
   ['pointsTableTooShort', 'doubleEliminationNotHeadToHead'],
   ['matchResultsNotAllowed', 'doubleEliminationNotHeadToHead'],
   ['matchResultPointsBad', 'tieMarginBad'],
-  ['tieMarginBad', 'kingsValleyHeadToHead'],
-  ['kingsValleyHeadToHead', 'noneStrategyCountNotMultiple'],
+  ['tieMarginBad', 'noneStrategyCountNotMultiple'],
   [
     'doubleEliminationNotHeadToHead',
     'grandFinalTargetNotPositive',
@@ -418,7 +409,7 @@ const PAIRS: Array<[CheckName, CheckName, Attempt?]> = [
  * - branches of one if/else: the Qual-source graph, the Groups-source graph and the plain "Advance to bracket"
  *   checks (a Swiss and a qualification table both have the Qual source, so the non-counting rounds, which only
  *   those two have, are never broken together with the blank graph of no source); the per-group exit refusal (no Groups line) and the group-exit cut (`groupExit` set).
- * - one schedule logic each: double elimination, Kings Valley, shared-Final double elimination, single elimination.
+ * - one schedule logic each: double elimination, shared-Final double elimination, single elimination.
  * - a derived graph: an upper and lower bracket's graph is always valid, so no graph refusal follows its plan.
  * - not reachable at all: the refusal "This game format has no room size" (every format has one, and
  *   `deriveRoomSize` is reached first); the refusal of the progression builder (`catch` after

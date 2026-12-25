@@ -13,7 +13,6 @@ import {
   sharedFinalDoubleEliminationBracketPhase,
   type SharedFinalDoubleEliminationConfig,
 } from './double-elimination-shared-final';
-import { kingsValleyBracketPhase } from './kings-valley';
 import { markAppWrittenStages } from './app-written-bracket';
 import { singleEliminationBracketPhase, type SingleEliminationConfig } from './single-elimination';
 import {
@@ -156,9 +155,6 @@ function buildProgression(input: ScheduleInput): TournamentProgression {
         fullRoomsPlan: plansSharedFinalInFullRooms({ gamemodeConfig: input.format }),
       });
       break;
-    case 'kings-valley':
-      bracket = kingsValleyBracketPhase(pooled.seedTotal, pooled.nextRoundNum, input.format);
-      break;
     case 'waterfall-bracket': {
       const format = { ...input.format, graph: heldForPhase(input.format.graph) };
       bracket = waterfallBracketPhase(pooled.seedTotal, pooled.nextRoundNum, format);
@@ -170,13 +166,16 @@ function buildProgression(input: ScheduleInput): TournamentProgression {
       );
       break;
     }
-    case 'upper-lower':
     case 'layered':
     case 'ladder':
       // Only a Setup choice: the tournament it makes is a Custom bracket, whose bracket phase is 'waterfall-bracket'.
       throw new Error(
         'A bracket the app writes is built as a Custom bracket, not as a bracket phase of its own.',
       );
+    case 'kings-valley':
+    case 'upper-lower':
+      // Refused before anything is built (`retired-brackets.ts`), and a stored one is never planned again.
+      throw new Error('A bracket no longer in the app is not built.');
   }
   return {
     rounds: applyMatchFormats([...pooledRounds, ...bracket], input.format),

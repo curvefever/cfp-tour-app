@@ -281,9 +281,6 @@ export function FormatPanel({
                 {option.label}
               </option>
             ))}
-            {headToHeadOnly ? null : (
-              <option value='kings-valley'>{SCHEDULE_LOGIC_WORDS['kings-valley'].setup}</option>
-            )}
             {layeredOffered || setup.scheduleLogic === 'layered' ? (
               <option value='layered'>{SCHEDULE_LOGIC_WORDS.layered.setup}</option>
             ) : null}

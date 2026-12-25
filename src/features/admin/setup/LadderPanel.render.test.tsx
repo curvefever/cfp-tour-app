@@ -233,14 +233,14 @@ describe('the ladder in the format panel', () => {
       (option) => option.textContent,
     );
 
-  it('is offered below the layered bracket where it can be written, with Kings Valley where it was', () => {
+  it('is offered below the layered bracket where it can be written, and no retired bracket is', () => {
     atCount(31, { scheduleLogic: 'single-elimination' });
     formatPanel();
     const offered = logics();
     expect(offered.indexOf('Ladder (the app writes it)')).toBe(
       offered.indexOf('Layered bracket (the app writes it)') + 1,
     );
-    expect(offered).toContain('Kings Valley');
+    expect(offered.filter((name) => /Kings Valley|Upper and lower/.test(name ?? ''))).toEqual([]);
   });
 
   it.each(['team-2v2v2', 'team-3v3v3', 'team-2v2v2v2', 'team-2v2v2v2v2'] as const)(

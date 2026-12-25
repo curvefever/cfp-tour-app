@@ -251,19 +251,6 @@ describe('Next Round after Previous re-draws like a first advance', () => {
     expectRedrawEquivalence(atRound, 0);
   });
 
-  it('Kings Valley, 53 players: re-advance inside the ladder', () => {
-    const config: SweepConfig = {
-      label: 'kv 53',
-      count: 53,
-      teams: false,
-      setup: { ...FFA, scheduleLogic: 'kings-valley', poolingPhase: 'none' },
-    };
-    const atRound = playUntil(build(config), 0, (state) =>
-      Boolean(state.rounds[state.curRound]?.isKingsValley && state.rounds[state.curRound + 1]?.isKingsValley),
-    );
-    expectRedrawEquivalence(atRound, 0);
-  });
-
   describe('head-to-head Group Stage, 37 players', () => {
     const config: SweepConfig = {
       label: 'group 37',

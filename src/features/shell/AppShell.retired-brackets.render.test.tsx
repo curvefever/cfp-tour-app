@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { fireEvent, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -30,7 +31,7 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
-/** The upper and lower bracket is no longer in the app: what a stored tournament and a stored Setup form still do. */
+/** The brackets no longer in the app, upper and lower and Kings Valley: what a stored tournament and a stored Setup form still do. */
 
 const STORED = [
   { name: 'upper-lower-31-table', status: 'published' },
@@ -42,7 +43,10 @@ const STORED = [
 const frozenFile = (name: string) =>
   resolve(process.cwd(), `src/domain/tournament/__tests__/retired-brackets/${name}.json`);
 
-const fixtureOf = ({ name, status }: (typeof STORED)[number]): FixtureTournament => ({
+const fixtureOf = ({
+  name,
+  status,
+}: Pick<FixtureTournament, 'status'> & { name: string }): FixtureTournament => ({
   id: name,
   state: loadStored(JSON.parse(readFileSync(frozenFile(name), 'utf8'))),
   status,
@@ -90,6 +94,85 @@ describe.each(STORED)('the stored tournament $name', (stored) => {
     const view = show('admin');
     expect(view.container.textContent).toContain('Upper and lower bracket');
     expect(view.container.textContent).not.toContain('Advance to bracket');
+  });
+});
+
+/** Each with the stripes its exit chips draw: green up or through, yellow stays, orange down, red out. */
+const KINGS_VALLEY = [
+  {
+    name: 'kings-valley-2v2v2v2-37-table',
+    status: 'published',
+    tones: [],
+  },
+  {
+    name: 'kings-valley-2v2v2v2-37-ladder',
+    status: 'published',
+    tones: ['green', 'yellow', 'orange', 'red'],
+  },
+  {
+    name: 'kings-valley-1v1-13-ladder',
+    status: 'published',
+    tones: ['green', 'orange', 'red'],
+  },
+  {
+    name: 'kings-valley-31-finished',
+    status: 'finished',
+    // Its decided ladder rounds are folded away.
+    tones: ['green', 'yellow', 'red'],
+  },
+] as const;
+
+const unitNames = (state: TournamentState): string[] =>
+  state.players.map((unit) => (typeof unit === 'string' ? unit : unit.teamName));
+
+describe.each(KINGS_VALLEY)('the stored tournament $name', (stored) => {
+  const fixture = fixtureOf(stored);
+  const show = (tab: ActiveTab) => renderApp(fixture, { role: 'admin', tab });
+
+  it('lists its Bracket, Rankings and Admin tabs', () => {
+    const keys = tabsFor(fixture, 'admin').map((tab) => tab.key);
+    expect(keys).toEqual(expect.arrayContaining(['bracket', 'rankings', 'admin']));
+  });
+
+  it('draws its Bracket, with the stripes of its exit chips', () => {
+    const { container } = show('bracket');
+    for (const tone of stored.tones) {
+      expect(container.querySelector(`span[aria-hidden="true"].w-1.bg-cfp-${tone}`), tone).not.toBeNull();
+    }
+    expect(container.textContent).toContain('Round 1');
+  });
+
+  it('draws its Rankings, every unit in them', () => {
+    const text = show('rankings').container.textContent;
+    for (const name of unitNames(fixture.state)) expect(text).toContain(name);
+  });
+
+  it('recaps its settings as Kings Valley', () => {
+    expect(show('admin').container.textContent).toContain('Kings Valley');
+  });
+});
+
+describe('Next Round on a stored Kings Valley', () => {
+  it('says why it does not go on', () => {
+    window.confirm = () => true;
+    const fixture = fixtureOf({ name: 'kings-valley-2v2v2v2-37-ladder', status: 'published' });
+    renderApp(fixture, { role: 'admin', tab: 'bracket' });
+    fireEvent.click(screen.getByRole('button', { name: /Next Round/ }));
+    expect(document.body.textContent).toContain('this tournament can be viewed, but not played on.');
+  });
+});
+
+describe('a stored form that names Kings Valley', () => {
+  const form = { ...createDefaultSetup(), scheduleLogic: 'kings-valley' as const };
+
+  it('reads as the ladder wherever a form is read, its snapshot left as it was', () => {
+    expect(decodeStoredSetup(marshalForFirebase(form)).scheduleLogic).toBe('ladder');
+    expect(normalizePersistedSetup(form).scheduleLogic).toBe('ladder');
+    expect(cleanSetup(form).scheduleLogic).toBe('ladder');
+    const copied = settingsFromSnapshot({ settings: form, title: 'Past' });
+    if (!copied.ok) throw new Error(copied.reason);
+    expect(copied.settings.scheduleLogic).toBe('ladder');
+    expect(form.scheduleLogic).toBe('kings-valley');
   });
 });
 

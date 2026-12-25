@@ -270,7 +270,7 @@ function drawRooms(draw: RoomDraw): RoundAssignment[] {
 /**
  * Seeds every ordinary room-based reseed (no-elim/pooling
  * warmup, Qualification Table, and real single-elimination/team-format
- * cuts) -- NOT Kings Valley, double-elimination's WB/LB pooled pipeline,
+ * cuts) -- NOT double-elimination's WB/LB pooled pipeline,
  * Swiss, or group-stage, all of which use their own mechanisms already.
  * Builds a diversity-ordered pool from per-room rank tiers (see
  * buildAdvancementTiers), then walks it in capacity-derived "waves" sized by

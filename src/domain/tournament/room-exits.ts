@@ -229,12 +229,11 @@ function fairCutRoomBands(
 }
 
 /**
- * Kings Valley's promote/stay/demote-or-eliminate split for one room, in
- * rank order -- mirrors kingsValleyComputeAdvancement's own band maths
- * exactly (advancement.ts). `band` is this room's own entry from
- * kingsValleyRoundMoves, computed once for the whole round from every
- * room's real size (see the roundExitRule call site) so a lone room and the
- * real effective bottom always agree with the real advance. Two edge cases:
+ * A stored Kings Valley's promote/stay/demote-or-eliminate split for one room,
+ * in rank order. `band` is this room's own entry from kingsValleyRoundMoves,
+ * computed once for the whole round from every room's real size (see the
+ * roundExitRule call site), so a lone room and the real effective bottom are
+ * read as they were played. Two edge cases:
  * the top room's own promote band has nowhere to go and folds into its stay
  * band (there's no room above room 1), and a room with `band.eliminates` cuts
  * via elimination, not a move to the room below -- not necessarily the

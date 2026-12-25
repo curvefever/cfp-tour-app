@@ -404,6 +404,9 @@ The Bracket tab. Most sentences here are generated from the tournament's own set
 | `In a group stage, use ⇄ Swap groups on the Standings tab.` | fixed | admin | [seat-swap.ts:41](src/domain/tournament/seat-swap.ts:41) | group swap window open |
 | `Groups are fixed from here: a swap would break the round robin.` | fixed | admin | [seat-swap.ts:42](src/domain/tournament/seat-swap.ts:42) | group swap window closed |
 | `A swap isn't available in this kind of round.` | fixed | admin | [seat-swap.ts:44](src/domain/tournament/seat-swap.ts:44) | Kings Valley, a stored upper and lower bracket, the Final, the grand final |
+| `Kings Valley is no longer in the app. Choose the ladder in Setup and generate again.` | fixed | admin | [retired-brackets.ts:23](src/domain/tournament/retired-brackets.ts:23) | generating a stored Kings Valley again |
+| `Kings Valley is no longer in the app: this tournament can be viewed, but not played on.` | fixed | admin | [retired-brackets.ts:24](src/domain/tournament/retired-brackets.ts:24) | Next Round |
+| `The upper and lower bracket is no longer in the app. Choose the layered bracket in Setup and generate again.` | fixed | admin | [retired-brackets.ts:29](src/domain/tournament/retired-brackets.ts:29) | generating a stored one again |
 | `{Round 2} is not in play.` | built | admin | [seat-swap.ts:46](src/domain/tournament/seat-swap.ts:46) |  |
 | `{Round 2} has no line-up yet.` | built | admin | [seat-swap.ts:48](src/domain/tournament/seat-swap.ts:48) |  |
 | `{Round 2} has one room: there is nothing to swap.` | built | admin | [seat-swap.ts:49](src/domain/tournament/seat-swap.ts:49) |  |
@@ -1074,7 +1077,6 @@ Setup of a draft: TOURNAMENT, FORMAT, ROSTER, SCHEDULE PREVIEW panels, the water
 | `Game format` | fixed | admin | [FormatPanel.tsx:129](src/features/admin/setup/FormatPanel.tsx:129) |  |
 | `Schedule logic` | fixed | admin | [FormatPanel.tsx:142](src/features/admin/setup/FormatPanel.tsx:142) |  |
 | `Single elimination` | fixed | admin | [FormatPanel.tsx:148](src/features/admin/setup/FormatPanel.tsx:148) |  |
-| `Kings Valley` | fixed | admin | [FormatPanel.tsx:154](src/features/admin/setup/FormatPanel.tsx:154) |  |
 | `Waterfall bracket (organiser-authored)` | fixed | admin | [FormatPanel.tsx:155](src/features/admin/setup/FormatPanel.tsx:155) |  |
 | `Team scoring` | fixed | admin | [FormatPanel.tsx:159](src/features/admin/setup/FormatPanel.tsx:159) |  |
 | `Pooling phase` | fixed | admin | [FormatPanel.tsx:173](src/features/admin/setup/FormatPanel.tsx:173) |  |

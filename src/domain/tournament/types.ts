@@ -126,10 +126,6 @@ export interface TournamentRound {
   bracketPhaseFirstRound?: boolean;
   wbFinalistName?: string;
   isKingsValley?: boolean;
-  /** A Kings Valley round's moves per room: units promoted, demoted, and cut from the bottom room. Written at generation; no production code reads them (`kingsValleyRoundMoves` computes the moves), the tests pin them. */
-  kvPromoteCounts?: number[];
-  kvDemoteCounts?: number[];
-  kvEliminateCount?: number;
   /** Organiser-authored waterfall/rank-band bracket round -- see waterfall-bracket.ts. Its own dispatch tag, sibling to isKingsValley, rather than reusing `bracket`/`BracketKey` (a closed WB/LB/grand-final vocabulary this doesn't fit). */
   isWaterfall?: boolean;
   /** Index-aligned with `rooms`; within a room, index-aligned with rank (`waterfallRoutes[room][rank - 1]` is that rank's destination). A destination is an absolute index into `state.rounds`, resolved at generation time from the organiser's graph -- or 'eliminated'. Only set when isWaterfall is true. */

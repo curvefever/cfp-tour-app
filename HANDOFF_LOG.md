@@ -6,6 +6,51 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## B4 stage 3 and close-out: Kings Valley is removed (built — 2026-12-25)
+
+Last of the three B4 stages (`plans/2026-12-25-b4-retire-kings-valley-upper-lower.md`). After it, Kings Valley can't be chosen or generated; a stored tournament opens as before and can't be sent on. With it B4 is closed.
+
+**Context.** The app writes the layered bracket and the ladder for every format. Kings Valley is the ladder with fixed numbers and upper and lower a layered bracket with fixed shapes, so both go: no new tournament can be made with them and their code goes, once the layered bracket had the two things upper and lower had and it lacked (stage 1).
+
+Coverage measured on the engine (2026-12-25, `bf760272`): registered counts that generate, after a qualification table. FFA was run to 110, the others to 60.
+
+| Format | Kings Valley | Upper and lower | Layered | Ladder |
+|---|---|---|---|---|
+| FFA | 16-82 | 12-110 | 20-110 | 21-78 |
+| 2v2v2 | 6-34 | 4-60 | 13-60 | 11-60 |
+| 2v2v2v2 | 8-47 | 6-60 | 13-60 | 14-60 |
+| 2v2v2v2v2 | 10-59 | 8-60 | 17-60 | 18-60 |
+| 1v1 (table, Swiss) | none | 4-60 | 9-60 | 9-60 |
+
+Those are the floors before stage 1; its short layered bracket closed the small fields.
+
+**Organiser's decisions** (2026-12-25): small fields get a short layered bracket; stored tournaments are view only (an unfinished Kings Valley refuses Next Round, an upper and lower one plays on as the Custom bracket it is); ranking rooms are dropped; the uneven-wins Final moves to the layered bracket; no existing draft matters, so the tournament list is not corrected for old drafts.
+
+**Parts.**
+- **A. Frozen states, before any code went** (`b9ab8aa4`, and the screenshot fixture in the commit after it): `__tests__/retired-brackets/` holds a 2v2v2v2 Kings Valley at 37 in its table and in its ladder with a room one short after a removal, a finished FFA 31, a 1v1 at 13 in its ladder (made with the head-to-head gate lifted for that run) and the 12-team one of the screenshot catalogue.
+- **B. The removal.** `retired-brackets.ts` names Kings Valley: a form reads it as the ladder, `planTournament` refuses it, and `advanceRound` refuses Next Round (`retired-format`). `rebuildFutureRounds` leaves its rounds as drawn. Deleted: the generator, `kings-valley-advance.ts`, `kingsValleyComputeAdvancement`, the two generation gates, the round fields `kvPromoteCounts`, `kvDemoteCounts` and `kvEliminateCount`, the Setup option, and `sequentialSeed`, which nothing else used. The ladder's refusals name the layered bracket only. Kept, for viewing: the schedule logic's key and words, `isKingsValley` and its readers, `kingsValleyRoundMoves` (the exit chips), "Ladder rounds".
+
+**Decisions** (implementer, open to correction):
+- The play refusal comes before the tie and absence checks, so nobody is asked to settle a tie for a press that can't go on.
+- After "← Previous" Next Round refuses too, so a stored one can't be sent forward again, and undrawn rounds show no expected line-ups. Both follow from "view only"; written as accepted limits in `docs/rules.md`.
+- `retired-kings-valley.ts` builds a stored Kings Valley for the tests that only view one: the engine's pooling phase and the ladder worked out from `kingsValleyRoundMoves`. A test pins its rounds to four frozen states.
+
+**Testing.**
+- `retired-kings-valley.test.ts` (new): the helper against the frozen states; each unfinished one (table, team ladder, head-to-head ladder) refuses Next Round with nothing changed and takes a removal with every round as drawn; a reserve team in the table and a late player in a warm-up do the same; a drawn Final is scored and finishes; the chips keep promote, stay, demote and eliminate; a form reads as the ladder, generation and a removal before the start refuse in the words above, and at 16 in FFA the ladder's refusal names the layered bracket.
+- `AppShell.retired-brackets.render.test.tsx`: each frozen state draws Bracket (with its chip stripes), Rankings and the Admin recap; Next Round shows the refusal on screen; a stored form reads as the ladder wherever a form is read.
+- Tests of the generator and of the advance are deleted; tests that used Kings Valley as one more format dropped it, and the view-only ones build a stored one.
+- The exit chips' moves are checked on every room layout the engine can seat, 2v2v2v2, 3v3v3 and FFA up to 80 entrants (31, 37, 43 and 53 among them).
+- Related tests of the 60 changed files, in four shards: 406 files, 11165 tests, all passed. Lint, format and types of the changed files clean.
+- `pnpm run test:screens`: 107 passed, 1 skipped.
+- Full suite:
+- Live check on the test site (after the push): Setup lists neither retired bracket; FFA with 80 registered shows the three-level layered bracket (60 in it, 7 bracket rounds), with a screenshot for the organiser; FFA at 18 generated and sent on into the short bracket. Never on production.
+
+**Found in B4's reviews, older than it, settled apart.** `unit-return.test.ts` failed now and then from an unseeded draw (fixed in `c63cadc7`; the bye rule is right). Three screen tests failed on `scrollbar-gutter: stable` in `styles.css` (the "3 failed" of the stage 2 entry below); another session settled them (`9f797040`, `d6d25e14`).
+
+**Out of scope.** Playing on in a stored Kings Valley; planning a stored upper and lower bracket again; ranking rooms in the layered bracket; a layered bracket under the new floors (FFA under 14 who play) and the 2v2v2v2v2 gaps with no pooling phase (16, 22, 23, 24 who play); small ladders (their floors stay); the Semis as a stage (B5); changing a drawn round's uneven wins (bundle G); deleting stored tournaments.
+
+---
+
 ## B4 stage 2: the upper and lower bracket is removed (built — 2026-12-25)
 
 Second of the three B4 stages (`plans/2026-12-25-b4-retire-kings-valley-upper-lower.md`). After it, "Upper and lower bracket" can't be chosen, generated or planned again; a stored tournament opens and plays on as before. Two parts, one commit each.

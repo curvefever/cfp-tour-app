@@ -72,16 +72,6 @@ describe('generateTournament -- validation failures', () => {
     }
   });
 
-  it('refuses a Kings Valley count below its floor with the unchanged wording', () => {
-    const state = createDefaultTournamentState({ confirmedCount: 10, players: names(10) });
-    const form = createDefaultSetup({ gameFormat: 'ffa-individual', scheduleLogic: 'kings-valley' });
-    const result = generateTournament(state, form, createTournamentRuntime());
-    expect(result).toMatchObject({
-      status: 'invalid',
-      message: 'This format needs at least 16 registered players. Registered: 10.',
-    });
-  });
-
   it('refuses a "None" odd-count strategy when config.n and the actual bracket-entry count disagree', () => {
     // n=10 (even, passes a naive config.n check) but qualAdv clamps to 5
     // (odd) -- the number ACTUALLY entering the bracket. A validation that
@@ -667,11 +657,11 @@ describe('generateTournament -- elimination round-target override', () => {
     }
   });
 
-  it('is ignored for a schedule logic it does not apply to (Kings Valley)', () => {
+  it('is ignored for a schedule logic it does not apply to (layered bracket)', () => {
     const state = createDefaultTournamentState({ confirmedCount: 20, players: names(20) });
     const form = createDefaultSetup({
       gameFormat: 'ffa-individual',
-      scheduleLogic: 'kings-valley',
+      scheduleLogic: 'layered',
       eliminationRoundTargets: '999,1',
     });
     const result = generateTournament(state, form, createTournamentRuntime());
@@ -713,11 +703,11 @@ describe('generateTournament -- elimination seeding-weight override', () => {
     }
   });
 
-  it('ignores stale seeding overrides when the schedule logic does not show the field (kings-valley, blank targets)', () => {
+  it('ignores stale seeding overrides when the schedule logic does not show the field (layered, blank targets)', () => {
     const state = createDefaultTournamentState({ confirmedCount: 23, players: names(23) });
     const form = createDefaultSetup({
       gameFormat: 'ffa-individual',
-      scheduleLogic: 'kings-valley',
+      scheduleLogic: 'layered',
       eliminationSeedingOverrides: ',diversity',
     });
     const result = generateTournament(state, form, createTournamentRuntime());
@@ -1202,91 +1192,6 @@ describe('generateTournament -- end-to-end anchors', () => {
     expect(result.state.gamemodeConfig.lbQualifiers).toBeUndefined();
     expect(result.state.assignments[0].map((a) => a.name).sort()).toEqual(names(16).sort());
   });
-});
-
-describe('generateTournament -- kings-valley', () => {
-  it('generates successfully (no longer rejected as "not available yet") and ends in a Final', () => {
-    const state = createDefaultTournamentState({ confirmedCount: 37, players: names(37) });
-    const form = createDefaultSetup({ gameFormat: 'ffa-individual', scheduleLogic: 'kings-valley' });
-    const result = generateTournament(state, form, createTournamentRuntime({ ids: fixedIdSource() }));
-    expect(result.status).toBe('generated');
-    if (result.status !== 'generated') return;
-    // Default poolingPhase is 'none' -- a fixed 2-round no-elim warmup precedes
-    // the Kings Valley phase, matching every other schedule logic's convention.
-    expect(result.state.rounds[2].isKingsValley).toBe(true);
-    expect(result.state.rounds[result.state.rounds.length - 1].isFinal).toBe(true);
-    expect(result.state.assignments[0].map((a) => a.name).sort()).toEqual(names(37).sort());
-  });
-
-  it.each([
-    ['individual-1v1', 11, ''],
-    ['team-3v3', 13, ''],
-    ['team-3v3', 13, 'flex'],
-  ] as const)(
-    'refuses Kings Valley for %s (%i units, odd-count %s) -- a head-to-head room shape cuts too slowly',
-    (gameFormat, confirmedCount, oddCountStrategy) => {
-      const state = createDefaultTournamentState({
-        confirmedCount,
-        players: rosterFor(gameFormat, confirmedCount),
-      });
-      const form = createDefaultSetup({
-        gameFormat,
-        scheduleLogic: 'kings-valley',
-        ...(oddCountStrategy ? { oddCountStrategy } : {}),
-      });
-      const result = generateTournament(state, form, createTournamentRuntime());
-      expect(result.status).toBe('invalid');
-      if (result.status === 'invalid') {
-        expect(result.message).toContain('Kings Valley');
-        expect(result.message).toContain('head-to-head room shape');
-      }
-    },
-  );
-
-  it.each([
-    ['ffa-individual', 37],
-    ['team-2v2v2v2', 13],
-    ['team-3v3v3', 13],
-  ] as const)('still generates Kings Valley for %s (%i units)', (gameFormat, confirmedCount) => {
-    const state = createDefaultTournamentState({
-      confirmedCount,
-      players: rosterFor(gameFormat, confirmedCount),
-    });
-    const form = createDefaultSetup({ gameFormat, scheduleLogic: 'kings-valley' });
-    const result = generateTournament(state, form, createTournamentRuntime({ ids: fixedIdSource() }));
-    expect(result.status).toBe('generated');
-  });
-
-  it.each([
-    ['team-2v2v2v2', 32, 33],
-    ['team-3v3v3', 24, 25],
-  ] as const)(
-    '%s: %i entrants generate, %i are refused with the size-limit message',
-    (gameFormat, ok, over) => {
-      const generate = (count: number, overrides = {}) =>
-        generateTournament(
-          createDefaultTournamentState({ confirmedCount: count, players: rosterFor(gameFormat, count) }),
-          createDefaultSetup({ gameFormat, scheduleLogic: 'kings-valley', ...overrides }),
-          createTournamentRuntime({ ids: fixedIdSource() }),
-        );
-      expect(generate(ok).status).toBe('generated');
-      const refused = generate(over);
-      expect(refused.status).toBe('invalid');
-      if (refused.status === 'invalid') {
-        expect(refused.message).toContain(`at most ${ok}`);
-        expect(refused.message).toContain('qualification phase');
-        expect(refused.message).not.toContain('Lower "Advance to bracket"');
-        expect(refused.message).not.toContain('hard cap');
-      }
-      const viaQualification = generate(over + 10, { poolingPhase: 'qual-table', qualAdv: String(over) });
-      expect(viaQualification.status).toBe('invalid');
-      if (viaQualification.status === 'invalid') {
-        expect(viaQualification.message).toContain(`at most ${ok}`);
-        expect(viaQualification.message).toContain('Lower "Advance to bracket"');
-      }
-      expect(generate(ok + 10, { poolingPhase: 'qual-table', qualAdv: String(ok) }).status).toBe('generated');
-    },
-  );
 });
 
 describe('generateTournament -- waterfall-bracket', () => {
@@ -1882,18 +1787,6 @@ describe('Advance to bracket below the bracket floor is refused, not raised', ()
     return result.status === 'invalid' ? result.message : null;
   }
 
-  it('Kings Valley FFA with 14 advancing names the floor of 16', () => {
-    const message = refusal(24, {
-      gameFormat: 'ffa-individual',
-      scheduleLogic: 'kings-valley',
-      poolingPhase: 'qual-table',
-      qualAdv: '14',
-    });
-    expect(message).toContain('(14)');
-    expect(message).toContain('minimum of 16');
-    expect(message).toContain('Kings Valley');
-  });
-
   it('double elimination 1v1 with 3 advancing names the floor of 4', () => {
     const message = refusal(12, {
       gameFormat: 'individual-1v1',
@@ -1921,7 +1814,7 @@ describe('Advance to bracket below the bracket floor is refused, not raised', ()
       createDefaultTournamentState({ confirmedCount: 20, players: names(20) }),
       createDefaultSetup({
         gameFormat: 'ffa-individual',
-        scheduleLogic: 'kings-valley',
+        scheduleLogic: 'single-elimination',
         poolingPhase: 'qual-table',
         qualAdv: '40',
       }),

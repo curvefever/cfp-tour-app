@@ -488,7 +488,6 @@ describe('scheduleMatchesRoster', () => {
       FFA_QUAL,
       { ...FFA_QUAL, drawPublication: 'fixed' },
       { poolingPhase: 'none', scheduleLogic: 'single-elimination' },
-      { poolingPhase: 'none', scheduleLogic: 'kings-valley' },
       { poolingPhase: 'swiss', gameFormat: 'individual-1v1', oddCountStrategy: 'bye' },
       GROUP_STAGE,
       { ...GROUP_STAGE, drawPublication: 'fixed' },

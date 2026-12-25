@@ -128,12 +128,9 @@ describe('an entry round: no pooling phase before a Custom bracket', () => {
     expect(result).toMatchObject({ status: 'blocked', reason: 'too-few-units' });
   });
 
-  it.each(['upper-lower', 'single-elimination', 'kings-valley'] as const)(
-    'is no entry round before %s',
-    (scheduleLogic) => {
-      expect(formHasEntryRound({ poolingPhase: 'none', scheduleLogic })).toBe(false);
-    },
-  );
+  it.each(['upper-lower', 'single-elimination'] as const)('is no entry round before %s', (scheduleLogic) => {
+    expect(formHasEntryRound({ poolingPhase: 'none', scheduleLogic })).toBe(false);
+  });
 
   it('keeps single elimination under "None" at 2 warm-ups', () => {
     const state = started(37, '', { ...NONE, scheduleLogic: 'single-elimination' });

@@ -54,15 +54,13 @@ describe('the head-to-head questions', () => {
 
 describe('reconcileScheduleLogicForFormat', () => {
   it.each([
-    ['double-elimination', true, true, 'double-elimination'],
-    ['double-elimination', false, true, 'single-elimination'],
-    ['double-elimination-shared-final', true, true, 'single-elimination'],
-    ['double-elimination-shared-final', false, false, 'double-elimination-shared-final'],
-    ['kings-valley', false, true, 'single-elimination'],
-    ['kings-valley', false, false, 'kings-valley'],
-    ['layered', false, true, 'layered'],
-  ] as const)('%s, race %s, head-to-head %s', (current, raceCompatible, headToHeadOnly, expected) => {
-    expect(reconcileScheduleLogicForFormat(current, raceCompatible, headToHeadOnly)).toBe(expected);
+    ['double-elimination', true, 'double-elimination'],
+    ['double-elimination', false, 'single-elimination'],
+    ['double-elimination-shared-final', true, 'single-elimination'],
+    ['double-elimination-shared-final', false, 'double-elimination-shared-final'],
+    ['layered', false, 'layered'],
+  ] as const)('%s, race %s', (current, raceCompatible, expected) => {
+    expect(reconcileScheduleLogicForFormat(current, raceCompatible)).toBe(expected);
   });
 });
 
@@ -100,7 +98,6 @@ describe('setupAfterFormatChange', () => {
   it.each([
     [ONE_V_ONE, 'double-elimination', 'ffa-individual'],
     [{}, 'double-elimination-shared-final', 'individual-1v1'],
-    [{}, 'kings-valley', 'individual-1v1'],
   ] as const)('from %o with %s to %s falls back to single elimination', (from, scheduleLogic, value) => {
     expect(toFormat(form({ ...from, scheduleLogic }), value).scheduleLogic).toBe('single-elimination');
   });
@@ -283,19 +280,13 @@ describe('setupAfterOddCountChange', () => {
   it('reconciles the schedule by the format of the form being changed, not by one a render showed', () => {
     const headToHead = form({
       ...ONE_V_ONE,
-      scheduleLogic: 'kings-valley',
+      scheduleLogic: 'double-elimination',
       poolingPhase: 'qual-table',
       scoring: 'match-results',
     });
-    // Kings Valley needs more than two units to a room: a head-to-head form leaves it.
-    expect(setupAfterOddCountChange(headToHead, 'bye')).toEqual({
-      ...headToHead,
-      oddCountStrategy: 'bye',
-      scheduleLogic: 'single-elimination',
-    });
-    // An FFA form keeps it.
-    const ffa = form({ scheduleLogic: 'kings-valley', poolingPhase: 'qual-table' });
-    expect(setupAfterOddCountChange(ffa, 'bye').scheduleLogic).toBe('kings-valley');
+    // Double elimination plays two units to a room: "Flex" leaves it.
+    expect(setupAfterOddCountChange(headToHead, 'flex').scheduleLogic).toBe('single-elimination');
+    expect(setupAfterOddCountChange(headToHead, 'bye')).toEqual({ ...headToHead, oddCountStrategy: 'bye' });
   });
 });
 

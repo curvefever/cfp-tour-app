@@ -22,7 +22,7 @@ const shared: EliminationTargetContext = {
 describe('parseEliminationTargets', () => {
   it('returns undefined values for blank text or a schedule without targets', () => {
     expect(parseEliminationTargets('  ', single)).toEqual({ ok: true, values: undefined });
-    expect(parseEliminationTargets('20,16', { ...single, schedule: 'kings-valley' })).toEqual({
+    expect(parseEliminationTargets('20,16', { ...single, schedule: 'waterfall-bracket' })).toEqual({
       ok: true,
       values: undefined,
     });

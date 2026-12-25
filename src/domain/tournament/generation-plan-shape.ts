@@ -67,8 +67,6 @@ function belowFloorReason(schedule: ScheduleLogicKey, roomSize: RoomSize): strin
   switch (schedule) {
     case 'single-elimination':
       return ` for single elimination (Semis needs 2 rooms of at least ${roomSize.min})`;
-    case 'kings-valley':
-      return ` for Kings Valley (it needs 2 rooms of ${roomSize.ideal})`;
     case 'double-elimination':
       return ' for double elimination (a bracket needs at least 4 units)';
     case 'double-elimination-shared-final':

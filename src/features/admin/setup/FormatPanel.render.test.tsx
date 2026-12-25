@@ -131,7 +131,7 @@ describe('a change of the game format', () => {
     });
   });
 
-  it.each(['double-elimination-shared-final', 'kings-valley'] as const)(
+  it.each(['double-elimination-shared-final'] as const)(
     'FFA with %s to 1v1 falls back to single elimination',
     (scheduleLogic) => {
       const start = form({ scheduleLogic });
@@ -145,7 +145,7 @@ describe('a change of the game format', () => {
   );
 
   it('FFA to a team format sets the team scoring to the sum of all members', () => {
-    const start = form({ scheduleLogic: 'kings-valley' });
+    const start = form({ scheduleLogic: 'layered' });
     expect(choose(start, 'cfg-game-format', 'teams')).toEqual({
       ...start,
       gameFormat: 'team-2v2v2v2',
@@ -286,7 +286,7 @@ describe('the FORMAT panel under no pooling phase', () => {
     },
   );
 
-  it.each(['single-elimination', 'kings-valley'] as const)(
+  it.each(['single-elimination', 'double-elimination-shared-final'] as const)(
     'says nothing of an entry round, and has a fixed scoring system, before %s',
     (scheduleLogic) => {
       const { note, scoring } = draw({ poolingPhase: 'none', scheduleLogic });

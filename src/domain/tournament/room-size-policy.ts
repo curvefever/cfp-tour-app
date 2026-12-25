@@ -18,8 +18,8 @@ export const isNormalSize = (size: number, roomSize: RoomSize): boolean =>
   size >= roomSize.min && size <= roomSize.max;
 
 /**
- * Kings Valley plans its ladder in normal sizes and relies on the even split below them (9 → 5 + 4) until the ladder
- * recipe reworks it.
+ * A stored Kings Valley's ladder was planned in normal sizes and relies on the even split below them (9 → 5 + 4), so
+ * its exit chips (`kingsValleyRoundMoves`) read the room size this way.
  */
 export const normalSizesOnly = ({ min, max, ideal }: RoomSize): RoomSize => ({ min, max, ideal });
 

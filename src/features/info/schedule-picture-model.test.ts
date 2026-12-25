@@ -11,6 +11,7 @@ import { generated } from '../../domain/tournament/__tests__/test-fixtures';
 import { roomExitLines } from '../tournament/components/exit-lines';
 import { schedulePictureModel } from './schedule-picture-model';
 import { HEADER, MOCKUP_GRAPH, blockLines, cardNamed, modelOf } from './schedule-picture-test-support';
+import { retiredKingsValley } from '../../domain/tournament/__tests__/retired-brackets/retired-kings-valley';
 
 /** The places a block's first line starts with: "1st–4th → X" is [1, 4], "5th–last out" is [5, 'last'], "3rd: the best…" is [3, 3]. */
 function placesOf(line: string): [number, number | 'last'] {
@@ -194,7 +195,7 @@ describe('other formats', () => {
   });
 
   it('Kings Valley at 31: rooms that exit differently are labelled groups, the sub line holds the games only', () => {
-    const model = modelOf(generated(31, { scheduleLogic: 'kings-valley', poolingPhase: 'none' }));
+    const model = modelOf(retiredKingsValley(31, { poolingPhase: 'none' }));
     const card = cardNamed(model, 'Round 3');
     expect(card.sub).toBe('1 game');
     expect(card.groups.map((group) => group.label)).toEqual([

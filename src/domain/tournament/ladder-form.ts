@@ -66,18 +66,11 @@ export const LADDER_POOLING_PHASES: readonly PoolingPhaseKey[] = [
   'group-stage',
 ];
 
-/** What to pick instead: Kings Valley where it plays the format (never head to head), and the others. */
-function alternatives(gameFormat: GameFormatKey): string {
-  const format = getGameFormat(gameFormat);
-  const kingsValley = format && !isHeadToHeadRoom(deriveRoomSize(format)) ? 'Kings Valley, ' : '';
-  return `pick ${kingsValley}single elimination or the Custom bracket (built by hand) instead`;
-}
-
 const GATE: AppGate = {
   name: 'A ladder',
   formats: LADDER_FORMATS,
   phases: LADDER_POOLING_PHASES,
-  alternatives,
+  alternatives: () => 'pick single elimination or the Custom bracket (built by hand) instead',
 };
 
 export type LadderForm = Pick<

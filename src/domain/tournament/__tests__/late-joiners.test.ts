@@ -297,15 +297,6 @@ describe('a late joiner in a tournament without a pooling phase', () => {
     expect(second.reserveOpen).toBe(false);
     expect(addWalkUpIndividual(second, 'Other')).toEqual({ status: 'blocked', reason: 'closed' });
   });
-
-  it('Kings Valley FFA at 53: a joiner in warm-up 2 makes the first Kings Valley round 54 strong', () => {
-    const setup = { scheduleLogic: 'kings-valley', poolingPhase: 'none', nonCountingRounds: '2' } as const;
-    const joined = added(addWalkUpIndividual(scoreThenPress(build(53, setup)), 'Late'));
-    const next = scoreThenPress(joined);
-    expect(seated(next, 2, 'Late')).toBe(1);
-    expect(seatedCount(next, 2)).toBe(54);
-    expect(next.rounds[2].rooms.reduce((sum, size) => sum + size, 0)).toBe(54);
-  });
 });
 
 describe('a late joiner team in 2v2v2v2, qualification table at 31 teams', () => {

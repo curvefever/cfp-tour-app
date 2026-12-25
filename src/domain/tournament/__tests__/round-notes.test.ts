@@ -48,7 +48,6 @@ describe('roundNoteNames', () => {
       'shared-final double elimination at 53',
       generated(53, { scheduleLogic: 'double-elimination-shared-final' }),
     ],
-    ['Kings Valley at 43', generated(43, { scheduleLogic: 'kings-valley' })],
     ['a waterfall behind a qualification table', generated(37, WATERFALL)],
     ['no pooling phase', generated(37, { poolingPhase: 'none' })],
   ];

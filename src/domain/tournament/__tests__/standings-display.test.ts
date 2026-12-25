@@ -16,6 +16,7 @@ import type { TournamentState } from '../types';
 import { twoExitTies } from './group-exit-tie-fixtures';
 import { buildState, scoreCurrentRound } from './play-through';
 import { QUAL_GRAPH, buildQualWaterfall, playToQualificationExit, tiedQualExit } from './qual-waterfall';
+import { retiredKingsValley } from './retired-brackets/retired-kings-valley';
 
 const POINTS = '10,8,6,5,4,3,2,1';
 const H2H = { gameFormat: 'individual-1v1' as const, oddCountStrategy: 'bye' as const };
@@ -374,14 +375,8 @@ describe('describeStandings availability', () => {
     }) as TournamentState;
     expect(hasStandingsPhase({ ...none, started: true })).toBe(false);
     expect(describeStandings({ ...none, started: true })).toBeNull();
-    const kings = buildState({
-      label: 'kv',
-      count: 24,
-      teams: false,
-      setup: { gameFormat: 'ffa-individual', poolingPhase: 'none', scheduleLogic: 'kings-valley' },
-    });
-    expect(kings).not.toBeNull();
-    expect(describeStandings({ ...(kings as TournamentState), started: true })).toBeNull();
+    const kings = retiredKingsValley(24, { gameFormat: 'ffa-individual', poolingPhase: 'none' });
+    expect(describeStandings({ ...kings, started: true })).toBeNull();
   });
 
   it('names the kind of standings after the pooling phase, at awkward counts', () => {

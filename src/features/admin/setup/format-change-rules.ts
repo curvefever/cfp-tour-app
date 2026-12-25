@@ -86,17 +86,14 @@ export function setupAfterPoolingChange(
  * schedule logic unavailable (its own `<option>` disappears from the
  * dropdown) without resetting the already-selected value -- shared by
  * `setupAfterFormatChange` and `setupAfterOddCountChange` so the two callers can't drift
- * apart. `headToHeadOnly` alone decides the Kings Valley branch since an
- * odd-count-strategy change never flips it (the gate is by format only).
+ * apart.
  */
 export function reconcileScheduleLogicForFormat(
   current: PersistedSetup['scheduleLogic'],
   raceCompatible: boolean,
-  headToHeadOnly: boolean,
 ): PersistedSetup['scheduleLogic'] {
   if (current === 'double-elimination' && !raceCompatible) return 'single-elimination';
   if (current === 'double-elimination-shared-final' && raceCompatible) return 'single-elimination';
-  if (current === 'kings-valley' && headToHeadOnly) return 'single-elimination';
   return current;
 }
 
@@ -115,7 +112,7 @@ export function setupAfterOddCountChange(current: PersistedSetup, value: string)
     ...current,
     oddCountStrategy: strategy,
     scoring: scoringForPooling(current.scoring, current.poolingPhase, current.gameFormat, strategy),
-    scheduleLogic: reconcileScheduleLogicForFormat(current.scheduleLogic, compatible, headToHead),
+    scheduleLogic: reconcileScheduleLogicForFormat(current.scheduleLogic, compatible),
   };
 }
 
@@ -155,11 +152,7 @@ export function setupAfterFormatChange(
     scoring: scoringForPooling(current.scoring, poolingPhase, value, defaultOdd),
     oddCountStrategy: defaultOdd,
     teamScoringRule: nextTeamScoringRule(current, nextFormat?.teamSize),
-    scheduleLogic: reconcileScheduleLogicForFormat(
-      current.scheduleLogic,
-      compatible,
-      isHeadToHead(nextFormat),
-    ),
+    scheduleLogic: reconcileScheduleLogicForFormat(current.scheduleLogic, compatible),
     poolingPhase,
   };
 }

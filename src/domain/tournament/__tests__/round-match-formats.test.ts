@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ONE_SCORE_PER_TEAM } from '../formats';
 import { bestOfGameCount } from '../match-format';
-import { removeRosterUnit } from '../unit-removal';
 import { refitPoolingRound } from '../pooling';
 import {
   applyMatchFormats,
@@ -15,10 +13,8 @@ import {
   type RoundStage,
 } from '../round-match-formats';
 import type { RoomSize, TournamentRound, TournamentState } from '../types';
-import { advanceTournamentRound } from '../transitions';
 import { createDefaultSetup } from '../state-defaults';
 import { generate } from './fair-cut-fixtures';
-import { scoreCurrentRound } from './play-through';
 import { QUAL_GRAPH, buildQualWaterfall } from './qual-waterfall';
 
 const stageOf = (state: TournamentState) => state.rounds.map(matchStage);
@@ -162,40 +158,6 @@ describe('double elimination', () => {
     }
     const final = roundsOf(state, 'finals')[0];
     expect(formatOf(final)).toEqual({ bestOf: 3, numGames: bestOfGameCount(3, Math.max(...final.rooms)) });
-  });
-});
-
-describe('Kings Valley, 2v2v2 at 19', () => {
-  const setup = {
-    gameFormat: 'team-2v2v2',
-    teamScoringRule: ONE_SCORE_PER_TEAM,
-    scheduleLogic: 'kings-valley',
-    poolingPhase: 'none',
-    bracketBestOf: '3',
-  } as const;
-
-  it('plays the ladder rounds as Best of 3 over the games of their largest room', () => {
-    const state = generate('kv', 19, setup);
-    const ladder = state.rounds.filter((round) => round.isKingsValley);
-    expect(ladder.length).toBeGreaterThan(1);
-    for (const round of ladder) {
-      expect(formatOf(round)).toEqual({ bestOf: 3, numGames: bestOfGameCount(3, Math.max(...round.rooms)) });
-    }
-  });
-
-  it('keeps Best of 3 on the re-planned tail after a withdrawal, with the games of the new rooms', () => {
-    let state = generate('kv', 19, setup);
-    const victim = state.assignments[state.curRound].find((entry) => entry.room !== null)?.name as string;
-    state = removeRosterUnit(state, victim);
-    const advanced = advanceTournamentRound(scoreCurrentRound(state, 0));
-    if (advanced.status !== 'advanced') throw new Error(`could not advance: ${JSON.stringify(advanced)}`);
-    const tail = advanced.state.rounds.slice(advanced.state.curRound);
-    const ladder = tail.filter((round) => round.isKingsValley);
-    expect(ladder.length).toBeGreaterThan(0);
-    for (const round of ladder) {
-      expect(formatOf(round)).toEqual({ bestOf: 3, numGames: bestOfGameCount(3, Math.max(...round.rooms)) });
-    }
-    expect(tail.at(-1)?.isFinal).toBe(true);
   });
 });
 

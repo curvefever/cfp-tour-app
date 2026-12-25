@@ -42,27 +42,6 @@ export function snakeSeed(
   return assignments;
 }
 
-/**
- * Slices an already-ordered (best-to-worst) list of names into consecutive
- * chunks matching `roomSizes` -- unlike snakeSeed, this does not reorder or
- * interleave anything, since the input is already globally meaningful (Kings
- * Valley's per-room promote/stay/demote merge). The target round's room
- * sizes are decided independently at generation time and are trusted as-is.
- */
-export function sequentialSeed(orderedNames: string[], roomSizes: number[]): RoundAssignment[] {
-  const assignments: RoundAssignment[] = [];
-  let index = 0;
-  for (const [roomIndex, size] of roomSizes.entries()) {
-    for (let position = 0; position < size; position += 1) {
-      const name = orderedNames[index];
-      index += 1;
-      if (name === undefined) continue;
-      assignments.push({ name, room: roomIndex + 1, isLucky: false });
-    }
-  }
-  return assignments;
-}
-
 /** The names in a random order (Fisher-Yates), in a new list. */
 export function shuffled(names: string[], random: RandomSource): string[] {
   const order = [...names];

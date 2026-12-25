@@ -9,6 +9,7 @@ import { SETTING_KEYS, settingsFromForm } from '../../domain/tournament/tourname
 import type { PersistedSetup, TournamentState } from '../../domain/tournament/types';
 import { settingsRecapGroups, type RecapGroup } from './settings-recap';
 import { visibleFormatFields } from './setup/format-fields';
+import { retiredKingsValley } from '../../domain/tournament/__tests__/retired-brackets/retired-kings-valley';
 
 const QUAL_GRAPH = `
 ROUNDS:
@@ -531,11 +532,8 @@ describe('the match format of every stage in the recap', () => {
     expect(shared['Winners rounds']).toBe('Single game');
     expect(shared['Losers rounds']).toBe('Best of 5');
     expect(shared['Elimination rounds']).toBeUndefined();
-    const kings = itemsOf(
-      settingsRecapGroups(
-        generated(24, { scheduleLogic: 'kings-valley', gameFormat: 'ffa-individual', bracketBestOf: '3' }),
-      ),
-    );
+    const stored = retiredKingsValley(24, { poolingPhase: 'none', bracketBestOf: '3' });
+    const kings = itemsOf(settingsRecapGroups(stored));
     expect(kings['Ladder rounds']).toBe('Best of 3');
     expect(kings['Losers rounds']).toBeUndefined();
   });

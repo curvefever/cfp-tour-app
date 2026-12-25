@@ -1,6 +1,6 @@
 /**
  * The match format of every round: the one place that decides a round's `bestOf` / `numGames` from its stage, the
- * round overrides and the config. Every builder of rounds (generation, a rebuilt future, the Kings Valley tail)
+ * round overrides and the config. Every builder of rounds (generation, a rebuilt future)
  * runs its rounds through `applyMatchFormats`, so no builder knows its own stage's format.
  *
  * A round's format = its override (stored by `roundNoteNames`, written as a ROUNDS-line token: "BO3", "GAMES 2"),

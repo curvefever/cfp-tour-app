@@ -5,6 +5,7 @@ import { WATERFALL_EXAMPLES } from '../../domain/tournament/waterfall-examples';
 import type { PersistedSetup, TournamentState } from '../../domain/tournament/types';
 import { withEarlierCutRule } from '../../domain/tournament/__tests__/play-through';
 import { bracketLegend } from './bracket-legend';
+import { retiredKingsValley } from '../../domain/tournament/__tests__/retired-brackets/retired-kings-valley';
 
 function generated(count: number, setup: Partial<PersistedSetup>, teams = false): TournamentState {
   const state = buildState({
@@ -54,13 +55,8 @@ describe('bracketLegend', () => {
   });
 
   it('shows Promoted, Stays and Demoted (green, yellow, orange) only in Kings Valley', () => {
-    const legend = bracketLegend(
-      generated(
-        12,
-        { gameFormat: 'team-2v2v2v2', scheduleLogic: 'kings-valley', poolingPhase: 'none' },
-        true,
-      ),
-    );
+    const stored = retiredKingsValley(12, { gameFormat: 'team-2v2v2v2', poolingPhase: 'none' });
+    const legend = bracketLegend({ ...stored, started: true });
     expect(legend.rows.slice(-3).map((row) => [row.name, row.tone])).toEqual([
       ['Promoted', 'green'],
       ['Stays', 'yellow'],

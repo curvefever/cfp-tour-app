@@ -15,6 +15,7 @@ import {
 } from './schedule-picture-layout';
 import { MOCKUP_GRAPH, modelOf } from './schedule-picture-test-support';
 import type { SchedulePictureModel } from './schedule-picture-types';
+import { retiredKingsValley } from '../../domain/tournament/__tests__/retired-brackets/retired-kings-valley';
 
 /** Seven pixels a character, whatever the font. */
 const measure: Measure = (text) => text.length * 7;
@@ -36,8 +37,7 @@ const layoutOf = (model: SchedulePictureModel, available = WIDE): PictureLayout 
   schedulePictureLayout(model, measure, available);
 
 const mockup = () => modelOf(buildQualWaterfall(55, MOCKUP_GRAPH, { qualAdv: '37' }, { columns: true }));
-const kings = () =>
-  modelOf(generated(31, { gameFormat: 'team-2v2v2v2', poolingPhase: 'none', scheduleLogic: 'kings-valley' }));
+const kings = () => modelOf(retiredKingsValley(31, { gameFormat: 'team-2v2v2v2', poolingPhase: 'none' }));
 const ladder = () =>
   modelOf(
     generated(31, { gameFormat: 'individual-1v1', poolingPhase: 'qual-table', scheduleLogic: 'ladder' }),

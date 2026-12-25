@@ -285,7 +285,7 @@ const withRound = (state: TournamentState, patch: Partial<TournamentState['round
 });
 
 describe('line-up edit: pooling rounds of other bracket formats', () => {
-  it.each(['kings-valley', 'double-elimination-shared-final'] as const)(
+  it.each(['double-elimination-shared-final'] as const)(
     'allows pooling-round moves but refuses the first bracket round (%s)',
     (scheduleLogic) => {
       const state = build(37, { scheduleLogic, poolingPhase: 'qual-table', qualAdv: '24' });

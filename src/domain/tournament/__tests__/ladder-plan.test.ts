@@ -245,7 +245,7 @@ describe('a typed number nothing seats', () => {
 
 describe('refusals', () => {
   const NEEDS = 'A ladder needs at least 18 in it and a player out at the table:';
-  const INSTEAD = 'Use the layered bracket or Kings Valley instead.';
+  const INSTEAD = 'Use the layered bracket instead.';
 
   it('refuses 20 registered, who expect 18 to play', () => {
     expect(refusal(20)).toBe(`${NEEDS} 20 registered expect 18 to play. ${INSTEAD}`);

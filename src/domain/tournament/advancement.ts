@@ -17,7 +17,6 @@ import {
   playedMatchOf,
   withHeadToHead,
 } from './group-standings';
-import { kingsValleyRoundMoves } from './kings-valley';
 import { type LevelRun, levelRuns } from './level-runs';
 import { lateJoinersOf } from './late-joiners';
 import {
@@ -1031,68 +1030,4 @@ export function computeLuckyLoserStandings(
         leading: leading.has(unit.name),
       };
     });
-}
-
-/**
- * Kings Valley's per-room promote/stay/demote-or-eliminate split, merged into
- * one flat best-to-worst survivor order. Band counts are computed from each
- * room's REAL occupancy (kingsValleyRoundMoves, kings-valley.ts), not the
- * stored kv* fields planned at generation time -- a removal can shrink a room
- * below its planned size, and the stored counts would then overlap. A room
- * with fewer than 2 real occupants holds: its own single stay band keeps its
- * ladder position, promoting and cutting nobody. The elimination cut always
- * comes from the *effective bottom* -- the last room with a real match, not
- * necessarily the literal last room -- so a lone room below it is unaffected
- * by the cut and simply holds. Room i's next-round population is (room i's
- * own stay band) + (room i's own promote band, only for room 1, which has
- * nowhere to promote to) + (room i-1's demote band, only when room i-1 isn't
- * the effective bottom) + (room i+1's promote band) -- each room's
- * promote/demote band is counted in exactly one of those places, never
- * duplicated or dropped. The effective bottom's own cut band is excluded from
- * the merge entirely (surfaced only via eliminatedNames).
- */
-export function kingsValleyComputeAdvancement(
-  state: TournamentState,
-  roundIndex: number,
-): { nextRoomOrder: string[]; eliminatedNames: string[] } {
-  const round = state.rounds[roundIndex];
-  const roomCount = round.rooms.length;
-  const roomNames: string[][] = [];
-  for (let room = 1; room <= roomCount; room += 1) {
-    roomNames.push(roomFinishOrder(state, roundIndex, room));
-  }
-  const { bands } = kingsValleyRoundMoves(
-    roomNames.map((names) => names.length),
-    state.gamemodeConfig.roomSize,
-  );
-
-  const promoteBands: string[][] = [];
-  const cutBands: string[][] = []; // this room's own demote band, or its eliminate band when bands[index].eliminates
-  let eliminatedNames: string[] = [];
-
-  for (const [index, names] of roomNames.entries()) {
-    const band = bands[index];
-    const cut = names.slice(names.length - band.cut);
-    promoteBands.push(names.slice(0, band.promote));
-    cutBands.push(cut);
-    if (band.eliminates) eliminatedNames = cut;
-  }
-
-  const nextRoomOrder: string[] = [];
-  for (let room = 1; room <= roomCount; room += 1) {
-    const index = room - 1;
-    const isTop = room === 1;
-    const isBottom = room === roomCount;
-    const band = bands[index];
-    const names = roomNames[index];
-    const stay = names.slice(band.promote, names.length - band.cut);
-    const inflowFromAbove = !isTop && !bands[index - 1].eliminates ? cutBands[index - 1] : [];
-    nextRoomOrder.push(
-      ...(isTop ? promoteBands[index] : inflowFromAbove),
-      ...stay,
-      ...(isBottom ? [] : promoteBands[index + 1]),
-    );
-  }
-
-  return { nextRoomOrder, eliminatedNames };
 }

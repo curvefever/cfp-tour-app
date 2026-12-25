@@ -344,12 +344,7 @@ function setCutKindOf(roomSize: RoomSize): SetCutKind | null {
   return inFullTeamRooms(roomSize) ? fullRoomsKind(roomSize.ideal) : null;
 }
 
-const ALTERNATIVES = 'Use the layered bracket or Kings Valley instead.';
-/** Kings Valley does not play head to head. */
-const HEAD_TO_HEAD_ALTERNATIVES = 'Use the layered bracket instead.';
-
-const alternativesOf = (roomSize: RoomSize): string =>
-  headToHeadRooms(roomSize) ? HEAD_TO_HEAD_ALTERNATIVES : ALTERNATIVES;
+const ALTERNATIVES = 'Use the layered bracket instead.';
 
 function roundsRefusal(rounds: number | undefined): string | null {
   if (rounds === undefined || (rounds >= LADDER_MIN_BRACKET_ROUNDS && rounds <= LADDER_MAX_BRACKET_ROUNDS))
@@ -503,7 +498,7 @@ function noLadderRefusal(input: LadderInput, play: number): string {
   }
   return fields.length > 1
     ? 'The numbers you typed cannot be used together. Clear one of them.'
-    : `No ladder brings ${play} who play down to ${afterTheLadder(input.roomSize)} in ${input.everyoneIn ? LADDER_MAX_BRACKET_ROUNDS : LADDER_RECOMMENDED_BRACKET_ROUNDS} bracket rounds. ${alternativesOf(input.roomSize)}`;
+    : `No ladder brings ${play} who play down to ${afterTheLadder(input.roomSize)} in ${input.everyoneIn ? LADDER_MAX_BRACKET_ROUNDS : LADDER_RECOMMENDED_BRACKET_ROUNDS} bracket rounds. ${ALTERNATIVES}`;
 }
 
 /**
