@@ -142,11 +142,6 @@ describe('an entry round: no pooling phase before a Custom bracket', () => {
     expect(state.rounds.slice(0, 2).every((round) => round.isNoElim && !round.isQual)).toBe(true);
   });
 
-  it('still refuses an upper and lower bracket under "None"', () => {
-    const result = generate(37, '', { ...NONE, scheduleLogic: 'upper-lower' });
-    expect(result.status).toBe('invalid');
-  });
-
   it('leaves a stored "None" Custom bracket as it was: no mark, and a reserve is still refused', () => {
     let stored = started(37, NO_QUAL_LINE_GRAPH);
     stored = {

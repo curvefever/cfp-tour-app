@@ -1,29 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { generateTournament } from '../generation';
 import { computeRankings } from '../rankings';
 import { placesLine, rankingRoomPlaces } from '../ranking-places';
 import { isRoundDone } from '../round-columns';
 import { roundExitRule } from '../room-exits';
-import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import type { TournamentState } from '../types';
 import { playDependency, playToBracketEntry, STRATEGIES } from './dependency-play-fixtures';
-import { rosterFor, startedState, testRuntime } from './test-fixtures';
+import { retiredUpperLower } from './retired-brackets/retired-upper-lower';
 
-/** The built-in upper and lower bracket of an FFA qualification table: Round 5 and Round 6 hold a ranking room each. */
+/** A stored upper and lower bracket of an FFA qualification table: Round 5 and Round 6 hold a ranking room each. */
 function upperLower(count: number): TournamentState {
-  const form = createDefaultSetup({
-    gameFormat: 'ffa-individual',
-    scheduleLogic: 'upper-lower',
-    poolingPhase: 'qual-table',
-    qualAdv: '32',
-  });
-  return startedState(
-    generateTournament(
-      createDefaultTournamentState({ confirmedCount: count, players: rosterFor(form.gameFormat, count) }),
-      form,
-      testRuntime(),
-    ),
-  );
+  return { ...retiredUpperLower(count, { qualAdv: '32' }), started: true };
 }
 
 const rankingRounds = (state: TournamentState) =>

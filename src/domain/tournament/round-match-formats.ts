@@ -16,7 +16,8 @@ import {
 } from './match-format';
 import { isPoolingRound } from './pooling';
 import { roundNoteNames, roundNoteRows } from './round-notes';
-import { bracketLogicOf, isAppWrittenLogic } from './app-written-bracket';
+import { bracketLogicOf } from './app-written-bracket';
+import { isOrWasAppWritten } from './retired-brackets';
 import type {
   MaterializedGamemodeConfig,
   PersistedSetup,
@@ -120,7 +121,7 @@ export function matchFormatConfig(
   const finalsBestOf = bestOfSetting(form.finalsBestOf, schedule !== 'double-elimination');
   const semisBestOf = bestOfSetting(
     form.semisBestOf,
-    schedule === 'single-elimination' || isAppWrittenLogic(schedule),
+    schedule === 'single-elimination' || isOrWasAppWritten(schedule),
   );
   const overrides = parseMatchOverrides(form.matchOverrides);
   return {
@@ -129,7 +130,7 @@ export function matchFormatConfig(
     ...(finalsBestOf !== undefined ? { finalsBestOf } : {}),
     ...(semisBestOf !== undefined ? { semisBestOf } : {}),
     ...otherStageConfig('pooling', form, true),
-    // A Custom bracket's rounds play the format of their own graph line; an upper and lower bracket's play the bracket rounds format.
+    // A Custom bracket's rounds play the format of their own graph line; an app-written bracket's play the bracket rounds format.
     ...otherStageConfig('bracket', form, schedule !== 'waterfall-bracket'),
     ...otherStageConfig('losers', form, isDouble),
     ...(Object.keys(overrides).length > 0 ? { matchOverrides: overrides } : {}),
@@ -215,7 +216,7 @@ export function withMatchOverride(overridesText: string, name: string, token: st
 
 /**
  * The stage a round belongs to; null for a graph round of a Custom bracket and for the race Grand Final, which keep
- * their own format, and for a WINS round, which plays its own targets. A round of the built-in upper and lower bracket carries its stage (`graphMatchStage`), its Final included.
+ * their own format, and for a WINS round, which plays its own targets. A round of an app-written bracket carries its stage (`graphMatchStage`), its Final included.
  */
 export function matchStage(round: TournamentRound): RoundStage | null {
   // A WINS round plays the targets on its graph's bands, whatever stage it was marked with.

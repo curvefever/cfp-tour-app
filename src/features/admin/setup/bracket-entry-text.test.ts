@@ -39,26 +39,10 @@ describe('automaticAdvanceText', () => {
     );
   });
 
-  it('says the same of an upper and lower bracket that has no count in the range: 24 at 31', () => {
-    expect(textAt({ scheduleLogic: 'upper-lower' }, 31)).toEqual({
-      placeholder: 'automatic: 24',
-      hint: 'Empty: 24, the nearest the bracket can seat to 80% of the 28 expected to play (9 in 10 of 31 registered).',
-    });
-  });
-
   it('keeps 75-85% for a count in the range that fills no equal rooms: 1v1 at 12', () => {
     expect(textAt({ gameFormat: 'individual-1v1' }, 12).hint).toBe(
       'Empty: 9, 75-85% of the 11 expected to play (9 in 10 of 12 registered).',
     );
-  });
-
-  it('picks among the counts an upper and lower bracket seats', () => {
-    // A Group Stage total of an upper and lower bracket reads this field: from 12 teams it seats 8, not the 9 another
-    // bracket takes.
-    const groups = { gameFormat: 'team-4v4', poolingPhase: 'group-stage', groupExit: 'fair-cut' } as const;
-    expect(textAt({ ...groups, scheduleLogic: 'upper-lower' }, 12).placeholder).toBe('automatic: 8');
-    expect(textAt({ ...groups, scheduleLogic: 'single-elimination' }, 12).placeholder).toBe('automatic: 9');
-    expect(textAt({ scheduleLogic: 'upper-lower' }, 53).placeholder).toBe('automatic: 32');
   });
 
   it.each([null, 0])('waits for a roster (%s registered)', (registered) => {

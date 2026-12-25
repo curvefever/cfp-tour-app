@@ -76,8 +76,6 @@ export function getMinimumBracketUnits(bracketPhase: ScheduleLogicKey, roomSize:
   // so that later, more specific error reaches the organiser instead.
   if (bracketPhase === 'waterfall-bracket' || bracketPhase === 'layered' || bracketPhase === 'ladder')
     return 1;
-  // Two rooms of the smallest size: the floor of an upper and lower bracket (upper-lower.ts).
-  if (bracketPhase === 'upper-lower') return 2 * roomSize.min;
   if (bracketPhase === 'double-elimination') return 4;
   // Single elimination's Semis shrinks to who advances, down to two rooms of the smallest size.
   return 2 * (bracketPhase === 'single-elimination' ? roomSize.min : roomSize.ideal);
@@ -164,7 +162,7 @@ function buildProgression(input: ScheduleInput): TournamentProgression {
     case 'waterfall-bracket': {
       const format = { ...input.format, graph: heldForPhase(input.format.graph) };
       bracket = waterfallBracketPhase(pooled.seedTotal, pooled.nextRoundNum, format);
-      // The rounds of a bracket the app wrote (upper and lower, layered, ladder) play match stages, marked before the formats are applied.
+      // The rounds of a bracket the app wrote (layered, ladder) play match stages, marked before the formats are applied.
       if (hasAppWrittenMark(format)) bracket = markAppWrittenStages(bracket);
       pooledRounds = withStandingsRoutes(
         pooledRounds,

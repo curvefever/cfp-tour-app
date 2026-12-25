@@ -2,29 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { zeroScoresInPlay } from '../absences';
 import { answerAbsence } from '../absence-answers';
 import { computeRankings } from '../rankings';
-import { generateTournament } from '../generation';
 import { isRoundDone } from '../round-columns';
 import { isRoomScored, scoreKeysForPosition, scoredTeamSize } from '../scoring';
-import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import type { TournamentState } from '../types';
 import { playDependency, playToBracketEntry, scoreRound, STRATEGIES } from './dependency-play-fixtures';
-import { rosterFor, startedState, testRuntime } from './test-fixtures';
+import { retiredUpperLower } from './retired-brackets/retired-upper-lower';
 
-/** The built-in upper and lower bracket of 31 FFA players: its ranking rooms hold the units that play for places. */
+/** A stored upper and lower bracket of 31 FFA players: its ranking rooms hold the units that play for places. */
 function upperLower31(): TournamentState {
-  const form = createDefaultSetup({
-    gameFormat: 'ffa-individual',
-    scheduleLogic: 'upper-lower',
-    poolingPhase: 'qual-table',
-    qualAdv: '32',
-  });
-  return startedState(
-    generateTournament(
-      createDefaultTournamentState({ confirmedCount: 31, players: rosterFor(form.gameFormat, 31) }),
-      form,
-      testRuntime(),
-    ),
-  );
+  return { ...retiredUpperLower(31, { qualAdv: '32' }), started: true };
 }
 
 const stillIn = (state: TournamentState) =>

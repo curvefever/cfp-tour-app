@@ -70,7 +70,7 @@ export const LADDER_POOLING_PHASES: readonly PoolingPhaseKey[] = [
 function alternatives(gameFormat: GameFormatKey): string {
   const format = getGameFormat(gameFormat);
   const kingsValley = format && !isHeadToHeadRoom(deriveRoomSize(format)) ? 'Kings Valley, ' : '';
-  return `pick ${kingsValley}the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead`;
+  return `pick ${kingsValley}single elimination or the Custom bracket (built by hand) instead`;
 }
 
 const GATE: AppGate = {

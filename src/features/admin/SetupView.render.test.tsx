@@ -51,7 +51,6 @@ vi.mock('./setup/FormatPanel', () => ({ FormatPanel: () => null }));
 vi.mock('./setup/LadderPanel', () => ({ LadderPanel: () => null }));
 vi.mock('./setup/LayeredPanel', () => ({ LayeredPanel: () => null }));
 vi.mock('./setup/RosterPanel', () => ({ RosterPanel: () => null }));
-vi.mock('./setup/UpperLowerPanel', () => ({ UpperLowerPanel: () => null }));
 vi.mock('./setup/WaterfallPanel', () => ({ WaterfallPanel: () => null }));
 
 afterEach(() => {

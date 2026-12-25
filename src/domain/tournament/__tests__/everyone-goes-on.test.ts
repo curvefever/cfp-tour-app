@@ -19,7 +19,6 @@ const LOGICS: ScheduleLogicKey[] = [
   'double-elimination',
   'double-elimination-shared-final',
   'kings-valley',
-  'upper-lower',
 ];
 
 const label = (parts: Array<string | number>) => parts.join(' / ');
@@ -126,10 +125,7 @@ describe('a group stage sends everyone on', () => {
         expectEveryoneGoesOn(
           count,
           { ...setup, qualifiersPerGroup: String(smallest) },
-          // An upper and lower bracket takes only the numbers it has rooms for: a smaller per-group exit can generate.
-          smallest > 1 && scheduleLogic !== 'upper-lower'
-            ? { ...setup, qualifiersPerGroup: String(smallest - 1) }
-            : null,
+          smallest > 1 ? { ...setup, qualifiersPerGroup: String(smallest - 1) } : null,
         );
       });
     }

@@ -193,16 +193,6 @@ const RECAP: Record<RecapField, RecapEntry> = {
       return advancing > 0 ? `${advancing}, set by the custom bracket graph` : '—';
     },
   },
-  upperLowerAdvance: {
-    group: 'POOLING',
-    label: 'Advance to bracket',
-    value: (settings) => orDefault(settings.upperLowerAdvance, 'Automatic'),
-  },
-  upperLowerUpper: {
-    group: 'POOLING',
-    label: 'Upper rooms',
-    value: (settings) => orDefault(settings.upperLowerUpper, 'Evenly'),
-  },
   layeredExpected: {
     group: 'POOLING',
     label: 'Expected to play',
@@ -286,7 +276,7 @@ const RECAP: Record<RecapField, RecapEntry> = {
   },
   qualifiersPerGroup: {
     group: 'POOLING',
-    // An upper and lower bracket has an "Advance to bracket" row of its own: the groups' total is named apart.
+    // A stored upper and lower bracket could take fewer than the groups' total (a number of its own): the total is named apart.
     label: (settings) => {
       if (!groupExitIsTotal(settings)) return 'Qualifiers per group';
       return settings.scheduleLogic === 'upper-lower' ? 'Total out of the groups' : 'Advance to bracket';

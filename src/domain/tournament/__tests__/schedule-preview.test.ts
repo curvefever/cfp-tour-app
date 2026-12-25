@@ -37,8 +37,8 @@ const FORMS: Array<[string, GenerationForm]> = [
   ['FFA, qualification table and single elimination', newTournamentSetup()],
   ['FFA, qualification table and a layered bracket', { ...newTournamentSetup(), scheduleLogic: 'layered' }],
   [
-    '1v1, Swiss and an upper and lower bracket',
-    { ...newTournamentSetup(), ...ONE_V_ONE, poolingPhase: 'swiss', scheduleLogic: 'upper-lower' },
+    '1v1, Swiss and a layered bracket',
+    { ...newTournamentSetup(), ...ONE_V_ONE, poolingPhase: 'swiss', scheduleLogic: 'layered' },
   ],
   [
     '1v1, group stage and single elimination',

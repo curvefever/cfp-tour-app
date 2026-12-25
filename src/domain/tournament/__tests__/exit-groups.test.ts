@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { bracketBoxes } from '../bracket';
 import { exitGroups, roundExitGroups } from '../exit-groups';
-import { generateTournament } from '../generation';
 import { roundColumn } from '../round-columns';
-import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
+import { createDefaultSetup } from '../state-defaults';
 import type { TournamentState } from '../types';
 import { WATERFALL_EXAMPLES } from '../waterfall-examples';
 import { THREE_CHAIN_GRAPH } from './dependency-play-fixtures';
 import { ALL_ROUTED_GRAPHS, QUAL_GRAPH, TIE_GRAPH, buildQualWaterfall } from './qual-waterfall';
 import { UPPER_LOWER_GRAPH } from './upper-lower-graph';
-import { generatedState, rosterFor, testRuntime } from './test-fixtures';
+import { retiredUpperLower } from './retired-brackets/retired-upper-lower';
 
 type Setup = Parameters<typeof createDefaultSetup>[0];
 
@@ -346,21 +345,9 @@ describe('exit groups are read per column: a destination has one colour in every
     );
   }
 
-  /** The built-in upper and lower bracket of an FFA qualification table, as the Setup generates it. */
+  /** A stored upper and lower bracket of an FFA qualification table. */
   function builtUpperLower(count: number): TournamentState {
-    const form = createDefaultSetup({
-      gameFormat: 'ffa-individual',
-      scheduleLogic: 'upper-lower',
-      poolingPhase: 'qual-table',
-      qualAdv: '32',
-    });
-    return generatedState(
-      generateTournament(
-        createDefaultTournamentState({ confirmedCount: count, players: rosterFor(form.gameFormat, count) }),
-        form,
-        testRuntime(),
-      ),
-    );
+    return retiredUpperLower(count, { qualAdv: '32' });
   }
 
   const columnsOf = (state: TournamentState): Array<Array<number>> =>

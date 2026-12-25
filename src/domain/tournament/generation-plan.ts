@@ -13,6 +13,7 @@ import {
   poolingRoundsOf,
 } from './pooling-rounds';
 import { rosterFitsFormat, rosterKeys } from './roster';
+import { retiredLogicRefusal } from './retired-brackets';
 import { matchFormatConfig } from './round-match-formats';
 import {
   planEliminationOverrides,
@@ -78,7 +79,7 @@ function planRoster(form: GenerationForm, current: TournamentState): Planned<Pla
       'The roster was loaded for a different game format — click "Load roster & reserves" again before generating.',
     );
   }
-  // A bracket the app writes (upper and lower, layered, ladder) is generated as a Custom bracket over a graph the app
+  // A bracket the app writes (layered, ladder) is generated as a Custom bracket over a graph the app
   // derives; the choice is kept in the form (and so in the settings snapshot) and on the config (its mark), never in
   // `state.scheduleLogic`.
   const chosen = form.scheduleLogic;
@@ -225,6 +226,8 @@ function planPoolingRounds(
 
 /** Everything a tournament is worked out as before a round is built, or why it can't be. No side effect. */
 export function planTournament(form: GenerationForm, current: TournamentState): Planned<TournamentPlan> {
+  const retired = retiredLogicRefusal(form.scheduleLogic);
+  if (retired) return refuse(retired);
   const roster = planRoster(form, current);
   if (!roster.ok) return roster;
   // "None" before a Custom bracket, a layered bracket or a ladder plays as the qualification table it is the entry round of.

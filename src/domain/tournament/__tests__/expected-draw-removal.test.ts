@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { expectedRounds } from '../expected-draw';
-import { generateTournament } from '../generation';
 import { removeRosterUnit } from '../unit-removal';
-import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import type { TournamentState } from '../types';
 import { pressed, resolveEveryTie, scoreRound } from './dependency-play-fixtures';
 import { spreadConfig, startSpread } from './spread-play';
-import { rosterFor, startedState, testRuntime } from './test-fixtures';
-import { acceptUpperLowerPlan } from '../upper-lower-replan';
-import { storedAtVersionOne } from './upper-lower-stored';
+import { retiredUpperLower } from './retired-brackets/retired-upper-lower';
 
 /**
  * The Expected draw shown after a removal is accurate: a unit leaves a room (scored or not) and the next rounds
@@ -17,32 +13,18 @@ import { storedAtVersionOne } from './upper-lower-stored';
  * of 2026-11-10 (FFA 29 -> 28): the Expected changes after a removal because the draw does.
  */
 
-const COUNTS = [29, 31, 37, 43, 53];
-
-function upperLower(count: number): TournamentState {
-  const form = createDefaultSetup({
-    gameFormat: 'ffa-individual',
-    scheduleLogic: 'upper-lower',
-    poolingPhase: 'qual-table',
-    qualAdv: '32',
-  });
-  return startedState(
-    generateTournament(
-      createDefaultTournamentState({ confirmedCount: count, players: rosterFor(form.gameFormat, count) }),
-      form,
-      testRuntime(),
-    ),
-  );
-}
-
-/** Version 1 works its rooms out again by itself, so the draw after a removal is known at once. */
-const upperLowerAtVersionOne = (count: number): TournamentState => storedAtVersionOne(upperLower(count));
+/** Stored upper and lower: a removal re-works nothing, so the counts with everyone in the bracket go short (no draw). */
+const upperLower = (count: number): TournamentState => ({
+  ...retiredUpperLower(count, { qualAdv: '32' }),
+  started: true,
+});
 
 const singleElimination = (count: number): TournamentState => startSpread(spreadConfig('ffa', count));
 
-const FORMATS: Array<[string, (count: number) => TournamentState]> = [
-  ['upper and lower bracket of version 1 after a qualification table', upperLowerAtVersionOne],
-  ['single elimination after a qualification table', singleElimination],
+const FORMATS: Array<[string, (count: number) => TournamentState, number[]]> = [
+  // More than the 32 in the bracket, so that one gone still leaves enough to start it.
+  ['stored upper and lower bracket after a qualification table', upperLower, [37, 43, 53]],
+  ['single elimination after a qualification table', singleElimination, [29, 31, 37, 43, 53]],
 ];
 
 /** Whether the round is played before the bracket: a qualification or warm-up round, not a bracket round. */
@@ -85,8 +67,8 @@ function expectExpectedToMatchNextRound(scored: TournamentState, label: string):
 }
 
 describe('the Expected draw after a removal equals what Next Round draws', () => {
-  describe.each(FORMATS)('%s', (_name, build) => {
-    it.each(COUNTS)('%i players: a removal before the round is scored, and after', (count) => {
+  describe.each(FORMATS)('%s', (_name, build, counts) => {
+    it.each(counts)('%i players: a removal before the round is scored, and after', (count) => {
       const starts = poolingStarts(build(count));
       expect(starts.length).toBeGreaterThan(2);
       let compared = 0;
@@ -108,21 +90,4 @@ describe('the Expected draw after a removal equals what Next Round draws', () =>
       expect(compared).toBeGreaterThan(starts.length * 2);
     });
   });
-});
-
-describe('an upper and lower bracket that asks first, its plan in use too big after a removal', () => {
-  it.each([29, 31])(
-    '%i players: no Expected draw until the new plan is used, then the draw Next Round makes',
-    (count) => {
-      const last = poolingStarts(upperLower(count)).at(-1) as TournamentState;
-      for (const target of removalTargets(last)) {
-        const removed = removeRosterUnit(last, target);
-        const scored = scoreRound(removed, removed.curRound);
-        expect(expectedRounds(resolveEveryTie(scored, scored.curRound))).toBeNull();
-        const used = acceptUpperLowerPlan(scored);
-        if (!used.ok) throw new Error(used.message);
-        expect(expectExpectedToMatchNextRound(used.state, `${count} players, ${target}`)).toBeGreaterThan(0);
-      }
-    },
-  );
 });

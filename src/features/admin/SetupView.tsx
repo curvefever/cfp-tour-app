@@ -20,7 +20,6 @@ import { useAppPlan } from './setup/useAppPlan';
 import { useWaterfallNumbering, WaterfallNumberingContext } from './setup/useWaterfallNumbering';
 import { LadderPanel } from './setup/LadderPanel';
 import { LayeredPanel } from './setup/LayeredPanel';
-import { UpperLowerPanel } from './setup/UpperLowerPanel';
 import { WaterfallPanel } from './setup/WaterfallPanel';
 
 /** The two settings a renumbering rewrites. */
@@ -92,7 +91,6 @@ export function SetupView() {
             <FormatPanel appPlan={appPlan} error={error} onGenerate={generate} />
             <BracketVersionsPanel appPlan={appPlan} />
             <WaterfallPanel />
-            <UpperLowerPanel appPlan={appPlan} />
             <LayeredPanel appPlan={appPlan} />
             <LadderPanel appPlan={appPlan} />
           </div>

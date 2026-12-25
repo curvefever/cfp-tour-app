@@ -1,3 +1,4 @@
+import { withoutRetiredLogic } from '../../domain/tournament/retired-brackets';
 import { createDefaultSetup } from '../../domain/tournament/state-defaults';
 import type { PersistedSetup } from '../../domain/tournament/types';
 import { changedDescription, setupDescription } from '../tournaments/tournament-summary';
@@ -18,13 +19,13 @@ type SetupKey = keyof PersistedSetup;
 
 const SETUP_KEYS = Object.keys(createDefaultSetup()) as SetupKey[];
 
-/** The stored setup as the app reads it: text fields only, anything missing at its default. */
+/** The stored setup as the app reads it: text fields only, anything missing at its default, a retired bracket as the one that replaced it. */
 export function decodeStoredSetup(value: unknown): PersistedSetup {
   const decoded = unmarshalFromFirebase(value);
   const record = decoded && typeof decoded === 'object' ? (decoded as Record<string, unknown>) : {};
   const setup: Record<string, unknown> = { ...createDefaultSetup() };
   for (const key of SETUP_KEYS) if (typeof record[key] === 'string') setup[key] = record[key];
-  return setup as unknown as PersistedSetup;
+  return withoutRetiredLogic(setup as unknown as PersistedSetup);
 }
 
 function errorMessage(error: unknown): string {

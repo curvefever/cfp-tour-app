@@ -4,6 +4,7 @@ import type { TournamentState } from '../types';
 import { graphText } from './best-place-fixtures';
 import { unmarked } from './custom-fair-cut-fixtures';
 import { generated } from './test-fixtures';
+import { retiredUpperLower } from './retired-brackets/retired-upper-lower';
 
 /** A Custom bracket round's projected rooms, or an error naming the round when it has none. */
 function projectedRooms(state: TournamentState, label: string): ProjectedSlotLabel[][] {
@@ -143,15 +144,11 @@ function projectedKeys(rooms: ProjectedSlotLabel[][]): string[] {
     .sort();
 }
 
-describe('the built-in upper and lower bracket keeps its slots and room sizes', () => {
+describe('a stored upper and lower bracket keeps its slots and room sizes', () => {
   it.each([31, 37, 43, 53])(
     '%i players: every bracket round holds what the routes send, in its declared rooms',
     (count) => {
-      const state = generated(count, {
-        scheduleLogic: 'upper-lower',
-        gameFormat: 'ffa-individual',
-        qualAdv: '32',
-      });
+      const state = retiredUpperLower(count, { qualAdv: '32' });
       const projected = projectFutureRoundSlots(state);
       // The fixed places of every route: without the fair cut's mark (rooms of 8+7 at 31 share their seats by it).
       const fixed = projectFutureRoundSlots(unmarked(state));

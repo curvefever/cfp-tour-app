@@ -6,6 +6,33 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## B4 stage 2: the upper and lower bracket is removed (built — 2026-12-25)
+
+Second of the three B4 stages (`plans/2026-12-25-b4-retire-kings-valley-upper-lower.md`). After it, "Upper and lower bracket" can't be chosen, generated or planned again; a stored tournament opens and plays on as before. Two parts, one commit each.
+
+**A. Frozen fixtures, before any code went** (`07f60461`, and the two table states taken one table round earlier with part B): `__tests__/retired-brackets/` holds stored states as JSON (FFA 31 in its table at version 2 and at version 1, FFA 37 in the middle of its bracket, a finished 1v1 with uneven wins), the graph texts upper and lower derived for the counts the tests use, and `retired-upper-lower.ts`, which builds a stored upper and lower tournament from those texts. The helper's output equalled the engine's own generation in all 36 cases tried. The table states were first frozen on their last table round, where a late joiner can no longer be ranked; they were made again one round earlier, from the code as it was at `07f60461`.
+
+**B. The removal.** `retired-brackets.ts` is the one place that names a retired bracket: a Setup form that names upper and lower reads as the layered bracket wherever a form is read (stored, browser-saved, new or imported tournament, copied settings), `planTournament` refuses to generate it, and `state.settings` is left as it was stored. Deleted: `upper-lower.ts`, `upper-lower-form.ts`, `upper-lower-replan.ts`, the Setup panel, its room list and summary, the running Admin's fields and card, the setup fields `upperLowerAdvance` and `upperLowerUpper`, and their tests. Kept, for viewing: the schedule logic's key and words, `upperLowerVersion`, the match stages and "Upper and lower rounds", ranking rooms, `WINS`.
+
+**Decisions** (implementer, open to correction):
+- A stored version 1 upper and lower bracket in its table no longer works its rooms out again by itself on a removal or a late joiner; it behaves as version 2 does with no card.
+- The running Admin's hand-edit notice says the app stops working the rooms out only for a layered bracket and a ladder; on a stored upper and lower one it is "Saving here makes this a Custom bracket."
+- `bracket-entry-default.ts` lost its `allowed` parameter, which only upper and lower passed; `entrySeatingOf` is now `entryRoomSizeOf`.
+- The tournament list keeps "Upper and lower bracket" for a stored entry until its Setup field is edited (nothing is written on reading). An imported tournament file is read as a form, so its new entry says "Layered bracket" while its recap still says upper and lower.
+- `HANDOFF.md`'s upper and lower mentions went now rather than at the stage 3 close-out: they named deleted files.
+
+**Testing.**
+- `retired-brackets.test.ts` (new): the stored table states (both versions) take a removal and a late joiner with their bracket rounds and stored config unchanged and no card, go on into the bracket, and refuse Next Round when too few are left; the mid-bracket one plays on; the finished one keeps its uneven-wins Final; live Semis format; a drawn one keeps the form's Semis format; a hand edit drops the mark; the refusal in its words, from generation and from a removal before the start.
+- `AppShell.retired-brackets.render.test.tsx` (new): each stored state draws Bracket, Rankings (all players) and the Admin recap; a stored form holding "Advance to bracket" 24 reads as layered everywhere, is not written back, generates and shows no upper and lower text on Setup.
+- Existing tests that generated upper and lower now build it with the helper (31, 37, 43 and 53 where counts matter) or use another bracket.
+- `vitest related` on every changed file, in four shards: 416 files, 11376 tests. Three failed: two on time limits with the shards running side by side, and one draw case of `unit-return.test.ts`; all three files pass run alone. The `unit-return` case ("keeps its level: it ranks last and takes the bye") draws with the unseeded runtime and fails now and then on the code from before this stage too (150 repeats at each count). Lint, format and types clean on the changed files.
+- `pnpm run test:screens`: 104 passed, 1 skipped, 3 failed (the full-size settings picture at both widths, the Log in link's centring at 390px). The same tests pass with `scrollbar-gutter: stable` taken out of `styles.css` (added on 2026-12-21), so they are about the reserved scrollbar strip, not this stage. No smoke e2e and no live check (the plan lists neither).
+- Full suite: not run (the stage touches shared code; the reviewer runs it at the final review).
+
+**Out of scope.** Stage 3 (removing Kings Valley). Playing on in a stored Kings Valley; planning a stored upper and lower bracket again.
+
+---
+
 ## B4 stage 1: the layered bracket covers what upper and lower had (built — 2026-12-25)
 
 B4 retires Kings Valley and the upper and lower bracket in three stages (`plans/2026-12-25-b4-retire-kings-valley-upper-lower.md`, approved by the organiser on 2026-12-25). This stage gives the layered bracket what upper and lower had and removes nothing. Three independent parts, one commit each.

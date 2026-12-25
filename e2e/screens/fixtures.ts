@@ -7,6 +7,7 @@ import { withLoadedRoster } from '../../src/domain/tournament/tournament-resets'
 import { advanceTournamentRound } from '../../src/domain/tournament/transitions';
 import { currentColumn, roundColumn, roundsInPlay } from '../../src/domain/tournament/round-columns';
 import { goBack } from '../../src/domain/tournament/go-back';
+import { retiredUpperLower } from '../../src/domain/tournament/__tests__/retired-brackets/retired-upper-lower';
 import { UPPER_LOWER_GRAPH } from '../../src/domain/tournament/__tests__/upper-lower-graph';
 import { WATERFALL_EXAMPLES } from '../../src/domain/tournament/waterfall-examples';
 import { storedBeforeRulesVersion } from '../../src/domain/tournament/rule-versions';
@@ -630,11 +631,13 @@ function waterfallQual(): TournamentState {
 }
 
 /**
- * The built-in upper and lower bracket at 31 players, the last qualification round scored and not sent on: the Bracket
+ * A stored upper and lower bracket at 31 players, the last qualification round scored and not sent on: the Bracket
  * shows the expected Upper and Lower rooms, 8 + 8 above and 8 + 7 below.
  */
 function upperLower31(): TournamentState {
-  const start = generate(31, { scheduleLogic: 'upper-lower', poolingPhase: 'qual-table', qualAdv: '32' });
+  const runtime = createTournamentRuntime({ random: { next: seededRandom(2026) } });
+  const stored = retiredUpperLower(31, { qualAdv: '32' }, runtime, individuals(31));
+  const start = { ...stored, title: 'Fixture Cup', started: true, tournamentId: 'fixture' };
   const lastQual = start.rounds.map((round) => round.isQual).lastIndexOf(true);
   return scoreCurrentRound(
     playUntil(start, (_round, index) => index === lastQual, 1),

@@ -52,7 +52,6 @@ import {
 import { AppValueInput, WouldUseLine, appPlaceholder, type AppValue } from './AppValueInput';
 import { automaticAdvanceText } from './bracket-entry-text';
 import { groupExitHelpLine, groupsLineExitText } from './group-exit-help';
-import { upperLowerAutomaticPlaceholder } from './upper-lower-summary';
 import { ladderGateRefusal } from '../../../domain/tournament/ladder-form';
 import { layeredGateRefusal } from '../../../domain/tournament/layered-form';
 import { LadderFields } from './LadderFields';
@@ -160,11 +159,6 @@ export function FormatPanel({
   const bracketCount = writtenBracketCount(loadedUnitCount(state), appPlan);
   const format = getGameFormat(setup.gameFormat);
   const shown = visibleFormatFields(setup);
-  // Who each uneven-wins number is for: the semi-finals by name, where an upper and lower bracket has two shapes.
-  const [upperFinalist, lowerFinalist] =
-    setup.scheduleLogic === 'upper-lower'
-      ? ['the finalist the upper side sends straight to the Final', 'the winner of the last Semi-Final']
-      : ["Semi-Final A's winner", "Semi-Final B's winner"];
   const entryRound = formHasEntryRound(setup);
   const layeredOffered = layeredGateRefusal(setup) === null;
   const ladderOffered = ladderGateRefusal(setup) === null;
@@ -214,7 +208,7 @@ export function FormatPanel({
   }
 
   /**
-   * The Finals format select. "Uneven wins" (an upper and lower bracket of a head-to-head format) sets
+   * The Finals format select. "Uneven wins" (a layered bracket or a ladder of a head-to-head format) sets
    * `finalsUnevenWins` and leaves the games and Best of N as they were; any other format clears it and its two boxes.
    */
   function changeFinals(value: string) {
@@ -290,7 +284,6 @@ export function FormatPanel({
             {headToHeadOnly ? null : (
               <option value='kings-valley'>{SCHEDULE_LOGIC_WORDS['kings-valley'].setup}</option>
             )}
-            <option value='upper-lower'>{SCHEDULE_LOGIC_WORDS['upper-lower'].setup}</option>
             {layeredOffered || setup.scheduleLogic === 'layered' ? (
               <option value='layered'>{SCHEDULE_LOGIC_WORDS.layered.setup}</option>
             ) : null}
@@ -470,7 +463,7 @@ export function FormatPanel({
                 onChange={(e) => change('finalsUpperWins', e.target.value)}
               />
               <p className='text-xs text-muted'>
-                Game wins {upperFinalist} needs. Empty: {DEFAULT_UPPER_WINS}.
+                Game wins Semi-Final A's winner needs. Empty: {DEFAULT_UPPER_WINS}.
               </p>
             </PresenceField>
             <PresenceField htmlFor='cfg-finals-lower-wins' label='Lower finalist needs'>
@@ -484,44 +477,11 @@ export function FormatPanel({
                 onChange={(e) => change('finalsLowerWins', e.target.value)}
               />
               <p className='text-xs text-muted'>
-                Game wins {lowerFinalist} needs. Empty: {DEFAULT_LOWER_WINS}. Applies when the schedule is
-                generated.
+                Game wins Semi-Final B's winner needs. Empty: {DEFAULT_LOWER_WINS}. Applies when the schedule
+                is generated.
               </p>
             </PresenceField>
           </>
-        ) : null}
-        {shown.has('upperLowerAdvance') ? (
-          <PresenceField htmlFor='cfg-upper-lower-advance' label='Advance to bracket (optional)'>
-            <Input
-              id='cfg-upper-lower-advance'
-              type='number'
-              min='1'
-              max={registered ?? undefined}
-              placeholder={upperLowerAutomaticPlaceholder(setup, registered)}
-              value={setup.upperLowerAdvance}
-              onChange={(e) => change('upperLowerAdvance', cappedAdvance(e.target.value, registered))}
-            />
-            <p className='text-xs text-muted'>
-              Empty, it follows the pooling setting: more than the units there are means everyone who fits. A
-              number overrides it, and must make two or four rooms.
-            </p>
-          </PresenceField>
-        ) : null}
-        {shown.has('upperLowerUpper') ? (
-          <PresenceField htmlFor='cfg-upper-lower-upper' label='Upper rooms (optional)'>
-            <Input
-              id='cfg-upper-lower-upper'
-              type='number'
-              min='1'
-              max={registered ?? undefined}
-              placeholder='half'
-              value={setup.upperLowerUpper}
-              onChange={(e) => change('upperLowerUpper', cappedAdvance(e.target.value, registered))}
-            />
-            <p className='text-xs text-muted'>
-              How many of those entering start in the upper rooms. Automatic: half, the larger rooms first.
-            </p>
-          </PresenceField>
         ) : null}
         {shown.has('layeredExpected') ? (
           <LayeredFields form={setup} onChange={change} registered={bracketCount} />

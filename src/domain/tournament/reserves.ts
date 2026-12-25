@@ -19,7 +19,6 @@ import {
 } from './roster';
 import { createTournamentRuntime, type TournamentRuntime } from './runtime';
 import { swapWindowOpen } from './unit-swaps';
-import { replanUpperLower } from './upper-lower-replan';
 import type { TournamentState, TournamentTeam } from './types';
 
 /** The reserves: admitting one to the roster before or after the start, walk-ups and the bench, and why a joiner can't be drawn in. */
@@ -267,9 +266,7 @@ export function addReserveUnit(
     fixed && drawnAheadStatus(moved, moved.curRound) === 'redraw'
       ? discardDrawsAfter(moved, moved.curRound)
       : moved;
-  const replanned = isWaterfall
-    ? replanUpperLower(refitFuturePoolingRounds(settled))
-    : rebuildFutureRounds(settled);
+  const replanned = isWaterfall ? refitFuturePoolingRounds(settled) : rebuildFutureRounds(settled);
   if (!replanned) return { status: 'blocked', reason: 'room-cap' };
   return {
     status: 'added',

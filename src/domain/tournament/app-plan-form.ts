@@ -25,7 +25,7 @@ export interface AppGate {
   name: string;
   formats: readonly GameFormatKey[];
   phases: readonly PoolingPhaseKey[];
-  /** "pick the upper and lower bracket or single elimination instead", for the format chosen. */
+  /** "pick single elimination instead", for the format chosen. */
   alternatives: (gameFormat: GameFormatKey) => string;
 }
 
@@ -231,7 +231,7 @@ export function roundFormatToken(roundName: string, form: MatchSettings, logic: 
 
 /**
  * The rooms of a bracket the app writes from a plan for the game format: in head to head always full rooms of two,
- * whatever the odd-count strategy (a Flex room of three is never read, as in the upper and lower bracket).
+ * whatever the odd-count strategy (a Flex room of three is never read).
  */
 export function appRoomSize(format: Readonly<GameFormatDefinition>): RoomSize {
   const roomSize = deriveRoomSize(format);

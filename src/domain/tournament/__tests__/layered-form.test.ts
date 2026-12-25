@@ -334,8 +334,10 @@ describe('"Games in all"', () => {
     expect(generate(31, { gamesTarget: 'a lot' })).toEqual({ status: 'invalid', message });
   });
 
-  it('is read by no other schedule logic: an upper and lower bracket generates whatever it says', () => {
-    expect(generate(31, { scheduleLogic: 'upper-lower', gamesTarget: 'a lot' }).status).toBe('generated');
+  it('is read by no other schedule logic: single elimination generates whatever it says', () => {
+    expect(generate(31, { scheduleLogic: 'single-elimination', gamesTarget: 'a lot' }).status).toBe(
+      'generated',
+    );
   });
 
   it('is part of what a kept plan was made from', () => {

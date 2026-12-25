@@ -22,6 +22,7 @@ import { UPPER_LOWER_GRAPH } from './upper-lower-graph';
 import { buildState, pressNextRound, scoreCurrentRound as scoreTeamRound } from './play-through';
 import { buildRound, fixedIdSource, generated } from './test-fixtures';
 import { ONE_SCORE_PER_TEAM } from '../formats';
+import { retiredUpperLower } from './retired-brackets/retired-upper-lower';
 
 function project(rounds: TournamentRound[], curRound: number) {
   return projectFutureRoundSlots({ rounds, curRound });
@@ -1144,7 +1145,7 @@ describe('bracketFollowStatus — units in a column of several rounds and units 
 
 describe('bracketBoxes: the ranking rooms of a column', () => {
   const built = (count: number, setup: Parameters<typeof generated>[1] = {}) =>
-    generated(count, { scheduleLogic: 'upper-lower', gameFormat: 'ffa-individual', qualAdv: '32', ...setup });
+    retiredUpperLower(count, { qualAdv: '32', ...setup });
   const labelsOfColumns = (state: TournamentState) =>
     bracketBoxes(state).flatMap((box) =>
       box.kind === 'column' ? [box.roundIndices.map((index) => state.rounds[index].customLabel)] : [],
@@ -1161,7 +1162,8 @@ describe('bracketBoxes: the ranking rooms of a column', () => {
   });
 
   it('two rooms list the Semi-Final before the ranking room', () => {
-    const state = built(7, { gameFormat: 'team-2v2v2' });
+    // 7 teams: 6 are in the bracket.
+    const state = built(7, { gameFormat: 'team-2v2v2', qualAdv: '6' });
     expect(labelsOfColumns(state).at(-1)).toEqual(['Semi-Final', 'Round 5 - Ranking']);
     expect(bracketLabels(state)).toEqual([
       'Round 4 - Upper',

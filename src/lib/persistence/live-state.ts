@@ -1,4 +1,5 @@
 import { getGameFormat } from '../../domain/tournament/formats';
+import { withoutRetiredLogic } from '../../domain/tournament/retired-brackets';
 import { createDefaultSetup, createDefaultTournamentState } from '../../domain/tournament/state-defaults';
 import type { IdSource } from '../../domain/tournament/runtime';
 import type {
@@ -65,7 +66,7 @@ export function normalizePersistedSetup(value: unknown): PersistedSetup {
     // Each known control is restored independently; a missing one keeps its default.
     if (raw[key] !== undefined) (setup as unknown as Record<string, unknown>)[key] = raw[key];
   }
-  return setup;
+  return withoutRetiredLogic(setup);
 }
 
 export function normalizeActiveTab(value: unknown): ActiveTab {

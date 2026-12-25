@@ -1,33 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { generateTournament } from '../../domain/tournament/generation';
 import { roundExitRule } from '../../domain/tournament/room-exits';
-import { createDefaultSetup, createDefaultTournamentState } from '../../domain/tournament/state-defaults';
 import type { TournamentState } from '../../domain/tournament/types';
-import { rosterFor, testRuntime } from '../../domain/tournament/__tests__/test-fixtures';
+import type { Setup } from '../../domain/tournament/__tests__/test-fixtures';
+import { retiredUpperLower } from '../../domain/tournament/__tests__/retired-brackets/retired-upper-lower';
 import { stripeTone, type StripeTone } from '../tournament/components/result-row';
 import { advanceResult } from '../../domain/tournament/room-row-result';
 
 /**
  * In a room, two different destinations never look the same: the Bracket has three colours for destinations
- * (green, yellow, purple) and a grey for a ranking room. Checked on the built-in upper and lower bracket (every
- * shape it takes), where a column of rounds shares its destinations' colours.
+ * (green, yellow, purple) and a grey for a ranking room. Checked on a stored upper and lower bracket (every
+ * shape it took), where a column of rounds shares its destinations' colours.
  */
-
-type Setup = Parameters<typeof createDefaultSetup>[0];
 
 const QUAL: Setup = { gameFormat: 'ffa-individual', poolingPhase: 'qual-table', qualAdv: '32' };
 const TEAMS: Setup = { gameFormat: 'team-2v2v2v2', poolingPhase: 'qual-table' };
 const SWISS: Setup = { gameFormat: 'individual-1v1', poolingPhase: 'swiss', oddCountStrategy: 'bye' };
 
-function built(count: number, setup: Setup): TournamentState | null {
-  const form = createDefaultSetup({ scheduleLogic: 'upper-lower', ...setup });
-  const result = generateTournament(
-    createDefaultTournamentState({ confirmedCount: count, players: rosterFor(form.gameFormat, count) }),
-    form,
-    testRuntime(),
-  );
-  return result.status === 'generated' ? { ...result.state, started: true } : null;
-}
+const built = (count: number, setup: Setup): TournamentState => ({
+  ...retiredUpperLower(count, setup),
+  started: true,
+});
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
@@ -65,17 +57,12 @@ function toneClashes(state: TournamentState): { clashes: string[]; destinations:
   return { clashes, destinations };
 }
 
-describe('two destinations of one room never share a tone (built-in upper and lower bracket)', () => {
+describe('two destinations of one room never share a tone (a stored upper and lower bracket)', () => {
   it.each(CASES)('%s', (_name, setup, counts) => {
-    let generated = 0;
     for (const count of counts) {
-      const state = built(count, setup);
-      if (!state) continue;
-      generated += 1;
-      const { clashes, destinations } = toneClashes(state);
+      const { clashes, destinations } = toneClashes(built(count, setup));
       expect(destinations, `${count}`).toBeGreaterThan(0);
       expect(clashes, `${count}`).toEqual([]);
     }
-    expect(generated).toBeGreaterThan(0);
   });
 });

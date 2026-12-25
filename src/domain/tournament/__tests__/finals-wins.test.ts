@@ -12,7 +12,6 @@ import { createDefaultSetup, createDefaultTournamentState } from '../state-defau
 import { applyStageMatchEdit, stageMatchScope, UNEVEN_FINAL_REASON } from '../stage-match-edit';
 import { applyTournamentSettings, settingsFromForm } from '../tournament-settings';
 import type { TournamentState } from '../types';
-import { upperLowerByHand } from '../upper-lower-form';
 import { applyHandGraphEdit } from '../waterfall-live-edit';
 import { indexOf, playColumns, playToBracketEntry } from './dependency-play-fixtures';
 import { playRound, players } from './layered-test-support';
@@ -196,20 +195,5 @@ describe('the settings of uneven wins', () => {
       '2',
       '3',
     ]);
-  });
-
-  it('are still written by the upper and lower bracket, in both its shapes', () => {
-    const form = createDefaultSetup({
-      scheduleLogic: 'upper-lower',
-      ...ONE_V_ONE,
-      qualAdv: '8',
-      ...TWO_AND_THREE,
-    });
-    const four = upperLowerByHand(form, 13);
-    expect(four.ok && four.text).toContain('Semi-Final A: 1->Final WINS 2, 2->Semi-Final B');
-    expect(four.ok && four.text).toContain('Semi-Final B: 1->Final WINS 3');
-    const two = upperLowerByHand(form, 5);
-    expect(two.ok && two.text).toContain('Upper: 1->Final WINS 2, 2->Semi-Final');
-    expect(two.ok && two.text).toContain('Semi-Final: 1->Final WINS 3');
   });
 });

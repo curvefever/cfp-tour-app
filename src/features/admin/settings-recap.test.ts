@@ -281,27 +281,19 @@ describe('the recap of a Swiss into a Custom bracket graph with no Qual line', (
   });
 });
 
-describe('the recap of an upper and lower bracket after a group stage', () => {
-  it('lists the exit the bracket takes automatically: qualifiers per group, or the total, beside its own Advance to bracket', () => {
+describe('the recap of a stored upper and lower bracket after a group stage', () => {
+  it('lists the exit of the groups, a total named apart, and none of the numbers typed for the bracket', () => {
     const perGroup = groupItems(stateOf({ ...UPPER_LOWER_GROUPS, groupExit: 'per-group' }));
     expect(perGroup['Teams out of the groups']).toBeDefined();
     expect(perGroup['Qualifiers per group']).toBe('2');
-    expect(perGroup['Advance to bracket']).toBe('Automatic');
+    expect(perGroup['Advance to bracket']).toBeUndefined();
     for (const groupExit of ['even-split', 'fair-cut'] as const) {
       const items = groupItems(stateOf({ ...UPPER_LOWER_GROUPS, groupExit, qualAdv: '8' }));
       expect(items['Total out of the groups'], groupExit).toBe('8 in all');
-      expect(items['Advance to bracket'], groupExit).toBe('Automatic');
+      expect(items['Advance to bracket'], groupExit).toBeUndefined();
+      expect(items['Upper rooms'], groupExit).toBeUndefined();
       expect(items['Qualifiers per group'], groupExit).toBeUndefined();
     }
-  });
-
-  it('lists one "Advance to bracket" row: the total of the groups is named apart', () => {
-    const groups = settingsRecapGroups(
-      stateOf({ ...UPPER_LOWER_GROUPS, groupExit: 'even-split', qualAdv: '24' }),
-    );
-    const labels = groups.flatMap((group) => group.items.map((item) => item.label));
-    expect(labels.filter((label) => label === 'Advance to bracket')).toHaveLength(1);
-    expect(itemsOf(groups)['Advance to bracket']).toBe('Automatic');
   });
 });
 

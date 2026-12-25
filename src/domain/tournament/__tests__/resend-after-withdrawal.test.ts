@@ -10,8 +10,8 @@ import {
   withDependencyPlay,
   withoutDependencyPlay,
 } from './qual-waterfall';
-import { generated } from './test-fixtures';
 import { UPPER_LOWER_GRAPH } from './upper-lower-graph';
+import { retiredUpperLower } from './retired-brackets/retired-upper-lower';
 
 /**
  * A round sent on again (Previous, then Next Round) sends the units that hold its seats now: a unit removed after the
@@ -54,15 +54,10 @@ function expectResendKeepsCorrection(entry: TournamentState, correct: Correction
   expect(waiting(again)).toEqual(waiting(corrected));
 }
 
-/** An FFA tournament with a qualification table and the built-in upper and lower bracket, at its first bracket round. */
+/** An FFA tournament with a qualification table and a stored upper and lower bracket, at its first bracket round. */
 function atBracketEntry(count: number, qualAdv: number): TournamentState {
   let state: TournamentState = {
-    ...generated(count, {
-      gameFormat: 'ffa-individual',
-      poolingPhase: 'qual-table',
-      scheduleLogic: 'upper-lower' as never,
-      qualAdv: String(qualAdv),
-    }),
+    ...retiredUpperLower(count, { qualAdv: String(qualAdv) }),
     started: true,
   };
   while (!state.rounds[state.curRound].isWaterfall) {

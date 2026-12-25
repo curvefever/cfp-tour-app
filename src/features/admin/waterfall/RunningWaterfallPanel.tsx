@@ -18,16 +18,19 @@ import { useTournamentApp } from '../../tournament/TournamentProvider';
 import { GraphSaveConfirm, type GraphSaveQuestion } from './GraphSaveConfirm';
 import { LadderPlanCard } from './LadderPlanCard';
 import { LayeredPlanCard } from './LayeredPlanCard';
-import { UpperLowerLiveFields } from './UpperLowerLiveFields';
-import { UpperLowerPlanCard } from './UpperLowerPlanCard';
 import { WaterfallGraphEditor } from './WaterfallGraphEditor';
 import { generatedConfig } from '../../../domain/tournament/generated-config';
-import { hasAppWrittenMark } from '../../../domain/tournament/rule-versions';
+import {
+  hasAppWrittenMark,
+  isLadderBracket,
+  isLayeredBracket,
+} from '../../../domain/tournament/rule-versions';
 import { isCurrentRound, isRoundReached } from '../../../domain/tournament/round-columns';
 
 /** Said while the tournament is a bracket the app wrote: a hand edit ends the automatic rooms (`applyHandGraphEdit`). */
-const HAND_EDIT_MESSAGE =
-  'Saving here makes this a Custom bracket: the app stops working the rooms out when the head count changes.';
+const HAND_EDIT_MESSAGE = 'Saving here makes this a Custom bracket';
+/** Said as well of a bracket the app still plans again: a stored upper and lower bracket it no longer does. */
+const REPLAN_ENDS_MESSAGE = ': the app stops working the rooms out when the head count changes.';
 
 const CAUTION_MESSAGE =
   "The tournament is running. Rounds that have started keep their rooms; you can still change where their players go next. Saving re-sorts players using the results already entered. If the current round's line-up changes, its rooms are re-drawn, which is only possible before any score is entered there.";
@@ -165,10 +168,8 @@ export function RunningWaterfallPanel({ state }: { state: TournamentState }) {
   if (!editing) {
     return (
       <SectionPanel large title='Custom bracket graph'>
-        <UpperLowerLiveFields state={state} />
         <LayeredPlanCard state={state} />
         <LadderPlanCard state={state} />
-        <UpperLowerPlanCard state={state} />
         {success ? (
           <Alert className='mb-3' tone='success'>
             {success}
@@ -205,6 +206,7 @@ export function RunningWaterfallPanel({ state }: { state: TournamentState }) {
       {hasAppWrittenMark(state.gamemodeConfig) ? (
         <Alert className='mb-3' tone='info'>
           {HAND_EDIT_MESSAGE}
+          {isLayeredBracket(state) || isLadderBracket(state) ? REPLAN_ENDS_MESSAGE : '.'}
         </Alert>
       ) : null}
       {error ? (

@@ -4,7 +4,7 @@ import { groupExitIsTotal, groupExitRefusal, groupExitShape } from '../../../dom
 import { GROUP_SIZE_BOUNDS, groupSettingsOf, groupSizesOf } from '../../../domain/tournament/group-settings';
 import type { PersistedSetup } from '../../../domain/tournament/types';
 import { groupExitHelp } from '../../tournament/components/group-exit-text';
-import { entrySeatingOf } from './bracket-entry-text';
+import { entryRoomSizeOf } from './bracket-entry-text';
 
 /**
  * The help line under "Teams out of the groups": what the current roster would do with a total, in words, or why
@@ -40,8 +40,8 @@ function requestedTotal(
   setup: Pick<PersistedSetup, 'gameFormat' | 'scheduleLogic' | 'qualAdv'>,
   registered: number,
 ): number | null {
-  const seating = entrySeatingOf(setup);
-  return seating && requestedBracketEntry(setup, registered, seating.roomSize, seating.allowed);
+  const roomSize = entryRoomSizeOf(setup);
+  return roomSize && requestedBracketEntry(setup, registered, roomSize);
 }
 
 function perGroupHelpLine(

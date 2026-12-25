@@ -127,7 +127,6 @@ describe('the lines other formats have', () => {
 
   it.each([
     ['layered', { ...ffa, scheduleLogic: 'layered' as const }],
-    ['upper and lower', { ...oneVOne, scheduleLogic: 'upper-lower' as const }],
     [
       'Custom, after a table',
       {

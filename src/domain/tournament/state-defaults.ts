@@ -93,8 +93,6 @@ export function createDefaultSetup(overrides: Partial<PersistedSetup> = {}): Per
     eliminationSeedingOverrides: '',
     waterfallGraph: '',
     waterfallNumberedFrom: '',
-    upperLowerAdvance: '',
-    upperLowerUpper: '',
     finalsUnevenWins: '',
     finalsUpperWins: '',
     finalsLowerWins: '',

@@ -4,12 +4,9 @@ import { computeGroupStandings } from '../advancement';
 import { answerAbsence } from '../absence-answers';
 import { groupSeats } from '../group-standings';
 import { isLikelyAbsent } from '../likely-absentees';
-import { deriveRoomSize, getGameFormat } from '../formats';
-import { roundsBeforeBracket } from '../pooling-rounds';
 import { roundsInPlay } from '../round-columns';
-import { createDefaultSetup } from '../state-defaults';
 import { advanceTournamentRound } from '../transitions';
-import { upperLowerEntry, upperLowerGraphText } from '../upper-lower';
+import { retiredUpperLowerForm, retiredUpperLowerText } from './retired-brackets/retired-upper-lower';
 import type { TournamentState } from '../types';
 import { goBack } from '../go-back';
 import { pressed, resolveEveryTie, scoreRound } from './dependency-play-fixtures';
@@ -77,15 +74,7 @@ describe('a rename follows the swap record', () => {
 describe('Previous and Next Round after a rename of a replacement', () => {
   /** FFA 31 with a qualification table and the built-in upper and lower bracket, in dependency play, two bracket presses made. */
   function upperLowerAfterTwoPresses(): TournamentState {
-    const setup = createDefaultSetup({
-      scheduleLogic: 'waterfall-bracket',
-      gameFormat: 'ffa-individual',
-      poolingPhase: 'qual-table',
-    });
-    const roomSize = deriveRoomSize(getGameFormat(setup.gameFormat) as never);
-    const entry = upperLowerEntry(31, null, roomSize);
-    if (!entry.ok) throw new Error(entry.message);
-    const graph = upperLowerGraphText(entry.entry, roomSize, roundsBeforeBracket(setup, 31) + 1, 'qual');
+    const graph = retiredUpperLowerText(31, retiredUpperLowerForm({ qualAdv: '31' }));
     let state: TournamentState = {
       ...generated(31, {
         gameFormat: 'ffa-individual',

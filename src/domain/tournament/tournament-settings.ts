@@ -44,8 +44,6 @@ export const SETTING_KEYS = [
   'eliminationSeedingOverrides',
   'waterfallGraph',
   'waterfallNumberedFrom',
-  'upperLowerAdvance',
-  'upperLowerUpper',
   'finalsUnevenWins',
   'finalsUpperWins',
   'finalsLowerWins',

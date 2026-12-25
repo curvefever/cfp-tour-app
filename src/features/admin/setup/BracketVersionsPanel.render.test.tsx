@@ -8,7 +8,6 @@ import type { PersistedSetup } from '../../../domain/tournament/types';
 import { BracketVersionsPanel } from './BracketVersionsPanel';
 import { LadderPanel } from './LadderPanel';
 import { LayeredPanel } from './LayeredPanel';
-import { UpperLowerPanel } from './UpperLowerPanel';
 
 let current: { state: ReturnType<typeof createDefaultTournamentState>; setup: PersistedSetup };
 /** Draws the panels again after a change of the form. */
@@ -42,7 +41,6 @@ function show(count: number | null, setup: Partial<PersistedSetup> = {}, appPlan
   const panels = () => (
     <>
       <BracketVersionsPanel appPlan={appPlan} />
-      <UpperLowerPanel appPlan={appPlan} />
       <LayeredPanel appPlan={appPlan} />
       <LadderPanel appPlan={appPlan} />
     </>
@@ -61,18 +59,15 @@ describe('the versions panel', () => {
     expect(screen.getByRole('heading', { name: 'VERSIONS FOR 31 PLAYERS' })).toBeTruthy();
     expect(
       [...document.querySelectorAll('[data-version]')].map((line) => line.getAttribute('data-version')),
-    ).toEqual(['upper-lower', 'layered', 'ladder']);
+    ).toEqual(['layered', 'ladder']);
     expect(row('ladder').textContent).toContain('Ladderin use23in it5out at the table13games');
     expect(within(row('ladder')).queryByRole('button')).toBeNull();
-    expect(within(row('upper-lower')).getByRole('img').getAttribute('aria-label')).toBe(
-      'Players per bracket round: 24, 20, 8, 8, 8',
-    );
     expect(within(row('layered')).getByRole('button').textContent).toBe('Use this');
   });
 
   it.each([
     ['none', ['layered', 'ladder']],
-    ['qual-table', ['upper-lower', 'layered', 'ladder']],
+    ['qual-table', ['layered', 'ladder']],
   ] as const)('2v2v2v2 with pooling %s: lists %j', (poolingPhase, logics) => {
     show(31, { gameFormat: 'team-2v2v2v2', poolingPhase });
     expect(
@@ -85,7 +80,7 @@ describe('the versions panel', () => {
   it('marks no line with a schedule logic the app does not write, and offers every one', () => {
     show(31, { scheduleLogic: 'single-elimination' });
     expect(screen.queryByText('in use')).toBeNull();
-    expect(screen.getAllByRole('button', { name: /^Use this/ })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: /^Use this/ })).toHaveLength(2);
   });
 
   it('"Use this" chooses the bracket, and its own panel follows', () => {
@@ -96,9 +91,9 @@ describe('the versions panel', () => {
     expect(screen.getByText('LAYERED BRACKET')).toBeTruthy();
     expect(screen.queryByText('LADDER')).toBeNull();
     expect(row('layered').textContent).toContain('in use');
-    fireEvent.click(useThis('Upper and lower bracket'));
-    expect(current.setup.scheduleLogic).toBe('upper-lower');
-    expect(screen.getByText('UPPER AND LOWER BRACKET')).toBeTruthy();
+    fireEvent.click(useThis('Ladder'));
+    expect(current.setup.scheduleLogic).toBe('ladder');
+    expect(screen.getByText('LADDER')).toBeTruthy();
   });
 
   it('"Games in all" writes the setting, and the lines and the panel below are planned to it', () => {
@@ -107,7 +102,6 @@ describe('the versions panel', () => {
     fireEvent.change(gamesField(), { target: { value: '13' } });
     expect(current.setup.gamesTarget).toBe('13');
     expect(within(row('ladder')).getByText('13 ✓').className).toContain('text-cfp-green-text');
-    expect(within(row('upper-lower')).getByText('12 · 1 under').className).toContain('text-cfp-orange-text');
     expect(document.getElementById('ladder-numbers')?.textContent).toContain('13, your games in all');
   });
 
@@ -133,8 +127,8 @@ describe('the versions panel', () => {
     show(null, {}, { count: 43, tooMany: false });
     expect(screen.getByRole('heading', { name: 'VERSIONS FOR 43 PLAYERS' })).toBeTruthy();
     expect(row('ladder').textContent).toContain('30in it');
-    fireEvent.click(useThis('Upper and lower bracket'));
-    const below = document.getElementById('upper-lower-summary')?.textContent;
+    fireEvent.click(useThis('Layered bracket'));
+    const below = document.getElementById('layered-summary')?.textContent;
     expect(below).toContain('43 registered · 39 expected to play');
   });
 

@@ -73,7 +73,7 @@ function roomDecisions({ state }: GeneratedPreview): PlanDecision[] {
 
 /**
  * Whether Setup has an "Advance to bracket" field for these choices. A Custom bracket fed by the pooling standings
- * takes its number from the graph, and the upper and lower and the layered bracket keep theirs in their own panels.
+ * takes its number from the graph, and the layered bracket keeps its own in its panel.
  */
 function hasAdvanceField(form: GenerationForm): boolean {
   if (standingsKindOfSetup(form) !== null) return false;

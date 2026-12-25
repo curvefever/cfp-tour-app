@@ -64,6 +64,7 @@ R2.B: 1->Final, 2->eliminated
 
 /** In the order the checks run today. */
 const CHECKS = {
+  retiredLogic: { breaks: { form: { scheduleLogic: 'upper-lower' } }, message: /is no longer in the app/ },
   noRoster: { breaks: { roster: 'none' }, message: /Load a roster first/ },
   unknownFormat: {
     breaks: { form: { gameFormat: 'no-such-format' as never } },
@@ -87,10 +88,6 @@ const CHECKS = {
   qualifiersPerGroupTooMany: {
     breaks: { count: 13, form: { ...GROUPS_OF_ONE_V_ONE, qualifiersPerGroup: '9' } },
     message: /Qualifiers per group \(9\) is more than/,
-  },
-  upperLowerPlan: {
-    breaks: { form: { scheduleLogic: 'upper-lower', poolingPhase: 'qual-table', upperLowerAdvance: '3' } },
-    message: /has no upper and lower bracket/,
   },
   graphBlankWithQualSource: {
     breaks: { form: { scheduleLogic: 'waterfall-bracket', poolingPhase: 'qual-table' } },
@@ -311,13 +308,12 @@ function together(first: Check, second: Check, extra: Attempt = {}): Attempt {
  * can't be broken together with the first (see `UNREACHABLE_TOGETHER`), the pair is with the next one that can.
  */
 const PAIRS: Array<[CheckName, CheckName, Attempt?]> = [
+  ['retiredLogic', 'noRoster'],
   ['noRoster', 'unknownFormat'],
   ['unknownFormat', 'rosterOfAnotherFormat'],
   ['rosterOfAnotherFormat', 'belowFloor'],
   ['belowFloor', 'swissNotHeadToHead', { count: 10 }],
   ['groupSizeAboveMaximum', 'qualifiersPerGroupTooMany', { form: { groupSize: '99' } }],
-  ['groupSizeAboveMaximum', 'upperLowerPlan', { count: 13, form: { ...GROUPS_OF_ONE_V_ONE } }],
-  ['upperLowerPlan', 'qualRoundsOverrideBad'],
   ['graphBlankWithQualSource', 'qualRoundsOverrideBad'],
   [
     'qualifiersPerGroupTooMany',

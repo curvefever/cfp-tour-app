@@ -1,21 +1,17 @@
-import { deriveRoomSize, getGameFormat } from './formats';
+import { getGameFormat } from './formats';
 import { isRoundReached } from './round-columns';
 import { isLadderBracket, isLayeredBracket, isUpperLowerBracket } from './rule-versions';
-import type { RoomSize, ScheduleLogicKey, TournamentRound, TournamentState } from './types';
+import type { ScheduleLogicKey, TournamentRound, TournamentState } from './types';
 
 /**
- * What every bracket the app writes itself has in common (the built-in upper and lower bracket, the layered bracket and the ladder): at runtime it is
+ * What every bracket the app writes itself has in common (the layered bracket, the ladder and a stored upper and lower bracket): at runtime it is
  * a Custom bracket, a mark on `gamemodeConfig` (read in `rule-versions.ts`) says the app wrote it, its rounds carry the
  * match stage they play, and it can be worked out again until a bracket round is drawn. Nothing here depends on the
  * shape of a particular bracket.
  */
 
 /** The schedule logics whose bracket the app writes: only a Setup choice and a settings snapshot hold one, and the tournament it makes is a Custom bracket. */
-export const APP_WRITTEN_LOGICS = [
-  'upper-lower',
-  'layered',
-  'ladder',
-] as const satisfies readonly ScheduleLogicKey[];
+export const APP_WRITTEN_LOGICS = ['layered', 'ladder'] as const satisfies readonly ScheduleLogicKey[];
 
 export type AppWrittenLogic = (typeof APP_WRITTEN_LOGICS)[number];
 
@@ -63,7 +59,7 @@ const withKeysInOrder = (_key: string, value: unknown): unknown =>
 export const sameStoredValue = (first: unknown, second: unknown): boolean =>
   JSON.stringify(first, withKeysInOrder) === JSON.stringify(second, withKeysInOrder);
 
-/** What reads the logic of a tournament: the schedule logic, or one of `APP_WRITTEN_LOGICS` for a Custom bracket the app works out itself. */
+/** What reads the logic of a tournament: the schedule logic, or the mark of a Custom bracket the app wrote. */
 export type BracketLogic = ScheduleLogicKey;
 
 /**
@@ -97,23 +93,12 @@ export function markAppWrittenStages(rounds: TournamentRound[]): TournamentRound
   }));
 }
 
-/** Where a bracket the app wrote can still be worked out again: no bracket round is drawn. */
-function notEnteredYet(state: TournamentState): { first: number; roomSize: RoomSize } | null {
-  const first = state.rounds.findIndex((round) => round.isWaterfall);
-  const format = getGameFormat(state.gameFormat);
-  if (first === -1 || !format || isRoundReached(state, first)) return null;
-  return { first, roomSize: deriveRoomSize(format) };
-}
-
-/** Where the built-in upper and lower bracket can still be worked out again: its mark is set and no bracket round is drawn. */
-export function replannable(state: TournamentState): { first: number; roomSize: RoomSize } | null {
-  return isUpperLowerBracket(state) ? notEnteredYet(state) : null;
-}
-
-/** Where a bracket planned from the head count can still be planned again, for one that is marked as its kind. */
+/** Where a bracket planned from the head count can still be planned again: it is marked as its kind and no bracket round is drawn. */
 function planAgainFrom(state: TournamentState, marked: boolean): { first: number } | null {
-  const found = marked ? notEnteredYet(state) : null;
-  return found && { first: found.first };
+  const first = state.rounds.findIndex((round) => round.isWaterfall);
+  if (!marked || first === -1 || !getGameFormat(state.gameFormat) || isRoundReached(state, first))
+    return null;
+  return { first };
 }
 
 /** Where a layered bracket can still be planned again: its mark is set and no bracket round is drawn. */

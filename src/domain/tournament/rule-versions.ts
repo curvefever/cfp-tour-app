@@ -215,35 +215,9 @@ export function keepsVacatedSlotScores(state: WithConfig): boolean {
   return hasRule(state, 1, (c) => c.vacantSlotVersion === 1);
 }
 
-/** `upperLowerVersion`: the Custom bracket is the built-in upper and lower bracket. It marks a format, not an earlier rule: without it the Custom bracket is the organiser's own graph. */
+/** `upperLowerVersion`: the Custom bracket is a stored upper and lower bracket, which the app no longer makes. It marks a format, not an earlier rule: without it the Custom bracket is the organiser's own graph. */
 export function isUpperLowerBracket(state: WithConfig): boolean {
   return Boolean(state.gamemodeConfig.upperLowerVersion);
-}
-
-/** `upperLowerVersion` 2: a change of head count during pooling is offered as a new plan, and nothing changes until the organiser uses it. Version 1: the rooms are worked out again by themselves. */
-export function asksBeforeUpperLowerReplan(state: WithConfig): boolean {
-  return state.gamemodeConfig.upperLowerVersion === 2;
-}
-
-/** The units in the roster that the plan in use of an upper and lower bracket of version 2 was made for, or undefined (`upperLowerPlay`). */
-export function upperLowerPlayOf(state: WithConfig): number | undefined {
-  return asksBeforeUpperLowerReplan(state) ? state.gamemodeConfig.upperLowerPlay : undefined;
-}
-
-/** The units in the roster at which the organiser kept the plan in use of an upper and lower bracket, or undefined for none (`upperLowerKeptPlay`). */
-export function upperLowerKeptPlayOf(state: WithConfig): number | undefined {
-  return asksBeforeUpperLowerReplan(state) ? state.gamemodeConfig.upperLowerKeptPlay : undefined;
-}
-
-/** The config of an upper and lower bracket planned for `units`: any kept number is cleared, the plan in use is the new one. */
-export function withUpperLowerPlay(gamemodeConfig: GamemodeConfig, units: number): GamemodeConfig {
-  const { upperLowerKeptPlay: _kept, ...rest } = gamemodeConfig;
-  return { ...rest, upperLowerPlay: units };
-}
-
-/** The config of an upper and lower bracket whose plan in use was kept at `units` in the roster. */
-export function withUpperLowerKept(gamemodeConfig: GamemodeConfig, units: number): GamemodeConfig {
-  return { ...gamemodeConfig, upperLowerKeptPlay: units };
 }
 
 /** `entryRoundVersion`: the table in front of the bracket is a warm-up and an entry round (`entry-round.ts`). It changes the words and lets a short field at the entry exit through; the rest is the table it is. */
@@ -251,7 +225,7 @@ export function hasEntryRound(state: WithOptionalConfig): boolean {
   return Boolean(state.gamemodeConfig?.entryRoundVersion);
 }
 
-/** `layeredVersion`: the Custom bracket is the layered bracket the app writes (`layered-graph.ts`). Like the upper and lower mark it marks a format, not an earlier rule. */
+/** `layeredVersion`: the Custom bracket is the layered bracket the app writes (`layered-graph.ts`). It marks a format, not an earlier rule. */
 export function isLayeredBracket(state: WithConfig): boolean {
   return Boolean(state.gamemodeConfig.layeredVersion);
 }
@@ -283,7 +257,7 @@ export function withLayeredKept(gamemodeConfig: GamemodeConfig, play: number): G
   return { ...gamemodeConfig, layeredKeptPlay: play };
 }
 
-/** `ladderVersion`: the Custom bracket is the ladder the app writes (`ladder-graph.ts`). Like the other two marks it marks a format, not an earlier rule. */
+/** `ladderVersion`: the Custom bracket is the ladder the app writes (`ladder-graph.ts`). Like the layered mark it marks a format, not an earlier rule. */
 export function isLadderBracket(state: WithConfig): boolean {
   return Boolean(state.gamemodeConfig.ladderVersion);
 }

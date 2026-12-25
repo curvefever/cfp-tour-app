@@ -9,11 +9,11 @@ export type ScheduleLogicKey =
   | 'double-elimination-shared-final'
   | 'kings-valley'
   | 'waterfall-bracket'
-  /** Only a Setup choice and a settings snapshot hold it: the tournament it generates is a Custom bracket (`state.scheduleLogic` is 'waterfall-bracket', `gamemodeConfig.upperLowerVersion` marks it). */
+  /** The upper and lower bracket, no longer made (`retired-brackets.ts`): only the settings of a stored tournament hold it. That tournament is a Custom bracket (`state.scheduleLogic` is 'waterfall-bracket') marked by `gamemodeConfig.upperLowerVersion`. */
   | 'upper-lower'
-  /** Same as 'upper-lower': only a Setup choice and a settings snapshot hold it; the tournament is a Custom bracket marked by `gamemodeConfig.layeredVersion`. */
+  /** Only a Setup choice and a settings snapshot hold it: the tournament it generates is a Custom bracket marked by `gamemodeConfig.layeredVersion`. */
   | 'layered'
-  /** Same as 'upper-lower': only a Setup choice and a settings snapshot hold it; the tournament is a Custom bracket marked by `gamemodeConfig.ladderVersion`. */
+  /** Same as 'layered', marked by `gamemodeConfig.ladderVersion`. */
   | 'ladder';
 
 export type PoolingPhaseKey = 'none' | 'qual-table' | 'swiss' | 'group-stage';
@@ -150,7 +150,7 @@ export interface TournamentRound {
   waterfallRanking?: true;
   /** A BEST line of the waterfall graph ("R4.BEST: 1 OF 6->R5"): the best `count` of the rooms' `place`-th places (1-based) go to the round `destination` (an absolute index into `state.rounds`); the rest of that place follow the rooms' own lines. Who goes is derived from the scores and the tie decision, never stored. Only set on a waterfall round of a graph with a BEST line. */
   waterfallBest?: WaterfallBestRoute;
-  /** Which match stage a round of the built-in upper and lower bracket plays (`gamemodeConfig.upperLowerVersion`): a Semi-Final round the Semis format, the Final the Finals format, every other round the bracket rounds format. Absent on every other waterfall round, which plays the format of its own graph line. */
+  /** Which match stage a round of a bracket the app wrote plays (the layered bracket, the ladder, a stored upper and lower bracket): a Semi-Final round the Semis format, the Final the Finals format, every other round the bracket rounds format. Absent on every other waterfall round, which plays the format of its own graph line. */
   graphMatchStage?: 'bracket' | 'semis' | 'finals';
   /** 1-indexed game numbers of this round (only ever meaningful on the Final) scored under a temporary placeholder name -- see TournamentState.anonymousFinalists. */
   anonymousGames?: number[];
@@ -547,13 +547,13 @@ export interface MaterializedGamemodeConfig {
   roomSizeCutVersion?: 1;
   /** 1 = a unit a BEST line sends on (a best loser, a best of a place) is seeded after every other arrival of the round it joins where seed lines draw it, the picks in the order their race picked them, and listed after the other units of its room (`PendingBracketSeed.pick`, `seedsBestLosersLast`). Absent = a pick carries its source room's seed, level with that room's winner. Generation no longer writes it; a tournament stored before the rules version without it keeps its draws. Stored tournaments only: a tournament with `rulesVersion` reads this rule from it. */
   bestPickSeedVersion?: 1;
-  /** Marks a Custom bracket the app works out itself: the built-in upper and lower bracket (upper-lower.ts). `scheduleLogic` stays 'waterfall-bracket'; this is what `bracketLogicOf` reads. */
+  /** Marks a stored upper and lower bracket: a Custom bracket the app worked out itself. `scheduleLogic` stays 'waterfall-bracket'; this is what `bracketLogicOf` reads. */
   upperLowerVersion?: 1 | 2;
   /** 1 = the qualification table in front of the bracket is an entry round: the Setup form held no pooling phase, and the tournament plays one warm-up and one entry round, whose results place everyone who plays (`entry-round.ts`). It changes wording only (`hasEntryRound`) and lets a short field at the entry exit through (`advanceFromStandings`); the rest is the table it is. Read only in `rule-versions.ts`. */
   entryRoundVersion?: 1;
-  /** An upper and lower bracket of version 2 only: the units in the roster that its plan in use was made for. Read only in `rule-versions.ts`. */
+  /** A stored upper and lower bracket of version 2 only: the units its plan was made for. No longer read; a hand edit removes it. */
   upperLowerPlay?: number;
-  /** An upper and lower bracket of version 2 only: the units in the roster at which the organiser pressed "Keep the current plan". Read only in `rule-versions.ts`. */
+  /** A stored upper and lower bracket of version 2 only: the units at which "Keep the current plan" was pressed. No longer read; a hand edit removes it. */
   upperLowerKeptPlay?: number;
   /** Marks a Custom bracket the app works out itself: the layered bracket (layered-plan.ts, layered-graph.ts). `scheduleLogic` stays 'waterfall-bracket'; read only in `rule-versions.ts`. */
   layeredVersion?: 1;
@@ -772,11 +772,7 @@ export interface PersistedSetup {
   waterfallGraph: string;
   /** The number the default round names ("Round 4") of `waterfallGraph` are numbered from: the first round after the pooling rounds. '' = not numbered (a graph saved before this was kept): its names are never renumbered. */
   waterfallNumberedFrom: string;
-  /** "Advance to bracket" of an upper and lower bracket: how many of the pooling phase's units enter it. '' = automatic: what the pooling setting asks for. A field of its own, apart from `qualAdv`. */
-  upperLowerAdvance: string;
-  /** "Upper rooms" of an upper and lower bracket: how many of the units that enter start in the upper rooms. '' = evenly (half). */
-  upperLowerUpper: string;
-  /** The Finals format "Uneven wins" of an upper and lower bracket in a head-to-head format: 'yes' or ''. Beside the Finals Best-of fields, which keep what they were so switching back restores it. */
+  /** The Finals format "Uneven wins" of a layered bracket or a ladder in a head-to-head format: 'yes' or ''. Beside the Finals Best-of fields, which keep what they were so switching back restores it. */
   finalsUnevenWins: string;
   /** Uneven wins: the wins the upper and the lower finalist need, each '' = the default (1 and 2). */
   finalsUpperWins: string;

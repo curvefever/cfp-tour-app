@@ -5,7 +5,7 @@ import type { PersistedSetup, RoomSize, ScheduleLogicKey } from './types';
  * "Advance to bracket" left empty: the number the app works out from the field (`docs/rules.md`, "Pooling phase"). It
  * is 75-85% of those expected to play, picked to fill equal rooms; head-to-head single elimination and the race double
  * elimination take a power of two first. A room size with `fullRooms` takes the full-room count closest to 80%, even
- * outside the range. A bracket that seats only some counts (upper and lower) is picked among those.
+ * outside the range.
  */
 
 export interface PracticeBracketEntry {
@@ -22,8 +22,6 @@ interface PracticeInput {
   registered: number;
   roomSize: RoomSize;
   scheduleLogic: ScheduleLogicKey;
-  /** The only counts the bracket can seat; left out, every count from its floor up. */
-  allowed?: readonly number[];
 }
 
 /** How many of those registered are expected to play: 9 in 10. */
@@ -71,11 +69,10 @@ function pickFullRooms(counts: number[], { fullRooms, ideal }: RoomSize, play: n
   return count === undefined ? null : { count, rooms: { count: count / ideal, size: ideal } };
 }
 
-/** The counts the bracket can take: from its floor to everyone registered, only the allowed ones when it has some. */
-function candidateCounts({ registered, roomSize, scheduleLogic, allowed }: PracticeInput): number[] {
+/** The counts the bracket can take: from its floor to everyone registered. */
+function candidateCounts({ registered, roomSize, scheduleLogic }: PracticeInput): number[] {
   const floor = getMinimumBracketUnits(scheduleLogic, roomSize);
-  const counts = Array.from({ length: Math.max(0, registered - floor + 1) }, (_, index) => floor + index);
-  return allowed ? counts.filter((count) => allowed.includes(count)) : counts;
+  return Array.from({ length: Math.max(0, registered - floor + 1) }, (_, index) => floor + index);
 }
 
 export function practiceBracketEntry(input: PracticeInput): PracticeBracketEntry {
@@ -95,16 +92,15 @@ export function practiceBracketEntry(input: PracticeInput): PracticeBracketEntry
 
 /**
  * How many the Setup form asks to advance: the typed "Advance to bracket" (null when it is no positive whole number),
- * or, left empty, the number worked out for this head count, among the `allowed` counts when only some can be seated.
+ * or, left empty, the number worked out for this head count.
  * The one reader of the form's `qualAdv`.
  */
 export function requestedBracketEntry(
   setup: Pick<PersistedSetup, 'qualAdv' | 'scheduleLogic'>,
   registered: number,
   roomSize: RoomSize,
-  allowed?: readonly number[],
 ): number | null {
   if (setup.qualAdv.trim()) return parseAdvanceToBracket(setup.qualAdv);
   const { scheduleLogic } = setup;
-  return practiceBracketEntry({ registered, roomSize, scheduleLogic, allowed }).count;
+  return practiceBracketEntry({ registered, roomSize, scheduleLogic }).count;
 }

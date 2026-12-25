@@ -111,16 +111,10 @@ const BY_LOGIC: Record<PersistedSetup['scheduleLogic'], FormatField[]> = {
   ],
 };
 
-/** An upper and lower bracket has its own "Advance to bracket", after any pooling phase, in place of the table's; a group stage's exit stays (it is the automatic number). A layered bracket and a ladder have none: they work the number out. */
-function poolingFieldsOf(
-  poolingPhase: string,
-  scheduleLogic: string,
-  byPooling: FormatField[],
-): FormatField[] {
+/** A bracket the app writes, or wrote (upper and lower), has no "Advance to bracket": it works the number out. A group stage's exit stays. */
+function poolingFieldsOf(scheduleLogic: string, byPooling: FormatField[]): FormatField[] {
   if (!['upper-lower', 'layered', 'ladder'].includes(scheduleLogic)) return byPooling;
-  const own = byPooling.filter((field) => field !== 'qualAdv');
-  if (scheduleLogic !== 'upper-lower' || poolingPhase === 'none') return own;
-  return [...own, 'upperLowerAdvance', 'upperLowerUpper'];
+  return byPooling.filter((field) => field !== 'qualAdv');
 }
 
 function fieldsOf(choices: Partial<FormatChoices>): FormatField[] {
@@ -185,7 +179,7 @@ describe('visibleFormatFields', () => {
             poolingPhase: poolingPhase as FormatChoices['poolingPhase'],
             scheduleLogic: scheduleLogic as FormatChoices['scheduleLogic'],
           }),
-        ).toEqual(expected(ALWAYS, poolingFieldsOf(poolingPhase, scheduleLogic, byPooling), byLogic));
+        ).toEqual(expected(ALWAYS, poolingFieldsOf(scheduleLogic, byPooling), byLogic));
       });
     }
   }

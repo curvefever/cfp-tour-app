@@ -4,12 +4,9 @@ import { SCHEDULE_LOGIC_WORDS, unitLabelPluralLower } from '../../../domain/tour
 import { ladderGateRefusal, planLadderFor } from '../../../domain/tournament/ladder-form';
 import { layeredGateRefusal, planLayeredFor } from '../../../domain/tournament/layered-form';
 import type { PersistedSetup } from '../../../domain/tournament/types';
-import { planUpperLowerFor, upperLowerGames } from '../../../domain/tournament/upper-lower-form';
-import { upperLowerShape } from '../../../domain/tournament/upper-lower';
 import { ladderFlags, ladderGridOf } from './ladder-summary';
 import { gridOf, layeredFlags } from './layered-summary';
 import { NOTHING_TO_PLAN } from './plan-summary-text';
-import { upperLowerOut } from './upper-lower-summary';
 
 /**
  * The brackets the app can write for this form and head count, one line each, for the versions panel of Setup. Each line
@@ -89,22 +86,6 @@ function ladderVersion(form: PersistedSetup, count: number): Planned {
   };
 }
 
-function upperLowerVersion(form: PersistedSetup, count: number): Planned {
-  const planned = planUpperLowerFor(form, count);
-  if (!planned.ok) return planned;
-  const { plan, roomSize } = planned;
-  const shape = upperLowerShape(plan.entry, roomSize, plan.firstRound, plan.upper);
-  const { games, playersByColumn } = upperLowerGames(form, shape, roomSize, count);
-  return {
-    ok: true,
-    inBracket: plan.entry,
-    outAtTable: upperLowerOut(count, plan.entry),
-    games,
-    flags: [],
-    shape: playersByColumn,
-  };
-}
-
 const VERSIONS: Record<
   AppWrittenLogic,
   {
@@ -113,8 +94,6 @@ const VERSIONS: Record<
     plan: (form: PersistedSetup, count: number) => Planned;
   }
 > = {
-  // Offered after any pooling phase: it splits the qualifiers by their pooling place.
-  'upper-lower': { allowed: (form) => form.poolingPhase !== 'none', plan: upperLowerVersion },
   layered: { allowed: (form) => layeredGateRefusal(form) === null, plan: layeredVersion },
   ladder: { allowed: (form) => ladderGateRefusal(form) === null, plan: ladderVersion },
 };

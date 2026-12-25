@@ -4,7 +4,6 @@ import { deriveRoomSize, getGameFormat } from '../formats';
 import { generateTournament } from '../generation';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import type { GameFormatKey, RoomSize, ScheduleLogicKey } from '../types';
-import { upperLowerEntries } from '../upper-lower';
 import { generatedState, rosterFor, testRuntime } from './test-fixtures';
 
 const roomSizeOf = (gameFormat: GameFormatKey): RoomSize => deriveRoomSize(getGameFormat(gameFormat)!);
@@ -75,29 +74,6 @@ describe('practiceBracketEntry', () => {
   });
 });
 
-describe('practiceBracketEntry among the counts a bracket can seat', () => {
-  const SEATED = [12, 13, 14, 15, 16, 24, 25, 26, 27, 28, 29, 30, 31, 32];
-  const countAt = (registered: number) =>
-    practiceBracketEntry({ registered, roomSize: FFA, scheduleLogic: 'upper-lower', allowed: SEATED }).count;
-
-  it('picks by the same rooms inside the range', () => {
-    // 37: 25 to 28, and 28 is four rooms of 7, though 26 is closer to 80%. 43: 32 is four rooms of 8.
-    expect([37, 43].map(countAt)).toEqual([28, 32]);
-  });
-
-  it('takes the closest seated count to 80% when none is in the range', () => {
-    // 31: 21 to 23, with 16 and 24 on each side of 22.4. 53: 36 to 40, above them all.
-    expect([31, 53].map(countAt)).toEqual([24, 32]);
-    expect(
-      practiceBracketEntry({ registered: 31, roomSize: FFA, scheduleLogic: 'upper-lower', allowed: SEATED }),
-    ).toEqual({ count: 24, play: 28, inRange: false, rooms: null });
-  });
-
-  it('is everyone in a field under every seated count', () => {
-    expect(countAt(10)).toBe(10);
-  });
-});
-
 describe('practiceBracketEntry in a team format with full rooms', () => {
   it('2v2v2v2 at 25: 20 in 5 rooms of 4, the full rooms closest to 80%, though it is above 85%', () => {
     expect(entryAt(25, roomSizeOf('team-2v2v2v2'))).toEqual({
@@ -122,30 +98,6 @@ describe('practiceBracketEntry in a team format with full rooms', () => {
       [27, true],
     ]);
     expect(entries.map(({ rooms }) => rooms)).toEqual([3, 6, 7, 9].map((count) => ({ count, size: 3 })));
-  });
-
-  it('upper and lower picks only the full counts among those it seats', () => {
-    const roomSize = roomSizeOf('team-2v2v2v2');
-    const countAt = (registered: number) =>
-      practiceBracketEntry({
-        registered,
-        roomSize,
-        scheduleLogic: 'upper-lower',
-        allowed: upperLowerEntries(roomSize),
-      }).count;
-    // It seats 6 to 8 and 12 to 16. Without full rooms these three would be 6, 14 and 16.
-    expect([9, 19, 31].map(countAt)).toEqual([8, 12, 16]);
-  });
-
-  it('falls back to the rule without full rooms when no count it can seat fills them', () => {
-    expect(
-      practiceBracketEntry({
-        registered: 19,
-        roomSize: roomSizeOf('team-2v2v2v2'),
-        scheduleLogic: 'upper-lower',
-        allowed: [13, 14],
-      }),
-    ).toEqual({ count: 14, play: 17, inRange: true, rooms: null });
   });
 });
 

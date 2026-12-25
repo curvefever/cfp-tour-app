@@ -4,6 +4,7 @@ import { QUAL_GRAPH, buildQualWaterfall } from '../../domain/tournament/__tests_
 import { built } from '../../domain/tournament/__tests__/layered-test-support';
 import { assignRows, type RowEntity } from './schedule-picture-rows';
 import { MOCKUP_GRAPH, modelOf, rowsOf } from './schedule-picture-test-support';
+import { retiredUpperLower } from '../../domain/tournament/__tests__/retired-brackets/retired-upper-lower';
 
 const entity = (column: number, extra: Partial<RowEntity> = {}): RowEntity => ({
   column,
@@ -151,8 +152,8 @@ describe('the rows of the other shapes', () => {
     expect(rowsOf(modelOf(state))).toEqual({ R1: 0, R1C: 1, R2: 0, Final: 0 });
   });
 
-  it('upper and lower bracket at 37: the rounds that only play for places go last in their column', () => {
-    const state = generated(37, { scheduleLogic: 'upper-lower', poolingPhase: 'qual-table', qualAdv: '32' });
+  it('a stored upper and lower bracket at 37: the rounds that only play for places go last in their column', () => {
+    const state = retiredUpperLower(37, { qualAdv: '32' });
     expect(rowsOf(modelOf(state))).toEqual({
       'Round 4 - Upper': 0,
       'Round 4 - Lower': 1,

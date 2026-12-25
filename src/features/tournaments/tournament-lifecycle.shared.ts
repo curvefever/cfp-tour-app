@@ -1,6 +1,7 @@
 import { GAME_FORMATS } from '../../domain/tournament/formats';
 import { computeRankings } from '../../domain/tournament/rankings';
 import { CURRENT_RULES_VERSION } from '../../domain/tournament/rule-versions';
+import { withoutRetiredLogic } from '../../domain/tournament/retired-brackets';
 import { createDefaultSetup } from '../../domain/tournament/state-defaults';
 import type { PersistedSetup, TournamentState } from '../../domain/tournament/types';
 import { normalizeLiveTournamentState } from '../../lib/persistence/live-state';
@@ -44,7 +45,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** The known Setup fields of `value`, the missing ones at their default; throws when one is not text. */
+/** The known Setup fields of `value`, the missing ones at their default and a retired bracket as the one that replaced it; throws when a field is not text. */
 export function cleanSetup(value: unknown): PersistedSetup {
   if (!isRecord(value)) throw new Error('Invalid setup.');
   const defaults = createDefaultSetup();
@@ -54,7 +55,7 @@ export function cleanSetup(value: unknown): PersistedSetup {
     if (typeof value[key] !== 'string') throw new Error(`Invalid value for setup field: ${key}`);
     setup[key] = value[key];
   }
-  return setup as unknown as PersistedSetup;
+  return withoutRetiredLogic(setup as unknown as PersistedSetup);
 }
 
 export function validateCreateInput(input: CreateTournamentInput): CreateTournamentInput {

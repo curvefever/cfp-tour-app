@@ -1,3 +1,4 @@
+import { withoutRetiredLogic } from '../../../domain/tournament/retired-brackets';
 import { MAX_GAME_BOXES, MAX_ROUND_NAME_LENGTH } from '../../../domain/tournament/round-notes';
 import type { GameNotes, RoundNotes, TournamentSettings } from '../../../domain/tournament/types';
 import { readTournamentSettings } from '../../../domain/tournament/tournament-settings';
@@ -100,7 +101,7 @@ export function settingsFromSnapshot(raw: unknown, setupRaw?: unknown): Settings
   const screenshotCount = Array.isArray(info.screenshots) ? info.screenshots.length : 0;
   return {
     ok: true,
-    settings,
+    settings: withoutRetiredLogic(settings),
     title,
     rulesText,
     roundNotes: readRoundNotes(info.roundNotes),

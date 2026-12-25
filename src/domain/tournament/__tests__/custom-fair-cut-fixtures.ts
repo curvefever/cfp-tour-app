@@ -8,7 +8,7 @@ import { indexOf, playToBracketEntry } from './dependency-play-fixtures';
 import { scoreRooms } from './fair-cut-fixtures';
 import { pressNextRound, scoreCurrentRound } from './play-through';
 import { built } from './layered-test-support';
-import { generated } from './test-fixtures';
+import { retiredUpperLower } from './retired-brackets/retired-upper-lower';
 
 /**
  * Shared by the tests of the fair cut in Custom bracket rounds (`waterfall-fair-cut.ts`): the layered bracket at 31,
@@ -21,9 +21,9 @@ export function unmarked(state: TournamentState): TournamentState {
   return { ...state, gamemodeConfig };
 }
 
-/** The built-in upper and lower bracket of `count` FFA players, `qualAdv` of them in the bracket, started. */
+/** A stored upper and lower bracket of `count` FFA players, `qualAdv` of them in the bracket, started. */
 export function upperLower(count: number, qualAdv: string): TournamentState {
-  return { ...generated(count, { scheduleLogic: 'upper-lower', qualAdv }), started: true };
+  return { ...retiredUpperLower(count, { qualAdv }), started: true };
 }
 
 /** The names seated in a room, in seat order (seat p scored with `scores[room - 1][p]`). */

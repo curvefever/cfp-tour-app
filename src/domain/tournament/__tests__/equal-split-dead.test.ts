@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { usesFairCut } from '../fair-cut';
 import { SCHEDULE_LOGIC_WORDS } from '../formats';
+import { retiredLogicRefusal } from '../retired-brackets';
 import { advanceTournamentRound } from '../transitions';
 import type { TournamentState } from '../types';
 import { loadStored } from './old-tournaments-pins';
@@ -15,7 +16,10 @@ import { QUAL_GRAPH } from './qual-waterfall';
  */
 
 const COUNTS = [31, 37, 43, 53];
-const SCHEDULES = Object.keys(SCHEDULE_LOGIC_WORDS) as Array<keyof typeof SCHEDULE_LOGIC_WORDS>;
+/** Every schedule logic that can still be generated. */
+const SCHEDULES = (Object.keys(SCHEDULE_LOGIC_WORDS) as Array<keyof typeof SCHEDULE_LOGIC_WORDS>).filter(
+  (logic) => retiredLogicRefusal(logic) === null,
+);
 const POOLINGS = ['none', 'qual-table', 'swiss', 'group-stage'] as const;
 const FORMATS = [
   { gameFormat: 'ffa-individual', teams: false },

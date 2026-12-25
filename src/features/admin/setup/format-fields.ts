@@ -1,7 +1,7 @@
-import { isAppWrittenLogic } from '../../../domain/tournament/app-written-bracket';
 import { formHasEntryRound } from '../../../domain/tournament/entry-round';
 import { getGameFormat } from '../../../domain/tournament/formats';
 import { matchResultsAllowed } from '../../../domain/tournament/match-results';
+import { isOrWasAppWritten } from '../../../domain/tournament/retired-brackets';
 import type { MatchSettings, RoundStage } from '../../../domain/tournament/round-match-formats';
 import type { PersistedSetup, TournamentSettings } from '../../../domain/tournament/types';
 import { matchFormatToken, parseMatchFormatToken } from '../../../domain/tournament/match-format';
@@ -105,10 +105,11 @@ export function visibleFormatFields(choices: FormatChoices): ReadonlySet<FormatF
   const isShared = choices.scheduleLogic === 'double-elimination-shared-final';
   const isDouble = isRace || isShared;
   const isKings = choices.scheduleLogic === 'kings-valley';
+  // Only a stored tournament says upper and lower: the recap reads the settings it was generated with.
   const isUpperLower = choices.scheduleLogic === 'upper-lower';
-  // A layered bracket reads the same three selects as the upper and lower bracket, and works out how many it takes.
   const isLayered = choices.scheduleLogic === 'layered';
-  const isAppWritten = isAppWrittenLogic(choices.scheduleLogic);
+  // A bracket the app writes works out how many it takes, and plays the bracket rounds, Semis and Final formats.
+  const isAppWritten = isOrWasAppWritten(choices.scheduleLogic);
   const fields = new Set<FormatField>([
     'gameFormat',
     'scheduleLogic',
@@ -124,13 +125,10 @@ export function visibleFormatFields(choices: FormatChoices): ReadonlySet<FormatF
   add(Boolean(format?.teamSize), 'teamScoringRule');
   add(poolingPhase === 'qual-table' || poolingPhase === 'swiss', 'drawPublication');
   add(poolingPhase === 'group-stage', 'groupSize', 'roundRobinMode', 'groupExit');
-  // After a group stage the exit (qualifiers per group, or the total) is what an upper and lower bracket takes automatically.
   add(poolingPhase === 'group-stage', 'qualifiersPerGroup');
   add(poolingPhase === 'qual-table' || poolingPhase === 'swiss', 'nonCountingRounds');
-  // An upper and lower bracket has its own optional "Advance to bracket" after any pooling phase; left empty it reads the pooling setting (qualAdv, 24 by default, behind its placeholder).
   add((poolingPhase === 'qual-table' || poolingPhase === 'swiss') && !isAppWritten, 'qualAdv');
-  add(isUpperLower && poolingPhase !== 'none', 'upperLowerAdvance', 'upperLowerUpper');
-  // The Final's uneven wins: an upper and lower, layered or ladder bracket of a head-to-head format (two finalists).
+  // The Final's uneven wins: a layered or ladder bracket of a head-to-head format (two finalists), or a stored upper and lower one.
   const unevenFinal =
     (isUpperLower || isLayered || choices.scheduleLogic === 'ladder') && isHeadToHead(format);
   add(unevenFinal, 'finalsUnevenWins', 'finalsUpperWins', 'finalsLowerWins');

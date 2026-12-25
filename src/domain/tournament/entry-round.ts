@@ -19,7 +19,7 @@ export const ENTRY_ROUND_NONE_LABEL = 'None — warm-up, entry round, then the b
 /** What the running Admin's recap says for the pooling phase of a tournament with an entry round. */
 export const ENTRY_ROUND_RECAP = 'No pooling phase: a warm-up, then the entry round';
 
-/** The bracket styles that follow a pooling phase through the table's standings (all but the built-in eliminations and upper and lower). */
+/** The bracket styles that follow a pooling phase through the table's standings (all but the built-in eliminations). */
 const ENTRY_ROUND_LOGICS: ReadonlySet<PersistedSetup['scheduleLogic']> = new Set([
   'waterfall-bracket',
   'layered',

@@ -56,8 +56,6 @@ const ALTERNATE_SETTINGS: Pick<PersistedSetup, (typeof SETTING_KEYS)[number]> = 
   eliminationSeedingOverrides: 'diversity,balance',
   waterfallGraph: 'ROUNDS:\nFinal = 4 FINAL\nROUTES:',
   waterfallNumberedFrom: '4',
-  upperLowerAdvance: '24',
-  upperLowerUpper: '15',
   finalsUnevenWins: 'yes',
   finalsUpperWins: '2',
   finalsLowerWins: '3',

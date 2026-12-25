@@ -6,7 +6,6 @@ import { firstRoundLeft } from './redraw';
 import { validateRoomCap } from './room-distribution';
 import { rosterKeys } from './roster';
 import { buildScheduleRounds } from './schedule-generation';
-import { replanUpperLower } from './upper-lower-replan';
 import type { TournamentState } from './types';
 
 /**
@@ -71,17 +70,15 @@ export function refitFuturePoolingRounds(state: TournamentState): TournamentStat
 /**
  * Re-plans the not-yet-reached rounds for the new headcount after a removal,
  * the way a reserve join does. Skipped for fixed draws (their published rounds
- * were already patched) and waterfall brackets (an exact-headcount graph), except that the built-in upper and
- * lower bracket works its rooms out again while the bracket is not entered (`replanUpperLower`), fixed draw or not. A
+ * were already patched) and waterfall brackets (an exact-headcount graph), whose pooling rounds alone are refitted. A
  * rebuild that fails, or that would leave an elimination round meant to keep
  * more units than reach it (e.g. explicit targets above the new headcount),
  * is dropped: the rounds stay as planned and advancing fits each one when it
  * is reached. A removal is never blocked by it.
  */
 export function replanFutureRounds(state: TournamentState): TournamentState {
-  const replanned = replanUpperLower(state);
-  if (state.gamemodeConfig.drawPublication === 'fixed') return replanned;
-  if (state.gamemodeConfig.bracketPhase === 'waterfall-bracket') return refitFuturePoolingRounds(replanned);
+  if (state.gamemodeConfig.drawPublication === 'fixed') return state;
+  if (state.gamemodeConfig.bracketPhase === 'waterfall-bracket') return refitFuturePoolingRounds(state);
   const rebuilt = rebuildFutureRounds(state);
   if (!rebuilt) return state;
   const coherent = rebuilt.rounds.every(

@@ -5,7 +5,6 @@ import { groupExitRefusal, groupsLineExit } from './group-exit';
 import { groupSizesOf } from './group-settings';
 import { ladderGraphFor } from './ladder-form';
 import { layeredGraphFor } from './layered-form';
-import { planUpperLower, upperLowerGraphText } from './upper-lower';
 import { parseWaterfallGraph } from './waterfall-graph-text';
 import { validateAndOrderWaterfallGraph } from './waterfall-graph-check';
 import {
@@ -79,29 +78,6 @@ function belowFloorReason(schedule: ScheduleLogicKey, roomSize: RoomSize): strin
   }
 }
 
-/** The graph text of an upper and lower bracket for these units, or why there is none (`planUpperLower`). */
-function upperLowerGraphFor(
-  form: GenerationForm,
-  unitCount: number,
-  roomSize: RoomSize,
-  unitPlural: string,
-): { ok: true; text: string } | { ok: false; message: string } {
-  const plan = planUpperLower(form, unitCount, roomSize, unitPlural);
-  if (!plan.ok) return plan;
-  return {
-    ok: true,
-    text: upperLowerGraphText(
-      plan.entry,
-      roomSize,
-      plan.firstRound,
-      plan.source,
-      plan.upper,
-      undefined,
-      plan.finalWins,
-    ),
-  };
-}
-
 /**
  * The room size, the odd-count strategy, the graph of a Custom bracket (typed, or derived for a bracket the app
  * writes) and who advances to the bracket (`config.qualAdv`).
@@ -119,11 +95,6 @@ export function planBracketShape(
 
   // A bracket the app writes reads the graph derived from the head count, not the form's.
   let graphText = form.waterfallGraph;
-  if (chosen === 'upper-lower') {
-    const derived = upperLowerGraphFor(form, unitCount, formatRoomSize, unitPlural);
-    if (!derived.ok) return refuse(derived.message);
-    graphText = derived.text;
-  }
   let layeredPlay: number | undefined;
   if (chosen === 'layered') {
     const derived = layeredGraphFor({ ...form, entryRound: plan.entryRound }, unitCount);

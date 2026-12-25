@@ -60,7 +60,7 @@ describe('reconcileScheduleLogicForFormat', () => {
     ['double-elimination-shared-final', false, false, 'double-elimination-shared-final'],
     ['kings-valley', false, true, 'single-elimination'],
     ['kings-valley', false, false, 'kings-valley'],
-    ['upper-lower', false, true, 'upper-lower'],
+    ['layered', false, true, 'layered'],
   ] as const)('%s, race %s, head-to-head %s', (current, raceCompatible, headToHeadOnly, expected) => {
     expect(reconcileScheduleLogicForFormat(current, raceCompatible, headToHeadOnly)).toBe(expected);
   });

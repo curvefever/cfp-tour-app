@@ -10,7 +10,6 @@ import { resetTournamentState, withLoadedRoster } from '../../../domain/tourname
 import type { TournamentState } from '../../../domain/tournament/types';
 import { removeRosterUnit } from '../../../domain/tournament/unit-removal';
 import { swapIndividualResult } from '../../../domain/tournament/unit-swaps';
-import { upperLowerSummary } from './upper-lower-summary';
 import { NO_TYPED_COUNT, writtenBracketCount } from './useAppPlan';
 
 /**
@@ -116,16 +115,6 @@ describe('after "Back to draft", with the roster changed during play', () => {
   it('a late joiner admitted while the table ran: the stored count is the roster’s', () => {
     const running = builtLadder(31);
     backToDraft(added(addWalkUpIndividual(running, 'Walker', { allowLateJoin: true }, testRuntime())), 32);
-  });
-
-  it('is what the upper and lower summary, which reads the stored count, plans for', () => {
-    const running = builtLadder(31);
-    const draft = backToDraft(removeRosterUnit(running, first(running)), 30);
-    const form = ladderForm({ scheduleLogic: 'upper-lower' });
-    expect(upperLowerSummary(form, draft.confirmedCount)).toMatchObject({
-      kind: 'ready',
-      heading: expect.stringMatching(/^30 registered · /),
-    });
   });
 
   it('leaves a tournament with no roster loaded without a count', () => {

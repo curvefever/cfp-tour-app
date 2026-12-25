@@ -70,8 +70,7 @@ export const LAYERED_POOLING_PHASES: readonly PoolingPhaseKey[] = [
   'none',
 ];
 
-const ALTERNATIVES =
-  'pick the upper and lower bracket, single elimination or the Custom bracket (built by hand) instead';
+const ALTERNATIVES = 'pick single elimination or the Custom bracket (built by hand) instead';
 
 const GATE: AppGate = {
   name: 'A layered bracket',
