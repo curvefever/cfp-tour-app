@@ -1,10 +1,17 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computeQualificationStandings } from '../../../domain/tournament/advancement';
+import { indexOf, playToBracketEntry } from '../../../domain/tournament/__tests__/dependency-play-fixtures';
+import { loadStored } from '../../../domain/tournament/__tests__/old-tournaments-pins';
 import { pressNextRound } from '../../../domain/tournament/__tests__/play-through';
 import { ALL_ROUTED_GRAPHS, buildQualWaterfall } from '../../../domain/tournament/__tests__/qual-waterfall';
+import { generatedState, rosterFor, testRuntime } from '../../../domain/tournament/__tests__/test-fixtures';
+import { generateTournament } from '../../../domain/tournament/generation';
 import { scoreKeysForPosition } from '../../../domain/tournament/scoring';
+import { createDefaultSetup, createDefaultTournamentState } from '../../../domain/tournament/state-defaults';
 import type { TournamentState } from '../../../domain/tournament/types';
 import { removeRosterUnit } from '../../../domain/tournament/unit-removal';
 import { RunningWaterfallPanel } from './RunningWaterfallPanel';
@@ -155,5 +162,82 @@ describe('the status box of a running graph', () => {
     expect(final.getAttribute('aria-pressed')).toBe('false');
     press(/^Round "Final" declares 8 places/);
     expect(final.getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+/** A started layered bracket of 31, its first bracket rounds drawn and not scored. */
+function layered(): TournamentState {
+  const form = createDefaultSetup({ scheduleLogic: 'layered', poolingPhase: 'qual-table' });
+  const current = createDefaultTournamentState({
+    confirmedCount: 31,
+    players: rosterFor(form.gameFormat, 31),
+  });
+  const state = generatedState(generateTournament(current, form, testRuntime()));
+  return playToBracketEntry({ ...state, started: true });
+}
+
+/** A stored upper and lower bracket, frozen before its code went. */
+function storedUpperLower(): TournamentState {
+  const path = 'src/domain/tournament/__tests__/retired-brackets/upper-lower-31-table.json';
+  return loadStored(JSON.parse(readFileSync(resolve(process.cwd(), path), 'utf8')));
+}
+
+/** The line-ups of two drawn rounds swapped: saving the same graph then re-draws them. */
+function withStaleLineUps(state: TournamentState): TournamentState {
+  const first = indexOf(state, 'Semi-Final A');
+  const second = indexOf(state, 'Round 4 - Lower');
+  const assignments = [...state.assignments];
+  [assignments[first], assignments[second]] = [assignments[second], assignments[first]];
+  return { ...state, assignments };
+}
+
+function expectSavedAsCustomBracket(): void {
+  expect(app.updateState).toHaveBeenCalledTimes(1);
+  const saved = app.updateState.mock.calls[0][0] as TournamentState;
+  expect(saved.gamemodeConfig.layeredVersion).toBeUndefined();
+  expect(saved.settings?.scheduleLogic).toBe('waterfall-bracket');
+  expect(saved.rounds.some((round) => round.graphMatchStage !== undefined)).toBe(false);
+}
+
+describe('both saves of Edit graph make a layered bracket a Custom bracket', () => {
+  it('a plain save hands over a state without the mark', () => {
+    expect(open(layered()).gamemodeConfig.layeredVersion).toBe(1);
+    press('Edit graph');
+    press('Save');
+    expectSavedAsCustomBracket();
+  });
+
+  it('a save that re-draws asks first, and the confirmed one hands over a state without the mark', () => {
+    expect(open(withStaleLineUps(layered())).gamemodeConfig.layeredVersion).toBe(1);
+    press('Edit graph');
+    press('Save');
+    expect(app.updateState).not.toHaveBeenCalled();
+    expect(screen.getByText(/This re-draws "Semi-Final A \+ Round 4 - Lower"/)).toBeTruthy();
+    press('Continue');
+    expectSavedAsCustomBracket();
+  });
+});
+
+describe('what Edit graph says a save does to the bracket', () => {
+  it('a layered bracket: it becomes a Custom bracket, and the app stops working the rooms out', () => {
+    open(layered());
+    press('Edit graph');
+    expect(
+      screen.getByText(
+        'Saving here makes this a Custom bracket: the app stops working the rooms out when the head count changes.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('a stored upper and lower bracket: it becomes a Custom bracket, with no word about the rooms', () => {
+    open(storedUpperLower());
+    press('Edit graph');
+    expect(screen.getByText('Saving here makes this a Custom bracket.')).toBeTruthy();
+  });
+
+  it('a Custom bracket: nothing', () => {
+    open(entered('1-8->X, 9-16->Y'));
+    press('Edit graph');
+    expect(screen.queryByText(/Saving here makes this a Custom bracket/)).toBeNull();
   });
 });
