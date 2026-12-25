@@ -1,5 +1,6 @@
 import { roomPointsByPlace } from '../../../domain/tournament/room-results';
-import { bracketRoundLabels, roomLetter } from '../../../domain/tournament/bracket';
+import { bracketRoundLabels } from '../../../domain/tournament/bracket';
+import { roomLetter } from '../../../domain/tournament/room-letter';
 import type { GroupExitShape } from '../../../domain/tournament/group-exit';
 import { matchResultSettings } from '../../../domain/tournament/match-results';
 import { roundExitRule, type RoomExitBand } from '../../../domain/tournament/room-exits';

@@ -151,6 +151,13 @@ describe('parseWaterfallDraft / serializeWaterfallDraft round trip', () => {
     expect(serializeWaterfallDraft(draft)).toBe(text);
   });
 
+  it('writes the 27th room of a round as "AA" and reads it back', () => {
+    const text = 'ROUNDS:\nR1 = 27x2\nFinal = 2 FINAL\n\nROUTES:\nR1.Z: 1->Final\nR1.AA: 1->Final';
+    const draft = draftOf(text);
+    expect(draft.routes.R1[26]).toEqual(['Final', null]);
+    expect(serializeWaterfallDraft(draft)).toBe(text);
+  });
+
   it('accepts route lines that use a different letter case for a round name', () => {
     const draft = draftOf('ROUNDS:\nR1 = 8\nFinal = 8 FINAL\nROUTES:\nr1: 1-8->final');
     expect(draft.routes.R1[0]).toEqual(Array(8).fill('Final'));
@@ -170,6 +177,11 @@ describe('parseWaterfallDraft / serializeWaterfallDraft round trip', () => {
     [
       'a room letter past the last room',
       'ROUNDS:\nR1 = 2x8\nF = 8 FINAL\nROUTES:\nR1.C: 1-8->F',
+      'only has 2',
+    ],
+    [
+      'a two-letter room past the last room',
+      'ROUNDS:\nR1 = 2x8\nF = 8 FINAL\nROUTES:\nR1.AA: 1-8->F',
       'only has 2',
     ],
   ])('reports %s', (_name, text, message) => {
@@ -508,7 +520,7 @@ describe('waterfall draft edits', () => {
 
   it('clamps a resize to the room limits', () => {
     const clamped = resizeWaterfallRound(draftOf(SECOND_CHANCE_GRAPH), 'R1', 999, 0);
-    expect(clamped.rounds[0]).toMatchObject({ roomSizes: Array(26).fill(1) });
+    expect(clamped.rounds[0]).toMatchObject({ roomSizes: Array(702).fill(1) });
   });
 
   it('makes a round the only Final, dropping its outgoing routes, and can undo it', () => {

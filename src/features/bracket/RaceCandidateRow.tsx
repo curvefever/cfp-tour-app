@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
+import { bracketRoundLabels } from '../../domain/tournament/bracket';
+import { roomLetter } from '../../domain/tournament/room-letter';
 import { pendingTieNames } from '../../domain/tournament/advancement';
 import { raceOutlook, type RaceOutlook } from '../../domain/tournament/race-outlook';
 import type { RaceFate } from '../../domain/tournament/race-record';

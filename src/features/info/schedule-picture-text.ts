@@ -1,4 +1,4 @@
-import { roomLetter } from '../../domain/tournament/bracket';
+import { roomLetter } from '../../domain/tournament/room-letter';
 import { ordinal } from '../../lib/ordinal';
 
 /** "1st–4th", "5th", "5th–last": the places of a band; `last` is the end of rooms of different sizes. */

@@ -1,4 +1,4 @@
-import { roomLetter } from '../../domain/tournament/bracket';
+import { roomLetter } from '../../domain/tournament/room-letter';
 import {
   otherwiseDestination,
   type FairCutRest,

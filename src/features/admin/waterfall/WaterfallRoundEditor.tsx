@@ -1,10 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import { MAX_WIN_TARGET, MIN_WIN_TARGET } from '../../../domain/tournament/match-format';
-import {
-  MAX_ROOMS_PER_ROUND,
-  QUAL_LABEL,
-  roomIndexToLetter,
-} from '../../../domain/tournament/waterfall-graph-text';
+import { QUAL_LABEL } from '../../../domain/tournament/waterfall-graph-text';
 import { defaultWinsOf } from '../../../domain/tournament/waterfall-draft-win-defaults';
 import { typedWins, winsSourceKey } from '../../../domain/tournament/waterfall-draft-wins';
 import {
@@ -37,6 +33,7 @@ import {
   standingsSourceName,
   slotKey,
 } from './waterfall-format';
+import { MAX_ROOMS_PER_ROUND, roomLetter } from '../../../domain/tournament/room-letter';
 
 export interface RoundEditorActions {
   onPickSlot: (room: number, rank: number, extend: boolean) => void;
@@ -560,7 +557,7 @@ function RoomSlots({
   return (
     <SlotGrid
       draft={draft}
-      name={roomCountOf(round) > 1 ? `Room ${roomIndexToLetter(room + 1)}` : 'The room'}
+      name={roomCountOf(round) > 1 ? `Room ${roomLetter(room + 1)}` : 'The room'}
       onPickSlot={onPickSlot}
       onSetWins={onSetWins}
       sourceLabel={round.label}

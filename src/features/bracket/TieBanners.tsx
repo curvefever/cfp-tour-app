@@ -1,5 +1,5 @@
 import { getAllColumnTies, isTieResolved } from '../../domain/tournament/advancement';
-import { roomLetter } from '../../domain/tournament/bracket';
+import { roomLetter } from '../../domain/tournament/room-letter';
 import { resolveTournamentTie, shareTiedPoints } from '../../domain/tournament/score-edits';
 import { isGroupExitCutoffKey } from '../../domain/tournament/group-exit';
 import { isPoolingRound } from '../../domain/tournament/pooling';

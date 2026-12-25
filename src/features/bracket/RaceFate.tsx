@@ -1,4 +1,5 @@
-import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
+import { bracketRoundLabels } from '../../domain/tournament/bracket';
+import { roomLetter } from '../../domain/tournament/room-letter';
 import { roundExitGroups } from '../../domain/tournament/exit-groups';
 import { pickedBeyond, raceFates, raceIsRecord, type RaceFate } from '../../domain/tournament/race-record';
 import { destinationGroupResult, type RowResult } from '../../domain/tournament/room-row-result';

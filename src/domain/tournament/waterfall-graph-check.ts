@@ -21,7 +21,6 @@ import {
   err,
   expandRankTokens,
   ok,
-  roomIndexToLetter,
   undeclaredDestinationMessage,
   undeclaredRoundMessage,
   type RawRoundLine,
@@ -46,6 +45,7 @@ import {
 import type { GraphProblem, WaterfallGraphResult, WaterfallParseResult } from './waterfall-parse-result';
 import { isDeclarableRoomSize, refusedRoomSizeMessage } from './waterfall-room-sizes';
 import { checkWinsRounds, resolveWinTargets, type WinsBand, type WinsRound } from './waterfall-wins';
+import { roomLetter } from './room-letter';
 
 /**
  * The checks of a Custom bracket graph. `validateAndOrderWaterfallGraph` refuses a parsed graph that breaks a rule,
@@ -327,7 +327,7 @@ function singleRoomBands(round: RawRoundLine, routes: RawRouteLine[]): Waterfall
   } else {
     if (routes[0].room !== null) {
       return err(
-        `Round "${round.label}" has only 1 room -- address it as "${round.label}", not "${round.label}.${roomIndexToLetter(routes[0].room)}".`,
+        `Round "${round.label}" has only 1 room -- address it as "${round.label}", not "${round.label}.${roomLetter(routes[0].room)}".`,
       );
     }
     const built = buildRoomDestinations(round.label, round.roomSizes[0], routes[0].bands);
@@ -347,16 +347,16 @@ function severalRoomBands(round: RawRoundLine, routes: RawRouteLine[]): Waterfal
       return err(roomLetterMissingMessage(round.label, roomCount));
     }
     if (route.room < 1 || route.room > roomCount) {
-      return err(roomOutOfRangeMessage(round.label, roomCount, roomIndexToLetter(route.room)));
+      return err(roomOutOfRangeMessage(round.label, roomCount, roomLetter(route.room)));
     }
     if (seenRooms.has(route.room)) {
       return err(
-        `Round "${round.label}.${roomIndexToLetter(route.room)}" has more than one ROUTES line -- combine them into one.`,
+        `Round "${round.label}.${roomLetter(route.room)}" has more than one ROUTES line -- combine them into one.`,
       );
     }
     seenRooms.add(route.room);
     const built = buildRoomDestinations(
-      `${round.label}.${roomIndexToLetter(route.room)}`,
+      `${round.label}.${roomLetter(route.room)}`,
       round.roomSizes[route.room - 1],
       route.bands,
     );

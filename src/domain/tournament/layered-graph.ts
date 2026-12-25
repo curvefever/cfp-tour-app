@@ -2,7 +2,8 @@ import { bandsText, graphTextOf, qualLine, roundLine, type Band, type Goers } fr
 import type { LayeredPlan } from './layered-plan';
 import type { BracketRound, EntryLevel, LevelName, LevelRound } from './layered-search';
 import { BY_POOLING_PLACE } from './waterfall-best';
-import { roomIndexToLetter, type StandingsSourceKind } from './waterfall-graph-text';
+import { roomLetter } from './room-letter';
+import type { StandingsSourceKind } from './waterfall-graph-text';
 
 /**
  * The layered bracket as Custom bracket graph text (`ROUNDS:` / `ROUTES:`), the form the Custom bracket engine plays
@@ -73,7 +74,7 @@ function levelBands(
 
 function routeLines(name: string, bandsOfRooms: Band[][]): string[] {
   return bandsOfRooms.flatMap((bands, room) => {
-    const address = bandsOfRooms.length > 1 ? `${name}.${roomIndexToLetter(room + 1)}` : name;
+    const address = bandsOfRooms.length > 1 ? `${name}.${roomLetter(room + 1)}` : name;
     return [`${address}: ${bandsText(bands)}`];
   });
 }

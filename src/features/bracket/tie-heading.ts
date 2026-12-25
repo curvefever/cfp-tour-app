@@ -3,7 +3,8 @@ import {
   qualTieBoundaryText,
   type TournamentTieCluster,
 } from '../../domain/tournament/advancement';
-import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
+import { bracketRoundLabels } from '../../domain/tournament/bracket';
+import { roomLetter } from '../../domain/tournament/room-letter';
 import { isGroupExitCutoffKey } from '../../domain/tournament/group-exit';
 import { qualTableKindOf } from '../../domain/tournament/qual-table-kind';
 import { roundsInPlay } from '../../domain/tournament/round-columns';

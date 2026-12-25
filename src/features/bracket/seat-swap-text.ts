@@ -1,4 +1,4 @@
-import { roomLetter } from '../../domain/tournament/bracket';
+import { roomLetter } from '../../domain/tournament/room-letter';
 import { plainRoundName } from '../../domain/tournament/round-name';
 import { unitDisplay } from '../../domain/tournament/roster';
 import { seatSwapClears } from '../../domain/tournament/seat-swap';

@@ -170,9 +170,9 @@ describe('the draft of a mixed round', () => {
     const tooMany = setWaterfallRoomSizes(
       draft,
       'R4',
-      Array.from({ length: 40 }, () => 2),
+      Array.from({ length: 999 }, () => 2),
     );
-    expect(tooMany.rounds[0].roomSizes).toHaveLength(26);
+    expect(tooMany.rounds[0].roomSizes).toHaveLength(702);
   });
 
   it('is rebuilt from a drawn round with the rooms it declared, also while the round is short', () => {

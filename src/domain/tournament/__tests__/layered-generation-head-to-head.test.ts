@@ -6,7 +6,14 @@ import { roundsInPlay } from '../round-columns';
 import { scoreKeysForPosition } from '../scoring';
 import { createDefaultSetup } from '../state-defaults';
 import type { TournamentState } from '../types';
-import { indexOf, playToBracketEntry, scoreBySeat } from './dependency-play-fixtures';
+import {
+  expectEveryUnitRankedOnce,
+  indexOf,
+  playDependency,
+  playToBracketEntry,
+  scoreBySeat,
+  STRATEGIES,
+} from './dependency-play-fixtures';
 import { built, generate, layeredPlanOf, plannedLevelRounds, seatedRooms } from './layered-test-support';
 import { pressNextRound } from './play-through';
 import type { Setup } from './test-fixtures';
@@ -19,6 +26,23 @@ import type { Setup } from './test-fixtures';
 
 const ONE_V_ONE_QUAL = { gameFormat: 'individual-1v1', poolingPhase: 'qual-table' } as const;
 const COUNTS = [31, 37, 43, 53];
+const ONE_V_ONE_NONE = { gameFormat: 'individual-1v1', poolingPhase: 'none' } as const;
+const ONE_V_ONE_GROUPS = {
+  gameFormat: 'individual-1v1',
+  poolingPhase: 'group-stage',
+  groupSize: '4',
+  groupExit: 'fair-cut',
+} as const;
+
+/** Fields with a level of more than 26 rooms, so Rooms AA and on: the last number is the rooms of the biggest level. */
+const PAST_Z: Array<[string, number, Setup, number]> = [
+  ['1v1 with no pooling phase', 78, ONE_V_ONE_NONE, 27],
+  ['1v1 with no pooling phase', 91, ONE_V_ONE_NONE, 37],
+  ['1v1 with no pooling phase', 109, ONE_V_ONE_NONE, 45],
+  ['1v1 after a table', 92, ONE_V_ONE_QUAL, 27],
+  ['1v1 after a table', 97, ONE_V_ONE_QUAL, 28],
+  ['1v1 after groups of 4, fair cut', 109, ONE_V_ONE_GROUPS, 32],
+];
 
 const CASES: Array<[string, number, Setup]> = [
   ...COUNTS.flatMap((count): Array<[string, number, Setup]> => [
@@ -38,7 +62,8 @@ const CASES: Array<[string, number, Setup]> = [
       { gameFormat: 'team-4v4', poolingPhase: 'group-stage', groupSize: '4', groupExit: 'fair-cut' },
     ],
   ]),
-  ['1v1 with no pooling phase', 31, { gameFormat: 'individual-1v1', poolingPhase: 'none' }],
+  ['1v1 with no pooling phase', 31, ONE_V_ONE_NONE],
+  ...PAST_Z.map(([name, count, setup]): [string, number, Setup] => [name, count, setup]),
 ];
 
 const bracketRounds = (state: TournamentState) => state.rounds.filter((round) => round.isWaterfall);
@@ -325,5 +350,17 @@ describe('a head-to-head layered bracket where the Upper level rests', () => {
     );
     expect(bracketRounds(state).filter((round) => round.waterfallColumnSet)).toHaveLength(2);
     expectEveryRoomFull(state);
+  });
+});
+
+describe('a 1v1 layered bracket with more than 26 rooms in a level', () => {
+  it.each(PAST_Z)('%s, %i registered: the biggest level has %4$i rooms', (_, count, setup, rooms) => {
+    const sizes = bracketRounds(built(count, setup)).map((round) => round.rooms.length);
+    expect(Math.max(...sizes)).toBe(rooms);
+  });
+
+  it('109 with no pooling phase plays to the Final with every unit ranked once', () => {
+    const entered = playToBracketEntry(built(109, ONE_V_ONE_NONE));
+    expectEveryUnitRankedOnce(playDependency(entered, STRATEGIES['all at once']), 109);
   });
 });

@@ -3,6 +3,7 @@ import { groupSizesOf } from './group-settings';
 import { newRound } from './new-round';
 import { stageMatchFields } from './match-format';
 import { distributeRoomsWithBye } from './room-distribution';
+import { roomLetter } from './room-letter';
 import type {
   DrawPublicationKey,
   GroupExitMode,
@@ -193,7 +194,7 @@ export function circleMethodSchedule(groupSize: number): CircleMethodSchedule {
 
 function assignGroupMembers(sortedUnits: string[], groupSizes: number[]): TournamentGroup[] {
   const groups = groupSizes.map((_, index) => ({
-    label: String.fromCharCode(65 + index),
+    label: roomLetter(index + 1),
     members: [] as string[],
   }));
   let direction = 1;

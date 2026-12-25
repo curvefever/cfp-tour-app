@@ -1,4 +1,5 @@
-import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
+import { bracketRoundLabels } from '../../domain/tournament/bracket';
+import { roomLetter } from '../../domain/tournament/room-letter';
 import { checkLadderPlan } from '../../domain/tournament/ladder-replan';
 import { namesItsRooms, withRoomName } from '../tournament/components/room-title';
 import { checkLayeredPlan } from '../../domain/tournament/layered-replan';

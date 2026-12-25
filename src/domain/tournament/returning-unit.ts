@@ -8,7 +8,7 @@
  */
 import { clickConfirmation, clickTeamConfirmation } from './confirmations';
 import { declaredRoundOfUnit } from './declared-absences';
-import { roomLetter } from './bracket';
+import { roomLetter } from './room-letter';
 import { lineupMoveCandidates, moveUnitToRoom, roomHasScore, type LineupEditResult } from './lineup-edit';
 import {
   moveReturningUnitToMatch,

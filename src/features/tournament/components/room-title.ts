@@ -1,4 +1,4 @@
-import { roomLetter } from '../../../domain/tournament/bracket';
+import { roomLetter } from '../../../domain/tournament/room-letter';
 import type { TournamentRound } from '../../../domain/tournament/types';
 
 type RoomTitleRound = Pick<

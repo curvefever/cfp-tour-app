@@ -7,6 +7,7 @@ import { drawCustomBracketPool, ranksPicksLast, usesSeedLines } from './custom-b
 import { projectedSeeds } from './projected-seeds';
 import { snakeSeed } from './seeding';
 import { roomPairKey } from './room-history';
+import { roomLetter } from './room-letter';
 import type { PendingBracketSeed, TournamentRound, TournamentState } from './types';
 import {
   isRoundDone,
@@ -254,18 +255,6 @@ export function bracketBoxes(state: Pick<TournamentState, 'rounds'>): BracketBox
     }
   }
   return boxes;
-}
-
-/** Formats a 1-indexed room number as a letter (1 -> A, 26 -> Z, 27 -> AA, ...). */
-export function roomLetter(room: number): string {
-  let n = room;
-  let label = '';
-  while (n > 0) {
-    const rem = (n - 1) % 26;
-    label = String.fromCharCode(65 + rem) + label;
-    n = Math.floor((n - 1) / 26);
-  }
-  return label || '?';
 }
 
 export type ProjectedSlotLabel =

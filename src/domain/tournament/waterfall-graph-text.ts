@@ -1,4 +1,5 @@
 import { BEST_OF_VALUES, MAX_SUMMED_GAMES, matchFormatToken, type MatchFormat } from './match-format';
+import { MAX_ROOMS_PER_ROUND, roomOfLetter } from './room-letter';
 import { parseBestLine, type RawBestLine } from './waterfall-best';
 import type { WaterfallParseResult } from './waterfall-parse-result';
 import { splitWinsSuffix } from './waterfall-wins';
@@ -29,9 +30,10 @@ import { splitWinsSuffix } from './waterfall-wins';
  *   5.A: 1-4->SemiA, 5,8->6B, 6,7->6C
  *   6B: 1-4->7A, 5-8->eliminated
  *
- * A round declared "N x size" has N rooms and needs a ".<letter>" suffix
- * when addressed in ROUTES (one line per room); a round declared as a bare
- * total has exactly 1 room and is addressed bare. Exactly one round is
+ * A round declared "N x size" has N rooms and needs a ".<letter>" suffix, one
+ * or two letters (A to Z, then AA to ZZ), when addressed in ROUTES (one line per
+ * room); a round declared as a bare total has exactly 1 room and is addressed
+ * bare. A round has at most 702 rooms. Exactly one round is
  * marked FINAL (an explicit keyword, not inferred from "has no outgoing
  * line", so a round the organiser forgot to route out of fails loudly
  * instead of silently becoming the de facto Final). Every other declared
@@ -80,7 +82,7 @@ export interface RawRouteBand {
 
 export interface RawRouteLine {
   label: string;
-  /** null = bare address (the round's one room); otherwise a 1-indexed room number parsed from ".A"/".B"/... */
+  /** null = bare address (the round's one room); otherwise a 1-indexed room number parsed from ".A"/".B"/... ".AA" */
   room: number | null;
   bands: RawRouteBand[];
 }
@@ -114,8 +116,6 @@ function sourceKindOfLabel(label: string): StandingsSourceKind | null {
   if (lower === QUAL_LABEL.toLowerCase()) return 'qual';
   return lower === GROUPS_LABEL.toLowerCase() ? 'groups' : null;
 }
-/** Rooms are addressed by a single letter in ROUTES, so a round can have at most 26. */
-export const MAX_ROOMS_PER_ROUND = 26;
 
 export function ok<T>(value: T): WaterfallParseResult<T> {
   return { ok: true, value };
@@ -137,15 +137,6 @@ export function undeclaredDestinationMessage(source: string, destinationLabel: s
 /** Trims a round name and collapses runs of whitespace to one space, so "Semi   A" and "Semi A" are the same name. */
 export function normalizeRoundLabel(label: string): string {
   return label.trim().replace(/\s+/g, ' ');
-}
-
-function letterToRoomIndex(letter: string): number | null {
-  if (!/^[A-Za-z]$/.test(letter)) return null;
-  return letter.toUpperCase().charCodeAt(0) - 'A'.charCodeAt(0) + 1;
-}
-
-export function roomIndexToLetter(room: number): string {
-  return String.fromCharCode('A'.charCodeAt(0) + room - 1);
 }
 
 export interface WaterfallParseOptions {
@@ -186,6 +177,10 @@ function splitSections(
     }
   }
   return ok({ roundsLines, routesLines });
+}
+
+function tooManyRoomsMessage(label: string, roomCount: number): string {
+  return `Round "${label}" has ${roomCount} rooms -- a round has at most ${MAX_ROOMS_PER_ROUND}.`;
 }
 
 function parseRoundLine(line: string): WaterfallParseResult<RawRoundLine> {
@@ -232,6 +227,7 @@ function parseRoundLine(line: string): WaterfallParseResult<RawRoundLine> {
         `ROUNDS line for "${label}" has an invalid room count/size ("${sizeSpec}") -- both must be positive.`,
       );
     }
+    if (roomCount > MAX_ROOMS_PER_ROUND) return err(tooManyRoomsMessage(label, roomCount));
     roomSizes = Array.from({ length: roomCount }, () => roomSize);
   } else if (/^\d+$/.test(sizeSpec)) {
     const total = Number.parseInt(sizeSpec, 10);
@@ -243,6 +239,7 @@ function parseRoundLine(line: string): WaterfallParseResult<RawRoundLine> {
     roomSizes = [total];
   } else if (/^\d+(\+\d+)+$/.test(sizeSpec)) {
     roomSizes = sizeSpec.split('+').map((size) => Number.parseInt(size, 10));
+    if (roomSizes.length > MAX_ROOMS_PER_ROUND) return err(tooManyRoomsMessage(label, roomSizes.length));
     if (roomSizes.some((size) => size < 1)) {
       return err(
         `ROUNDS line for "${label}" has an invalid room size in "${sizeSpec}" -- every room must be positive.`,
@@ -373,10 +370,10 @@ function parseRouteLine(line: string, declared: ReadonlySet<string>): WaterfallP
   } else {
     label = normalizeRoundLabel(address.slice(0, dotIndex));
     const letter = address.slice(dotIndex + 1);
-    const parsedRoom = letterToRoomIndex(letter);
+    const parsedRoom = roomOfLetter(letter);
     if (parsedRoom === null) {
       return err(
-        `ROUTES line "${line}" has an invalid room letter ("${letter}") -- expected a single letter like "A".`,
+        `ROUTES line "${line}" has an invalid room letter ("${letter}") -- expected a room letter like "A" (after "Z" come "AA", "AB").`,
       );
     }
     room = parsedRoom;

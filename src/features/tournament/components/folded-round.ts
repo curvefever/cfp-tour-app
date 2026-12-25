@@ -1,5 +1,6 @@
 import { absentInRoom } from '../../../domain/tournament/absences';
-import { bracketRoundLabels, roomLetter } from '../../../domain/tournament/bracket';
+import { bracketRoundLabels } from '../../../domain/tournament/bracket';
+import { roomLetter } from '../../../domain/tournament/room-letter';
 import { namesItsRooms } from './room-title';
 import { unitDisplay } from '../../../domain/tournament/roster';
 import { roomRows } from '../../../domain/tournament/room-rows';

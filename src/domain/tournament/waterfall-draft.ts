@@ -3,7 +3,6 @@ import type { RoomSize, TournamentRound } from './types';
 import {
   ELIMINATED,
   LABEL_PATTERN,
-  MAX_ROOMS_PER_ROUND,
   GROUPS_LABEL,
   QUAL_LABEL,
   err,
@@ -11,7 +10,6 @@ import {
   normalizeRoundLabel,
   ok,
   parseWaterfallGraph,
-  roomIndexToLetter,
   type RawWaterfallGraph,
   undeclaredDestinationMessage,
   undeclaredRoundMessage,
@@ -51,6 +49,7 @@ import {
   withWins,
   type WaterfallDraftWins,
 } from './waterfall-draft-wins';
+import { MAX_ROOMS_PER_ROUND, roomLetter } from './room-letter';
 
 export type { WaterfallDraftBest } from './waterfall-draft-best';
 export type { WaterfallDraftWins } from './waterfall-draft-wins';
@@ -309,10 +308,9 @@ export function parseWaterfallDraft(
     }
     const roomIndex = (line.room ?? 1) - 1;
     if (roomIndex >= roomCountOf(round)) {
-      return err(roomOutOfRangeMessage(round.label, roomCountOf(round), roomIndexToLetter(roomIndex + 1)));
+      return err(roomOutOfRangeMessage(round.label, roomCountOf(round), roomLetter(roomIndex + 1)));
     }
-    const roomName =
-      roomCountOf(round) > 1 ? `${round.label}.${roomIndexToLetter(roomIndex + 1)}` : round.label;
+    const roomName = roomCountOf(round) > 1 ? `${round.label}.${roomLetter(roomIndex + 1)}` : round.label;
     const claimedKey = `${round.label}.${roomIndex}`;
     const claimedRanks = claimed.get(claimedKey) ?? new Set<number>();
     claimed.set(claimedKey, claimedRanks);
@@ -494,8 +492,7 @@ function roomRouteLines(draft: WaterfallDraft, round: WaterfallDraftRound): stri
         `${compressWaterfallRanks(ranks).join(',')}->${destination}${winsText(draft, destination, winsSourceKey(round.label, roomIndex))}`,
     );
     if (bands.length === 0) return [];
-    const address =
-      roomCountOf(round) > 1 ? `${round.label}.${roomIndexToLetter(roomIndex + 1)}` : round.label;
+    const address = roomCountOf(round) > 1 ? `${round.label}.${roomLetter(roomIndex + 1)}` : round.label;
     return [`${address}: ${bands.join(', ')}`];
   });
 }

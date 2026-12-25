@@ -2,7 +2,8 @@
 import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { builtLadder } from '../../domain/tournament/__tests__/ladder-test-support';
-import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
+import { bracketRoundLabels } from '../../domain/tournament/bracket';
+import { roomLetter } from '../../domain/tournament/room-letter';
 import type { TournamentState } from '../../domain/tournament/types';
 import type { FixtureTournament } from '../../../e2e/screens/fixtures';
 import { renderApp } from '../../test-support/test-app';

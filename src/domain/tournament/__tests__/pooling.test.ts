@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isValidPathSegment } from '../../../features/sync/tournament-write.shared';
 import {
   computeSwissRoundCount,
   groupStagePoolingPhase,
@@ -98,6 +99,21 @@ describe('groupStagePoolingPhase — assignGroupMembers (snake-bounce into capac
       { label: 'A', members: ['P1', 'P4', 'P5', 'P7'] },
       { label: 'B', members: ['P2', 'P3', 'P6'] },
     ]);
+  });
+});
+
+describe('the names of more than 26 groups', () => {
+  it('go on past Z, each one a key Firebase takes: 109 units in groups of 4 make 27', () => {
+    const roster = Array.from({ length: 109 }, (_, index) => `P${index + 1}`);
+    const result = groupStagePoolingPhase(
+      { n: 109, groupSize: 4, roundRobinMode: 'single', qualifiersPerGroup: 2 },
+      roster,
+    );
+    const labels = (result.groups ?? []).map((group) => group.label);
+    expect(labels).toHaveLength(27);
+    expect(labels.at(-1)).toBe('AA');
+    expect(new Set(labels).size).toBe(27);
+    expect(labels.filter((label) => !isValidPathSegment(label))).toEqual([]);
   });
 });
 

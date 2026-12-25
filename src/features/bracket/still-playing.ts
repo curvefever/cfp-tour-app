@@ -1,5 +1,5 @@
 import { isUncontestedRoom } from '../../domain/tournament/room-results';
-import { roomLetter } from '../../domain/tournament/bracket';
+import { roomLetter } from '../../domain/tournament/room-letter';
 import { isRoomScored, occupiedRooms } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
 

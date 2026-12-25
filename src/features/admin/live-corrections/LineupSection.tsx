@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { roomLetter } from '../../../domain/tournament/bracket';
+import { roomLetter } from '../../../domain/tournament/room-letter';
 import { applyLineupEdit, lineupEditScope } from '../../../domain/tournament/lineup-edit';
 import { unitDisplay } from '../../../domain/tournament/roster';
 import type { RoundAssignment, TournamentState } from '../../../domain/tournament/types';

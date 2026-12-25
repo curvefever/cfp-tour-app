@@ -9,7 +9,7 @@
  *      and the old opponent takes the bye, as an absentee's bye (no points).
  * Neither: no question.
  */
-import { roomLetter } from './bracket';
+import { roomLetter } from './room-letter';
 import { swapUnitSeats, roomHasScore, type LineupEditResult } from './lineup-edit';
 import { likelyAbsentInRound } from './likely-absentees';
 import { pairsAbsenteesInRound } from './wave-draw';

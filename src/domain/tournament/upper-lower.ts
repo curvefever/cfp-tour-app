@@ -5,12 +5,8 @@ import { roundsBeforeBracket } from './pooling-rounds';
 import { splitEvenly } from './room-size-policy';
 import { upperLowerFinalWins, type UpperLowerFinalWins, type UpperLowerWinsFields } from './upper-lower-wins';
 import type { PersistedSetup, RoomSize } from './types';
-import {
-  GROUPS_LABEL,
-  QUAL_LABEL,
-  roomIndexToLetter,
-  type StandingsSourceKind,
-} from './waterfall-graph-text';
+import { GROUPS_LABEL, QUAL_LABEL, type StandingsSourceKind } from './waterfall-graph-text';
+import { roomLetter } from './room-letter';
 
 /**
  * The built-in upper and lower bracket (`docs/rules.md`, "Upper and lower bracket"): after a pooling phase the units
@@ -298,7 +294,7 @@ function roundLine(entry: UpperLowerRound, token: string): string {
 function routeLines(entry: UpperLowerRound, bandWins: number | null): string[] {
   return entry.rooms.flatMap((bands, room) => {
     if (bands.length === 0) return [];
-    const address = entry.rooms.length > 1 ? `${entry.name}.${roomIndexToLetter(room + 1)}` : entry.name;
+    const address = entry.rooms.length > 1 ? `${entry.name}.${roomLetter(room + 1)}` : entry.name;
     return [`${address}: ${bandsText(bands, bandWins)}`];
   });
 }

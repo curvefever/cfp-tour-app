@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { roomLetter } from '../room-letter';
 import { orderRoomByScore } from '../scoring';
 import { createDefaultTournamentState } from '../state-defaults';
 import { advanceTournamentRound } from '../transitions';
@@ -1293,5 +1294,55 @@ X: 1-4->eliminated`);
       { bestOf: undefined, games: 2 },
       { bestOf: 5, games: undefined },
     ]);
+  });
+});
+
+describe('rooms past Z in the graph text', () => {
+  const winnersOf = (label: string, rooms: number, destination: string): string[] =>
+    Array.from({ length: rooms }, (_, index) => `${label}.${roomLetter(index + 1)}: 1->${destination}`);
+
+  /** 27 rooms of two: the winners of Rooms A to Z go on to R2, Room AA's straight to the Final. */
+  const PAST_Z_GRAPH = [
+    'ROUNDS:',
+    'R1 = 27x2',
+    'R2 = 13x2',
+    'R3 = 13',
+    'Final = 2 FINAL',
+    'ROUTES:',
+    ...winnersOf('R1', 26, 'R2'),
+    'R1.AA: 1->Final',
+    ...winnersOf('R2', 13, 'R3'),
+    'R3: 1->Final',
+  ].join('\n');
+
+  it('reads 27 rooms and sends Room AA where its own line says', () => {
+    const result = parseAndValidate(PAST_Z_GRAPH, 54);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.value.rounds.map((round) => round.label)).toEqual(['R1', 'R2', 'R3', 'Final']);
+    expect(result.value.routes[0]).toHaveLength(27);
+    expect(result.value.routes[0][25]).toEqual([1, 'eliminated']);
+    expect(result.value.routes[0][26]).toEqual([3, 'eliminated']);
+  });
+
+  it.each(['AAA', '['])('refuses the room letter "%s", saying what comes after Z', (letter) => {
+    expect(parseAndValidate(PAST_Z_GRAPH.replace('R1.AA:', `R1.${letter}:`), 54)).toEqual({
+      ok: false,
+      error: `ROUTES line "R1.${letter}: 1->Final" has an invalid room letter ("${letter}") -- expected a room letter like "A" (after "Z" come "AA", "AB").`,
+    });
+  });
+
+  const roundOfSize = (size: string) =>
+    parseWaterfallGraph(`ROUNDS:\nR1 = ${size}`, { allowIncomplete: true });
+  const roomsOfTwo = [
+    ['as rooms times size', (rooms: number) => `${rooms}x2`],
+    ['as a list of sizes', (rooms: number) => Array<number>(rooms).fill(2).join('+')],
+  ] as const;
+
+  it.each(roomsOfTwo)('takes 702 rooms and refuses 703, written %s', (_, size) => {
+    expect(roundOfSize(size(702)).ok).toBe(true);
+    expect(roundOfSize(size(703))).toEqual({
+      ok: false,
+      error: 'Round "R1" has 703 rooms -- a round has at most 702.',
+    });
   });
 });

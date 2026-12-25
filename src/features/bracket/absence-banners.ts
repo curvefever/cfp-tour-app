@@ -5,7 +5,8 @@ import {
   zeroScoresInPlay,
   zeroScoresOfRoom,
 } from '../../domain/tournament/absences';
-import { bracketRoundLabels, roomLetter } from '../../domain/tournament/bracket';
+import { bracketRoundLabels } from '../../domain/tournament/bracket';
+import { roomLetter } from '../../domain/tournament/room-letter';
 import { withRoomName } from '../tournament/components/room-title';
 import { teamMembersInRound } from '../../domain/tournament/member-history';
 import { unitDisplay } from '../../domain/tournament/roster';
