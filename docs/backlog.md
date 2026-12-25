@@ -7,7 +7,7 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **B7**, **B4**, then **B5**. B7 before B4, which folds upper and lower into the layered bracket.
+1. **B4**, then **B5**.
 2. **H17**, a score replaced or lost unseen after a failed send.
 3. **H18**, a stored tie that keeps its order after a ✎ Save.
 4. **A2**, once bundle B is done.
@@ -27,7 +27,6 @@ A bundle groups entries that touch the same files or answer the same question, c
 
 ### B. App-written brackets for every format (`layered-*.ts`, `ladder-*.ts`, `upper-lower*.ts`, `kings-valley.ts`, `bracket-versions.ts`)
 Built: both recipes for FFA, head to head and the team formats of three or more teams a room (`docs/rules.md`, "Layered bracket", "Ladder").
-- **B7. Gap — A big head-to-head layered bracket can't be generated.** A Lower level of more than 26 rooms needs room letters past Z, and the graph text stops there (`invalid room letter ('[')`, `waterfall-graph-text.ts`). Seen in 1v1 with no pooling phase at 91 and 108 registered; by level size it affects plans from 78 registered with no pooling phase and from 92 after a table.
 - **B4. To do — Retiring Kings Valley and the upper and lower bracket** once the recipes cover their formats: Kings Valley into the ladder (the same format with fixed numbers), upper and lower into the layered bracket; stored tournaments stay viewable. It lifts their limits in `docs/rules.md` (Kings Valley's size limit and a removal below the minimum, upper and lower's FFA 17–23 and above 32), and with them:
   - **Gap** — a Kings Valley team ladder plans its last round before the Final as two rooms of one team fewer (2v2v2 2 + 2, 2v2v2v2 3 + 3, 2v2v2v2v2 4 + 4);
   - **Gap** — a Setup form that still holds "Advance to bracket" 24, the plain default that fills older stored setups (`createDefaultSetup`), shows an upper and lower refusal nobody typed, in its panel and in the versions panel, in every format but FFA ("Advance to bracket (24) has no upper and lower bracket: use 8." in head to head, "use 12." in 2v2v2 and 3v3v3, "use 16." in 2v2v2v2, "use 20." in 2v2v2v2v2; `upperLowerEntry`). A new tournament leaves the field empty and gets a bracket;

@@ -6,6 +6,41 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## B7: room and group letters go on past Z (built — 2026-12-25)
+
+The Bracket already named room 27 "Room AA" (`roomLetter`), but two other places turned a number into a letter on their own and broke after 26:
+
+1. **The graph text.** `roomIndexToLetter` wrote room 27 as `[`, and the parser then refused it, so a head-to-head layered bracket with a level of more than 26 rooms could not be generated: 1v1 from 78 registered with no pooling phase, and from 92 after a table, a Swiss or groups of 4.
+2. **The group names** (found while planning, not in the backlog). `assignGroupMembers` named group 27 `[`. `groupStandings` is keyed by the group's name and Firebase refuses `[` in a key, so a group stage of 27 groups or more could not be saved (groups of 4: from 106 registered), whatever the bracket.
+
+Both now go through one new file, `room-letter.ts`, which imports nothing: `roomLetter` (moved from `bracket.ts`), its inverse `roomOfLetter` (one or two letters, any case) and `MAX_ROOMS_PER_ROUND`.
+
+**Decisions** (planner, open to correction):
+- Letters go on as in a spreadsheet: Z, AA, AB … ZZ, for rooms and for groups.
+- A round has at most 702 rooms (A to ZZ) instead of 26. The parser now refuses more (it took any number before), for `<n>x<size>` and for a list of sizes; the editor's Rooms field and a resize stop there too. Two letters never clash with the `.BEST` address.
+- No rules version: names up to Z do not change, and nothing past Z could be stored.
+
+**Code commit:** `c691880b`.
+
+**Testing.**
+- `room-letter.test.ts` (new): A, Z, AA, AZ, BA, ZZ; the round trip over 1 to 702; lower case; "", "1", "[", "A1", "AAA" read as no room.
+- `waterfall-bracket.test.ts`: 27 rooms of two with Room AA routed on its own line; `.AAA` and `.[` refused with the new message; 702 rooms taken and 703 refused, written both ways. `waterfall-draft.test.ts`: "AA" survives text, draft, text; a resize clamps to 702; `.AA` in a 2-room round is past the last room.
+- `layered-generation-head-to-head.test.ts`: 1v1 with no pooling phase at 78, 91 and 109, after a table at 92 and 97, after groups of 4 (fair cut) at 109; their biggest levels hold 27, 37, 45, 27, 28 and 32 rooms. 109 with no pooling phase plays to the Final with every unit ranked once.
+- `pooling.test.ts`: 109 units in groups of 4 make 27 groups, the last "AA", no name repeated, each a valid path segment.
+- `WaterfallRoomLetters.render.test.tsx` (new): the editor shows "Room AA" for a round of 27 rooms.
+- `waterfall-mixed-rooms.test.ts` (not in the plan): it asserted the old cap of 26; it now asks for 999 rooms and gets 702.
+- `vitest related` on the changed files: 403 files, 11,488 tests, with that one failure; its file passes after the change (33 tests). Lint, format and types clean on the changed files. No e2e or live check: the screens already wrote "Room AA".
+- Before the build, the planner had patched the graph text on a copy of the engine: every 1v1 count from 9 to 220 generated in all four pooling phases.
+
+**Out of scope.**
+- Retiring upper and lower and Kings Valley (B4); single elimination's Semis (B5).
+- How a very big bracket looks on screen (a column of 45 rooms), and the planner's speed (about 0.1 s at 109 registered, 0.6 s at 220).
+- The ladder: each of its rooms is a round of its own, with no room letters.
+
+Full suite: not run yet (`src/domain/` changed; the reviewer runs it at the final review).
+
+---
+
 ## B6: a head-to-head layered bracket may rest its top level instead of keeping best losers (built — 2026-12-24)
 
 In head to head the search played every level every round and dropped a level's losers into the very next round of the level below. At some sizes and lengths its only way to keep every level even was best losers. The organiser built a 16-team bracket by hand with none: the top level plays, then rests a round while the Lower halves on its own, and its losers join the Lower a round late. The app now writes that, and says when a plan still has best losers.
