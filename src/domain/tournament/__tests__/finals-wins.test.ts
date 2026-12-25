@@ -138,6 +138,8 @@ describe.each([
     };
     const uneven = gamesOf({ ...UNEVEN, finalsUpperWins: '3', finalsLowerWins: '4' });
     expect(uneven - gamesOf(UNEVEN)).toBe(4);
+    // Wins of 1 and 2 take two games at most, as a Final of two games does.
+    expect(gamesOf(UNEVEN)).toBe(gamesOf({ finalsGames: '2' }));
   });
 
   it('refuses a number outside 1 to 9, in the panel and at generation in the same words', () => {

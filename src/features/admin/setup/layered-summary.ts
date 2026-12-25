@@ -11,6 +11,7 @@ import {
   differsFromUsualValues,
   parseTopCounts,
   planLayeredFor,
+  shortTopRoomOf,
   type LayeredForm,
   type TopCountLine,
 } from '../../../domain/tournament/layered-form';
@@ -195,10 +196,9 @@ function levelNote(level: LevelRound): string {
   return `${top}${best ? ` and ${best}` : ''} go to Semi-Final B`;
 }
 
-/** The room on top of the short bracket planned for this form and head count, or undefined when it is not one. */
+/** The room on top of the short bracket this form and head count ask for, or undefined with no head count or a longer one. */
 export function shortTopRoom(form: LayeredForm, registered: number | null): number | undefined {
-  const planned = registered === null ? null : planLayeredFor(form, registered);
-  return planned?.ok && planned.plan.short ? planned.plan.finalPlayers : undefined;
+  return registered === null ? undefined : shortTopRoomOf(form, registered);
 }
 
 /** The hint under "Top level": the top levels the format's room size allows, or the one a short bracket has. */

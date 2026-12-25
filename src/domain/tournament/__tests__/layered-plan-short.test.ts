@@ -162,6 +162,40 @@ describe('the typed numbers of a short bracket', () => {
     expect(at({ topLevel: 16 })).toBe('A short bracket has one room on top: the top level is 8 players.');
   });
 
+  it.each<[string, LayeredInput, string]>([
+    [
+      'no pooling phase, 6 who play',
+      { registered: 7, roomSize: TWO, everyoneIn: true, typed: { bracketRounds: 3 } },
+      'A short bracket of 6 in the bracket has 4 bracket rounds (Semi-Final B and the Final included), not 3: clear Bracket rounds or type 4.',
+    ],
+    [
+      'after a Swiss, 5 who play',
+      { registered: 6, roomSize: TWO, typed: { bracketRounds: 4 } },
+      'A short bracket of 4 in the bracket has 3 bracket rounds (Semi-Final B and the Final included), not 4: clear Bracket rounds or type 3.',
+    ],
+    [
+      'after a Swiss, 4 typed in the bracket',
+      { registered: 31, roomSize: TWO, typed: { inBracket: 4, bracketRounds: 4 } },
+      'A short bracket of 4 in the bracket has 3 bracket rounds (Semi-Final B and the Final included), not 4: clear Bracket rounds or type 3.',
+    ],
+  ])('lets no typed bracket rounds choose the size in head to head: %s', (_name, input, message) => {
+    expect(refusalOf(input)).toBe(message);
+  });
+
+  it('names no size whose bracket rounds or top level it would then refuse', () => {
+    expect(refusalOf({ registered: 31, roomSize: FFA, typed: { inBracket: 17, bracketRounds: 5 } })).toBe(
+      'No layered bracket seats 17 in the bracket. 18 in the bracket can be seated.',
+    );
+    expect(refusalOf({ registered: 53, roomSize: FFA, typed: { inBracket: 18, topLevel: 16 } })).toBe(
+      'No layered bracket seats 18 in the bracket in 4 or 5 bracket rounds. 21 in the bracket can be seated; or try another number of bracket rounds.',
+    );
+  });
+
+  it('still takes a usual number in the bracket with fewer than 14 expected to play, in FFA', () => {
+    const typed = { play: 10, inBracket: 18 };
+    expect(planOf(planLayered({ registered: 31, roomSize: FFA, typed })).inBracket.value).toBe(18);
+  });
+
   it('has one plan whatever "Games in all" says', () => {
     const plain = planLayeredFor(ffaForm(), 18);
     const targeted = planLayeredFor(ffaForm({ gamesTarget: '14' }), 18);

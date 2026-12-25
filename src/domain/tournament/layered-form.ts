@@ -164,6 +164,22 @@ const layeredFieldsOf = (form: LayeredForm): unknown[] =>
 /** Whether everyone who plays is in the bracket: no pooling phase, so a warm-up and an entry round and no cut. */
 const everyoneInOf = (form: LayeredForm): boolean => form.entryRound === true || formHasEntryRound(form);
 
+/**
+ * The room on top of the short bracket the form and head count ask for, refused or not, or undefined when they ask for
+ * a longer one. Only the two typed numbers that decide it are read, so a mistake in another field changes nothing.
+ */
+export function shortTopRoomOf(form: LayeredForm, registered: number): number | undefined {
+  const format = getGameFormat(form.gameFormat);
+  const numbers = readTypedNumbers({
+    play: [form.layeredExpected, 'Expected to play'],
+    inBracket: [form.layeredInBracket, 'In the bracket'],
+  });
+  if (!format || !numbers.ok) return undefined;
+  const roomSize = appRoomSize(format);
+  const input = { registered, roomSize, typed: numbers.typed, everyoneIn: everyoneInOf(form) };
+  return isShortBracket(input) ? roomSize.ideal : undefined;
+}
+
 /** Why a layered bracket is not offered for this game format and pooling phase, or null when it is. */
 export const layeredGateRefusal = (form: Pick<LayeredForm, 'gameFormat' | 'poolingPhase'>): string | null =>
   appGateRefusal(GATE, form);

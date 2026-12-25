@@ -931,17 +931,25 @@ function shortSeats(size: number, basis: Basis): boolean {
   return bracket !== null && (typed?.bracketRounds ?? shortRounds(bracket)) === shortRounds(bracket);
 }
 
-/** Whether a bracket from the usual floor up of this size takes everything typed (a short one takes less). */
+/**
+ * Whether a bracket from the usual floor up of this size takes everything typed (a short one takes less). A typed top
+ * level needs no check: it was refused already, or a short size is being refused, where it is one full room.
+ */
 function usualSeats(size: number, basis: Basis): boolean {
-  const { topLevel, bracketRounds } = basis.typed ?? {};
+  const bracketRounds = basis.typed?.bracketRounds;
   const range = bracketRoundsRange(basis.roomSize);
-  if (topLevel !== undefined && topLevelRefusal(topLevel, basis.roomSize, '') !== null) return false;
   if (bracketRounds !== undefined && (bracketRounds < range.from || bracketRounds > range.to)) return false;
   return typedSizeBracket(size, basis) !== null;
 }
 
-/** The short brackets of what was typed, by size. */
-const shortBracketsOf = (basis: Basis) => shortBrackets(searchSettings(basis, 2), basis.usualMin);
+/**
+ * The short brackets of what was typed, by size. "Bracket rounds" takes no part in the search: it must be the number
+ * the bracket found has (`shortRounds`), else it is refused.
+ */
+const shortBracketsOf = (basis: Basis) => {
+  const { exactRounds: _exactRounds, ...settings } = searchSettings(basis, 2);
+  return shortBrackets(settings, basis.usualMin);
+};
 
 /** Why the short bracket has none for this typed size: the nearest numbers that do have one. */
 function shortSizeRefusal(size: number, registered: number, basis: Basis): string {

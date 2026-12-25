@@ -595,4 +595,13 @@ describe('a short bracket', () => {
     );
     expect(shortTopRoom(form(), 31)).toBeUndefined();
   });
+
+  it('is still short while the plan is refused', () => {
+    const refused = form({ layeredTop: '16' });
+    expect(layeredSummary(refused, 18).kind).toBe('refused');
+    expect(shortTopRoom(refused, 18)).toBe(8);
+    expect(shortTopRoom(refused, 31)).toBeUndefined();
+    expect(shortTopRoom(form({ layeredInBracket: '14' }), 31)).toBe(8);
+    expect(shortTopRoom(form({ layeredInBracket: 'x' }), 18)).toBeUndefined();
+  });
 });

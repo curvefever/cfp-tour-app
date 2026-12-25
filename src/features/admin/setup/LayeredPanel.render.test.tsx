@@ -569,3 +569,11 @@ describe('the Setup panel of a head-to-head layered bracket with a rest or with 
     expect(document.getElementById('layered-last-resort')).toBeNull();
   });
 });
+
+describe('the hint under "Top level"', () => {
+  it('stays the short bracket’s while the typed top level is refused', () => {
+    atCount(18, { layeredTop: '16' });
+    formatPanel();
+    expect(document.body.textContent).toContain('One full room (8 players): a short bracket.');
+  });
+});
