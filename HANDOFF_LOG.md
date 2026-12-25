@@ -8,7 +8,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ## B4 stage 3 and close-out: Kings Valley is removed (built — 2026-12-25)
 
-Last of the three B4 stages (`plans/2026-12-25-b4-retire-kings-valley-upper-lower.md`). After it, Kings Valley can't be chosen or generated; a stored tournament opens as before and can't be sent on. With it B4 is closed.
+Last of the three B4 stages. After it, Kings Valley can't be chosen or generated; a stored tournament opens as before and can't be sent on. With it B4 is closed.
 
 **Context.** The app writes the layered bracket and the ladder for every format. Kings Valley is the ladder with fixed numbers and upper and lower a layered bracket with fixed shapes, so both go: no new tournament can be made with them and their code goes, once the layered bracket had the two things upper and lower had and it lacked (stage 1).
 
@@ -31,7 +31,7 @@ Those are the floors before stage 1; its short layered bracket closed the small 
 - **B. The removal.** `retired-brackets.ts` names Kings Valley: a form reads it as the ladder, `planTournament` refuses it, and `advanceRound` refuses Next Round (`retired-format`). `rebuildFutureRounds` leaves its rounds as drawn. Deleted: the generator, `kings-valley-advance.ts`, `kingsValleyComputeAdvancement`, the two generation gates, the round fields `kvPromoteCounts`, `kvDemoteCounts` and `kvEliminateCount`, the Setup option, and `sequentialSeed`, which nothing else used. The ladder's refusals name the layered bracket only. Kept, for viewing: the schedule logic's key and words, `isKingsValley` and its readers, `kingsValleyRoundMoves` (the exit chips), "Ladder rounds".
 
 **Decisions** (implementer, open to correction):
-- The play refusal comes before the tie and absence checks, so nobody is asked to settle a tie for a press that can't go on.
+- The play refusal comes before the tie and absence checks of `advanceRound`. The Bracket still disables Next Round while a tie or an absence question is open, so those are settled before the refusal appears.
 - After "← Previous" Next Round refuses too, so a stored one can't be sent forward again, and undrawn rounds show no expected line-ups. Both follow from "view only"; written as accepted limits in `docs/rules.md`.
 - `retired-kings-valley.ts` builds a stored Kings Valley for the tests that only view one: the engine's pooling phase and the ladder worked out from `kingsValleyRoundMoves`. A test pins its rounds to four frozen states.
 
@@ -53,7 +53,7 @@ Those are the floors before stage 1; its short layered bracket closed the small 
 
 ## B4 stage 2: the upper and lower bracket is removed (built — 2026-12-25)
 
-Second of the three B4 stages (`plans/2026-12-25-b4-retire-kings-valley-upper-lower.md`). After it, "Upper and lower bracket" can't be chosen, generated or planned again; a stored tournament opens and plays on as before. Two parts, one commit each.
+Second of the three B4 stages. After it, "Upper and lower bracket" can't be chosen, generated or planned again; a stored tournament opens and plays on as before. Two parts, one commit each.
 
 **A. Frozen fixtures, before any code went** (`07f60461`, and the two table states taken one table round earlier with part B): `__tests__/retired-brackets/` holds stored states as JSON (FFA 31 in its table at version 2 and at version 1, FFA 37 in the middle of its bracket, a finished 1v1 with uneven wins), the graph texts upper and lower derived for the counts the tests use, and `retired-upper-lower.ts`, which builds a stored upper and lower tournament from those texts. The helper's output equalled the engine's own generation in all 36 cases tried. The table states were first frozen on their last table round, where a late joiner can no longer be ranked; they were made again one round earlier, from the code as it was at `07f60461`.
 
@@ -80,7 +80,7 @@ Second of the three B4 stages (`plans/2026-12-25-b4-retire-kings-valley-upper-lo
 
 ## B4 stage 1: the layered bracket covers what upper and lower had (built — 2026-12-25)
 
-B4 retires Kings Valley and the upper and lower bracket in three stages (`plans/2026-12-25-b4-retire-kings-valley-upper-lower.md`, approved by the organiser on 2026-12-25). This stage gives the layered bracket what upper and lower had and removes nothing. Three independent parts, one commit each.
+B4 retires Kings Valley and the upper and lower bracket in three stages (approved by the organiser on 2026-12-25). This stage gives the layered bracket what upper and lower had and removes nothing. Three independent parts, one commit each.
 
 **A. A short layered bracket for small fields** (`550a8fc2`). One full room on top (Semi-Final A in the first bracket round), everyone else in the Lower level, 3 or 4 bracket rounds; the search itself is unchanged (`wantRounds` 4). New file `layered-plan-short.ts` (the sizes that seat, the size the app chooses, the words). Who play, the floor: FFA 18 to 14, rooms of three 12/11 to 6, of four 12/10 to 8 (7 with no pooling phase), of five 15/13 to 10, head to head 8 to 4. A plan from the old floors up is what it was: `usualMinInBracket` keeps them, and the short bracket is planned only below them or for a typed size below them.
 
