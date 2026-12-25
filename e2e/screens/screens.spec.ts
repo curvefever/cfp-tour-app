@@ -103,6 +103,11 @@ async function captureFullBracket(page: Page, fixtureId: string, name: string, w
   await page.setViewportSize({ width, height });
 }
 
+/** The width the page is laid out in: the window without the strip `html` reserves for the scrollbar (none on a touch screen). */
+function pageWidth(page: Page): Promise<number> {
+  return page.evaluate(() => document.body.getBoundingClientRect().width);
+}
+
 /** The page is never wider than the viewport: nothing makes a phone scroll sideways. */
 async function expectNoSidewaysPageScroll(page: Page, width: number): Promise<void> {
   const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -308,13 +313,14 @@ async function openHiddenFinal(page: Page, width: number): Promise<void> {
       .click();
 }
 
-/** The full-size view's overlay covers the screen, and nothing (header, sticky panels, other columns) is drawn over it. */
+/** The full-size view's overlay covers the whole page, and nothing (header, sticky panels, other columns) is drawn over it. */
 async function expectViewOnTop(page: Page): Promise<void> {
-  const covered = await page.evaluate(() => {
+  const pageRight = await pageWidth(page);
+  const covered = await page.evaluate((width) => {
     const dialog = document.querySelector('[role="dialog"]');
     const overlay = dialog?.parentElement;
     if (!dialog || !overlay) return ['no dialog'];
-    const { innerWidth: width, innerHeight: height } = window;
+    const { innerHeight: height } = window;
     const box = dialog.getBoundingClientRect();
     const points: Array<[number, number]> = [
       [4, 4],
@@ -331,7 +337,7 @@ async function expectViewOnTop(page: Page): Promise<void> {
     return points
       .filter(([x, y]) => !overlay.contains(document.elementFromPoint(x, y)))
       .map(([x, y]) => `${Math.round(x)},${Math.round(y)}`);
-  });
+  }, pageRight);
   expect(covered, 'points where something is drawn over the full-size view').toEqual([]);
 }
 
@@ -558,7 +564,8 @@ test.describe('screenshots of the viewer tabs', () => {
       if (width < 701) {
         // On a phone it is centred, and a finger can hit it.
         const box = await page.getByRole('button', { name: 'Log in as admin' }).boundingBox();
-        expect((box?.x ?? 0) + (box?.width ?? 0) / 2, 'the link is centred').toBeCloseTo(width / 2, -1);
+        const centre = (await pageWidth(page)) / 2;
+        expect((box?.x ?? 0) + (box?.width ?? 0) / 2, 'the link is centred').toBeCloseTo(centre, -1);
         expect(box?.height ?? 0, 'the link is a 44 px target').toBeGreaterThanOrEqual(44);
         await expectNoSidewaysPageScroll(page, width);
       }
