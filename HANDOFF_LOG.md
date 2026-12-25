@@ -42,7 +42,7 @@ Those are the floors before stage 1; its short layered bracket closed the small 
 - The exit chips' moves are checked on every room layout the engine can seat, 2v2v2v2, 3v3v3 and FFA up to 80 entrants (31, 37, 43 and 53 among them).
 - Related tests of the 60 changed files, in four shards: 406 files, 11165 tests, all passed. Lint, format and types of the changed files clean.
 - `pnpm run test:screens`: 107 passed, 1 skipped.
-- Full suite:
+- Full suite: passed on `6094f8e5` (470 files, 11773 tests), at the final review, run in three shards at the same time with two workers each, all exit 0.
 - Live check on the test site (after the push): Setup lists neither retired bracket; FFA with 80 registered shows the three-level layered bracket (60 in it, 7 bracket rounds), with a screenshot for the organiser; FFA at 18 generated and sent on into the short bracket. Never on production.
 
 **Found in B4's reviews, older than it, settled apart.** `unit-return.test.ts` failed now and then from an unseeded draw (fixed in `c63cadc7`; the bye rule is right). Three screen tests failed on `scrollbar-gutter: stable` in `styles.css` (the "3 failed" of the stage 2 entry below); another session settled them (`9f797040`, `d6d25e14`).
