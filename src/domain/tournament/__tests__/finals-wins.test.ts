@@ -147,8 +147,29 @@ describe.each([
     expect(generate(kind, 31, setup)).toEqual({ status: 'invalid', message });
   });
 
-  it.each([31, 37])('ignores the fields in FFA (%i registered)', (count) => {
-    const setup = { gameFormat: 'ffa-individual', ...UNEVEN, finalsUpperWins: '10' } as const;
+  it('plays the Final as the Finals format when the option is off', () => {
+    const state = built(kind, 31, { finalsGames: '3' });
+    expect(state.rounds[finalIndex(state)].winTargets).toBeUndefined();
+    expect(state.rounds[finalIndex(state)].numGames).toBe(3);
+    const text = KINDS[kind].byHand(formOf(kind), 31);
+    expect(text.ok && text.text).not.toContain('WINS');
+  });
+
+  it('leaves the Finals Best of fields as they were underneath', () => {
+    const fields = { finalsBestOf: '5', finalsGames: '3' };
+    const uneven = built(kind, 31, { ...UNEVEN, ...fields });
+    expect(uneven.settings?.finalsBestOf).toBe('5');
+    expect(targetsOf(uneven)).toEqual([1, 2]);
+    const off = built(kind, 31, fields);
+    expect(off.rounds[finalIndex(off)].bestOf).toBe(5);
+  });
+
+  it.each([
+    ['ffa-individual', 31],
+    ['ffa-individual', 37],
+    ['team-2v2v2', 31],
+  ] as const)('ignores the fields in %s, whose Final holds more than two (%i)', (gameFormat, count) => {
+    const setup = { gameFormat, ...UNEVEN, finalsUpperWins: '10' };
     const text = KINDS[kind].byHand(formOf(kind, setup), count);
     expect(text.ok && text.text).toContain('FINAL');
     expect(text.ok && text.text).not.toContain('WINS');
@@ -175,14 +196,18 @@ describe('the settings of uneven wins', () => {
     ]);
   });
 
-  it('are still written by the upper and lower bracket', () => {
+  it('are still written by the upper and lower bracket, in both its shapes', () => {
     const form = createDefaultSetup({
       scheduleLogic: 'upper-lower',
       ...ONE_V_ONE,
       qualAdv: '8',
       ...TWO_AND_THREE,
     });
-    const text = upperLowerByHand(form, 13);
-    expect(text.ok && text.text).toContain('Semi-Final B: 1->Final WINS 3');
+    const four = upperLowerByHand(form, 13);
+    expect(four.ok && four.text).toContain('Semi-Final A: 1->Final WINS 2, 2->Semi-Final B');
+    expect(four.ok && four.text).toContain('Semi-Final B: 1->Final WINS 3');
+    const two = upperLowerByHand(form, 5);
+    expect(two.ok && two.text).toContain('Upper: 1->Final WINS 2, 2->Semi-Final');
+    expect(two.ok && two.text).toContain('Semi-Final: 1->Final WINS 3');
   });
 });
