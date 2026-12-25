@@ -15,7 +15,6 @@ import { canUndoRemoval, undoRemoval } from '../removal-undo';
 import { addWalkUpIndividual, missedCountedRounds, type ReserveAddResult } from '../reserves';
 import { renameIndividual } from '../roster-edits';
 import { rosterKeys } from '../roster';
-import { createTournamentRuntime } from '../runtime';
 import { resetRoster, withoutDrawnSchedule } from '../tournament-resets';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import { removeRosterUnit } from '../unit-removal';
@@ -28,7 +27,7 @@ import { normalizeLiveTournamentState } from '../../../lib/persistence/live-stat
 import { roundCells } from '../../../features/tournament/components/standings-text';
 import { scoreCurrentRound, scoreThenPress, pressNextRound } from './play-through';
 import { ALL_ROUTED_GRAPHS, buildQualWaterfall, playToQualificationExit } from './qual-waterfall';
-import { fixedIdSource, startedState, testRuntime } from './test-fixtures';
+import { startedState, testRuntime } from './test-fixtures';
 
 /**
  * A unit that left comes back under its own name while the pooling phase is open, as a late joiner: its earlier results
@@ -37,6 +36,7 @@ import { fixedIdSource, startedState, testRuntime } from './test-fixtures';
 
 type Setup = Parameters<typeof createDefaultSetup>[0];
 
+/** Drawn from a fixed seed, so every run plays the same rounds. */
 function build(count: number, setup: Setup, teams = false): TournamentState {
   const players = teams
     ? Array.from({ length: count }, (_, index): TournamentTeam => ({
@@ -49,7 +49,7 @@ function build(count: number, setup: Setup, teams = false): TournamentState {
     generateTournament(
       createDefaultTournamentState({ confirmedCount: count, players }),
       createDefaultSetup(setup),
-      createTournamentRuntime({ ids: fixedIdSource() }),
+      testRuntime(),
     ),
   );
 }
@@ -804,6 +804,8 @@ describe('its level in the draw', () => {
       const atRound4 = scoreThenPress(scoreThenPress(removeRosterUnit(penalised, ann)));
       const back = comeBack(atRound4, ann);
       expect(totalOf(back, ann)).toBe(0);
+      // A unit that had the warm-up's bye is passed over: the bye goes to the lowest ranked of those with the fewest.
+      expect(freeWinCounts(back, 3)[ann] ?? 0).toBe(0);
       expect(scoreThenPress(back).byes[4]).toEqual([ann]);
     },
   );
