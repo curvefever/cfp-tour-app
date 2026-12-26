@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { takeBackDecision } from '../../domain/tournament/decisions-in-play';
 import { useTournamentApp } from '../tournament/TournamentProvider';
-import { cn } from '../../components/ui';
 import type { DecidedChip } from './decided-chips';
+import { TakeBackChip } from './TakeBackChip';
 
 /**
  * The chips of what the organiser decided in the rounds in play: the "Decided" label, then one chip per decision with a ↺
@@ -24,24 +24,12 @@ export function DecidedChips({ chips }: { chips: DecidedChip[] }) {
         Decided · {chips.length} {open ? '▴' : '▾'}
       </button>
       {chips.map((chip) => (
-        <span
-          className={cn(
-            'inline-flex items-center gap-1 rounded-xs bg-cfp-game-fold py-0.5 pr-0.5 pl-2 text-xs text-foreground',
-            !open && 'max-[700px]:hidden',
-          )}
+        <TakeBackChip
+          className={!open && 'max-[700px]:hidden'}
           key={chip.key}
-        >
-          {chip.text}
-          <button
-            aria-label={`Change ${chip.text}`}
-            className='inline-flex size-6 cursor-pointer items-center justify-center rounded-xs border-0 bg-transparent text-muted hover:bg-surface-low hover:text-foreground max-[700px]:size-8'
-            onClick={() => app.updateState((current) => chip.decisions.reduce(takeBackDecision, current))}
-            title='Change: ask again'
-            type='button'
-          >
-            ↺
-          </button>
-        </span>
+          onTakeBack={() => app.updateState((current) => chip.decisions.reduce(takeBackDecision, current))}
+          text={chip.text}
+        />
       ))}
     </>
   );

@@ -1,13 +1,16 @@
 import { sameStoredValue } from '../../domain/tournament/app-written-bracket';
 import type { SentBeforeCorrection } from '../../domain/tournament/past-room-corrections';
+import { isTieResolved } from '../../domain/tournament/advancement';
 import { pointsByHandOf } from '../../domain/tournament/hand-points';
 import { unitDisplay } from '../../domain/tournament/roster';
 import { isCurrentRound } from '../../domain/tournament/round-columns';
-import { parseScoreKey } from '../../domain/tournament/scoring';
+import { detectTieBreaks } from '../../domain/tournament/room-ties';
+import { heldTieDecision, parseScoreKey } from '../../domain/tournament/scoring';
 import { isFinished, seatOfPath } from '../sync/score-seats';
 import { roomDiffers, roomValues } from './correction-draft';
 import type { ScoreCorrection, TournamentState } from '../../domain/tournament/types';
 import { questionLabel } from './absence-banners';
+import { tieOrderText } from './decided-chips';
 import { namesItsRooms, roomTitle } from '../tournament/components/room-title';
 import { destinationLabel } from '../tournament/components/exit-text';
 import type { bracketRoundLabels } from '../../domain/tournament/bracket';
@@ -101,6 +104,7 @@ export function correctionDetails(
   const parts = [
     ...(record.changes ?? []).map((change) => changeText(state, record, change)),
     ...(record.answers ?? []).map((answer) => answerText(state, record, answer)),
+    ...(record.ties ?? []).map((score) => `tie on ${score} decided again`),
   ];
   return `Corrected ${timeText(record.at, timeZone)}: ${parts.join(', ')}`;
 }
@@ -176,9 +180,37 @@ function replacedHands(
   });
 }
 
+/** The same for a tie both decided: "The tie on 120 is now Rex > Kai: Save replaces it with your Kai > Rex." */
+function replacedTies(
+  [opened, stored, draft]: TournamentState[],
+  roundIndex: number,
+  room: number,
+): string[] {
+  const [before, now, mine] = [opened, stored, draft].map(
+    (state) => roomValues(state, roundIndex, room).ties,
+  );
+  const tieOf = (state: TournamentState, key: string) =>
+    detectTieBreaks(roundIndex, state.rounds[roundIndex], state)[key];
+  const orderOf = (state: TournamentState, key: string) => {
+    const tie = tieOf(state, key);
+    return tieOrderText(state, { key, tie, ...heldTieDecision(state, key, tie) });
+  };
+  return Object.keys(now)
+    .filter((key) => !sameStoredValue(before[key], now[key]) && !sameStoredValue(mine[key], now[key]))
+    .filter((key) => {
+      // A tie the box leaves open replaces nothing: Save is refused.
+      const tie = tieOf(draft, key);
+      return tie !== undefined && isTieResolved(key, tie, draft);
+    })
+    .map(
+      (key) =>
+        `The tie on ${tieOf(stored, key).score} is now ${orderOf(stored, key)}: Save replaces it with your ${orderOf(draft, key)}.`,
+    );
+}
+
 /**
- * What the open box says when the room changed under it, or null while it has not: a line for each score or points by
- * hand that Save would put back over the newer one (none when Save replaces nothing).
+ * What the open box says when the room changed under it, or null while it has not: a line for each score, tie or points
+ * by hand that Save would put back over the newer one (none when Save replaces nothing).
  */
 export function replacedByBox(
   opened: TournamentState,
@@ -189,7 +221,9 @@ export function replacedByBox(
 ): string[] | null {
   if (!roomDiffers(opened, stored, roundIndex, room)) return null;
   const states = [opened, stored, draft];
-  return [...replacedScores(states, roundIndex, room), ...replacedHands(states, roundIndex, room)];
+  return [replacedScores, replacedTies, replacedHands].flatMap((replaced) =>
+    replaced(states, roundIndex, room),
+  );
 }
 
 const cannotBeSaved = (why: string) =>

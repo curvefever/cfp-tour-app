@@ -22,7 +22,10 @@ function labelOf(state: TournamentState, names: readonly string[], separator: st
 }
 
 /** The order a tie was decided in: the picks, then (a room tie decided but for its last unit) the unit left, or the shared units. */
-function tieOrderText(state: TournamentState, decision: Extract<DecisionInPlay, { kind: 'tie' }>): string {
+export function tieOrderText(
+  state: TournamentState,
+  decision: Omit<Extract<DecisionInPlay, { kind: 'tie' }>, 'kind'>,
+): string {
   const { key, tie, ranked, shared } = decision;
   const parts: string[] = [];
   if (ranked.length) parts.push(labelOf(state, ranked, ' > '));

@@ -490,6 +490,23 @@ export function heldTieDecision(
   return decisionHolds(state, key, tie) ? readTieResolution(state, key) : { ranked: [], shared: [] };
 }
 
+/** A decision's picks, with the last unit where only it is left: a tie of two decided by one pick or by both reads the same. */
+export function decidedOrder({ ranked, shared }: TieDecision, { players }: TiedUnits): string[] {
+  const left = players.map(({ name }) => name).filter((name) => !ranked.includes(name));
+  return shared.length === 0 && left.length === 1 ? [...ranked, ...left] : ranked;
+}
+
+/** Whether two decisions of one tie give the same order and the same shared place. */
+export function sameTieDecision(tie: TiedUnits, first: TieDecision, second: TieDecision): boolean {
+  const [one, other] = [first, second].map((decision) => decidedOrder(decision, tie));
+  return (
+    one.length === other.length &&
+    one.every((name, index) => name === other[index]) &&
+    first.shared.length === second.shared.length &&
+    first.shared.every((name) => second.shared.includes(name))
+  );
+}
+
 /** A run of tied units with the organiser's picks first, in the order they were made, then the others as they were. */
 export function withPicksFirst<T extends { name: string }>(
   run: readonly T[],

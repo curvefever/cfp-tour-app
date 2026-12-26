@@ -2,6 +2,7 @@ import { answerPastRoomAbsence, clearPastRoomAbsence } from '../../domain/tourna
 import type { TournamentState } from '../../domain/tournament/types';
 import { AbsenceBar } from './AbsenceBanners';
 import { pastRoomAbsences } from './absence-banners';
+import { TakeBackChip } from './TakeBackChip';
 
 /**
  * The scores of 0 of a past room being corrected: the bar while some wait for an answer, and a chip for each answered
@@ -32,23 +33,13 @@ export function PastRoomAbsences({
       {answered.length ? (
         <div className='flex flex-wrap gap-1.5'>
           {answered.map((chip) => (
-            <span
-              className='inline-flex items-center gap-1 rounded-xs bg-cfp-game-fold py-0.5 pr-0.5 pl-2 text-xs text-foreground'
+            <TakeBackChip
               key={chip.key}
-            >
-              {chip.text}
-              <button
-                aria-label={`Change ${chip.text}`}
-                className='inline-flex size-6 cursor-pointer items-center justify-center rounded-xs border-0 bg-transparent text-muted hover:bg-surface-low hover:text-foreground max-[700px]:size-8'
-                title='Change: ask again'
-                onClick={() =>
-                  setDraft((current) => clearPastRoomAbsence(current, roundIndex, room, chip.key))
-                }
-                type='button'
-              >
-                ↺
-              </button>
-            </span>
+              onTakeBack={() =>
+                setDraft((current) => clearPastRoomAbsence(current, roundIndex, room, chip.key))
+              }
+              text={chip.text}
+            />
           ))}
         </div>
       ) : null}

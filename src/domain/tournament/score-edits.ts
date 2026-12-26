@@ -6,7 +6,13 @@ import { getGameFormat } from './formats';
 import { isMatchRound } from './match-format';
 import { isPoolingRound } from './pooling';
 import { detectTieBreaks, invalidateStaleTieResolutions } from './room-ties';
-import { getFinalUnitScore, heldTieDecision, tieDecisionList } from './scoring';
+import {
+  getFinalUnitScore,
+  heldTieDecision,
+  sameTieDecision,
+  type TieDecision,
+  tieDecisionList,
+} from './scoring';
 import type { TournamentState } from './types';
 
 /** What the organiser enters while a round is played: a room or Final score, the anonymous Final's games and the picks on a tie. */
@@ -152,6 +158,10 @@ export function takeBackTieDecision(state: TournamentState, key: string): Tourna
   if (!tie) return state;
   const { ranked, shared } = heldTieDecision(state, key, tie);
   if (ranked.length === 0 && shared.length === 0) return state;
+  return withoutTieDecision(state, key);
+}
+
+function withoutTieDecision(state: TournamentState, key: string): TournamentState {
   return {
     ...state,
     tieResolutions: Object.fromEntries(Object.entries(state.tieResolutions).filter(([name]) => name !== key)),
@@ -183,4 +193,22 @@ export function shareTiedPoints(state: TournamentState, key: string, names: stri
     ...state,
     tieResolutions: { ...state.tieResolutions, [key]: list },
   };
+}
+
+/**
+ * Makes `decision` the whole decision of a pooling room's tie, in place of the stored one; an empty one asks the tie
+ * again. A decision equal to the stored one, or a key that is no tie of a pooling room, leaves the state as it is.
+ */
+export function setRoomTieDecision(
+  state: TournamentState,
+  key: string,
+  { ranked, shared }: TieDecision,
+): TournamentState {
+  const tie = poolingRoomTie(state, key);
+  if (!tie || sameTieDecision(tie, heldTieDecision(state, key, tie), { ranked, shared })) return state;
+  const picked = ranked.reduce(
+    (current, name) => resolveTournamentTie(current, key, name),
+    withoutTieDecision(state, key),
+  );
+  return shared.length > 0 ? shareTiedPoints(picked, key, shared) : picked;
 }

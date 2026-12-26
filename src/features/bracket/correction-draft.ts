@@ -8,11 +8,13 @@ import {
 } from '../../domain/tournament/past-room-corrections';
 import { detectTieBreaks } from '../../domain/tournament/room-ties';
 import {
+  decidedOrder,
   heldTieDecision,
   roomKeyPrefix,
   scoredTeamSize,
   scoreKeysForPosition,
 } from '../../domain/tournament/scoring';
+import { isPoolingRound } from '../../domain/tournament/pooling';
 import type { TournamentState } from '../../domain/tournament/types';
 import { holdsSeat } from '../sync/score-seats';
 
@@ -30,12 +32,33 @@ const ofRoom = <T>(map: Record<string, T>, prefix: string) =>
     ),
   );
 
-/** What a Save of one room can change: its scores, its answers of a 0 and each seat's points by hand. */
+/** The decided ties of a pooling room by key, their units as seats: a rename changes nothing. A bracket room's box decides none. */
+function tieValues(state: TournamentState, roundIndex: number, room: number) {
+  const round = state.rounds[roundIndex];
+  if (!isPoolingRound(round)) return {};
+  const seats = (state.assignments[roundIndex] ?? []).filter((entry) => entry.room === room);
+  const seatsOf = (names: string[]) => names.map((name) => seats.findIndex((entry) => entry.name === name));
+  const prefix = roomKeyPrefix(roundIndex, room);
+  const ties = Object.entries(detectTieBreaks(roundIndex, round, state)).filter(([key]) =>
+    key.startsWith(prefix),
+  );
+  return Object.fromEntries(
+    ties.flatMap(([key, tie]) => {
+      const decision = heldTieDecision(state, key, tie);
+      const ranked = seatsOf(decidedOrder(decision, tie));
+      const shared = seatsOf(decision.shared).sort((first, second) => first - second);
+      return ranked.length + shared.length > 0 ? [[key, { ranked, shared }]] : [];
+    }),
+  );
+}
+
+/** What a Save of one room can change: its scores, its answers of a 0, its ties' decisions and each seat's points by hand. */
 export function roomValues(state: TournamentState, roundIndex: number, room: number) {
   const prefix = roomKeyPrefix(roundIndex, room);
   return {
     scores: ofRoom(state.scores, prefix),
     absences: ofRoom(state.absences, prefix),
+    ties: tieValues(state, roundIndex, room),
     hands: (state.assignments[roundIndex] ?? [])
       .filter((entry) => entry.room === room)
       .map(({ name }) => pointsByHandOf(state, roundIndex, name)),
@@ -68,7 +91,7 @@ export function handedOver(
     .some((key) => !holdsSeat(seen, state, `scores/${key}`));
 }
 
-/** A tie pick or share of the box: it counts only while exactly the units it was asked for are tied. */
+/** What the box decided on a tie: it counts only while exactly the units it was asked for are tied. */
 export const whileTied =
   (roundIndex: number, key: string, tied: readonly string[], edit: DraftEdit): DraftEdit =>
   (current) => {

@@ -252,6 +252,8 @@ export interface ScoreCorrection {
   changes?: Array<{ key: string; before?: number; after?: number }>;
   /** Each answer of a score of 0 that differs from the stored one; a missing `before` or `after` is no answer. */
   answers?: Array<{ key: string; before?: AbsenceAnswer; after?: AbsenceAnswer }>;
+  /** The score of each tie that stood before the correction and was decided another way. Read as `ties ?? []`. */
+  ties?: number[];
 }
 
 /** One press of Next Round in a Custom bracket of `dependencyPlayVersion`. */
