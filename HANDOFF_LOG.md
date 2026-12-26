@@ -46,7 +46,7 @@ In the first two, "Copy settings" was refused afterwards ("Semis size override (
 - Before the change 53 of the new cases failed.
 - A trial sweep, not kept, 3904 small fields with units leaving or joining (1v1, 2v2, FFA, 2v2v2v2; 9 to 37; typed Semis and Final sizes), old code against new, to the Final: no play stops that did not stop before, with or without a points table; without one, about a thousand that stopped on the odd Final now play. With a points table the sweep, which saves "Advance to bracket" no higher than who is left, found no newly refused save.
 - Related tests: 374 files, 10789 passed, 2 skipped.
-- Full suite: pending (shared code changed; the review runs it).
+- Full suite: passed on `54f8f431` (473 files, 12079 tests passed, 2 skipped), at the final review.
 
 **Out of scope.** "Advance to bracket" left above the head count by withdrawals (the plan still shows it and Next Round fits it, `docs/rules.md`); "Advance to bracket" following joiners after a table; both double eliminations, the Custom bracket, the layered bracket and the ladder; the default Semis and Final sizes; rewriting stored tournaments.
 
