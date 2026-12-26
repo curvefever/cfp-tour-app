@@ -8,12 +8,13 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
 1. **H19**, what the Semis size rules left open.
-2. **A2**.
-3. **I3b**, the full Setup rework, then **I5**.
-4. **J4**.
-5. **G3**, then **G1**.
-6. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
-7. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
+2. **H20**, points by hand lost to a rename.
+3. **A2**.
+4. **I3b**, the full Setup rework, then **I5**.
+5. **J4**.
+6. **G3**, then **G1**.
+7. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
+8. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
 **Later, bigger or unclear:** I4, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
 
@@ -52,6 +53,7 @@ A bundle groups entries that touch the same files or answer the same question, c
   - A head-to-head Final of an odd size typed (3, 5, 7, 9) generates, but Next Round then stops: "an odd number of players (5) would be heading into the Final".
   - FFA 37 with a Semis of 16 typed, then "Advance to bracket" lowered live from 24 to 14 with a blank list: the plan shows a Semis of 16 (8, 8), Next Round plays the 14 who arrive (7, 7), and the copied settings are refused.
   - `PointsByHand.render.test.tsx` fails at random: `byeCardOf` searches with `includes(name)`, so "P2" also matches "P21" when both have a bye. It can fail a full suite run.
+- **H20. Gap — Points by hand Set in the ✎ box are lost when that player is renamed before Save.** Seen at FFA 37: 2 points Set for a player in the box, another admin renames them, the ✎ mark goes, and Save closes the box with nothing stored and nothing said. The edit keeps the name (`PointsByHandPanel.tsx`), and `setPointsByHand` ignores a name it does not know. Likely fix: remember the seat, as `tieDecisionEdit` (`correction-draft.ts`) does for a tie. Players only: a team is known by its id, which a rename keeps. To check with it: the same panel on a round in play.
 - **H3. To do — "Unofficial" tournaments, and admins limited to them**: a visible, listed mark for a tournament outside the official tour; later, a role below Tour Host with admin rights on Unofficial tournaments only, checked per tournament on the server (`requireTourAdminPermission`). With it, "Login tokens" under "Waiting on CFP".
 
 ### I. Screens and texts
