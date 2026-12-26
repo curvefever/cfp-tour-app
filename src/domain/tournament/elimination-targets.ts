@@ -6,8 +6,6 @@ export interface EliminationTargetContext {
   bracketEntryCount: number;
   /** Phrase for the entry count in the "first target can't exceed" message. */
   entryLabel: string;
-  /** Semis size (single elimination): the smallest allowed last target. */
-  semisSize: number;
   /** Shared-Final double elimination: the exact required last target. */
   winnersQualifiers: number;
   /** Shared-Final double elimination: only used in the last-target message. */
@@ -57,20 +55,14 @@ export function parseEliminationTargets(
     };
   }
   const lastTarget = values[values.length - 1];
-  if (context.schedule === 'double-elimination-shared-final') {
-    // The list is the whole winners-bracket curve and its last round feeds
-    // the Final directly, so its last value is exactly the Final's
-    // winners-bracket share, not a minimum.
-    if (lastTarget !== context.winnersQualifiers) {
-      return {
-        ok: false,
-        error: `The last elimination round target (${lastTarget}) must be exactly ${context.winnersQualifiers} for a shared Final: the ${context.finalSize}-seat Final takes ${context.winnersQualifiers} from the winners bracket and ${context.lbQualifiers} from the losers bracket (LB qualifiers). End the list at ${context.winnersQualifiers}, or change the Final size override / LB qualifiers.`,
-      };
-    }
-  } else if (lastTarget < context.semisSize) {
+  // In a shared Final the list is the whole winners-bracket curve and its last
+  // round feeds the Final directly, so its last value is exactly the Final's
+  // winners-bracket share. In single elimination it is the Semis size, which
+  // the caller judges (semisSizeRefusal).
+  if (context.schedule === 'double-elimination-shared-final' && lastTarget !== context.winnersQualifiers) {
     return {
       ok: false,
-      error: `The last elimination round target (${lastTarget}) must be at least ${context.semisSize} (the Semis size) — there'd be nothing left to feed the next phase.`,
+      error: `The last elimination round target (${lastTarget}) must be exactly ${context.winnersQualifiers} for a shared Final: the ${context.finalSize}-seat Final takes ${context.winnersQualifiers} from the winners bracket and ${context.lbQualifiers} from the losers bracket (LB qualifiers). End the list at ${context.winnersQualifiers}, or change the Final size override / LB qualifiers.`,
     };
   }
   return { ok: true, values };

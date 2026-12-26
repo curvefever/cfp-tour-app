@@ -5,7 +5,6 @@ const single: EliminationTargetContext = {
   schedule: 'single-elimination',
   bracketEntryCount: 24,
   entryLabel: 'number advancing to the bracket',
-  semisSize: 16,
   winnersQualifiers: 0,
   finalSize: 8,
   lbQualifiers: 0,
@@ -16,7 +15,6 @@ const shared: EliminationTargetContext = {
   schedule: 'double-elimination-shared-final',
   winnersQualifiers: 6,
   lbQualifiers: 2,
-  semisSize: 0,
 };
 
 describe('parseEliminationTargets', () => {
@@ -26,11 +24,6 @@ describe('parseEliminationTargets', () => {
       ok: true,
       values: undefined,
     });
-  });
-
-  it('accepts the last target at exactly the Semis size and refuses one below', () => {
-    expect(parseEliminationTargets('20,16', single)).toEqual({ ok: true, values: [20, 16] });
-    expect(parseEliminationTargets('20,15', single).ok).toBe(false);
   });
 
   it('accepts a plateau and refuses an increase of exactly one', () => {

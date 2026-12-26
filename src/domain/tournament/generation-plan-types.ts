@@ -95,6 +95,8 @@ export interface PlanAfterFinalTargets extends PlanAfterSizeOverrides {
 }
 
 export interface PlanAfterEliminationOverrides extends PlanAfterFinalTargets {
+  /** The Semis size the tournament stores: single elimination's last survivor count where one is typed. */
+  semisSize: number;
   explicitTargets: number[] | undefined;
   /** One reseed mode per target, undefined where that round's reseed stays automatic. */
   explicitSeedingOverrides: Array<'diversity' | 'balance' | 'random' | undefined> | undefined;

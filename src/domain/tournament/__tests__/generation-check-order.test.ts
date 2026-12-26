@@ -205,6 +205,10 @@ const CHECKS = {
     breaks: { form: { finalOverride: '-5' } },
     message: /Final size override must be a positive number/,
   },
+  finalSizeOfOne: {
+    breaks: { form: { finalOverride: '1' } },
+    message: /Final size override must be at least 2/,
+  },
   groupStageEntersTooFewForSemis: {
     breaks: { count: 13, form: { ...GROUPS_OF_ONE_V_ONE, qualifiersPerGroup: '1' } },
     message: /Group stage sends 3 players to the bracket; single elimination needs at least 4/,
@@ -246,6 +250,18 @@ const CHECKS = {
   eliminationTargetsBad: {
     breaks: { form: { eliminationRoundTargets: 'x' } },
     message: /Elimination round targets must be a comma-separated list/,
+  },
+  semisListDiffersFromTyped: {
+    breaks: { form: { semisOverride: '16', eliminationRoundTargets: '20' } },
+    message: /and the Semis size override \(\d+\) must be the same number/,
+  },
+  semisNotAboveFinal: {
+    breaks: { form: { semisOverride: '8' } },
+    message: /must be larger than the Final/,
+  },
+  semisLeavesAUnitAlone: {
+    breaks: { form: { ...ONE_V_ONE, semisOverride: '3' } },
+    message: /would leave a player alone in a room/,
   },
   seedingOverridesWithoutTargets: {
     breaks: { form: { eliminationSeedingOverrides: 'random' } },
@@ -364,6 +380,12 @@ const PAIRS: Array<[CheckName, CheckName, Attempt?]> = [
   ['noneStrategyEntryNotMultiple', 'semisOverrideNegative'],
   ['semisOverrideNegative', 'finalOverrideNegative'],
   ['finalOverrideNegative', 'groupStageEntersTooFewForSemis'],
+  ['semisOverrideNegative', 'finalSizeOfOne'],
+  [
+    'finalSizeOfOne',
+    'groupStageEntersTooFewForSemis',
+    { count: 13, form: { ...GROUPS_OF_ONE_V_ONE, finalOverride: '1' } },
+  ],
   [
     'groupStageEntersTooFewForSemis',
     'finalOverrideAboveSemisOverride',
@@ -385,6 +407,10 @@ const PAIRS: Array<[CheckName, CheckName, Attempt?]> = [
   ['lbQualifiersOutOfRange', 'eliminationTargetsBad'],
   ['winnersQualifiersTooMany', 'eliminationTargetsBad'],
   ['eliminationTargetsBad', 'seedingOverridesWrongCount', { form: { eliminationRoundTargets: 'x' } }],
+  ['eliminationTargetsBad', 'semisListDiffersFromTyped', { form: { eliminationRoundTargets: 'x' } }],
+  ['semisListDiffersFromTyped', 'semisNotAboveFinal', { form: { semisOverride: '8' } }],
+  ['semisNotAboveFinal', 'seedingOverridesWithoutTargets'],
+  ['semisLeavesAUnitAlone', 'seedingOverridesWithoutTargets'],
   [
     'seedingOverridesWrongCount',
     'seedingOverrideUnknownMode',
@@ -410,6 +436,7 @@ const PAIRS: Array<[CheckName, CheckName, Attempt?]> = [
  *   checks (a Swiss and a qualification table both have the Qual source, so the non-counting rounds, which only
  *   those two have, are never broken together with the blank graph of no source); the per-group exit refusal (no Groups line) and the group-exit cut (`groupExit` set).
  * - one schedule logic each: double elimination, shared-Final double elimination, single elimination.
+ * - one Semis size: no larger than the Final and leaving a unit alone are two answers of one check.
  * - a derived graph: an upper and lower bracket's graph is always valid, so no graph refusal follows its plan.
  * - not reachable at all: the refusal "This game format has no room size" (every format has one, and
  *   `deriveRoomSize` is reached first); the refusal of the progression builder (`catch` after

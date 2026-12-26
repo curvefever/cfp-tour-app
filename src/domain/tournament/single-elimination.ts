@@ -1,6 +1,7 @@
+import { unitCount, unitLabelLower } from './formats';
 import { newRound } from './new-round';
 import { distributeRooms, distributeRoomsWithBye, splitAdvancement } from './room-distribution';
-import type { OddCountStrategyKey, RoomSize, TournamentRound } from './types';
+import type { GameFormatKey, OddCountStrategyKey, RoomSize, TournamentRound } from './types';
 
 const TARGET_ROUND_SURVIVAL_RATIO = 0.8;
 const MAX_ELIMINATION_ROUNDS = 8;
@@ -128,6 +129,47 @@ export function defaultSemisSize(roomSize: RoomSize, bracketEntryCount: number):
   return Math.min(2 * roomSize.ideal, bracketEntryCount);
 }
 
+/** The units in the Semis: the last survivor count of the list, else the typed Semis size, else the default. */
+export function semisSizeOf({
+  targets,
+  typed,
+  roomSize,
+  bracketEntryCount,
+}: {
+  targets: number[] | undefined;
+  typed: number | null;
+  roomSize: RoomSize;
+  bracketEntryCount: number;
+}): number {
+  return targets?.at(-1) ?? typed ?? defaultSemisSize(roomSize, bracketEntryCount);
+}
+
+const leavesNobodyAlone = (count: number, roomSize: RoomSize) =>
+  !distributeRooms(count, roomSize).includes(1);
+
+/** The smallest Semis that works: more units than the Final, and no unit alone in a room. */
+export function smallestSemisSize(finalSize: number, roomSize: RoomSize): number {
+  let size = finalSize + 1;
+  while (!leavesNobodyAlone(size, roomSize)) size += 1;
+  return size;
+}
+
+/** Why a Semis of this size can't be played before a Final of `finalSize`, or null when it can. */
+export function semisSizeRefusal(
+  semisSize: number,
+  finalSize: number,
+  roomSize: RoomSize,
+  gameFormat: GameFormatKey | undefined,
+): string | null {
+  if (semisSize <= finalSize) {
+    return `The Semis (${unitCount(semisSize, gameFormat)}) must be larger than the Final (${unitCount(finalSize, gameFormat)}): at least ${smallestSemisSize(finalSize, roomSize)}.`;
+  }
+  if (!leavesNobodyAlone(semisSize, roomSize)) {
+    return `A Semis of ${unitCount(semisSize, gameFormat)} would leave a ${unitLabelLower(gameFormat)} alone in a room.`;
+  }
+  return null;
+}
+
 function automaticTargets(seedTotal: number, config: SingleEliminationConfig): number[] {
   if (seedTotal <= config.semisSize) return [];
   return computeCleanTargets(
@@ -155,17 +197,8 @@ export function singleEliminationBracketPhase(
   );
 
   const semisRoundNum = startRoundNum + targets.length;
-  const semisRooms = distributeRooms(config.semisSize, config.roomSize);
   rounds.push(
-    newRound({
-      roundNum: semisRoundNum,
-      players: config.semisSize,
-      rooms: semisRooms,
-      isSemis: true,
-      advPerRoom: Math.floor(config.finalSize / semisRooms.length),
-      advTotal: config.finalSize,
-      luckyCount: config.finalSize % semisRooms.length,
-    }),
+    { ...eliminationRound(config.semisSize, config.finalSize, semisRoundNum, config), isSemis: true },
     newRound({
       roundNum: semisRoundNum + 1,
       players: config.finalSize,

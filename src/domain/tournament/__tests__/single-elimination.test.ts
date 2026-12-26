@@ -4,10 +4,16 @@ import {
   computeEliminationRoundCount,
   computeTargets,
   defaultSemisSize,
+  semisSizeOf,
+  semisSizeRefusal,
   singleEliminationBracketPhase,
+  smallestSemisSize,
   type SingleEliminationConfig,
 } from '../single-elimination';
-import type { RoomSize } from '../types';
+import { newRound } from '../new-round';
+import { deriveRoomSize, getGameFormat } from '../formats';
+import { distributeRooms } from '../room-distribution';
+import type { GameFormatKey, RoomSize } from '../types';
 
 const FFA_ROOM_SIZE: RoomSize = { min: 6, max: 8, ideal: 8 };
 const HEAD_TO_HEAD_ROOM_SIZE: RoomSize = { min: 2, max: 2, ideal: 2 };
@@ -156,6 +162,88 @@ describe('singleEliminationBracketPhase', () => {
     expect(final.rooms).toEqual([8]);
     expect(final.advPerRoom).toBe(1);
     expect(final.advTotal).toBe(1);
+  });
+});
+
+const FOUR_TEAMS: RoomSize = { min: 3, max: 4, ideal: 4 };
+const FIVE_TEAMS: RoomSize = { min: 4, max: 5, ideal: 5 };
+
+describe('semisSizeOf', () => {
+  const entry = { roomSize: FFA_ROOM_SIZE, bracketEntryCount: 24 };
+
+  it('takes the last survivor count of the list, else the typed size, else the default', () => {
+    expect(semisSizeOf({ ...entry, targets: [20, 12], typed: 16 })).toBe(12);
+    expect(semisSizeOf({ ...entry, targets: undefined, typed: 10 })).toBe(10);
+    expect(semisSizeOf({ ...entry, targets: undefined, typed: null })).toBe(16);
+    expect(semisSizeOf({ ...entry, targets: undefined, typed: null, bracketEntryCount: 13 })).toBe(13);
+  });
+});
+
+describe('smallestSemisSize', () => {
+  it.each<[GameFormatKey, 'flex' | undefined, number, number, number[]]>([
+    ['ffa-individual', undefined, 8, 9, [9]],
+    ['team-2v2v2', undefined, 3, 4, [2, 2]],
+    ['team-2v2v2v2', undefined, 4, 5, [3, 2]],
+    ['team-2v2v2v2v2', undefined, 5, 6, [3, 3]],
+    ['team-2v2', undefined, 2, 4, [2, 2]],
+    ['team-2v2', 'flex', 2, 3, [3]],
+  ])('%s (%s), Final of %i: %i, in rooms %j', (key, strategy, finalSize, smallest, rooms) => {
+    const roomSize = deriveRoomSize(getGameFormat(key)!, strategy);
+    expect(smallestSemisSize(finalSize, roomSize)).toBe(smallest);
+    expect(distributeRooms(smallest, roomSize)).toEqual(rooms);
+  });
+});
+
+describe('semisSizeRefusal', () => {
+  it('accepts a Semis larger than the Final in which nobody sits alone', () => {
+    expect(semisSizeRefusal(9, 8, FFA_ROOM_SIZE, 'ffa-individual')).toBeNull();
+    expect(semisSizeRefusal(6, 2, HEAD_TO_HEAD_ROOM_SIZE, 'team-2v2')).toBeNull();
+  });
+
+  it.each([8, 6])('refuses a Semis of %i before a Final of 8, naming the smallest that works', (size) => {
+    expect(semisSizeRefusal(size, 8, FFA_ROOM_SIZE, 'ffa-individual')).toBe(
+      `The Semis (${size} players) must be larger than the Final (8 players): at least 9.`,
+    );
+  });
+
+  it('refuses a Semis that leaves a team alone in a room', () => {
+    expect(semisSizeRefusal(5, 2, HEAD_TO_HEAD_ROOM_SIZE, 'team-2v2')).toBe(
+      'A Semis of 5 teams would leave a team alone in a room.',
+    );
+  });
+});
+
+describe('the Semis is an elimination round with its own name', () => {
+  it.each([
+    ['FFA', 16, 8, FFA_ROOM_SIZE],
+    ['FFA', 14, 8, FFA_ROOM_SIZE],
+    ['FFA', 13, 8, FFA_ROOM_SIZE],
+    ['FFA', 12, 8, FFA_ROOM_SIZE],
+    ['FFA', 20, 8, FFA_ROOM_SIZE],
+    ['2v2v2v2', 7, 4, FOUR_TEAMS],
+    ['2v2v2v2v2', 9, 5, FIVE_TEAMS],
+    ['1v1', 4, 2, HEAD_TO_HEAD_ROOM_SIZE],
+    ['1v1', 6, 2, HEAD_TO_HEAD_ROOM_SIZE],
+  ])('%s: %i into a Final of %i, field by field', (_name, semisSize, finalSize, roomSize) => {
+    const config: SingleEliminationConfig = {
+      roomSize,
+      oddCountStrategy: 'bye',
+      semisSize,
+      finalSize,
+      explicitTargets: [],
+    };
+    const rooms = distributeRooms(semisSize, roomSize);
+    expect(singleEliminationBracketPhase(semisSize, 1, config)[0]).toStrictEqual(
+      newRound({
+        roundNum: 1,
+        players: semisSize,
+        rooms,
+        isSemis: true,
+        advPerRoom: Math.floor(finalSize / rooms.length),
+        advTotal: finalSize,
+        luckyCount: finalSize % rooms.length,
+      }),
+    );
   });
 });
 

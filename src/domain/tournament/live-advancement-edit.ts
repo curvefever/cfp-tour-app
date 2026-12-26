@@ -173,7 +173,6 @@ function applyPoolingEdit(
     bracketEntryCount: entryCount,
     entryLabel:
       poolingPhase === 'none' ? 'number of units in the tournament' : 'number advancing to the bracket',
-    semisSize,
     winnersQualifiers: config.finalSize - lbQualifiers,
     finalSize: config.finalSize,
     lbQualifiers,

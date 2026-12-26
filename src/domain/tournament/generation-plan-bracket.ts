@@ -2,7 +2,7 @@ import { parseEliminationTargets } from './elimination-targets';
 import { CURRENT_RULES_VERSION } from './rule-versions';
 import { wholeNumber } from './round-match-formats';
 import { getMinimumBracketUnits } from './schedule-generation';
-import { defaultSemisSize } from './single-elimination';
+import { defaultSemisSize, semisSizeOf, semisSizeRefusal } from './single-elimination';
 import {
   type GenerationForm,
   type PlanAfterEliminationOverrides,
@@ -37,6 +37,9 @@ export function planSizeOverrides(
   }
   if (finalOverride !== null && finalOverride < 1) {
     return refuse(`Final size override must be a positive number — got ${finalOverride}.`);
+  }
+  if (schedule === 'single-elimination' && finalOverride === 1) {
+    return refuse(`Final size override must be at least 2 — got ${finalOverride}.`);
   }
   const overrideEntryCount = bracketEntryCount;
   const semisDefault =
@@ -149,7 +152,26 @@ export function planFinalTargets(
   };
 }
 
-/** The typed survivor counts of the elimination rounds, and the reseed mode of each. */
+/** Single elimination's Semis size, or why the typed numbers don't give one that works. */
+function singleEliminationSemisSize(
+  plan: PlanAfterFinalTargets,
+  explicitTargets: number[] | undefined,
+): number | string {
+  const { roomSize, bracketEntryCount, semisOverride, prospectiveFinalSize, format } = plan;
+  const listed = explicitTargets?.at(-1);
+  if (semisOverride && listed !== undefined && listed !== semisOverride) {
+    return `The last elimination round target (${listed}) and the Semis size override (${semisOverride}) must be the same number: both say how many play the Semis. Change one, or leave the Semis size empty.`;
+  }
+  const semisSize = semisSizeOf({
+    targets: explicitTargets,
+    typed: semisOverride,
+    roomSize,
+    bracketEntryCount,
+  });
+  return semisSizeRefusal(semisSize, prospectiveFinalSize, roomSize, format.key) ?? semisSize;
+}
+
+/** The typed survivor counts of the elimination rounds and the reseed mode of each, with the Semis size they give. */
 export function planEliminationOverrides(
   form: GenerationForm,
   plan: PlanAfterFinalTargets,
@@ -169,13 +191,17 @@ export function planEliminationOverrides(
     bracketEntryCount,
     entryLabel:
       config.poolingPhase !== 'none' ? 'number advancing to the bracket' : `registered ${unitPlural}`,
-    semisSize: semisOverride || semisDefault,
     winnersQualifiers: winnersQualifiers ?? 0,
     finalSize: prospectiveFinalSize,
     lbQualifiers: lbQualifiers ?? 0,
   });
   if (!parsedTargets.ok) return refuse(parsedTargets.error);
   const explicitTargets = parsedTargets.values;
+  const semisSize =
+    schedule === 'single-elimination'
+      ? singleEliminationSemisSize(plan, explicitTargets)
+      : semisOverride || semisDefault;
+  if (typeof semisSize === 'string') return refuse(semisSize);
 
   // Elimination seeding-weight override: an ordered list of fixed reseed
   // modes, index-aligned with eliminationRoundTargets -- only meaningful
@@ -205,7 +231,7 @@ export function planEliminationOverrides(
     );
   }
 
-  return { ok: true, plan: { ...plan, explicitTargets, explicitSeedingOverrides } };
+  return { ok: true, plan: { ...plan, semisSize, explicitTargets, explicitSeedingOverrides } };
 }
 
 /** The stored settings (`gamemodeConfig`), numbers only: the rounds are built from them. */
@@ -216,7 +242,7 @@ export function planStoredSettings(
   const { format, schedule, matchConfig, config, oddCountStrategy, roomSize } = plan;
   const { layeredPlay, ladderPlay } = plan;
   const { qualRounds, swissRounds, nonCountingRounds, waterfallGraph } = plan;
-  const { positionalPointsTable, matchResults, semisOverride, finalOverride, semisDefault } = plan;
+  const { positionalPointsTable, matchResults, semisSize, finalOverride } = plan;
   const { grandFinalWbTarget, grandFinalLbTarget, lbQualifiers } = plan;
   const { explicitTargets, explicitSeedingOverrides } = plan;
 
@@ -227,7 +253,7 @@ export function planStoredSettings(
     teamScoringRule: format.teamSize ? form.teamScoringRule || 'sum-members' : 'sum-members',
     ...(oddCountStrategy ? { oddCountStrategy } : {}),
     roomSize,
-    semisSize: semisOverride || semisDefault,
+    semisSize,
     finalSize: finalOverride || roomSize.ideal,
     scoring: config.scoring,
     ...(positionalPointsTable !== undefined ? { positionalPointsTable } : {}),

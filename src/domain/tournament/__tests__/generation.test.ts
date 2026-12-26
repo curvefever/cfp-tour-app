@@ -502,10 +502,10 @@ describe('generateTournament -- elimination round-target override', () => {
     expect(result.status).toBe('generated');
     if (result.status !== 'generated') return;
     // 2 no-elim warmup rounds (poolingPhase 'none') + 2 explicit elimination
-    // rounds + default Semis (16) + Final (8), not the automatic curve's
-    // usual 4 elimination rounds.
+    // rounds + the Semis the list ends at (24) + Final (8), not the automatic
+    // curve's usual 4 elimination rounds.
     expect(result.state.rounds.slice(2, 4).map((round) => round.advTotal)).toEqual([32, 24]);
-    expect(result.state.rounds[4]).toMatchObject({ isSemis: true, players: 16 });
+    expect(result.state.rounds[4]).toMatchObject({ isSemis: true, players: 24, rooms: [8, 8, 8] });
     expect(result.state.rounds[5]).toMatchObject({ isFinal: true, players: 8 });
   });
 
@@ -581,6 +581,11 @@ describe('generateTournament -- elimination round-target override', () => {
         createTournamentRuntime(),
       );
       expect(result.status).toBe('generated');
+      if (result.status !== 'generated') return;
+      expect(result.state.rounds.find((round) => round.isSemis)).toMatchObject({
+        players: 20,
+        rooms: [7, 7, 6],
+      });
     });
   });
 
@@ -642,18 +647,17 @@ describe('generateTournament -- elimination round-target override', () => {
     if (result.status === 'invalid') expect(result.message).toContain("can't exceed");
   });
 
-  it('rejects a last target below the Semis-size floor', () => {
+  it('rejects a last target no larger than the Final', () => {
     const state = createDefaultTournamentState({ confirmedCount: 37, players: names(37) });
     const form = createDefaultSetup({
       gameFormat: 'ffa-individual',
       scheduleLogic: 'single-elimination',
-      eliminationRoundTargets: '30,10',
+      eliminationRoundTargets: '30,8',
     });
     const result = generateTournament(state, form, createTournamentRuntime());
     expect(result.status).toBe('invalid');
     if (result.status === 'invalid') {
-      expect(result.message).toContain('must be at least');
-      expect(result.message).toContain('Semis size');
+      expect(result.message).toContain('must be larger than the Final');
     }
   });
 
@@ -1507,7 +1511,7 @@ describe('generateTournament -- settings snapshot', () => {
       scheduleLogic: 'single-elimination',
       poolingPhase: 'qual-table',
       qualAdv: '32',
-      semisOverride: '12',
+      semisOverride: '24',
       eliminationRoundTargets: '24',
       roster: 'ignored roster text',
       reserves: 'ignored reserves text',
@@ -1960,6 +1964,320 @@ describe('single elimination: Semis shrinks to who advances', () => {
     const { semis } = bracketRounds(16, { ...ffaQual(14), semisOverride: '12' });
     expect(semis?.players).toBe(12);
   });
+});
+
+describe('single elimination: one Semis size', () => {
+  type Setup = Parameters<typeof createDefaultSetup>[0];
+
+  const generate = (count: number, setup: Setup) =>
+    generateTournament(
+      createDefaultTournamentState({
+        confirmedCount: count,
+        players: rosterFor(setup?.gameFormat ?? 'ffa-individual', count),
+      }),
+      createDefaultSetup(setup),
+      createTournamentRuntime(),
+    );
+
+  function generated(count: number, setup: Setup) {
+    const result = generate(count, setup);
+    if (result.status !== 'generated') throw new Error(`not generated: ${JSON.stringify(result)}`);
+    return result.state;
+  }
+
+  const refusal = (count: number, setup: Setup) => {
+    const result = generate(count, setup);
+    return result.status === 'invalid' ? result.message : null;
+  };
+
+  const semisOf = (count: number, setup: Setup) =>
+    generated(count, setup).rounds.find((round) => round.isSemis);
+
+  /** 37 registered, 24 of them in the bracket after a qualification table. */
+  const ffa = (setup: Setup): Setup => ({ poolingPhase: 'qual-table', qualAdv: '24', ...setup });
+
+  it('builds the Semis the list ends at', () => {
+    expect(semisOf(37, ffa({ eliminationRoundTargets: '20' }))).toMatchObject({
+      players: 20,
+      rooms: [7, 7, 6],
+      advPerRoom: 2,
+      luckyCount: 2,
+    });
+    const twelve = { players: 12, rooms: [6, 6], advPerRoom: 4, luckyCount: 0 };
+    expect(semisOf(37, ffa({ eliminationRoundTargets: '20,12' }))).toMatchObject(twelve);
+    expect(semisOf(37, ffa({ eliminationRoundTargets: '20,12', semisOverride: '12' }))).toMatchObject(twelve);
+    expect(generated(37, ffa({ eliminationRoundTargets: '20,12' })).gamemodeConfig.semisSize).toBe(12);
+  });
+
+  it('refuses a typed Semis size that differs from the end of the list, naming both', () => {
+    expect(refusal(37, ffa({ eliminationRoundTargets: '20', semisOverride: '16' }))).toBe(
+      'The last elimination round target (20) and the Semis size override (16) must be the same number: both say how many play the Semis. Change one, or leave the Semis size empty.',
+    );
+  });
+
+  it.each(['20,8', '20,6'])('refuses the list %s: its Semis is no larger than the Final', (targets) => {
+    expect(refusal(37, ffa({ eliminationRoundTargets: targets }))).toContain(
+      'must be larger than the Final (8 players): at least 9.',
+    );
+  });
+
+  it.each(['6', '8'])('refuses a typed Semis of %s', (semisOverride) => {
+    expect(refusal(37, ffa({ semisOverride }))).toContain('at least 9.');
+  });
+
+  it.each([
+    ['9', [9]],
+    ['10', [5, 5]],
+    ['12', [6, 6]],
+    ['20', [7, 7, 6]],
+    ['24', [8, 8, 8]],
+  ])('a typed Semis of %s plays in rooms %j', (semisOverride, rooms) => {
+    expect(semisOf(37, ffa({ semisOverride }))?.rooms).toEqual(rooms);
+  });
+
+  it('2v2 at 37: refuses a Semis that leaves a team alone, or no larger than the Final', () => {
+    const teams = (semisOverride: string): Setup => ({ gameFormat: 'team-2v2', semisOverride });
+    expect(refusal(37, teams('3'))).toBe('A Semis of 3 teams would leave a team alone in a room.');
+    expect(refusal(37, teams('5'))).toBe('A Semis of 5 teams would leave a team alone in a room.');
+    expect(refusal(37, teams('2'))).toBe(
+      'The Semis (2 teams) must be larger than the Final (2 teams): at least 4.',
+    );
+    expect(semisOf(37, teams('6'))?.rooms).toEqual([2, 2, 2]);
+  });
+
+  it('refuses a Final of one, and judges the Semis against a typed Final size', () => {
+    expect(refusal(37, ffa({ finalOverride: '1' }))).toBe('Final size override must be at least 2 — got 1.');
+    expect(semisOf(37, ffa({ finalOverride: '6', semisOverride: '8' }))?.advTotal).toBe(6);
+    expect(refusal(37, ffa({ finalOverride: '6', semisOverride: '6' }))).toContain(
+      'The Semis (6 players) must be larger than the Final (6 players): at least 7.',
+    );
+  });
+
+  it.each([
+    ['ffa-individual', 'qual-table', 31, '7+7+7>18, 6+6+6>16, Semis 8+8>8, Final 8>1'],
+    ['ffa-individual', 'qual-table', 37, '7+7+7+7>23, 8+8+7>19, 7+6+6>16, Semis 8+8>8, Final 8>1'],
+    [
+      'ffa-individual',
+      'qual-table',
+      43,
+      '8+8+8+8>27, 7+7+7+6>23, 8+8+7>19, 7+6+6>16, Semis 8+8>8, Final 8>1',
+    ],
+    [
+      'ffa-individual',
+      'qual-table',
+      53,
+      '8+8+8+8+8>33, 7+7+7+6+6>28, 7+7+7+7>23, 8+8+7>19, 7+6+6>16, Semis 8+8>8, Final 8>1',
+    ],
+    ['ffa-individual', 'none', 31, '8+8+8+7>25, 7+6+6+6>20, 7+7+6>16, Semis 8+8>8, Final 8>1'],
+    ['ffa-individual', 'none', 37, '8+8+7+7+7>30, 8+8+7+7>24, 8+8+8>20, 7+7+6>16, Semis 8+8>8, Final 8>1'],
+    [
+      'ffa-individual',
+      'none',
+      43,
+      '8+7+7+7+7+7>35, 7+7+7+7+7>29, 8+7+7+7>24, 8+8+8>19, 7+6+6>16, Semis 8+8>8, Final 8>1',
+    ],
+    [
+      'ffa-individual',
+      'none',
+      53,
+      '8+8+8+8+7+7+7>43, 8+7+7+7+7+7>36, 8+7+7+7+7>29, 8+7+7+7>24, 8+8+8>20, 7+7+6>16, Semis 8+8>8, Final 8>1',
+    ],
+    [
+      'team-2v2',
+      'qual-table',
+      31,
+      '2+2+2+2+2+2+2+2+2+2+2>12, 2+2+2+2+2+2>8, 2+2+2+2>4, Semis 2+2>2, Final 2>1',
+    ],
+    [
+      'team-2v2',
+      'qual-table',
+      37,
+      '2+2+2+2+2+2+2+2+2+2+2+2+2>14, 2+2+2+2+2+2+2>8, 2+2+2+2>4, Semis 2+2>2, Final 2>1',
+    ],
+    [
+      'team-2v2',
+      'qual-table',
+      43,
+      '2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2>16, 2+2+2+2+2+2+2+2>8, 2+2+2+2>4, Semis 2+2>2, Final 2>1',
+    ],
+    [
+      'team-2v2',
+      'qual-table',
+      53,
+      '2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2>22, 2+2+2+2+2+2+2+2+2+2+2>12, 2+2+2+2+2+2>8, 2+2+2+2>4, Semis 2+2>2, Final 2>1',
+    ],
+    [
+      'team-2v2',
+      'none',
+      31,
+      '2+2+2+2+2+2+2+2+2+2+2+2+2+2+2>16, 2+2+2+2+2+2+2+2>8, 2+2+2+2>4, Semis 2+2>2, Final 2>1',
+    ],
+    [
+      'team-2v2',
+      'none',
+      37,
+      '2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2>22, 2+2+2+2+2+2+2+2+2+2+2>12, 2+2+2+2+2+2>8, 2+2+2+2>4, Semis 2+2>2, Final 2>1',
+    ],
+    [
+      'team-2v2',
+      'none',
+      43,
+      '2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2>24, 2+2+2+2+2+2+2+2+2+2+2+2>14, 2+2+2+2+2+2+2>8, 2+2+2+2>4, Semis 2+2>2, Final 2>1',
+    ],
+    [
+      'team-2v2',
+      'none',
+      53,
+      '2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2+2>28, 2+2+2+2+2+2+2+2+2+2+2+2+2+2>16, 2+2+2+2+2+2+2+2>8, 2+2+2+2>4, Semis 2+2>2, Final 2>1',
+    ],
+    [
+      'team-2v2v2',
+      'qual-table',
+      31,
+      '3+3+3+3+3+3+3>18, 3+3+3+3+3+3>15, 3+3+3+3+3>12, 3+3+3+3>9, 3+3+3>6, Semis 3+3>3, Final 3>1',
+    ],
+    [
+      'team-2v2v2',
+      'qual-table',
+      37,
+      '3+3+3+3+3+3+3+3+3>21, 3+3+3+3+3+3+3>18, 3+3+3+3+3+3>15, 3+3+3+3+3>12, 3+3+3+3>9, 3+3+3>6, Semis 3+3>3, Final 3>1',
+    ],
+    [
+      'team-2v2v2',
+      'qual-table',
+      43,
+      '3+3+3+3+3+3+3+3+3+3>24, 3+3+3+3+3+3+3+3>21, 3+3+3+3+3+3+3>15, 3+3+3+3+3>12, 3+3+3+3>9, 3+3+3>6, Semis 3+3>3, Final 3>1',
+    ],
+    [
+      'team-2v2v2',
+      'qual-table',
+      53,
+      '3+3+3+3+3+3+3+3+3+3+3+3+3>30, 3+3+3+3+3+3+3+3+3+3>24, 3+3+3+3+3+3+3+3>18, 3+3+3+3+3+3>15, 3+3+3+3+3>12, 3+3+3+3>9, 3+3+3>6, Semis 3+3>3, Final 3>1',
+    ],
+    [
+      'team-2v2v2',
+      'none',
+      31,
+      '3+3+3+3+3+3+3+3+3+2+2>24, 3+3+3+3+3+3+3+3>21, 3+3+3+3+3+3+3>18, 3+3+3+3+3+3>15, 3+3+3+3+3>12, 3+3+3+3>9, 3+3+3>6, Semis 3+3>3, Final 3>1',
+    ],
+    [
+      'team-2v2v2',
+      'none',
+      37,
+      '3+3+3+3+3+3+3+3+3+3+3+2+2>30, 3+3+3+3+3+3+3+3+3+3>24, 3+3+3+3+3+3+3+3>18, 3+3+3+3+3+3>15, 3+3+3+3+3>12, 3+3+3+3>9, 3+3+3>6, Semis 3+3>3, Final 3>1',
+    ],
+    [
+      'team-2v2v2',
+      'none',
+      43,
+      '3+3+3+3+3+3+3+3+3+3+3+3+3+2+2>33, 3+3+3+3+3+3+3+3+3+3+3>27, 3+3+3+3+3+3+3+3+3>21, 3+3+3+3+3+3+3>15, 3+3+3+3+3>12, 3+3+3+3>9, 3+3+3>6, Semis 3+3>3, Final 3>1',
+    ],
+    [
+      'team-2v2v2',
+      'none',
+      53,
+      '3+3+3+3+3+3+3+3+3+3+3+3+3+3+3+3+3+2>39, 3+3+3+3+3+3+3+3+3+3+3+3+3>30, 3+3+3+3+3+3+3+3+3+3>24, 3+3+3+3+3+3+3+3>18, 3+3+3+3+3+3>15, 3+3+3+3+3>9, 3+3+3>6, Semis 3+3>3, Final 3>1',
+    ],
+    [
+      'team-2v2v2v2',
+      'qual-table',
+      31,
+      '4+4+4+4+4+4>20, 4+4+4+4+4>16, 4+4+4+4>12, 4+4+4>8, Semis 4+4>4, Final 4>1',
+    ],
+    [
+      'team-2v2v2v2',
+      'qual-table',
+      37,
+      '4+4+4+4+4+4+4>24, 4+4+4+4+4+4>20, 4+4+4+4+4>16, 4+4+4+4>12, 4+4+4>8, Semis 4+4>4, Final 4>1',
+    ],
+    [
+      'team-2v2v2v2',
+      'qual-table',
+      43,
+      '4+4+4+4+4+4+4+4>28, 4+4+4+4+4+4+4>24, 4+4+4+4+4+4>20, 4+4+4+4+4>16, 4+4+4+4>12, 4+4+4>8, Semis 4+4>4, Final 4>1',
+    ],
+    [
+      'team-2v2v2v2',
+      'qual-table',
+      53,
+      '4+4+4+4+4+4+4+4+4+4>32, 4+4+4+4+4+4+4+4>28, 4+4+4+4+4+4+4>24, 4+4+4+4+4+4>20, 4+4+4+4+4>16, 4+4+4+4>12, 4+4+4>8, Semis 4+4>4, Final 4>1',
+    ],
+    [
+      'team-2v2v2v2',
+      'none',
+      31,
+      '4+4+4+4+4+4+4+3>28, 4+4+4+4+4+4+4>20, 4+4+4+4+4>16, 4+4+4+4>12, 4+4+4>8, Semis 4+4>4, Final 4>1',
+    ],
+    [
+      'team-2v2v2v2',
+      'none',
+      37,
+      '4+4+4+4+4+4+4+3+3+3>32, 4+4+4+4+4+4+4+4>24, 4+4+4+4+4+4>20, 4+4+4+4+4>16, 4+4+4+4>12, 4+4+4>8, Semis 4+4>4, Final 4>1',
+    ],
+    [
+      'team-2v2v2v2',
+      'none',
+      43,
+      '4+4+4+4+4+4+4+4+4+4+3>36, 4+4+4+4+4+4+4+4+4>28, 4+4+4+4+4+4+4>24, 4+4+4+4+4+4>20, 4+4+4+4+4>16, 4+4+4+4>12, 4+4+4>8, Semis 4+4>4, Final 4>1',
+    ],
+    [
+      'team-2v2v2v2',
+      'none',
+      53,
+      '4+4+4+4+4+4+4+4+4+4+4+3+3+3>44, 4+4+4+4+4+4+4+4+4+4+4>32, 4+4+4+4+4+4+4+4>28, 4+4+4+4+4+4+4>20, 4+4+4+4+4>16, 4+4+4+4>12, 4+4+4>8, Semis 4+4>4, Final 4>1',
+    ],
+    ['team-2v2v2v2v2', 'qual-table', 31, '5+5+5+5>15, 5+5+5>10, Semis 5+5>5, Final 5>1'],
+    ['team-2v2v2v2v2', 'qual-table', 37, '5+5+5+5+5>20, 5+5+5+5>15, 5+5+5>10, Semis 5+5>5, Final 5>1'],
+    [
+      'team-2v2v2v2v2',
+      'qual-table',
+      43,
+      '5+5+5+5+5+5>25, 5+5+5+5+5>20, 5+5+5+5>15, 5+5+5>10, Semis 5+5>5, Final 5>1',
+    ],
+    [
+      'team-2v2v2v2v2',
+      'qual-table',
+      53,
+      '5+5+5+5+5+5+5+5>35, 5+5+5+5+5+5+5>25, 5+5+5+5+5>20, 5+5+5+5>15, 5+5+5>10, Semis 5+5>5, Final 5>1',
+    ],
+    [
+      'team-2v2v2v2v2',
+      'none',
+      31,
+      '5+5+5+4+4+4+4>25, 5+5+5+5+5>20, 5+5+5+5>15, 5+5+5>10, Semis 5+5>5, Final 5>1',
+    ],
+    [
+      'team-2v2v2v2v2',
+      'none',
+      37,
+      '5+5+5+5+5+4+4+4>30, 5+5+5+5+5+5>25, 5+5+5+5+5>20, 5+5+5+5>15, 5+5+5>10, Semis 5+5>5, Final 5>1',
+    ],
+    [
+      'team-2v2v2v2v2',
+      'none',
+      43,
+      '5+5+5+5+5+5+5+4+4>35, 5+5+5+5+5+5+5>30, 5+5+5+5+5+5>25, 5+5+5+5+5>20, 5+5+5+5>15, 5+5+5>10, Semis 5+5>5, Final 5>1',
+    ],
+    [
+      'team-2v2v2v2v2',
+      'none',
+      53,
+      '5+5+5+5+5+5+5+5+5+4+4>45, 5+5+5+5+5+5+5+5+5>35, 5+5+5+5+5+5+5>30, 5+5+5+5+5+5>25, 5+5+5+5+5>20, 5+5+5+5>15, 5+5+5>10, Semis 5+5>5, Final 5>1',
+    ],
+  ] as const)(
+    '%s, pooling %s, %i registered: the default bracket',
+    (gameFormat, poolingPhase, count, expected) => {
+      const state = generated(count, { gameFormat, poolingPhase, qualAdv: '' });
+      const bracket = state.rounds
+        .filter((round) => !round.isQual && !round.isNoElim)
+        .map((round) => {
+          const stage = round.isSemis ? 'Semis ' : round.isFinal ? 'Final ' : '';
+          return `${stage}${round.rooms.join('+')}>${round.advTotal}`;
+        })
+        .join(', ');
+      expect(bracket).toBe(expected);
+    },
+  );
 });
 
 describe('generateTournament -- the roster must fit the game format', () => {
