@@ -1,7 +1,7 @@
 import { unitCount, unitLabelLower } from './formats';
 import { newRound } from './new-round';
 import { distributeRooms, distributeRoomsWithBye, splitAdvancement } from './room-distribution';
-import type { GameFormatKey, OddCountStrategyKey, RoomSize, TournamentRound } from './types';
+import type { GameFormatKey, OddCountStrategyKey, RoomSize, TournamentRound, TournamentState } from './types';
 
 const TARGET_ROUND_SURVIVAL_RATIO = 0.8;
 const MAX_ELIMINATION_ROUNDS = 8;
@@ -144,6 +144,11 @@ export function semisSizeOf({
   return targets?.at(-1) ?? typed ?? defaultSemisSize(roomSize, bracketEntryCount);
 }
 
+/** The Semis size the organiser typed in Setup, or null. */
+export function typedSemisSize({ settings }: Pick<TournamentState, 'settings'>): number | null {
+  return Number.parseInt(settings?.semisOverride ?? '', 10) || null;
+}
+
 const leavesNobodyAlone = (count: number, roomSize: RoomSize) =>
   !distributeRooms(count, roomSize).includes(1);
 
@@ -170,6 +175,14 @@ export function semisSizeRefusal(
   return null;
 }
 
+/**
+ * The Semis of a bracket that `seedTotal` units enter: the planned size, or everyone when fewer than that enter (a
+ * lowered "Advance to bracket", withdrawals). Too few to cut before the Final keeps the plan, and Next Round fits it.
+ */
+function semisSizeFor(seedTotal: number, { semisSize, finalSize }: SingleEliminationConfig): number {
+  return seedTotal > finalSize ? Math.min(semisSize, seedTotal) : semisSize;
+}
+
 function automaticTargets(seedTotal: number, config: SingleEliminationConfig): number[] {
   if (seedTotal <= config.semisSize) return [];
   return computeCleanTargets(
@@ -186,6 +199,7 @@ export function singleEliminationBracketPhase(
   config: SingleEliminationConfig,
 ): TournamentRound[] {
   const targets = config.explicitTargets ?? automaticTargets(seedTotal, config);
+  const semisSize = config.explicitTargets ? config.semisSize : semisSizeFor(seedTotal, config);
   const rounds: TournamentRound[] = targets.map((target, index) =>
     eliminationRound(
       index === 0 ? seedTotal : targets[index - 1],
@@ -198,7 +212,7 @@ export function singleEliminationBracketPhase(
 
   const semisRoundNum = startRoundNum + targets.length;
   rounds.push(
-    { ...eliminationRound(config.semisSize, config.finalSize, semisRoundNum, config), isSemis: true },
+    { ...eliminationRound(semisSize, config.finalSize, semisRoundNum, config), isSemis: true },
     newRound({
       roundNum: semisRoundNum + 1,
       players: config.finalSize,

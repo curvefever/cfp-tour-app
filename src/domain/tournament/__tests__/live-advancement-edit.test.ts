@@ -5,7 +5,7 @@ import { createTournamentRuntime } from '../runtime';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import { applyTournamentSettings } from '../tournament-settings';
 import type { TournamentState } from '../types';
-import { scoreCurrentRound, scoreThenPress } from './play-through';
+import { scoreCurrentRound, scoreThenPress, settleFairCutTies } from './play-through';
 import { fixedIdSource, rosterFor, startedState } from './test-fixtures';
 
 function build(count: number, overrides: Parameters<typeof createDefaultSetup>[0]): TournamentState {
@@ -177,10 +177,10 @@ describe('advancement edit: the Semis size', () => {
   const semisOf = (state: TournamentState) => state.rounds.find((round) => round.isSemis);
 
   /** "Copy settings" of the edited tournament, generated for the same roster. */
-  function expectCopyToGenerateTheSame(state: TournamentState) {
+  function expectCopyToGenerateTheSame(state: TournamentState, count = 37) {
     const copied = applyTournamentSettings(createDefaultSetup(), state.settings!);
     const result = generateTournament(
-      createDefaultTournamentState({ confirmedCount: 37, players: rosterFor(copied.gameFormat, 37) }),
+      createDefaultTournamentState({ confirmedCount: count, players: rosterFor(copied.gameFormat, count) }),
       copied,
       createTournamentRuntime({ ids: fixedIdSource() }),
     );
@@ -275,6 +275,104 @@ describe('advancement edit: the Semis size', () => {
     const values = bracketScope(base).rounds.map((entry) => entry.advTotal);
     values[values.length - 1] = size;
     expectDuelCopy(unwrap(applyAdvancementEdit(base, { kind: 'bracket', targets: values })), size);
+  });
+
+  /** `start` for any head count, with a typed Semis size, then "Advance to bracket" saved as each of `qualAdvs`. */
+  function lowered(count: number, semisOverride: string, ...qualAdvs: number[]): TournamentState {
+    const typed = build(count, {
+      scheduleLogic: 'single-elimination',
+      poolingPhase: 'qual-table',
+      qualAdv: '24',
+      semisOverride,
+    });
+    return qualAdvs.reduce(
+      (state, qualAdv) =>
+        unwrap(applyAdvancementEdit(state, { kind: 'pooling', qualAdv: String(qualAdv), targetsText: '' })),
+      typed,
+    );
+  }
+
+  /** Scores and presses Next Round until the Semis is in play. */
+  function playToSemis(state: TournamentState): TournamentState {
+    let current = state;
+    while (!current.rounds[current.curRound].isSemis) {
+      current = scoreThenPress(settleFairCutTies(scoreCurrentRound(current, 0)));
+    }
+    return current;
+  }
+
+  it.each(
+    [31, 37, 43, 53].flatMap((count) => [
+      { count, typed: '16', qualAdv: 14, rooms: [7, 7], kept: '' },
+      { count, typed: '16', qualAdv: 13, rooms: [7, 6], kept: '' },
+      { count, typed: '20', qualAdv: 18, rooms: [6, 6, 6], kept: '18' },
+    ]),
+  )(
+    '$count players, Semis $typed typed, $qualAdv advance: everyone who enters plays the Semis',
+    ({ count, typed, qualAdv, rooms, kept }) => {
+      const edited = lowered(count, typed, qualAdv);
+      expect(semisOf(edited)).toMatchObject({ players: qualAdv, rooms });
+      expect(edited.gamemodeConfig.semisSize).toBe(qualAdv);
+      expect(edited.settings?.semisOverride).toBe(kept);
+      expectCopyToGenerateTheSame(edited, count);
+
+      const semis = playToSemis(edited);
+      expect(semis.rounds[semis.curRound]).toMatchObject({ players: qualAdv, rooms });
+      expect(semis.assignments[semis.curRound]).toHaveLength(qualAdv);
+    },
+  );
+
+  it('gives the Semis of 16 back when "Advance to bracket" is lowered to 14 and raised again', () => {
+    const back = lowered(37, '16', 14, 24);
+    expect(semisOf(back)).toMatchObject({ players: 16, rooms: [8, 8] });
+    expectCopyToGenerateTheSame(back);
+  });
+
+  it('keeps a typed Semis size that still fits who advances', () => {
+    const edited = lowered(37, '16', 18);
+    expect(semisOf(edited)).toMatchObject({ players: 16, rooms: [8, 8] });
+    expect(edited.settings?.semisOverride).toBe('16');
+    expectCopyToGenerateTheSame(edited);
+  });
+
+  describe('1v1 at 37, Semis 10 and Final 6 typed', () => {
+    const typed = () =>
+      start({ gameFormat: 'individual-1v1', qualAdv: '31', semisOverride: '10', finalOverride: '6' });
+    const lower = (qualAdv: string) =>
+      applyAdvancementEdit(typed(), { kind: 'pooling', qualAdv, targetsText: '' });
+
+    it('saves 8 as a Semis of 8', () => {
+      const edited = unwrap(lower('8'));
+      expect(semisOf(edited)).toMatchObject({ players: 8, advTotal: 6 });
+      expect(edited.settings?.semisOverride).toBe('8');
+      expectCopyToGenerateTheSame(edited);
+    });
+
+    it.each(['9', '7'])('refuses %s, which leaves a player alone in the Semis', (qualAdv) => {
+      expect(lower(qualAdv)).toEqual({
+        ok: false,
+        error: `A Semis of ${qualAdv} players would leave a player alone in a room.`,
+      });
+    });
+
+    it('refuses 5, a Semis smaller than the Final', () => {
+      expect(lower('5')).toEqual({
+        ok: false,
+        error: expect.stringContaining('must be larger than the Final'),
+      });
+    });
+  });
+
+  it('leaves the Semis size of a shared Final as typed when fewer advance', () => {
+    const shared = build(43, {
+      scheduleLogic: 'double-elimination-shared-final',
+      poolingPhase: 'qual-table',
+      qualAdv: '24',
+      semisOverride: '20',
+    });
+    const edited = unwrap(applyAdvancementEdit(shared, { kind: 'pooling', qualAdv: '18', targetsText: '' }));
+    expect(edited.cfg.qualAdv).toBe(18);
+    expect(edited.settings?.semisOverride).toBe('20');
   });
 
   it('leaves the unused Semis size of a shared Final alone', () => {

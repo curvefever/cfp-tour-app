@@ -8,7 +8,14 @@ import { isPoolingRound } from './pooling';
 import { applyMatchFormats } from './round-match-formats';
 import { rosterKeys } from './roster';
 import { buildScheduleRounds, getMinimumBracketUnits } from './schedule-generation';
-import { eliminationRound, semisSizeOf, semisSizeRefusal, smallestSemisSize } from './single-elimination';
+import {
+  defaultSemisSize,
+  eliminationRound,
+  semisSizeOf,
+  semisSizeRefusal,
+  smallestSemisSize,
+  typedSemisSize,
+} from './single-elimination';
 import { generatedConfig } from './generated-config';
 import type { MaterializedGamemodeConfig, TournamentRound, TournamentState } from './types';
 
@@ -115,14 +122,22 @@ function eliminationTargetList(rounds: TournamentRound[]): number[] {
   return rounds.filter(isEliminationRound).map((round) => round.advTotal);
 }
 
-/** Whether a typed Semis size would contradict the list, and so keep the settings from generating again. */
-function contradictsTypedSemis(
+/**
+ * The Semis size field of the settings snapshot after an edit. A typed size the edit no longer plays would keep the
+ * copied settings from generating: it is cleared when a list says the size or the default is the same, else rewritten.
+ */
+function semisOverrideAfter(
   state: Pick<TournamentState, 'settings' | 'scheduleLogic'>,
   targets: number[] | undefined,
-): boolean {
-  if (state.scheduleLogic !== 'single-elimination' || !targets?.length) return false;
-  const typed = state.settings?.semisOverride?.trim();
-  return !!typed && Number(typed) !== targets.at(-1);
+  { semisSize, roomSize }: Partial<MaterializedGamemodeConfig>,
+  qualAdv: number | undefined,
+): string {
+  const written = state.settings?.semisOverride ?? '';
+  const typed = typedSemisSize(state);
+  if (state.scheduleLogic !== 'single-elimination' || typed === null) return written;
+  if (targets?.length) return typed === targets.at(-1) ? written : '';
+  if (qualAdv === undefined || typed <= qualAdv || !roomSize) return written;
+  return semisSize === defaultSemisSize(roomSize, qualAdv) ? '' : String(semisSize);
 }
 
 /** The config and the settings snapshot with the elimination targets (and the qualification count) written; the config keeps the type it came with. */
@@ -140,14 +155,15 @@ function syncSettings<Config extends Partial<MaterializedGamemodeConfig>>(
     ...state.settings,
     eliminationRoundTargets: targets?.join(',') ?? '',
     ...(qualAdv !== undefined ? { qualAdv: String(qualAdv) } : {}),
-    ...(contradictsTypedSemis(state, targets) ? { semisOverride: '' } : {}),
+    semisOverride: semisOverrideAfter(state, targets, state.gamemodeConfig, qualAdv),
   };
   return { gamemodeConfig, settings };
 }
 
 /**
  * The Semis size of a bracket rebuilt while pooling runs. Single elimination takes the list's last value, else the
- * size the organiser typed in Setup, else the default for the new entry count; a shared Final keeps what it stored.
+ * size the organiser typed in Setup (everyone who enters when that is fewer), else the default for the new entry
+ * count; a shared Final keeps what it stored.
  */
 function poolingSemisSize(
   state: TournamentState,
@@ -156,8 +172,13 @@ function poolingSemisSize(
   bracketEntryCount: number,
 ): number {
   if (state.scheduleLogic !== 'single-elimination') return config.semisSize;
-  const typed = state.settings?.semisOverride?.trim() ? config.semisSize : null;
-  return semisSizeOf({ targets, typed, roomSize: config.roomSize, bracketEntryCount });
+  const size = semisSizeOf({
+    targets,
+    typed: typedSemisSize(state),
+    roomSize: config.roomSize,
+    bracketEntryCount,
+  });
+  return Math.min(size, bracketEntryCount);
 }
 
 function parseQualAdv(text: string, bounds: { min: number; max: number }): number | string {

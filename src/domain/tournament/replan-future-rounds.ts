@@ -6,7 +6,19 @@ import { firstRoundLeft } from './redraw';
 import { validateRoomCap } from './room-distribution';
 import { rosterKeys } from './roster';
 import { buildScheduleRounds } from './schedule-generation';
-import type { TournamentState } from './types';
+import { typedSemisSize } from './single-elimination';
+import type { MaterializedGamemodeConfig, TournamentState } from './types';
+
+/**
+ * The Semis size to plan with: the one typed in Setup, else two full rooms; the bracket caps either at who enters it.
+ * With a survivors list, in another schedule or without a settings snapshot, the stored size.
+ */
+function plannedSemisSize(state: TournamentState, config: MaterializedGamemodeConfig): number {
+  if (state.scheduleLogic !== 'single-elimination' || !state.settings || config.explicitTargets) {
+    return config.semisSize;
+  }
+  return typedSemisSize(state) ?? 2 * config.roomSize.ideal;
+}
 
 /**
  * The rounds not yet reached, planned again for the roster count after a unit leaves or a reserve joins. A round drawn
@@ -32,7 +44,7 @@ export function rebuildFutureRounds(state: TournamentState): TournamentState | n
       ...groupSettingsOfCfg(state.cfg),
       ...(state.cfg.groupExit ? { groupExit: state.cfg.groupExit } : {}),
     },
-    format: config,
+    format: { ...config, semisSize: plannedSemisSize(state, config) },
     roster: rosterKeys(state.players),
   });
   // A builder that refuses is not caught here, as before: the message is the builder's own.
