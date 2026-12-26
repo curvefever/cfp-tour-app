@@ -6,6 +6,52 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## H19: an odd Final plays, and the Semis is planned for who enters the bracket (built — 2026-12-26)
+
+Two leftovers of the Semis size rules, both older than them. One stage.
+
+**An odd Final stopped the tournament.** Head to head with "Bye" and a typed Final of 3, 5, 7 or 9 generated, but Next Round from the Semis answered "an odd number of players (5) would be heading into the Final". Only "Bye" did this: "None" and "Flex" played the same Final as one room. Withdrawals reached it too (a planned Final of 4 left with 3).
+
+*Cause:* `chooseByes` (`transitions.ts`) treated the Final as a round of pairs that needs a bye, then refused because a Final can't give one. The Final is always one room, so it is now skipped. One unit left for the Final is still stopped, by `fitRoundToPool`. The reason `malformed-final` stays for double elimination.
+
+**The Semis size was not worked out again when fewer or more units entered the bracket.** Single elimination, FFA:
+
+| Case | Plan shown before | Played before | With the change (plan and play) |
+|---|---|---|---|
+| 37 registered, Semis 16 typed, "Advance to bracket" 24 lowered to 14 | Semis 16 (8, 8) | Semis 14 (7, 7) | Semis 14 (7, 7) |
+| the same with Semis 20 typed, lowered to 18 | Semis 20 (7, 7, 6) | Semis 18 (6, 6, 6) | Semis 18 (6, 6, 6) |
+| no pooling phase, 17 registered, 3 withdraw in the warm-ups | Semis 16 (8, 8) | Semis 14 (7, 7) | Semis 14 (7, 7) |
+| no pooling phase, 14 registered, 2 join in the warm-ups | 16 (8, 8), Semis 14 (7, 7) | the same | Semis 16 (8, 8), as Setup plans 16 |
+
+In the first two, "Copy settings" was refused afterwards ("Semis size override (16) can't exceed the number advancing to the bracket (14)").
+
+*Cause:* the size stored at generation was used as it was, whatever number entered the bracket.
+
+**The organiser's decisions (2026-12-26):** an odd Final plays as one room, whatever the odd-count strategy; when fewer units enter the bracket than the typed Semis size, everyone who enters plays the Semis (a Semis of 18, not a round of 18 and then the app's Semis of 16).
+
+**Decided in planning, open to correction:**
+
+- After "Advance to bracket" is lowered below the typed size, the settings kept for "Copy settings" hold what is played: the field is emptied when the app would pick that size itself (14), else rewritten (18). So lowering 24 to 14 by mistake and going back gives the Semis of 16 again, by the app's default.
+- A withdrawal or a joiner never changes the kept settings: they describe the tournament for its original head count.
+- The rule Setup refuses a Semis by judges the size really played. 1v1, Semis 10 and Final 6 typed: lowering to 8 gives a Semis of 8; 9 and 7 are refused as a player alone, where they were saved before with a wrong plan.
+
+**The change.** `singleEliminationBracketPhase` caps the planned Semis at who enters (`semisSizeFor`), except when no more enter than the Final seats or a survivors list decides. `typedSemisSize` is the one reader of the typed size. `rebuildFutureRounds` plans with the typed size, else two full rooms (`plannedSemisSize`). The live edit caps the same way and writes the kept field (`semisOverrideAfter`).
+
+**Also refused now: a blank list saved after withdrawals with no pooling phase.** The last rule reaches "Save advancement" there too, although the organiser can't change the head count: with a typed size, 1v1 left with 7 players refuses "A Semis of 7 players would leave a player alone in a room.", and a field no larger than the Final refuses "must be larger than the Final". The old code saved it (the plan it showed was wrong). Play is unaffected, and a typed survivors list is judged by its own last number. Found by the sweep below.
+
+**Testing.**
+- `odd-final.test.ts` (new): typed Finals of 2, 3, 4, 5, 7 and 9 in 1v1, 3 and 5 in 2v2 and 3 in 3v3 with "Bye" at 31, 37, 43 and 53; a Final of 5 scored (five places, one winner); three withdrawals in the Semis (a Final of 3; one player left is stopped); the byes of a pooling and an elimination round at the four counts.
+- `semis-size-replan.test.ts` (new): withdrawals (14 play the Semis; 8 play it, then a Final of 7), the Semis given back after a save and joiners, joiners with no size typed (14+2, 13+5, 2v2v2v2 7+1), a survivors list and no settings snapshot keep the stored size.
+- `live-advancement-edit.test.ts`: at 31, 37, 43 and 53, typed 16 lowered to 14 and 13 and typed 20 lowered to 18 (plan, kept field, Semis really played, copied settings); 16 to 14 and back; the 1v1 refusals; a shared Final's field.
+- Before the change 54 of the new cases failed.
+- A trial sweep, not kept, 3904 small fields with units leaving or joining (1v1, 2v2, FFA, 2v2v2v2; 9 to 37; typed Semis and Final sizes), old code against new, to the Final: no play stops that did not stop before, with or without a points table; without one, about a thousand that stopped on the odd Final now play. With a points table the sweep, which saves "Advance to bracket" no higher than who is left, found no newly refused save.
+- Related tests: 374 files, 10789 passed, 2 skipped.
+- Full suite: pending (shared code changed; the review runs it).
+
+**Out of scope.** "Advance to bracket" left above the head count by withdrawals (the plan still shows it and Next Round fits it, `docs/rules.md`); "Advance to bracket" following joiners after a table; both double eliminations, the Custom bracket, the layered bracket and the ladder; the default Semis and Final sizes; rewriting stored tournaments.
+
+---
+
 ## H20: points by hand Set in the ✎ box follow a rename (built — 2026-12-26)
 
 FFA 37, Round 1 is a past room. An admin opens its ✎ box and presses Set on 2 points for Rex; before they press Save, another admin renames Rex to Max.

@@ -7,13 +7,12 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **H19**, what the Semis size rules left open.
-2. **A2**.
-3. **I3b**, the full Setup rework, then **I5**.
-4. **J4**.
-5. **G3**, then **G1**.
-6. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
-7. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
+1. **A2**.
+2. **I3b**, the full Setup rework, then **I5**.
+3. **J4**.
+4. **G3**, then **G1**.
+5. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
+6. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
 **Later, bigger or unclear:** I4, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
 
@@ -48,9 +47,6 @@ A bundle groups entries that touch the same files or answer the same question, c
   - **Idea — The big ones, for a scoping session with the organiser first**: named saved templates; a starter wizard (a shape and a count in, a graph that adds up out); a drag-and-drop canvas.
 
 ### H. Safety on a tournament day, and the tournament's lifecycle (`live-sync.ts`, `tournaments/`, the permission check)
-- **H19. Gap — Left open by the Semis size rules** (both older than those rules):
-  - A head-to-head Final of an odd size typed (3, 5, 7, 9) generates, but Next Round then stops: "an odd number of players (5) would be heading into the Final".
-  - FFA 37 with a Semis of 16 typed, then "Advance to bracket" lowered live from 24 to 14 with a blank list: the plan shows a Semis of 16 (8, 8), Next Round plays the 14 who arrive (7, 7), and the copied settings are refused.
 - **H3. To do — "Unofficial" tournaments, and admins limited to them**: a visible, listed mark for a tournament outside the official tour; later, a role below Tour Host with admin rights on Unofficial tournaments only, checked per tournament on the server (`requireTourAdminPermission`). With it, "Login tokens" under "Waiting on CFP".
 
 ### I. Screens and texts
