@@ -27,7 +27,7 @@ In the first two, "Copy settings" was refused afterwards ("Semis size override (
 
 *Cause:* the size stored at generation was used as it was, whatever number entered the bracket.
 
-**The organiser's decisions (2026-12-26):** an odd Final plays as one room, whatever the odd-count strategy; when fewer units enter the bracket than the typed Semis size, everyone who enters plays the Semis (a Semis of 18, not a round of 18 and then the app's Semis of 16).
+**The organiser's decisions (2026-12-26):** an odd Final plays as one room, whatever the odd-count strategy; when fewer units enter the bracket than the typed Semis size, everyone who enters plays the Semis (a Semis of 18, not a round of 18 and then the app's Semis of 16). Keep the new "Save advancement" refusal (below), knowing its cost, rather than let the blank save through: it is the same rule Setup applies, the case is rare, and another list can usually be typed.
 
 **Decided in planning, open to correction:**
 
