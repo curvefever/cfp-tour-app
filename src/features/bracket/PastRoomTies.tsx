@@ -3,11 +3,10 @@ import { isTieResolved } from '../../domain/tournament/advancement';
 import { isPoolingRound } from '../../domain/tournament/pooling';
 import { detectTieBreaks, type RoomTieCluster } from '../../domain/tournament/room-ties';
 import { unitDisplay } from '../../domain/tournament/roster';
-import { setRoomTieDecision } from '../../domain/tournament/score-edits';
 import { heldTieDecision, roomKeyPrefix, type TieDecision } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
 import { Button, ButtonRow } from '../../components/ui';
-import { whileTied, type DraftEdit } from './correction-draft';
+import { tieDecisionEdit, type DraftEdit } from './correction-draft';
 import { tieOrderText } from './decided-chips';
 import { TakeBackChip } from './TakeBackChip';
 
@@ -75,9 +74,8 @@ export function PastRoomTies({
 }) {
   return roomTies(draft, roundIndex, room).map(([key, tie]) => {
     const { ranked, shared } = heldTieDecision(draft, key, tie);
-    const tied = tie.players.map(({ name }) => name);
-    const decide = (decision: TieDecision) =>
-      setDraft(whileTied(roundIndex, key, tied, (current) => setRoomTieDecision(current, key, decision)));
+    const asked = { shown: draft, roundIndex, room, key, tie };
+    const decide = (decision: TieDecision) => setDraft(tieDecisionEdit(asked, decision));
     return (
       <div className='contents' key={key}>
         {isTieResolved(key, tie, draft) ? null : (

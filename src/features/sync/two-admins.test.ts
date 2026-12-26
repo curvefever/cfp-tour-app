@@ -4,13 +4,14 @@ import { atEntry, indexOf, scoreRound } from '../../domain/tournament/__tests__/
 import { withDependencyPlay } from '../../domain/tournament/__tests__/qual-waterfall';
 import { UPPER_LOWER_GRAPH } from '../../domain/tournament/__tests__/upper-lower-graph';
 import { addAnnotation } from '../tournaments/annotations';
-import { correctionSave } from '../bracket/correction-draft';
+import { correctionSave, tieDecisionEdit } from '../bracket/correction-draft';
 import { answerAbsence } from '../../domain/tournament/absence-answers';
 import { addWalkUpIndividual } from '../../domain/tournament/reserves';
 import { isCurrentRound } from '../../domain/tournament/round-columns';
 import { createTournamentRuntime } from '../../domain/tournament/runtime';
 import { goBack } from '../../domain/tournament/go-back';
 import { moveUnitToRoom } from '../../domain/tournament/lineup-edit';
+import { detectTieBreaks } from '../../domain/tournament/room-ties';
 import { swapTeamMember } from '../../domain/tournament/member-swaps';
 import { setFinalScore, setRoomTieDecision, setRoundScore } from '../../domain/tournament/score-edits';
 import { finalScoreKey, parseScoreKey, scoreKey } from '../../domain/tournament/scoring';
@@ -1640,23 +1641,29 @@ describe.each([31, 37, 43, 53])('two corrections of one past room (%i players)',
     expect(b.reports.map((report) => report.changeDropped)).toEqual([true]);
   });
 
-  it('stores a tie one admin decides again, and keeps it over a third decision saved before it arrived', async () => {
-    const { a, b } = pastRound();
-    const units = storedTournament()
+  const key = 'r0-rm1-s90001';
+
+  const unitsOfRoomA = () =>
+    storedTournament()
       .assignments[0].filter((entry) => entry.room === 1)
       .map((entry) => entry.name);
-    const key = 'r0-rm1-s90001';
-    /** A Save of the box: `scores` typed, and the tie of the room's first two seats decided. */
-    const decides = (ranked: string[], shared: string[], ...scores: Redo[]) =>
-      correctionSave(
-        {
-          roundIndex: 0,
-          room: 1,
-          edits: [...scores, (current) => setRoomTieDecision(current, key, { ranked, shared })],
-        },
-        Date.now(),
-      ).redo;
-    const firstOfTie = (state: TournamentState) => (state.tieResolutions[key] as string[])[0];
+
+  /** A Save of the box: `scores` typed, and the tie of the room's first two seats decided. */
+  const decides = (ranked: string[], shared: string[], ...scores: Redo[]) =>
+    correctionSave(
+      {
+        roundIndex: 0,
+        room: 1,
+        edits: [...scores, (current) => setRoomTieDecision(current, key, { ranked, shared })],
+      },
+      Date.now(),
+    ).redo;
+
+  const firstOfTie = (state: TournamentState) => (state.tieResolutions[key] as string[])[0];
+
+  it('stores a tie one admin decides again, and keeps it over a third decision saved before it arrived', async () => {
+    const { a, b } = pastRound();
+    const units = unitsOfRoomA();
 
     a.change(decides([units[0]], [], entered(first, 90001), entered(second, 90001)));
     await a.send();
@@ -1674,5 +1681,26 @@ describe.each([31, 37, 43, 53])('two corrections of one past room (%i players)',
     expect(firstOfTie(storedTournament())).toBe(units[1]);
     expect(firstOfTie(a.shown())).toBe(units[1]);
     expect(a.reports.map((report) => report.changeDropped)).toEqual([true]);
+  });
+
+  it('drops a tie decided in the box when a rename got there first, and tells the admin', async () => {
+    const { a, b } = pastRound();
+    const units = unitsOfRoomA();
+    a.change(decides([units[0]], [], entered(first, 90001), entered(second, 90001)));
+    await a.send();
+    b.deliver();
+    const shown = b.shown();
+    const tie = detectTieBreaks(0, shown.rounds[0], shown)[key];
+    const asked = { shown, roundIndex: 0, room: 1, key, tie };
+    const pick = tieDecisionEdit(asked, { ranked: [units[1]], shared: [] });
+    a.change((current) => renameIndividual(current, units[1], 'Renamed Elsewhere'));
+    await a.send();
+
+    b.change(correctionSave({ roundIndex: 0, room: 1, edits: [pick] }, Date.now()).redo);
+    await b.sendOutdated();
+
+    expect(firstOfTie(storedTournament())).toBe(units[0]);
+    expect(storedTournament().scoreCorrections).toHaveLength(1);
+    expect(b.reports.map((report) => report.changeDropped)).toEqual([true]);
   });
 });

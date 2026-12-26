@@ -856,6 +856,23 @@ describe.each([31, 37, 43, 53])('a tie stored in a past room, decided again (FFA
     }
   });
 
+  it('a tie with a third unit typed into it, or one typed out of it, is not recorded', () => {
+    const third = placesOf(state, 0, 1)[2];
+    const joined = corrected(state, {
+      roundIndex: 0,
+      room: 1,
+      scores: { [seatOf(state, 0, third)]: score },
+      tieDecisions: [{ key, picks: [third, a] }],
+    });
+    const parted = corrected(state, { roundIndex: 0, room: 1, scores: { [seatOf(state, 0, b)]: 1 } });
+
+    expect(placesOf(joined, 0, 1).slice(0, 3)).toEqual([third, a, b]);
+    for (const result of [joined, parted]) {
+      expect(result.scoreCorrections).toHaveLength(1);
+      expect(result.scoreCorrections?.[0]).not.toHaveProperty('ties');
+    }
+  });
+
   it('a tie the typed scores make is not recorded: the scores say it', () => {
     const open = levelFirstTwo(played, 0, 1);
     const scores = { [seatOf(played, 0, open.b)]: open.state.scores[seatOf(open.state, 0, open.b)] };

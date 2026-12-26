@@ -6,14 +6,16 @@ import {
   type PastRoomResult,
   type PastRoomTieDecision,
 } from '../../domain/tournament/past-room-corrections';
-import { detectTieBreaks } from '../../domain/tournament/room-ties';
+import { detectTieBreaks, type RoomTieCluster } from '../../domain/tournament/room-ties';
 import {
   decidedOrder,
   heldTieDecision,
   roomKeyPrefix,
   scoredTeamSize,
   scoreKeysForPosition,
+  type TieDecision,
 } from '../../domain/tournament/scoring';
+import { setRoomTieDecision } from '../../domain/tournament/score-edits';
 import { isPoolingRound } from '../../domain/tournament/pooling';
 import type { TournamentState } from '../../domain/tournament/types';
 import { holdsSeat } from '../sync/score-seats';
@@ -32,12 +34,15 @@ const ofRoom = <T>(map: Record<string, T>, prefix: string) =>
     ),
   );
 
+const unitsOfRoom = (state: TournamentState, roundIndex: number, room: number): string[] =>
+  (state.assignments[roundIndex] ?? []).filter((entry) => entry.room === room).map(({ name }) => name);
+
 /** The decided ties of a pooling room by key, their units as seats: a rename changes nothing. A bracket room's box decides none. */
 function tieValues(state: TournamentState, roundIndex: number, room: number) {
   const round = state.rounds[roundIndex];
   if (!isPoolingRound(round)) return {};
-  const seats = (state.assignments[roundIndex] ?? []).filter((entry) => entry.room === room);
-  const seatsOf = (names: string[]) => names.map((name) => seats.findIndex((entry) => entry.name === name));
+  const units = unitsOfRoom(state, roundIndex, room);
+  const seatsOf = (names: string[]) => names.map((name) => units.indexOf(name));
   const prefix = roomKeyPrefix(roundIndex, room);
   const ties = Object.entries(detectTieBreaks(roundIndex, round, state)).filter(([key]) =>
     key.startsWith(prefix),
@@ -91,14 +96,37 @@ export function handedOver(
     .some((key) => !holdsSeat(seen, state, `scores/${key}`));
 }
 
-/** What the box decided on a tie: it counts only while exactly the units it was asked for are tied. */
-export const whileTied =
-  (roundIndex: number, key: string, tied: readonly string[], edit: DraftEdit): DraftEdit =>
-  (current) => {
+/** A tie of a room, on the state the box shows when its decision is made. */
+export interface AskedTie {
+  shown: TournamentState;
+  roundIndex: number;
+  room: number;
+  key: string;
+  tie: RoomTieCluster;
+}
+
+/**
+ * A decision on a tie made in the box. Its units are remembered by seat, so it follows a rename. It counts only while
+ * exactly the seats it was asked for are tied.
+ */
+export function tieDecisionEdit(
+  { shown, roundIndex, room, key, tie }: AskedTie,
+  decision: TieDecision,
+): DraftEdit {
+  const before = unitsOfRoom(shown, roundIndex, room);
+  const seatsOf = (names: string[]) => names.map((name) => before.indexOf(name));
+  const tied = seatsOf(tie.players.map(({ name }) => name));
+  const [ranked, shared] = [decision.ranked, decision.shared].map(seatsOf);
+  return (current) => {
+    const units = unitsOfRoom(current, roundIndex, room);
+    const named = (seats: number[]) => seats.map((seat) => units[seat]);
     const now = detectTieBreaks(roundIndex, current.rounds[roundIndex], current)[key]?.players ?? [];
-    const same = now.length === tied.length && now.every(({ name }) => tied.includes(name));
-    return same ? edit(current) : current;
+    const asked = named(tied);
+    const same = now.length === asked.length && now.every(({ name }) => asked.includes(name));
+    const whole = { ranked: named(ranked), shared: named(shared) };
+    return same ? setRoomTieDecision(current, key, whole) : current;
   };
+}
 
 /** The room's score keys with the draft's value for each (no value for one the draft dropped). */
 function draftScores(state: TournamentState, draft: TournamentState, prefix: string) {

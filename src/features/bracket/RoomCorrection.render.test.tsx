@@ -1352,6 +1352,55 @@ describe.each([
     press(/ played$/);
     expect(chip(order(0, 1))).toBeTruthy();
   });
+
+  // A team is keyed by its id, so only a player's rename changes the name of a unit.
+  const itRenames = it.runIf(build === afterFirstRound);
+
+  itRenames('keeps my pick for a player renamed meanwhile, and Save stores it', () => {
+    const { view, replace, start, units, label, chip, takeBack, pick, stored } = open(2, [0]);
+    takeBack();
+    pick(1);
+
+    replace(renameIndividual(start, units[1], 'Renamed Elsewhere'));
+
+    expect(chip(`Renamed Elsewhere > ${label(0)}`)).toBeTruthy();
+    expect(view.queryByText('Another admin corrected this room meanwhile.')).toBeNull();
+    saveBox(view);
+    expect(stored()).toEqual(['Renamed Elsewhere']);
+  });
+
+  itRenames('keeps my share of a tie asked again by a typed score, when a player of it is renamed', () => {
+    const { view, replace, start, units, label, chip, press, type, stored } = open(2, [0]);
+    type(0, '1');
+    type(0, '90000');
+    press('Share points');
+
+    replace(renameIndividual(start, units[1], 'Renamed Elsewhere'));
+
+    expect(chip(`${label(0)} = Renamed Elsewhere shared`)).toBeTruthy();
+    saveBox(view);
+    expect(stored().slice(0, 3)).toEqual([SHARED_TIE_MARK, units[0], 'Renamed Elsewhere']);
+  });
+
+  it('gives a tie that is only shared its chip, with ↺', () => {
+    const { view, label, chip, press, takeBack } = open(2, [0]);
+    takeBack();
+    press('Share points');
+    expect(chip(`${label(0)} = ${label(1)} shared`)).toBeTruthy();
+    takeBack();
+    expect(view.getByText(/^Tied on /)).toBeTruthy();
+  });
+
+  it('says nothing about a tie only I changed, when they changed a score of the room', () => {
+    const { view, replace, start, takeBack, pick } = open(2, [0]);
+    takeBack();
+    pick(1);
+
+    replace(theirCorrection(start, { [keysOfSeat(start, 2)[0]]: 4 }));
+
+    expect(view.getByText('Another admin corrected this room meanwhile.')).toBeTruthy();
+    expect(view.queryByText(/^The tie on /)).toBeNull();
+  });
 });
 
 describe('a stored tie under the open box, and in a bracket room', () => {
