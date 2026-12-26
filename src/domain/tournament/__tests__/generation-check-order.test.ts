@@ -397,7 +397,7 @@ const PAIRS: Array<[CheckName, CheckName, Attempt?]> = [
     { form: { semisOverride: '50', finalOverride: '60' } },
   ],
   ['semisOverrideAboveEntrants', 'eliminationTargetsBad'],
-  ['finalOverrideAboveDefaultSemis', 'eliminationTargetsBad'],
+  ['finalOverrideAboveDefaultSemis', 'seedingOverridesWithoutTargets'],
   ['doubleEliminationTooFewEntrants', 'grandFinalTargetNotPositive'],
   [
     'lbQualifiersOutOfRange',
@@ -429,7 +429,8 @@ const PAIRS: Array<[CheckName, CheckName, Attempt?]> = [
  * - the same field or a field with one value per check: swiss and group stage (`poolingPhase`); the group size
  *   limits; the Advance-to-bracket number; the non-counting rounds; the points table's four checks; the match
  *   results' "not allowed" and its two settings; the Final override and the default Semis (the last needs no
- *   Semis override); the three seeding-override checks that depend on whether targets are set.
+ *   Semis override); the default Semis and the typed targets (it needs none typed); the three seeding-override
+ *   checks that depend on whether targets are set.
  * - a format that is head to head and one that isn't: group stage and its size limits; double elimination and its
  *   Flex check; match results and double elimination's head-to-head check.
  * - branches of one if/else: the Qual-source graph, the Groups-source graph and the plain "Advance to bracket"

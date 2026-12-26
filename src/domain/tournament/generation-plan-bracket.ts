@@ -63,9 +63,11 @@ export function planSizeOverrides(
       `Semis size override (${semisOverride}) can't exceed the ${config.poolingPhase !== 'none' ? 'number advancing to the bracket (' : 'registered count ('}${overrideEntryCount}) — there'd be nothing left to eliminate down to it.`,
     );
   }
-  // An oversized finalOverride is checked against semisOverride when that is set;
-  // with no semisOverride it is checked against the derived default Semis size.
-  if (schedule === 'single-elimination' && finalOverride && !semisOverride) {
+  // An oversized finalOverride is checked against semisOverride when that is set, and against the derived
+  // default Semis size when nothing says how many play the Semis. A Survivors list does say it: its last
+  // number is judged against the Final once the list is parsed (semisSizeRefusal).
+  const listsSurvivors = form.eliminationRoundTargets.trim() !== '';
+  if (schedule === 'single-elimination' && finalOverride && !semisOverride && !listsSurvivors) {
     if (finalOverride > semisDefault) {
       return refuse(
         `Final size override (${finalOverride}) can't exceed the default Semis size (${semisDefault}) — there'd be nothing left to eliminate down to it. Set a Semis size override too if you want a larger Semis.`,

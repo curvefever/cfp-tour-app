@@ -9,13 +9,11 @@ import { scoreCurrentRound, scoreThenPress } from './play-through';
 import { fixedIdSource, rosterFor, startedState } from './test-fixtures';
 
 function build(count: number, overrides: Parameters<typeof createDefaultSetup>[0]): TournamentState {
+  const setup = createDefaultSetup({ gameFormat: 'ffa-individual', ...overrides });
   return startedState(
     generateTournament(
-      createDefaultTournamentState({
-        confirmedCount: count,
-        players: Array.from({ length: count }, (_, index) => `P${index + 1}`),
-      }),
-      createDefaultSetup({ gameFormat: 'ffa-individual', ...overrides }),
+      createDefaultTournamentState({ confirmedCount: count, players: rosterFor(setup.gameFormat, count) }),
+      setup,
       createTournamentRuntime({ ids: fixedIdSource() }),
     ),
   );
@@ -182,7 +180,7 @@ describe('advancement edit: the Semis size', () => {
   function expectCopyToGenerateTheSame(state: TournamentState) {
     const copied = applyTournamentSettings(createDefaultSetup(), state.settings!);
     const result = generateTournament(
-      createDefaultTournamentState({ confirmedCount: 37, players: rosterFor('ffa-individual', 37) }),
+      createDefaultTournamentState({ confirmedCount: 37, players: rosterFor(copied.gameFormat, 37) }),
       copied,
       createTournamentRuntime({ ids: fixedIdSource() }),
     );
@@ -220,6 +218,14 @@ describe('advancement edit: the Semis size', () => {
     }
   });
 
+  it('keeps a typed Semis size that is not the default through a blank list', () => {
+    const edited = poolingEdit(start({ semisOverride: '12' }), '');
+    expect(edited.gamemodeConfig.semisSize).toBe(12);
+    expect(semisOf(edited)).toMatchObject({ players: 12, rooms: [6, 6] });
+    expect(edited.settings?.semisOverride).toBe('12');
+    expectCopyToGenerateTheSame(edited);
+  });
+
   it('clears a typed Semis size a list saved while pooling contradicts, and copies the settings', () => {
     const edited = poolingEdit(start({ semisOverride: '16' }), '20,12');
     expect(edited.settings?.semisOverride).toBe('');
@@ -241,6 +247,34 @@ describe('advancement edit: the Semis size', () => {
     const edited = unwrap(applyAdvancementEdit(base, { kind: 'bracket', targets: values }));
     expect(edited.settings?.semisOverride).toBe('16');
     expectCopyToGenerateTheSame(edited);
+  });
+
+  /** 1v1, 31 of 37 in the bracket, with a typed Semis of 8 before a Final of 6: above the default Semis of 4. */
+  const duel = () =>
+    start({ gameFormat: 'individual-1v1', qualAdv: '31', semisOverride: '8', finalOverride: '6' });
+
+  function expectDuelCopy(edited: TournamentState, semisSize: number) {
+    expect(semisOf(edited)).toMatchObject({ players: semisSize, advTotal: 6 });
+    expect(edited.settings?.semisOverride).toBe('');
+    expectCopyToGenerateTheSame(edited);
+  }
+
+  it.each([
+    ['12', 12],
+    ['12,10', 10],
+  ])(
+    'copies the settings of a Final above the default Semis after %s is saved while pooling',
+    (list, size) => {
+      const edit = { kind: 'pooling' as const, qualAdv: '31', targetsText: list };
+      expectDuelCopy(unwrap(applyAdvancementEdit(duel(), edit)), size);
+    },
+  );
+
+  it.each([10, 12])('copies those settings after a mid-bracket edit ends the list at %i', (size) => {
+    const base = playToFirstElimination(duel());
+    const values = bracketScope(base).rounds.map((entry) => entry.advTotal);
+    values[values.length - 1] = size;
+    expectDuelCopy(unwrap(applyAdvancementEdit(base, { kind: 'bracket', targets: values })), size);
   });
 
   it('leaves the unused Semis size of a shared Final alone', () => {
@@ -387,6 +421,13 @@ describe('advancement edit: single-elimination bracket', () => {
       ok: false,
       error: 'The Semis (8 players) must be larger than the Final (8 players): at least 9.',
     });
+  });
+
+  it('gives 4 teams as the smallest 2v2 Semis: 3 would leave a team alone', () => {
+    const state = playToFirstElimination(
+      build(31, { gameFormat: 'team-2v2', scheduleLogic: 'single-elimination', poolingPhase: 'none' }),
+    );
+    expect(bracketScope(state).minSemisSize).toBe(4);
   });
 
   it('keeps each later round seeding override', () => {

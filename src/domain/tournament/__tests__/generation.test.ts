@@ -2053,6 +2053,36 @@ describe('single elimination: one Semis size', () => {
     );
   });
 
+  /** 1v1 with 13 in the bracket and a Final of 6, above the default Semis of 4. */
+  const duel = (setup: Setup): Setup => ({
+    gameFormat: 'individual-1v1',
+    poolingPhase: 'qual-table',
+    qualAdv: '13',
+    finalOverride: '6',
+    ...setup,
+  });
+
+  it.each([31, 37, 43, 53])(
+    'takes a Final above the default Semis under a list, at %i registered',
+    (count) => {
+      const state = generated(count, duel({ eliminationRoundTargets: '8' }));
+      expect(state.rounds.find((round) => round.isSemis)).toMatchObject({ players: 8, advTotal: 6 });
+      expect(state.gamemodeConfig).toMatchObject({ semisSize: 8, finalSize: 6 });
+    },
+  );
+
+  it('refuses that Final against the default Semis where neither a list nor a size is typed', () => {
+    expect(refusal(37, duel({}))).toBe(
+      "Final size override (6) can't exceed the default Semis size (4) — there'd be nothing left to eliminate down to it. Set a Semis size override too if you want a larger Semis.",
+    );
+  });
+
+  it.each(['6', '4'])('refuses the list %s under that Final, by its Semis', (eliminationRoundTargets) => {
+    expect(refusal(37, duel({ eliminationRoundTargets }))).toBe(
+      `The Semis (${eliminationRoundTargets} players) must be larger than the Final (6 players): at least 8.`,
+    );
+  });
+
   it.each([
     ['ffa-individual', 'qual-table', 31, '7+7+7>18, 6+6+6>16, Semis 8+8>8, Final 8>1'],
     ['ffa-individual', 'qual-table', 37, '7+7+7+7>23, 8+8+7>19, 7+6+6>16, Semis 8+8>8, Final 8>1'],
