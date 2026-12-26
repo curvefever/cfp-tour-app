@@ -79,6 +79,12 @@ describe('the app’s plan for a new FFA tournament', () => {
     expect(linesOf({ ...ffa, semisOverride: '13' }, 37)).toContain('Semis: 13 players (7 · 6) (typed)');
   });
 
+  it('tags the Semis a typed survivor list ends at as typed', () => {
+    expect(linesOf({ ...ffa, eliminationRoundTargets: '20' }, 37)).toContain(
+      'Semis: 20 players (7 · 7 · 6) (typed)',
+    );
+  });
+
   it.each([
     ['0', 'none'],
     ['2', 'the first 2 rounds'],

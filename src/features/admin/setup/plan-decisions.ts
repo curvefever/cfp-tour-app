@@ -102,7 +102,8 @@ function sizeDecisions(form: GenerationForm, { state }: GeneratedPreview): PlanD
   if (semis) {
     // The override counts units, so the line shows the rooms they make too.
     const text = `${semis.players} ${units} (${roomsText(semis.rooms)})`;
-    lines.push(decision('Semis', text, isTyped(form.semisOverride)));
+    const typed = isTyped(form.semisOverride) || isTyped(form.eliminationRoundTargets);
+    lines.push(decision('Semis', text, typed));
   }
   if (final) lines.push(decision('Final', `${final.players} ${units}`, isTyped(form.finalOverride)));
   return lines;
