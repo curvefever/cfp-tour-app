@@ -38,7 +38,7 @@ Seen on the old code at FFA 31, 37, 43 and 53; the order moves points (the two u
 - `correction-text.test.ts`: the details with `ties` alone and beside changes; the new line with an order and a share, and none for the same order or a half-picked tie.
 - On the code before, 40 of the new cases failed; those that passed guard behaviour that was already right.
 - Added after review: a pick, and a share of a tie asked again by a typed score, both kept through a player's rename (FFA only: a team is keyed by its id); the chip and ↺ of a tie that is only shared; no line for a tie only this admin changed; no `ties` for a tie with a third unit typed into it or one typed out of it. Each fails with the line it covers broken.
-- Full suite: pending.
+- Full suite: passed on `19aa4267` (471 files, 12003 tests passed, 2 skipped: the rename cases for teams), at the final review, run in three shards at the same time with two workers each, all exit 0.
 
 **Out of scope.** Ties of a bracket room, a best place or the fair cut (who went on is kept, and the box asks nothing); the order a tie had before, in the correction's details; two ✎ Saves of one room at the same moment (the second is still dropped whole and told); the Decided strip of the round in play, apart from sharing the chip.
 
