@@ -9,12 +9,13 @@ The organiser's order. One implementer builds at a time (every build lands on `t
 
 1. **H17**, a score replaced or lost unseen after a failed send.
 2. **H18**, a stored tie that keeps its order after a ✎ Save.
-3. **A2**.
-4. **I3b**, the full Setup rework, then **I5**.
-5. **J4**.
-6. **G3**, then **G1**.
-7. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
-8. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
+3. **H19**, what the Semis size rules left open.
+4. **A2**.
+5. **I3b**, the full Setup rework, then **I5**.
+6. **J4**.
+7. **G3**, then **G1**.
+8. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
+9. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
 **Later, bigger or unclear:** I4, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
 
@@ -61,6 +62,10 @@ A bundle groups entries that touch the same files or answer the same question, c
   - Read in the code, not tested: with the tie as the only change, Save stores nothing (no score, answer or points by hand changed); with nothing picked after the tie was remade, Save goes through with the stored order although the box asks.
   - Two admins who decide the same new tie differently at the same moment: the box switches to the other's order and Save keeps theirs, without saying that this admin's pick was dropped.
   - Suggested fix, about 5 lines, not tried: `withTieDecisions` drops a tie's stored decision before applying the box's, so the box's replaces it. That covers the first case and the one with nothing picked (Save would be refused until the tie is decided). Not covered: a tie as the only change (the Save would have to look at ties before it finds nothing changed, and someone has to say whether that counts as a correction), and another admin's order ahead of the pick (the pick is applied after theirs).
+- **H19. Gap — Left open by the Semis size rules** (all three older than those rules):
+  - A head-to-head Final of an odd size typed (3, 5, 7, 9) generates, but Next Round then stops: "an odd number of players (5) would be heading into the Final".
+  - FFA 37 with a Semis of 16 typed, then "Advance to bracket" lowered live from 24 to 14 with a blank list: the plan shows a Semis of 16 (8, 8), Next Round plays the 14 who arrive (7, 7), and the copied settings are refused.
+  - `PointsByHand.render.test.tsx` fails at random: `byeCardOf` searches with `includes(name)`, so "P2" also matches "P21" when both have a bye. It can fail a full suite run.
 - **H3. To do — "Unofficial" tournaments, and admins limited to them**: a visible, listed mark for a tournament outside the official tour; later, a role below Tour Host with admin rights on Unofficial tournaments only, checked per tournament on the server (`requireTourAdminPermission`). With it, "Login tokens" under "Waiting on CFP".
 
 ### I. Screens and texts
