@@ -374,15 +374,17 @@ The Bracket tab. Most sentences here are generated from the tournament's own set
 
 | Text | Kind | Who | Where | Note |
 | --- | --- | --- | --- | --- |
-| `Correct {Room B} of {Round 2}` | built | admin | [correction-text.ts:23](src/features/bracket/correction-text.ts:23) | also the caption of the open box |
-| `Correct {Round 2}` | built | admin | [correction-text.ts:24](src/features/bracket/correction-text.ts:24) | a round of one room |
-| `Corrected {14 Dec, 18:05}: {P22 120 → 160, P07 80 → 90}` | built | viewer | [correction-text.ts:72](src/features/bracket/correction-text.ts:72) | pop-up of the mark; a game reads "P22 G2 120 → 160", no score "–" |
-| `As sent before this correction: {P07 to Round 3, P22 out}.` | built | viewer | [correction-text.ts:82](src/features/bracket/correction-text.ts:82) | line under the rows, only when a unit's destination changed |
-| `Another admin corrected this room meanwhile.` | fixed | admin | [RoomCorrection.tsx:181](src/features/bracket/RoomCorrection.tsx:181) | warning in the open box |
-| `{P22} is now {150}: Save replaces it with your {160}.` | built | admin | [correction-text.ts:133](src/features/bracket/correction-text.ts:133) | under that warning; a member adds the name, a game "G2" |
-| `{P22} is now {150}: Save clears it.` / `{P22} now has no score: Save stores your {160}.` | built | admin | [correction-text.ts:131](src/features/bracket/correction-text.ts:131) | under that warning, for an emptied box |
-| `{P22}'s points by hand are now {2}: Save replaces them with your {0}.` / `…: Save clears them.` / `{P22} now has no points by hand: Save stores your {2}.` | built | admin | [correction-text.ts:138](src/features/bracket/correction-text.ts:138) | under that warning |
-| `This room can't be corrected any more: {the tournament is finished / the tournament is back in draft / Round 2 is in play again / Round 2 is no longer a past round / another admin changed who plays in it}. Your scores were not saved.` | built | admin | [correction-text.ts:196](src/features/bracket/correction-text.ts:196) | the open box, Save off |
+| `Correct {Room B} of {Round 2}` | built | admin | [correction-text.ts:32](src/features/bracket/correction-text.ts:32) | also the caption of the open box |
+| `Correct {Round 2}` | built | admin | [correction-text.ts:33](src/features/bracket/correction-text.ts:33) | a round of one room |
+| `Corrected {14 Dec, 18:05}: {P22 120 → 160, P07 80 → 90}` | built | viewer | [correction-text.ts:109](src/features/bracket/correction-text.ts:109) | pop-up of the mark; a game reads "P22 G2 120 → 160", no score "–" |
+| `tie on {120} decided again` | built | viewer | [correction-text.ts:107](src/features/bracket/correction-text.ts:107) | a part of that pop-up: a stored tie decided another way |
+| `As sent before this correction: {P07 to Round 3, P22 out}.` | built | viewer | [correction-text.ts:119](src/features/bracket/correction-text.ts:119) | line under the rows, only when a unit's destination changed |
+| `Another admin corrected this room meanwhile.` | fixed | admin | [RoomCorrection.tsx:113](src/features/bracket/RoomCorrection.tsx:113) | warning in the open box |
+| `{P22} is now {150}: Save replaces it with your {160}.` | built | admin | [correction-text.ts:137](src/features/bracket/correction-text.ts:137) | under that warning; a member adds the name, a game "G2" |
+| `{P22} is now {150}: Save clears it.` / `{P22} now has no score: Save stores your {160}.` | built | admin | [correction-text.ts:136](src/features/bracket/correction-text.ts:136) | under that warning, for an emptied box |
+| `{P22}'s points by hand are now {2}: Save replaces them with your {0}.` / `…: Save clears them.` / `{P22} now has no points by hand: Save stores your {2}.` | built | admin | [correction-text.ts:144](src/features/bracket/correction-text.ts:144) | under that warning |
+| `The tie on {120} is now {Rex > Kai}: Save replaces it with your {Kai > Rex}.` | built | admin | [correction-text.ts:207](src/features/bracket/correction-text.ts:207) | under that warning, when both decided the tie; a shared place reads "Rex = Kai shared" |
+| `This room can't be corrected any more: {the tournament is finished / the tournament is back in draft / Round 2 is in play again / Round 2 is no longer a past round / another admin changed who plays in it}. Your scores were not saved.` | built | admin | [correction-text.ts:230](src/features/bracket/correction-text.ts:230) | the open box, Save off |
 
 ### SeatSwap.tsx and seat-swap-text.ts — The ⇄ Swap line on a round of the Bracket
 
@@ -583,13 +585,21 @@ The Bracket tab. Most sentences here are generated from the tournament's own set
 
 | Text | Kind | Who | Where | Note |
 | --- | --- | --- | --- | --- |
-| `Tied on {score}: {names} — pick who ranks next, or share points` | built | admin | [RoomCorrection.tsx:148](src/features/bracket/RoomCorrection.tsx:148) | only when the typed scores leave a pooling tie |
-| `{name} ranks next` | built | admin | [RoomCorrection.tsx:159](src/features/bracket/RoomCorrection.tsx:159) |  |
-| `Share points` | fixed | admin | [RoomCorrection.tsx:172](src/features/bracket/RoomCorrection.tsx:172) |  |
-| `Save` | fixed | admin | [RoomCorrection.tsx:190](src/features/bracket/RoomCorrection.tsx:190) |  |
-| `Cancel` | fixed | admin | [RoomCorrection.tsx:192](src/features/bracket/RoomCorrection.tsx:192) |  |
+| `Save` | fixed | admin | [RoomCorrection.tsx:122](src/features/bracket/RoomCorrection.tsx:122) |  |
+| `Cancel` | fixed | admin | [RoomCorrection.tsx:124](src/features/bracket/RoomCorrection.tsx:124) |  |
 | `Decide the tie first.` | fixed | admin | [past-room-corrections.ts:38](src/domain/tournament/past-room-corrections.ts:38) | refusal of Save |
 | `This room can not be corrected.` | fixed | admin | [past-room-corrections.ts:39](src/domain/tournament/past-room-corrections.ts:39) | refusal of Save |
+
+### PastRoomTies.tsx and TakeBackChip.tsx — The ties in the box of a past room
+
+| Text | Kind | Who | Where | Note |
+| --- | --- | --- | --- | --- |
+| `Tied on {score}: {names} — pick who ranks next, or share points` | built | admin | [PastRoomTies.tsx:38](src/features/bracket/PastRoomTies.tsx:38) | an open tie of a pooling room |
+| `{name} ranks next` | built | admin | [PastRoomTies.tsx:49](src/features/bracket/PastRoomTies.tsx:49) |  |
+| `Share points` | fixed | admin | [PastRoomTies.tsx:53](src/features/bracket/PastRoomTies.tsx:53) |  |
+| `Tie on {score}: {order}` | built | admin | [PastRoomTies.tsx:90](src/features/bracket/PastRoomTies.tsx:90) | chip of a decided tie; "Rex …" after a first pick of a tie of three |
+| `Change {chip}` | built | admin | [TakeBackChip.tsx:22](src/features/bracket/TakeBackChip.tsx:22) | accessible name of a chip's ↺ (also the Decided strip and the answered 0s) |
+| `Change: ask again` | fixed | admin | [TakeBackChip.tsx:25](src/features/bracket/TakeBackChip.tsx:25) | title of that ↺ |
 
 ### RoomRow.tsx — A player/team row of a room
 

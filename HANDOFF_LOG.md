@@ -6,6 +6,43 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## H18: Save in the ✎ box stores the tie order the box shows (built — 2026-12-26)
+
+Room A of Round 1 is a past room. Rex and Kai are level on 120 and the stored order is Rex, Kai. An admin opens the ✎ box, changes Rex's score and changes it back, so the box asks the tie again; they pick Kai, and the box shows Kai first. Save then:
+
+| In the box | Before | With the change |
+|---|---|---|
+| Kai picked (or the points shared), and another score changed | kept Rex first, said nothing | stores Kai first (or the share) |
+| Kai picked, nothing else changed | stored nothing, said nothing | stores Kai first, as a correction |
+| Nobody picked, with or without another change | closed and kept Rex first, though the box asked | refused: "Decide the tie first." |
+| Another admin decided the same tie meanwhile, Kai picked here | the box jumped to their order, Save kept it, said nothing | Kai stays picked, the box says what Save replaces, Save stores it |
+
+Seen on the old code at FFA 31, 37, 43 and 53; the order moves points (the two units trade 10 and 8 at each count). One stage.
+
+**Cause.** The box and Save worked the tie out separately. In the box, typing a score drops the tie's decision; Save compared only the final scores, saw none changed, and added the picks behind the stored order. Save also ignored ties when it asked whether anything changed.
+
+**The change.** What the box shows is what Save stores: a decision made in the box is the tie's whole decision (`setRoomTieDecision`), not one more pick on top of the stored one. `correctPastRoom` applies the ties before it asks whether anything changed, and records a tie that stood before with the same units and is decided another way (`ScoreCorrection.ties`, read as `?? []`). The box shows a chip with ↺ for each decided tie (`PastRoomTies.tsx`; `TakeBackChip.tsx`, shared with the Decided strip and the answered 0s, which look and behave as before). The draft's room values hold the decided ties as seats, so another admin's decision shows and a rename is no change; the box names both orders when both decided. A line is shown only once the box's own tie is decided: with a half-picked tie of three Save is refused, so it replaces nothing.
+
+**Organiser's decisions (2026-12-26).** A tie decided again with no score changed counts as a correction, with the "✎ corrected" mark; its details read "tie on 120 decided again". The box gets a ↺ chip for each decided tie, which asks the tie again.
+
+**Planner's decisions, open to correction.** When two admins decide the same tie, the box keeps this admin's order and names both, as for a score both changed; two Saves at the same moment stay as they were (the first is kept, the second dropped and told). The chip reads "Tie on 120: Rex > Kai", with the score because a room can have two ties; after a first pick in a tie of three, "Tie on 120: Rex …", so a wrong pick can be taken back. The record holds the tied score only, no names: nothing to rewrite after a rename. A tie the typed scores create is not recorded; the scores say it.
+
+**Accepted limit.** The box compares a tie's units by name (`whileTied`, as picks did before this), so a rename of a tied unit under the open box drops what the box decided on that tie: it shows the stored decision again under the new name, with no notice (`docs/views.md`). Nothing stored is lost.
+
+**Tried and rejected.** The backlog's 5-line fix alone (drop the stored decision before applying the box's): it covered the first and third rows with another change, not a tie as the only change, and not the other admin's order (there the box itself holds their pick ahead of ours). The draft remembering the stored order, so a score changed and changed back brings Rex > Kai back without asking: what is shown would be what is stored, but an admin could never change the order, and the round in play asks again in the same situation.
+
+**Testing.**
+- `past-room-corrections.test.ts`, at 31, 37, 43 and 53: a stored tie decided the other way alone, with another score, and shared; the same decision again (one pick or both, with or without the record of who was tied) and an open tie left open, all the same state object; asked again and left open, refused; a tie the typed scores make, not recorded. After the bracket is entered (43): `afterExit` and the Standings mark, no line-up or round moved.
+- `RoomCorrection.render.test.tsx`, FFA 37 and teams of 31: the backlog's own steps; chip, ↺, refusal, pick and the mark's details; decided the same way; a tie of three with a pick taken back, then a pick and a share; another admin's decision with mine decided and with mine untouched; the tournament finished under a box with only the tie changed, and under an untouched one; no card or chip while a 0 waits. A renamed unit's new name in the chip, and a bracket room with a stored tie (no chip, no record).
+- `two-admins.test.ts`, at the four counts: the other order saved by the second admin is stored; a third decision saved before it arrived is dropped and told once.
+- `correction-text.test.ts`: the details with `ties` alone and beside changes; the new line with an order and a share, and none for the same order or a half-picked tie.
+- On the code before, 40 of the new cases failed; those that passed guard behaviour that was already right.
+- Full suite: pending.
+
+**Out of scope.** Ties of a bracket room, a best place or the fair cut (who went on is kept, and the box asks nothing); the order a tie had before, in the correction's details; two ✎ Saves of one room at the same moment (the second is still dropped whole and told); the Decided strip of the round in play, apart from sharing the chip.
+
+---
+
 ## H17: a resend never replaces a score nobody here has seen (built — 2026-12-26)
 
 Admin A types 7 and the send fails (bad wifi). Admin B saves 5 in the same box. A's browser tries again after 2 s, or when A types the next score, and may not have received B's 5 yet: A's 7 then replaced it and nobody was told. The organiser's rule (2026-12-24) is that B's 5 stays and A is told; it held only when B's score happened to arrive first. One stage.
