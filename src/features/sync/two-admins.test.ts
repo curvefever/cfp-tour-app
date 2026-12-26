@@ -1467,14 +1467,15 @@ function laterSendCase(kind: 'title' | 'score') {
   const own =
     kind === 'title'
       ? { sent: retitle('Mine'), back: retitle('Cup'), was: 'Cup', isSent: 'Mine' }
-      : { sent: entered(key, value), back: entered(key, null), was: undefined, isSent: value };
+      : { sent: entered(key, value), back: entered(key, null), was: null, isSent: value };
   return {
     ...own,
     stored,
     a,
     key,
     other: second,
-    read: (state: TournamentState) => (kind === 'title' ? state.title : state.scores[key]),
+    // An empty box reads the same whether it was never stored or was cleared.
+    read: (state: TournamentState) => (kind === 'title' ? state.title : (state.scores[key] ?? null)),
   };
 }
 
@@ -1502,12 +1503,19 @@ describe.each(['title', 'score'] as const)('a %s set back, and a later send befo
       await a.send();
       a.change(entered(...other));
     }
-    if (order === 'snapshot first') a.deliverBeforeAnswer();
-    await a.send();
-    if (order === 'answer first') a.deliver();
+    if (order === 'snapshot first') {
+      a.deliverBeforeAnswer();
+      await a.send();
+    } else await a.sendOutdated();
     await a.send();
 
-    const kept = lose === 'answer' ? isSent : was;
+    // After a lost answer the next send of a score waits for the snapshot, which shows what was stored: a score set
+    // back is then really taken back. So is a title when that send is answered before the snapshot.
+    const titleTakenBack = values === 'two' && order === 'answer first';
+    const stays = lose === 'answer' && kind === 'title' && !titleTakenBack;
+    const tells =
+      stays || (lose === 'answer' && kind === 'score' && values === 'two' && order === 'snapshot first');
+    const kept = stays ? isSent : was;
     expect(read(storedTournament())).toBe(kept);
     expect(read(a.shown())).toBe(kept);
     expect(storedTournament().scores[other[0]]).toBe(other[1]);
@@ -1516,7 +1524,7 @@ describe.each(['title', 'score'] as const)('a %s set back, and a later send befo
       kind === 'title'
         ? { lateScores: [], changeDropped: true }
         : { lateScores: [setBackScore(stored, key, null)], changeDropped: false };
-    expect(a.reports).toEqual(lose === 'answer' ? [expect.objectContaining(told)] : []);
+    expect(a.reports).toEqual(tells ? [expect.objectContaining(told)] : []);
   });
 });
 

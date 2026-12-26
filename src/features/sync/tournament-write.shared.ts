@@ -13,10 +13,12 @@ export type TournamentPatchInput = {
   writeId: string;
   /** The stamps of the stored tournament this patch was built on. */
   builtOn: TournamentRevision;
+  /** An earlier send of this tab failed: the patch is refused when any score changed since `builtOn`. */
+  afterFailed?: boolean;
 };
 
 /** What a patch says about itself, besides what it changes. */
-export type PatchStamp = Pick<TournamentPatchInput, 'writeId' | 'builtOn'>;
+export type PatchStamp = Pick<TournamentPatchInput, 'writeId' | 'builtOn' | 'afterFailed'>;
 
 /** `stale`: something this patch was built on changed meanwhile, and nothing of it was stored. */
 export type PatchOutcome = { status: 'saved' | 'stale' };
@@ -102,7 +104,13 @@ export function validatePatchInput(input: TournamentPatchInput): TournamentPatch
   if (!Object.keys(patch).length) throw new Error('Invalid tournament patch.');
   const summary = input.summary === undefined ? undefined : parseDescriptionFields(input.summary);
   const writeId = validateWriteId(input.writeId);
-  const valid = { tournamentId, patch, writeId, builtOn: validateBuiltOn(input.builtOn) };
+  const valid = {
+    tournamentId,
+    patch,
+    writeId,
+    builtOn: validateBuiltOn(input.builtOn),
+    ...(input.afterFailed === true && { afterFailed: true }),
+  };
   return summary ? { ...valid, summary } : valid;
 }
 

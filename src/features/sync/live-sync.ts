@@ -321,7 +321,9 @@ export class SyncCoordinator {
       const summary = this.describe
         ? changedDescription(this.describe(base), this.describe(stateAtPush))
         : {};
-      const stamp = { writeId: sent.id, builtOn: base.revision ?? {} };
+      // A failed write may still be sent again here, over a score saved since that has not arrived yet.
+      const afterFailed = this.unconfirmed.some((write) => write.failed);
+      const stamp = { writeId: sent.id, builtOn: base.revision ?? {}, ...(afterFailed && { afterFailed }) };
       const outcome = Object.keys(summary).length
         ? await this.transport.update(tournamentId, patch, stamp, summary)
         : await this.transport.update(tournamentId, patch, stamp);
@@ -332,7 +334,7 @@ export class SyncCoordinator {
       return outcome.status;
     } catch (error) {
       sent.failed = true;
-      this.readAgain(sent);
+      if (this.unconfirmed.includes(sent)) this.readAgain();
       this.fail(error instanceof Error ? error.message : String(error));
       return 'failed';
     } finally {
@@ -342,9 +344,9 @@ export class SyncCoordinator {
     }
   }
 
-  /** A snapshot that arrived during a send that failed was read as if it might have been stored: it is read again. */
-  private readAgain(sent: SentWrite): void {
-    if (!this.remoteReceivedSincePush || !this.unconfirmed.includes(sent) || !this.base) return;
+  /** A snapshot that arrived during a send that failed or was refused was read as if it might be stored: read again. */
+  private readAgain(): void {
+    if (!this.remoteReceivedSincePush || !this.base) return;
     // The send is over: what was changed back during it is judged as after any failed one.
     this.pushInFlight = false;
     this.adopt(this.base);
@@ -437,6 +439,7 @@ export class SyncCoordinator {
   private sendAgainLater(sent: SentWrite): void {
     this.unconfirmed = this.unconfirmed.filter((write) => write !== sent);
     if (!this.remoteReceivedSincePush) return this.scheduleRetry();
+    this.readAgain();
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.push(), 0);
   }

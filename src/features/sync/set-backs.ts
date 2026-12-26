@@ -12,7 +12,7 @@ import { lossOf, renamedFinalist, seatOfPath } from './score-seats';
 import { kindsOf } from './write-kinds';
 
 /** A write that failed: what it carried, and may have stored all the same. */
-export interface FailedWrite {
+interface FailedWrite {
   paths: readonly string[];
   state: TournamentState;
   edits: readonly PendingEdit[];

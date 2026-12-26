@@ -30,7 +30,8 @@ async function storePatch(paths: TournamentPaths, data: TournamentPatchInput): P
   if (!plan.ok) throw new Error(plan.message);
   const kinds = kindsOf(data.patch);
   const stored = (revision ?? {}) as TournamentRevision;
-  if (isStale(neededStamps(kinds), data.builtOn, stored)) return { status: 'stale' };
+  const needed = neededStamps(kinds, data.afterFailed);
+  if (isStale(needed, data.builtOn, stored)) return { status: 'stale' };
   await applyPlan(withStamps(plan, paths, writtenStamps(kinds), data.writeId));
   return { status: 'saved' };
 }

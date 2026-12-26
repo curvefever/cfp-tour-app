@@ -43,8 +43,15 @@ function stampsOf(kinds: WriteKind[], rule: 'needs' | 'stamps'): StampName[] {
   return STAMP_NAMES.filter((stamp) => kinds.some((kind) => KIND_RULES[kind][rule].includes(stamp)));
 }
 
-/** The stamps that must not have changed since a patch of these kinds was built. */
-export const neededStamps = (kinds: WriteKind[]): StampName[] => stampsOf(kinds, 'needs');
+/**
+ * The stamps that must not have changed since a patch of these kinds was built. One sent after a failed send also
+ * needs the scores unchanged, whatever its kinds: it may hold a value another admin has saved over meanwhile, and once
+ * any patch is saved its sender forgets the failed one.
+ */
+export function neededStamps(kinds: WriteKind[], afterFailed = false): StampName[] {
+  const needed = stampsOf(kinds, 'needs');
+  return afterFailed ? [...needed, 'scores'] : needed;
+}
 
 /** The stamps a patch of these kinds sets. */
 export const writtenStamps = (kinds: WriteKind[]): StampName[] => stampsOf(kinds, 'stamps');
