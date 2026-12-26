@@ -91,7 +91,7 @@ const byeCardOf = (view: ReturnType<typeof pageOf>, name: string) =>
   within(view.container)
     .getAllByText('BYE')
     .map((badge) => badge.closest('.rounded-xs') as HTMLElement)
-    .find((card) => card.textContent?.includes(name)) as HTMLElement;
+    .find((card) => within(card).queryByText(name) !== null) as HTMLElement;
 /** The open correction box: its caption's card. */
 const boxOf = (view: ReturnType<typeof pageOf>) =>
   within(view.container).getByText(/^Correct /, { selector: 'div' }).parentElement as HTMLElement;

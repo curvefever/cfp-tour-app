@@ -15,6 +15,7 @@ import {
   scoreKeysForPosition,
   type TieDecision,
 } from '../../domain/tournament/scoring';
+import { setPointsByHand, type PointsByHandInput } from '../../domain/tournament/points-by-hand';
 import { setRoomTieDecision } from '../../domain/tournament/score-edits';
 import { isPoolingRound } from '../../domain/tournament/pooling';
 import type { TournamentState } from '../../domain/tournament/types';
@@ -126,6 +127,24 @@ export function tieDecisionEdit(
     const whole = { ranked: named(ranked), shared: named(shared) };
     return same ? setRoomTieDecision(current, key, whole) : current;
   };
+}
+
+/** A unit of a room, on the state the box shows when its points are set by hand. */
+export interface HandUnit {
+  shown: TournamentState;
+  roundIndex: number;
+  room: number;
+  name: string;
+}
+
+/** Points by hand Set or cleared (null) in the box. The unit is remembered by seat, so they follow a rename. */
+export function pointsByHandEdit(
+  { shown, roundIndex, room, name }: HandUnit,
+  input: PointsByHandInput | null,
+): DraftEdit {
+  const seat = unitsOfRoom(shown, roundIndex, room).indexOf(name);
+  return (current) =>
+    setPointsByHand(current, roundIndex, unitsOfRoom(current, roundIndex, room)[seat], input);
 }
 
 /** The room's score keys with the draft's value for each (no value for one the draft dropped). */

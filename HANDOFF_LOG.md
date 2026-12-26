@@ -6,6 +6,40 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## H20: points by hand Set in the ✎ box follow a rename (built — 2026-12-26)
+
+FFA 37, Round 1 is a past room. An admin opens its ✎ box and presses Set on 2 points for Rex; before they press Save, another admin renames Rex to Max.
+
+| In the box | Before | With the change |
+|---|---|---|
+| 2 points Set for Rex, then renamed | the ✎ mark went; Save stored nothing, said nothing | the mark stays on Max; Save stores 2 points for Max |
+| Rex's stored points Cleared, then renamed | the points came back; Save kept them, said nothing | they stay cleared; Save removes them |
+| Points typed, not Set yet, then renamed | already right | the same: the panel stays open, Set takes the new name |
+
+Seen on the old code at FFA 31, 37, 43 and 53. Players only: a team is known by its id, which a rename keeps. One stage, planned and built in one session.
+
+**Cause.** The box runs what was done in it again on the newest tournament. The change for points by hand held the player's name, and `setPointsByHand` ignores a name it does not know.
+
+**The change.** In the box, Set and Clear remember the seat (`pointsByHandEdit`, `correction-draft.ts`), as a tie's decision does since H18. `PointsByHandPanel` gets `draftRoom` from the box's card and writes by seat only then.
+
+**A round in play and a bye card stay by name.** Set writes at once there, and a rename moves the stored points with the player. A Set still on its way when a rename is stored first is dropped and its admin told (checked with two admins at the four counts). By seat, a Set made after a swap that is then refused could land on the other player.
+
+**Accepted limit.** In a round in play and on a bye card, a rename closes the player's open panel, and what was typed but not Set is gone (`docs/views.md`, "Points by hand").
+
+**Also: a test that failed at random.** `byeCardOf` (`PointsByHand.render.test.tsx`) searched with `includes(name)`, so "P2" also matched "P21" when both had a bye. It now matches the exact name. It was the third item of H19, taken here because this build runs that file.
+
+**Testing.**
+- `RoomCorrection.render.test.tsx`, FFA 37: Set then renamed twice, stored under the last name with no "Another admin corrected this room" line; Clear then renamed; typed, renamed, then Set (a guard, right before the change too).
+- The same cases passed at FFA 31, 37, 43 and 53 in a trial; one count is kept, since the seat does not depend on the count.
+- With the edit by name again, or without `draftRoom`, the first two cases fail.
+- The bye card with the names "Zed 2" and "Zed 21": the old search fails, the new one passes (a trial, not kept).
+- Related tests: 62 files, 1423 passed, 2 skipped.
+- Full suite: not run (no shared code).
+
+**Out of scope.** The other two items of H19; keeping the panel open through a rename in a round in play or on a bye card; a Save already on its way when a rename is stored first (still dropped whole and told, as for scores and ties).
+
+---
+
 ## H18: Save in the ✎ box stores the tie order the box shows (built — 2026-12-26)
 
 Room A of Round 1 is a past room. Rex and Kai are level on 120 and the stored order is Rex, Kai. An admin opens the ✎ box, changes Rex's score and changes it back, so the box asks the tie again; they pick Kai, and the box shows Kai first. Save then:

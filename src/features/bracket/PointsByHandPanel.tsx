@@ -4,9 +4,11 @@ import {
   MAX_REASON_LENGTH,
   parsePointsByHand,
   setPointsByHand,
+  type PointsByHandInput,
 } from '../../domain/tournament/points-by-hand';
 import type { TournamentState } from '../../domain/tournament/types';
 import { Alert, Button, ButtonRow, Input } from '../../components/ui';
+import { pointsByHandEdit } from './correction-draft';
 import { useScoreWriter } from './ScoreDraftContext';
 
 /** The button that opens a unit's points by hand under its row or bye card. */
@@ -39,11 +41,14 @@ export function PointsByHandButton({
  * correction, else the tournament).
  */
 export function PointsByHandPanel({
+  draftRoom,
   name,
   onClose,
   roundIndex,
   state,
 }: {
+  /** The room of the open correction box the panel is in; absent when it writes to the tournament. */
+  draftRoom?: number;
   name: string;
   onClose: () => void;
   roundIndex: number;
@@ -56,18 +61,25 @@ export function PointsByHandPanel({
   const [message, setMessage] = useState<string | null>(null);
   const id = useId();
 
+  const writeHand = (input: PointsByHandInput | null) =>
+    write(
+      draftRoom === undefined
+        ? (current) => setPointsByHand(current, roundIndex, name, input)
+        : pointsByHandEdit({ shown: state, roundIndex, room: draftRoom, name }, input),
+    );
+
   function set() {
     const parsed = parsePointsByHand({ points, reason });
     if (parsed.status === 'invalid') {
       setMessage(parsed.message);
       return;
     }
-    write((current) => setPointsByHand(current, roundIndex, name, { points, reason }));
+    writeHand({ points, reason });
     onClose();
   }
 
   function clear() {
-    write((current) => setPointsByHand(current, roundIndex, name, null));
+    writeHand(null);
     onClose();
   }
 

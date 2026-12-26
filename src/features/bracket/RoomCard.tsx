@@ -385,6 +385,7 @@ export function RoomCard({
             />
             {canHand && openHand === rowKey ? (
               <PointsByHandPanel
+                draftRoom={plain ? room : undefined}
                 name={entry.name}
                 onClose={() => setOpenHand(null)}
                 roundIndex={roundIndex}

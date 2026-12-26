@@ -1444,3 +1444,59 @@ describe('a stored tie under the open box, and in a bracket room', () => {
     expect(updates[0].tieResolutions[key]).toEqual(sent.tieResolutions[key]);
   });
 });
+
+describe('points by hand in the box, their player renamed by another admin before Save (FFA 37)', () => {
+  const hand = { points: 2, reason: 'late' };
+
+  function open(prepare: (state: TournamentState) => TournamentState = (state) => state) {
+    const start = prepare(afterFirstRound());
+    const live = liveBracket(start);
+    const unit = unitOfSeat(start, 1);
+    const press = (name: string) => fireEvent.click(live.view.getByRole('button', { name }));
+    openRoomA(live.view);
+    fireEvent.click(live.view.getAllByRole('button', { name: `Points by hand for ${unit}` })[0]);
+    const fill = () => {
+      fireEvent.change(live.view.getByLabelText('Points'), { target: { value: String(hand.points) } });
+      fireEvent.change(live.view.getByLabelText('Reason'), { target: { value: hand.reason } });
+    };
+    return { ...live, start, unit, press, fill };
+  }
+
+  it('stores what was Set under the new name, also after a second rename', () => {
+    const { view, stored, replace, start, unit, press, fill } = open();
+    fill();
+    press('Set');
+
+    const once = renameIndividual(start, unit, 'First New');
+    [once, renameIndividual(once, 'First New', 'Second New')].forEach(replace);
+
+    expect(view.getAllByRole('button', { name: 'Points by hand: Second New' }).length).toBeGreaterThan(0);
+    expect(view.queryByText('Another admin corrected this room meanwhile.')).toBeNull();
+    saveBox(view);
+    expect(stored().pointsByHand).toEqual({ r0: { 'Second New': hand } });
+  });
+
+  it('keeps a Clear', () => {
+    const { view, stored, replace, start, unit, press } = open((state) =>
+      setPointsByHand(state, 0, unitOfSeat(state, 1), hand),
+    );
+    press('Clear');
+
+    replace(renameIndividual(start, unit, 'First New'));
+
+    saveBox(view);
+    expect(stored().pointsByHand ?? {}).toEqual({});
+  });
+
+  it('keeps the panel open with what was typed, and Set then takes the new name', () => {
+    const { view, stored, replace, start, unit, press, fill } = open();
+    fill();
+
+    replace(renameIndividual(start, unit, 'First New'));
+
+    expect((view.getByLabelText('Points') as HTMLInputElement).value).toBe('2');
+    press('Set');
+    saveBox(view);
+    expect(stored().pointsByHand).toEqual({ r0: { 'First New': hand } });
+  });
+});
