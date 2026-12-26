@@ -58,14 +58,13 @@ export function createAdmin() {
   const lose = (patch: Record<string, unknown>) =>
     scoresOf(patch).forEach(([key, value]) => lost.set(key, value));
 
-  function save(patch: Record<string, unknown>, afterFailed: boolean) {
+  function save(patch: Record<string, unknown>) {
     stored.push(patch);
     const again = scoresOf(patch).filter(([key]) => lost.delete(key));
-    if (afterFailed)
-      resent.set(
-        patch,
-        again.map(([key]) => key),
-      );
+    resent.set(
+      patch,
+      again.map(([key]) => key),
+    );
   }
 
   /** A lost send whose value the snapshot holds was stored after all. */
@@ -85,7 +84,7 @@ export function createAdmin() {
       }
       const outcome = await writeTournamentPatch({ data: { tournamentId, patch, summary, ...stamp } });
       outcomes.push(outcome.status);
-      if (outcome.status === 'saved') save(patch, stamp.afterFailed === true);
+      if (outcome.status === 'saved') save(patch);
       if (snapshotFirst) {
         const snapshot = snapshotFirst;
         snapshotFirst = null;
@@ -133,7 +132,7 @@ export function createAdmin() {
     unanswered,
     /** The boxes a lost send carried that are still to be typed in again or shown stored. */
     lost: lost as ReadonlyMap<string, unknown>,
-    /** The boxes of a stored patch that a lost send carried before, and that it sent again with the mark. */
+    /** The boxes of a stored patch that a lost send carried before, and that it sent again. */
     resent: (patch: Record<string, unknown>) => resent.get(patch) ?? [],
     /** The box was typed in again: what it gets now is no resend. */
     typedAgain: (key: string) => void lost.delete(key),
