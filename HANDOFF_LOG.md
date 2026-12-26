@@ -34,7 +34,7 @@ The orders fail about half of all sends on four boxes, far above real life; only
 - `two-admins.random.test.ts` is strict now: B types other values than A, and a lost send's score sent again over B's, without B's having reached A, is no longer excused. With the change none of the 600 two-admin orders fail; on the code before this build 64 do (measured at the review, in throwaway copies), and it also fails with the mark never set, with the server ignoring the mark, and with no re-read after a refusal. The 300 one-admin orders have no failures on any of those versions.
 - Related tests of the changed files: 114 files, 2595 tests, all passed. Lint, format and types of the changed files clean.
 - No live check and no e2e: a failed send can't be produced on the test site, and the tests run the real browser sync against the real server function.
-- Full suite: pending.
+- Full suite: passed on `da7a5095` (471 files, 11930 tests), at the final review.
 
 **Out of scope.** Two admins typing different scores in one box at the same moment, with no failed send (the later save wins); a first send that hangs and arrives late; a value stored with its answer lost, then cleared or typed back by another admin, a change only partly taken back, the answer to a 0 typed over and back, and a Next Round drawn after two lost sends (accepted limits, `docs/platform.md`); one failed ✎ Save giving two sections in the notice when the same seat was corrected (both are true); H18 (a stored tie that keeps its order after a ✎ Save); Setup's own sync (`SetupSync`) and a title or rules text sent again; simplifying `SetBacks`.
 
