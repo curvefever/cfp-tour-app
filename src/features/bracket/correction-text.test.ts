@@ -12,6 +12,7 @@ import {
   scoreCurrentRound,
 } from '../../domain/tournament/__tests__/play-through';
 import { setPointsByHand } from '../../domain/tournament/points-by-hand';
+import { SHARED_TIE_MARK } from '../../domain/tournament/scoring';
 import type { TournamentState } from '../../domain/tournament/types';
 import { UPPER_LOWER_GRAPH } from '../../domain/tournament/__tests__/upper-lower-graph';
 import { bracketRoundLabels } from '../../domain/tournament/bracket';
@@ -50,6 +51,15 @@ describe('correctionDetails', () => {
     const [fourth, fifth] = [seatOf(sent, r4u, order[3]), seatOf(sent, r4u, order[4])];
     expect(text).toContain(`${order[3]} ${sent.scores[fourth]} → ${sent.scores[fifth]}`);
     expect(text).toContain(`${order[4]} ${sent.scores[fifth]} → ${sent.scores[fourth]}`);
+  });
+
+  it('says a tie was decided again, alone and after the changes', () => {
+    const record = { round: r4u, room: 1, at: 0, ties: [120] };
+    expect(correctionDetails(sent, record, 'UTC')).toBe('Corrected 1 Jan, 00:00: tie on 120 decided again');
+    const changes = [{ key: seatOf(sent, r4u, order[0]), before: 7, after: 5 }];
+    expect(correctionDetails(sent, { ...record, changes }, 'UTC')).toBe(
+      `Corrected 1 Jan, 00:00: ${order[0]} 7 → 5, tie on 120 decided again`,
+    );
   });
 
   it('shows a score that was cleared or newly typed as a dash', () => {
@@ -175,6 +185,29 @@ describe('what the open box says when the room changed under it', () => {
     expect(replacedByBox(ffa, theirs, withScore(ffa, key, null), 0, 1)).toEqual([
       `${name} is now 150: Save clears it.`,
     ]);
+  });
+
+  it('names a tie both decided, with the order or the share Save stores', () => {
+    const [a, b, c] = [0, 1, 2].map((position) => nameAt(ffa, position));
+    /** The first `count` seats level on 90000, decided as stored in `list` (null: open). */
+    const tied = (count: number, list: string[] | null): TournamentState => {
+      const keys = [...Array(count).keys()].map((position) => [`r0-rm1-p${position}`, 90000]);
+      const tieResolutions: TournamentState['tieResolutions'] = { ...ffa.tieResolutions };
+      if (list) tieResolutions['r0-rm1-s90000'] = list;
+      return { ...ffa, scores: { ...ffa.scores, ...Object.fromEntries(keys) }, tieResolutions };
+    };
+    const line = (theirs: string[], mine: string[], count = 2) =>
+      replacedByBox(tied(count, null), tied(count, theirs), tied(count, mine), 0, 1);
+
+    expect(line([b], [a])).toEqual([
+      `The tie on 90000 is now ${b} > ${a}: Save replaces it with your ${a} > ${b}.`,
+    ]);
+    expect(line([b], [SHARED_TIE_MARK, a, b])).toEqual([
+      `The tie on 90000 is now ${b} > ${a}: Save replaces it with your ${a} = ${b} shared.`,
+    ]);
+    // The same order by one pick or by both is replaced by nothing, and a half-picked tie of three is not saved.
+    expect(line([b], [b, a])).toEqual([]);
+    expect(line([b, c], [a], 3)).toEqual([]);
   });
 
   it('says only that the room changed for an answer of a 0', () => {

@@ -765,3 +765,122 @@ describe('a tie of three or more units in a past pooling room', () => {
     expect(picked.tieResolutions['r1-rm1-s123456']).toEqual([placesOf(state, 1, 1)[0]]);
   });
 });
+
+/** The key of the first tie of a room. */
+const tieKeyOf = (state: TournamentState, roundIndex: number, room: number): string =>
+  Object.keys(detectTieBreaks(roundIndex, state.rounds[roundIndex], state)).find((key) =>
+    key.startsWith(`r${roundIndex}-rm${room}-`),
+  ) as string;
+
+/** The first two units of a room, the second typed level with the first, as if played so: an open tie. */
+function levelFirstTwo(source: TournamentState, roundIndex: number, room: number) {
+  const [a, b] = placesOf(source, roundIndex, room);
+  const [keyA, keyB] = [seatOf(source, roundIndex, a), seatOf(source, roundIndex, b)];
+  const state = { ...source, scores: { ...source.scores, [keyB]: source.scores[keyA] } };
+  return { a, b, state, key: tieKeyOf(state, roundIndex, room) };
+}
+
+/** The tie above, stored as decided for `a`. */
+function storedTie(source: TournamentState, roundIndex: number, room: number) {
+  const tie = levelFirstTwo(source, roundIndex, room);
+  const tieResolutions = { ...tie.state.tieResolutions, [tie.key]: [tie.a] };
+  return { ...tie, state: { ...tie.state, tieResolutions } };
+}
+
+describe.each([31, 37, 43, 53])('a tie stored in a past room, decided again (FFA %i)', (count) => {
+  const built = buildState({
+    label: `FFA ${count}`,
+    count,
+    teams: false,
+    setup: QUAL_FOUR,
+  }) as TournamentState;
+  const played = pressNextRound(scoreCurrentRound(built, 0));
+  const { a, b, key, state } = storedTie(played, 0, 1);
+  const score = state.scores[seatOf(state, 0, a)];
+  const other = seatOf(state, 0, placesOf(state, 0, 1)[4]);
+  const decide = (picks: string[], share?: string[], scores: PastRoomCorrection['scores'] = {}) =>
+    correctPastRoom(
+      state,
+      { roundIndex: 0, room: 1, scores, tieDecisions: [{ key, picks, ...(share ? { share } : {}) }] },
+      NOW,
+    );
+  const totals = (of: TournamentState) => [totalOf(of, a), totalOf(of, b)];
+
+  it('decided the other way, alone: the two trade their points, and one record holds the tie', () => {
+    const result = decide([b]).state;
+    expect(placesOf(result, 0, 1).slice(0, 2)).toEqual([b, a]);
+    expect(totals(result)).toEqual(totals(state).reverse());
+    expect(totalOf(result, a)).toBeLessThan(totalOf(state, a) as number);
+    expect(result.scores).toEqual(state.scores);
+    expect(result.scoreCorrections).toEqual([{ round: 0, room: 1, at: NOW, ties: [score] }]);
+    expect(result.redrawOffer).toBe(0);
+  });
+
+  it('decided the other way with another score changed: both are stored', () => {
+    const result = decide([b], undefined, { [other]: 3 }).state;
+    expect(placesOf(result, 0, 1).slice(0, 2)).toEqual([b, a]);
+    expect(result.scores[other]).toBe(3);
+    expect(result.scoreCorrections).toMatchObject([{ changes: [{ key: other, after: 3 }], ties: [score] }]);
+  });
+
+  it('shared in place of the order: the two get the same points', () => {
+    const result = decide([], [a, b]).state;
+    expect(result.tieResolutions[key]).toContain(SHARED_MARK);
+    expect(totalOf(result, a)).toBe(totalOf(result, b));
+    expect(result.scoreCorrections).toMatchObject([{ ties: [score] }]);
+  });
+
+  it('the same decision again, by one pick or by both, changes nothing', () => {
+    expect(decide([a]).state).toBe(state);
+    expect(decide([a, b]).state).toBe(state);
+  });
+
+  it('a decision stored without the record of who was tied is kept as stored', () => {
+    expect(state.tieResolutions[key]).toEqual([a]);
+    expect(decide([a])).toEqual({ status: 'done', state });
+    expect(decide([a]).state).toBe(state);
+  });
+
+  it('a tie stored open and left open changes nothing', () => {
+    const open = levelFirstTwo(played, 0, 1);
+    const tieDecisions = [{ key: open.key, picks: [] }];
+    const result = correctPastRoom(open.state, { roundIndex: 0, room: 1, scores: {}, tieDecisions }, NOW);
+    expect(result.status).toBe('done');
+    expect(result.state).toBe(open.state);
+  });
+
+  it('asked again and left open: refused, alone and with another score', () => {
+    for (const result of [decide([]), decide([], undefined, { [other]: 3 })]) {
+      expect(result).toMatchObject({ status: 'refused', reason: 'open-tie' });
+      expect(result.state).toBe(state);
+    }
+  });
+
+  it('a tie the typed scores make is not recorded: the scores say it', () => {
+    const open = levelFirstTwo(played, 0, 1);
+    const scores = { [seatOf(played, 0, open.b)]: open.state.scores[seatOf(open.state, 0, open.b)] };
+    const tieDecisions = [{ key: open.key, picks: [open.b] }];
+    const result = corrected(played, { roundIndex: 0, room: 1, scores, tieDecisions });
+    expect(placesOf(result, 0, 1).slice(0, 2)).toEqual([open.b, open.a]);
+    expect(result.scoreCorrections?.[0].changes).toHaveLength(1);
+    expect(result.scoreCorrections?.[0]).not.toHaveProperty('ties');
+  });
+});
+
+describe('a stored tie decided again after the bracket was entered (43)', () => {
+  const { entry, roundIndex } = tableCorrectedAfterExit();
+  const { b, key, state } = storedTie(entry, roundIndex, 1);
+  const tieDecisions = [{ key, picks: [b] }];
+  const result = corrected(state, { roundIndex, room: 1, scores: {}, tieDecisions });
+
+  it('marks the record and the Standings, and moves no line-up or round', () => {
+    expect(result.scoreCorrections).toEqual([
+      { round: roundIndex, room: 1, at: NOW, afterExit: true, ties: [expect.any(Number)] },
+    ]);
+    expect(describeStandings(state)?.correctedAfterExit).toBeUndefined();
+    expect(describeStandings(result)?.correctedAfterExit).toBe(true);
+    expect(result.assignments).toEqual(state.assignments);
+    expect(result.rounds).toEqual(state.rounds);
+    expect(result.curRound).toBe(state.curRound);
+  });
+});

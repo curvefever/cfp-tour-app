@@ -12,7 +12,7 @@ import { createTournamentRuntime } from '../../domain/tournament/runtime';
 import { goBack } from '../../domain/tournament/go-back';
 import { moveUnitToRoom } from '../../domain/tournament/lineup-edit';
 import { swapTeamMember } from '../../domain/tournament/member-swaps';
-import { setFinalScore, setRoundScore } from '../../domain/tournament/score-edits';
+import { setFinalScore, setRoomTieDecision, setRoundScore } from '../../domain/tournament/score-edits';
 import { finalScoreKey, parseScoreKey, scoreKey } from '../../domain/tournament/scoring';
 import { swapSeats } from '../../domain/tournament/seat-swap';
 import { renameIndividual, renameTeamMember } from '../../domain/tournament/roster-edits';
@@ -1638,5 +1638,41 @@ describe.each([31, 37, 43, 53])('two corrections of one past room (%i players)',
     expect(storedTournament().scores[second]).not.toBe(90002);
     expect(b.shown().scores[first]).toBe(90001);
     expect(b.reports.map((report) => report.changeDropped)).toEqual([true]);
+  });
+
+  it('stores a tie one admin decides again, and keeps it over a third decision saved before it arrived', async () => {
+    const { a, b } = pastRound();
+    const units = storedTournament()
+      .assignments[0].filter((entry) => entry.room === 1)
+      .map((entry) => entry.name);
+    const key = 'r0-rm1-s90001';
+    /** A Save of the box: `scores` typed, and the tie of the room's first two seats decided. */
+    const decides = (ranked: string[], shared: string[], ...scores: Redo[]) =>
+      correctionSave(
+        {
+          roundIndex: 0,
+          room: 1,
+          edits: [...scores, (current) => setRoomTieDecision(current, key, { ranked, shared })],
+        },
+        Date.now(),
+      ).redo;
+    const firstOfTie = (state: TournamentState) => (state.tieResolutions[key] as string[])[0];
+
+    a.change(decides([units[0]], [], entered(first, 90001), entered(second, 90001)));
+    await a.send();
+    b.deliver();
+    b.change(decides([units[1]], []));
+    await b.send();
+
+    expect(firstOfTie(storedTournament())).toBe(units[1]);
+    expect(storedTournament().scoreCorrections?.[1]).toMatchObject({ ties: [90001] });
+    expect(b.reports).toEqual([]);
+
+    a.change(decides([], units.slice(0, 2)));
+    await a.sendOutdated();
+
+    expect(firstOfTie(storedTournament())).toBe(units[1]);
+    expect(firstOfTie(a.shown())).toBe(units[1]);
+    expect(a.reports.map((report) => report.changeDropped)).toEqual([true]);
   });
 });

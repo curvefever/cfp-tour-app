@@ -3,7 +3,12 @@ import { act, cleanup, fireEvent, render, within } from '@testing-library/react'
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { atEntry, indexOf, scoreRound } from '../../domain/tournament/__tests__/dependency-play-fixtures';
-import { corrected, placesOf, swapPlaces } from '../../domain/tournament/__tests__/past-room-fixtures';
+import {
+  corrected,
+  placesOf,
+  seatOf,
+  swapPlaces,
+} from '../../domain/tournament/__tests__/past-room-fixtures';
 import { withSeededRandom } from '../../domain/tournament/__tests__/seeded-random';
 import {
   buildState,
@@ -17,6 +22,7 @@ import { goBack } from '../../domain/tournament/go-back';
 import { swapTeamMember } from '../../domain/tournament/member-swaps';
 import { setPointsByHand } from '../../domain/tournament/points-by-hand';
 import { renameIndividual } from '../../domain/tournament/roster-edits';
+import { resolveTournamentTie } from '../../domain/tournament/score-edits';
 import { UPPER_LOWER_GRAPH } from '../../domain/tournament/__tests__/upper-lower-graph';
 import { redrawAfterCorrection, wentOnBeforeCorrection } from '../../domain/tournament/past-room-corrections';
 import { swapSeats } from '../../domain/tournament/seat-swap';
@@ -646,6 +652,12 @@ function twoSeats(state: TournamentState): [string, string] {
 const unitOfSeat = (state: TournamentState, position: number) =>
   state.assignments[0].filter((entry) => entry.room === 1)[position].name;
 
+/** The score keys of a seat of Room A: one, or one per member. */
+const keysOfSeat = (state: TournamentState, position: number) =>
+  Object.keys(state.scores).filter(
+    (key) => key === scoreKey(0, 1, position) || key.startsWith(seatKeyPrefix(0, 1, position)),
+  );
+
 describe.each([
   ['FFA 37', afterFirstRound],
   ['teams of 31', teamsAfterFirstRound],
@@ -1078,10 +1090,6 @@ describe.each([
   ['FFA 37', afterFirstRound],
   ['teams of 31', teamsAfterFirstRound],
 ])('a tie whose units change after a pick in the box (%s)', (_label, build) => {
-  const keysOfSeat = (state: TournamentState, position: number) =>
-    Object.keys(state.scores).filter(
-      (key) => key === scoreKey(0, 1, position) || key.startsWith(seatKeyPrefix(0, 1, position)),
-    );
   /** The scores that give the seat `of` what `like` has. */
   const level = (state: TournamentState, of: number, like: number) =>
     Object.fromEntries(
@@ -1182,5 +1190,208 @@ describe.each([
     pick(0);
     saveBox(view);
     expect(rankedIn(stored())).toEqual([units[2], units[0]]);
+  });
+});
+
+describe.each([
+  ['FFA 37', afterFirstRound],
+  ['teams of 31', teamsAfterFirstRound],
+])('a tie already stored in the box of a past room (%s)', (_label, build) => {
+  /** The open box of Room A, its first `count` seats level and stored as decided by the seats `picks`. */
+  const open = (count: number, picks: number[]) => {
+    const before = build();
+    const scores = Object.fromEntries(
+      [...Array(count).keys()].flatMap((seat) => keysOfSeat(before, seat).map((key) => [key, 90000])),
+    );
+    const typed = { ...before, scores: { ...before.scores, ...scores } };
+    const [key, tie] = Object.entries(detectTieBreaks(0, typed.rounds[0], typed)).find(([name]) =>
+      name.startsWith('r0-rm1-'),
+    )!;
+    const units = [...Array(count).keys()].map((seat) => unitOfSeat(before, seat));
+    const decision = { key, picks: picks.map((seat) => units[seat]) };
+    const start = corrected(before, { roundIndex: 0, room: 1, scores, tieDecisions: [decision] });
+    const live = liveBracket(start);
+    openRoomA(live.view);
+    const label = (seat: number) => unitDisplay(start, units[seat]).label;
+    const order = (...seats: number[]) => seats.map(label).join(' > ');
+    const press = (name: string | RegExp) => fireEvent.click(live.view.getByRole('button', { name }));
+    const chip = (text: string) =>
+      live.view.queryByRole('button', { name: `Change Tie on ${tie.score}: ${text}` });
+    const takeBack = () => press(/^Change Tie on /);
+    const pick = (seat: number) => press(`${label(seat)} ranks next`);
+    const type = (seat: number, value: string) => typeScore(live.view, keysOfSeat(start, seat)[0], value);
+    /** Another admin's Save of the tie alone. */
+    const theirs = (...seats: number[]) =>
+      corrected(start, {
+        roundIndex: 0,
+        room: 1,
+        scores: {},
+        tieDecisions: [{ key, picks: seats.map((seat) => units[seat]) }],
+      });
+    /** The units the stored decision of the tie lists, before those that were tied. */
+    const stored = () => {
+      const list = live.stored().tieResolutions[key] as string[];
+      return list.slice(0, list.indexOf(TIED_UNITS_MARK));
+    };
+    return {
+      ...live,
+      start,
+      state: live.stored,
+      score: tie.score,
+      units,
+      label,
+      order,
+      press,
+      chip,
+      takeBack,
+      pick,
+      type,
+      theirs,
+      stored,
+    };
+  };
+
+  it('stores the order the box shows after a tied score was changed and changed back', () => {
+    const { view, state, units, order, chip, pick, type, stored } = open(2, [0]);
+    expect(chip(order(0, 1))).toBeTruthy();
+    type(0, '1');
+    type(0, '90000');
+    expect(view.getByText(/^Tied on /)).toBeTruthy();
+    pick(1);
+    type(2, '7');
+    expect(chip(order(1, 0))).toBeTruthy();
+    saveBox(view);
+    expect(stored()).toEqual([units[1]]);
+    expect(state().scoreCorrections?.[1].changes).toMatchObject([{ after: 7 }]);
+  });
+
+  it('asks a tie again with ↺, refuses Save while it is open, and marks the new order', () => {
+    const { view, state, start, score, units, chip, order, takeBack, pick, stored } = open(2, [0]);
+    takeBack();
+    expect(view.getByText(/^Tied on /)).toBeTruthy();
+    expect(chip(order(0, 1))).toBeNull();
+    saveBox(view);
+    expect(view.getByText('Decide the tie first.')).toBeTruthy();
+    expect(state()).toBe(start);
+    pick(1);
+    saveBox(view);
+    expect(stored()).toEqual([units[1]]);
+    expect(state().scoreCorrections?.[1]).toMatchObject({ ties: [score] });
+    expect(state().scoreCorrections?.[1].changes).toBeUndefined();
+    fireEvent.focus(view.getByRole('button', { name: 'Details of the corrections made to this room' }));
+    expect(view.getByRole('tooltip').textContent).toContain(`tie on ${score} decided again`);
+  });
+
+  it('stores nothing for a tie asked again and decided the same way', () => {
+    const { view, state, start, takeBack, pick } = open(2, [0]);
+    takeBack();
+    pick(0);
+    saveBox(view);
+    expect(state()).toBe(start);
+    expect(view.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('takes a first pick of a tie of three back, then keeps a pick and a share', () => {
+    const { view, units, label, press, chip, takeBack, pick, stored } = open(3, [0, 1]);
+    takeBack();
+    pick(2);
+    expect(chip(`${label(2)} …`)).toBeTruthy();
+    takeBack();
+    expect(view.getAllByRole('button', { name: / ranks next$/ })).toHaveLength(3);
+    pick(1);
+    press('Share points');
+    saveBox(view);
+    expect(stored().slice(0, 2)).toEqual([units[1], SHARED_TIE_MARK]);
+  });
+
+  it('keeps my order over another admin’s of the same tie, and names both', () => {
+    const { view, replace, score, units, order, takeBack, pick, theirs, stored } = open(3, [0, 1]);
+    takeBack();
+    pick(1);
+    pick(0);
+    replace(theirs(2, 1));
+    expect(
+      view.getByText(
+        `The tie on ${score} is now ${order(2, 1, 0)}: Save replaces it with your ${order(1, 0, 2)}.`,
+      ),
+    ).toBeTruthy();
+    saveBox(view);
+    expect(stored()).toEqual([units[1], units[0]]);
+  });
+
+  it('shows another admin’s order of a tie left untouched here, and Save keeps it', () => {
+    const { view, state, replace, order, chip, theirs } = open(2, [0]);
+    const newer = theirs(1);
+    replace(newer);
+    expect(view.getByText('Another admin corrected this room meanwhile.')).toBeTruthy();
+    expect(chip(order(1, 0))).toBeTruthy();
+    expect(view.queryByText(/Save replaces it/)).toBeNull();
+    saveBox(view);
+    expect(state()).toBe(newer);
+  });
+
+  it('stays, with Save off, when the tournament finishes under a box with only the tie changed', () => {
+    const { view, replace, start, takeBack, pick } = open(2, [0]);
+    takeBack();
+    pick(1);
+    replace(finishedState(start));
+    expect(saveButton(view)?.disabled).toBe(true);
+  });
+
+  it('closes when the tournament finishes under an untouched box', () => {
+    const { view, replace, start } = open(2, [0]);
+    replace(finishedState(start));
+    expect(view.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('shows neither the card nor the chip while a 0 of the room waits for its answer', () => {
+    const { view, order, chip, press, type } = open(2, [0]);
+    type(2, '0');
+    expect(chip(order(0, 1))).toBeNull();
+    expect(view.queryByText(/^Tied on /)).toBeNull();
+    press(/ played$/);
+    expect(chip(order(0, 1))).toBeTruthy();
+  });
+});
+
+describe('a stored tie under the open box, and in a bracket room', () => {
+  it('shows a renamed unit’s new name in the chip, and calls it no correction', () => {
+    const before = afterFirstRound();
+    const [first, second] = [0, 1].map((seat) => unitOfSeat(before, seat));
+    const scores = { 'r0-rm1-p0': 90000, 'r0-rm1-p1': 90000 };
+    const tieDecisions = [{ key: 'r0-rm1-s90000', picks: [first] }];
+    const start = corrected(before, { roundIndex: 0, room: 1, scores, tieDecisions });
+    const { view, replace } = liveBracket(start);
+    openRoomA(view);
+
+    replace(renameIndividual(start, first, 'Renamed Elsewhere'));
+
+    const chip = `Change Tie on 90000: Renamed Elsewhere > ${unitDisplay(start, second).label}`;
+    expect(view.getByRole('button', { name: chip })).toBeTruthy();
+    expect(view.queryByText('Another admin corrected this room meanwhile.')).toBeNull();
+  });
+
+  it('shows no card and no chip in a bracket room, and records no tie there', () => {
+    const entry = atEntry(43, UPPER_LOWER_GRAPH);
+    const [r4u, r4l] = [indexOf(entry, 'R4U'), indexOf(entry, 'R4L')];
+    const scored = scoreRound(scoreRound(entry, r4u), r4l);
+    const order = placesOf(scored, r4u, 1);
+    const [fourth, fifth] = [seatOf(scored, r4u, order[3]), seatOf(scored, r4u, order[4])];
+    const level = { ...scored, scores: { ...scored.scores, [fifth]: scored.scores[fourth] } };
+    const [key] = Object.keys(detectTieBreaks(r4u, level.rounds[r4u], level)).filter((name) =>
+      name.startsWith(`r${r4u}-rm1-`),
+    );
+    const sent = pressNextRound(resolveTournamentTie(level, key, order[4]));
+    expect(sent.tieResolutions[key]).toBeDefined();
+    const updates: TournamentState[] = [];
+    const view = bracketOf(sent, 'admin', updates);
+    fireEvent.click(view.getByRole('button', { name: 'Correct Room A of R4U' }));
+
+    expect(view.queryByRole('button', { name: /^Change Tie on / })).toBeNull();
+    expect(view.queryByText(/^Tied on /)).toBeNull();
+    typeScore(view, seatOf(sent, r4u, order[0]), '99999');
+    saveBox(view);
+    expect(updates[0].scoreCorrections?.[0]).not.toHaveProperty('ties');
+    expect(updates[0].tieResolutions[key]).toEqual(sent.tieResolutions[key]);
   });
 });
