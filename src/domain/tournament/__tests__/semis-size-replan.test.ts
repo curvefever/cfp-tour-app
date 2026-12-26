@@ -83,6 +83,20 @@ describe('Semis size after withdrawals', () => {
   });
 });
 
+describe('Semis size typed as 12, not two full rooms', () => {
+  it('17 less 1: the Semis stays at 12', () => {
+    const state = leave(warmUps(17, { semisOverride: '12' }), 1);
+    expect(bracketPlan(state)).toEqual([16, 14, 12, 8]);
+    expect(played(state)).toEqual([16, 14, 12, 8]);
+  });
+
+  it('14 joined by 1: the Semis stays at 12', () => {
+    const state = join(warmUps(14, { semisOverride: '12' }), 1);
+    expect(state.rounds.find((round) => round.isSemis)?.players).toBe(12);
+    expect(played(state).at(-2)).toBe(12);
+  });
+});
+
 describe('Semis size after joiners, none typed', () => {
   it.each([
     [14, 2, [16, 8]],
