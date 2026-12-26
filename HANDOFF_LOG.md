@@ -6,6 +6,40 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## H17: a resend never replaces a score nobody here has seen (built — 2026-12-26)
+
+Admin A types 7 and the send fails (bad wifi). Admin B saves 5 in the same box. A's browser tries again after 2 s, or when A types the next score, and may not have received B's 5 yet: A's 7 then replaced it and nobody was told. The organiser's rule (2026-12-24) is that B's 5 stays and A is told; it held only when B's score happened to arrive first. One stage.
+
+**The change.** After a failed send the browser marks what it sends next (`afterFailed`), and the server refuses a marked patch when any score changed since the sender's last snapshot. The browser waits for the newer tournament, applies the existing rule for another admin's value, and sends what is left. The refusal and the waiting already existed for Next Round. One new step was needed: a snapshot that arrived while the refused send was out had been read as if our value might still be on its way, so it is read again (`readAgain`) before the next send; without it B's score is still lost when the snapshot lands during the resend. Every kind of patch is refused, a title or note too, because once any patch is saved the browser forgets the failed one.
+
+**Measured** while planning, on a prototype (random orders of two admins' events, real server function, FFA 37; orders in which another admin's score is lost without a word after a failed send):
+
+| 3000 orders each | Before | With the change |
+|---|---|---|
+| The two admins type different scores | 311 | 1 (an ordinary "later save wins", not caused by the failed send) |
+| They sometimes type the same score | 240 | 18 |
+| One admin alone: a value that isn't what was typed, or a wrong notice | 10 | 1 (a note) |
+
+The orders fail about half of all sends on four boxes, far above real life; only the comparison counts.
+
+**Behaviour that changes.** A value set back after a lost answer is now really taken back, where it used to stay with a notice: a score in all four cases of `two-admins.test.ts` (one notice is left, for "two sent, snapshot first"), and a title when it was sent with a score and the refused send is answered before the snapshot (it ends as before, with no notice).
+
+**Decisions** (planner, open to correction): with sending working but no live updates, a score that failed once waits until they are back if any other score was saved meanwhile, and the status shows an error (sending it anyway would be the bug again); the rest of H17 is not built and becomes accepted limits in `docs/platform.md`, each needing several failed sends or two admins giving one box the same value around a failed send; H17 leaves the backlog whole, its test gaps closed here and its cosmetic leftovers dropped.
+
+**Tried and rejected.** The server remembering which sends it stored and saying so when it refuses (to tell A's lost answers from B's changes): at an earlier stage of the same probe 32 lost orders became 26, four more existing tests changed, and it added memory on the server and a second kind of answer. Suppressing the one spare notice (score taken back, answer lost, snapshot during the resend), three ways: one left a title unsaved without a word, one brought the notice back, one raised the silent losses of one admin alone from 1 to 11 in 3000.
+
+**Testing.**
+- `two-admins.resend.test.ts`, at 31, 37, 43 and 53: the retry before the snapshot; another score typed first, with the snapshot after the refusal and during the resend; another box; no live updates; one admin alone; a title after a failed score; a failed ✎ Save against a correction of the same and of another seat; a Final renamed during a failed send; Next Round after the failed score. On the code before, 7 of the 11 cases failed at every count; the two ✎ Save cases, the rename and Next Round passed (the draw stamp already refused those). With the re-read after a refusal taken out, only the "during the resend" case fails.
+- The mark in the server function, its input check and `SyncCoordinator`.
+- `two-admins.random.test.ts` is strict now: B types other values than A, and a lost send's score sent again over B's, without B's having reached A, is no longer excused. With the server ignoring the mark it fails 62 of 600 two-admin orders; with the change, none, and none of the 300 one-admin orders. The strict rule looks at marked sends only, so on a browser that never marks it can't fail: the named cases cover that.
+- Related tests of the changed files: 114 files, 2595 tests, all passed. Lint, format and types of the changed files clean.
+- No live check and no e2e: a failed send can't be produced on the test site, and the tests run the real browser sync against the real server function.
+- Full suite: pending.
+
+**Out of scope.** Two admins typing different scores in one box at the same moment, with no failed send (the later save wins); a first send that hangs and arrives late; a value stored with its answer lost, then cleared or typed back by another admin, a change only partly taken back, the answer to a 0 typed over and back, and a Next Round drawn after two lost sends (accepted limits, `docs/platform.md`); one failed ✎ Save giving two sections in the notice when the same seat was corrected (both are true); H18 (a stored tie that keeps its order after a ✎ Save); Setup's own sync (`SetupSync`) and a title or rules text sent again; simplifying `SetBacks`.
+
+---
+
 ## B5: single elimination's Semis, one size and a size that works (built — 2026-12-26)
 
 The backlog asked whether the Semis stays a stage of its own or becomes one more elimination round, and recorded that a Semis smaller than the Final was accepted. One build.

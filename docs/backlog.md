@@ -7,15 +7,14 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **H17**, a score replaced or lost unseen after a failed send.
-2. **H18**, a stored tie that keeps its order after a ✎ Save.
-3. **H19**, what the Semis size rules left open.
-4. **A2**.
-5. **I3b**, the full Setup rework, then **I5**.
-6. **J4**.
-7. **G3**, then **G1**.
-8. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
-9. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
+1. **H18**, a stored tie that keeps its order after a ✎ Save.
+2. **H19**, what the Semis size rules left open.
+3. **A2**.
+4. **I3b**, the full Setup rework, then **I5**.
+5. **J4**.
+6. **G3**, then **G1**.
+7. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
+8. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
 **Later, bigger or unclear:** I4, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
 
@@ -50,13 +49,6 @@ A bundle groups entries that touch the same files or answer the same question, c
   - **Idea — The big ones, for a scoping session with the organiser first**: named saved templates; a starter wizard (a shape and a count in, a graph that adds up out); a drag-and-drop canvas.
 
 ### H. Safety on a tournament day, and the tournament's lifecycle (`live-sync.ts`, `tournaments/`, the permission check)
-- **H17. Gap — After a failed send, a score can still be replaced or lost unseen** (`live-sync.ts`, `set-backs.ts`, `pending-edits.ts`; the limits are in `docs/platform.md`, "Accepted limits with several admins"):
-  - **The resend, this entry's own item (organiser, 2026-12-24).** The retry, or the next score typed, can go out before another admin's newer score has arrived and replaces it. Fix looked into, nothing run or timed: the server refuses a resend when any score has changed since the sender's last snapshot (the scores stamp already sent), and the rule for another admin's value then decides. About 15 to 20 source lines plus tests, in `live-sync.ts`, `tournament-write.shared.ts` and `tournament-write.server-fns.ts`. Costs a second or two after a failed send; main risk: when sending works but live updates don't, a score that failed once waits until they return. Not covered: a first send that hangs and arrives late, and the next line.
-  - Also losing a stored score, answer or tie decision without a word: a value stored with its answer lost, then cleared or typed back by another admin, goes out again over theirs; a change only partly taken back removes their "played" or tie decision; the answer to a 0 (a box holds an answered 0, A types 5 over it, the send fails, A types the 0 back, B changes the answer meanwhile: B's answer is gone and the 0 counts as unanswered); two admins typing different scores in one box at the same moment (the later save wins).
-  - One admin alone can still be told that another changed the score, with the newer score not saved, after several failed sends in one particular order (A's 1 is stored but not answered; A clears the box; a later send that has nothing for that box succeeds; A types 3, that send fails, and a snapshot shows the 1).
-  - Another admin's score is replaced without a word when it equals one of this admin's own earlier sends (A types 7, then 8, both sends fail; B saves 7; A's 8 replaces it).
-  - A Next Round drawn from a box that is put back afterwards, found by a probe after stage 1, a change tried outside the repo and not reviewed.
-  - Not tested: a Final unit renamed during a failed send. A ✎ Save whose send fails has no test in the repo (it held in a throwaway probe at 37 and 43 players). Small leftovers: when another admin corrected the same seat after such a failed Save, the notice shows two sections for one correction; the comment on top of `two-admins.random.test.ts` cites a review that is not in the repo; `FailedWrite` in `set-backs.ts` is exported but used only there. Test gaps: the random-order test presses no Next Round; 24 of 53 mutations of the fourth round's code survived its review, none of them losing more of the other admin's scores in random orders.
 - **H18. Gap — A tie already stored can keep its order after a ✎ Save that showed another** (`withTieDecisions` in `past-room-corrections.ts`; needs no failed send and no second admin):
   - Confirmed with a throwaway test of the box's Save (`correctionSave`, FFA 37): a tie is stored as A above B; in the box a tied score is changed and changed back, so the box asks again; B is picked and another score of the room is changed. The box shows B first, Save keeps A above B: the Save adds the pick behind the stored one.
   - Read in the code, not tested: with the tie as the only change, Save stores nothing (no score, answer or points by hand changed); with nothing picked after the tie was remade, Save goes through with the stored order although the box asks.
