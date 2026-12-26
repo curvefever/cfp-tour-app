@@ -7,15 +7,14 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **B5**.
-2. **H17**, a score replaced or lost unseen after a failed send.
-3. **H18**, a stored tie that keeps its order after a ✎ Save.
-4. **A2**, once bundle B is done.
-5. **I3b**, the full Setup rework, then **I5**.
-6. **J4**.
-7. **G3**, then **G1**.
-8. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
-9. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
+1. **H17**, a score replaced or lost unseen after a failed send.
+2. **H18**, a stored tie that keeps its order after a ✎ Save.
+3. **A2**.
+4. **I3b**, the full Setup rework, then **I5**.
+5. **J4**.
+6. **G3**, then **G1**.
+7. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
+8. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
 **Later, bigger or unclear:** I4, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
 
@@ -23,11 +22,7 @@ The organiser's order. One implementer builds at a time (every build lands on `t
 A bundle groups entries that touch the same files or answer the same question, cut into chunks, each a plan of its own, listed in the order that saves rework. The bundles are a suggestion; the organiser places the chunks in the queue.
 
 ### A. Evidence, then the app's recommendation (`scripts/seeding-simulation/`, then Setup)
-- **A2. To do — Letting the app choose the best setup for a field.** The app already writes the layered bracket and the ladder side by side, works out "Advance to bracket" and plans to the games in all. Left: recommending the pooling (kind and counted rounds), the recipe and the ending for a mode and a head count, and how many games a stage gets. The pooling evidence is in (`HANDOFF_LOG.md`, "Which pooling system ranks best"); the bracket side is not simulated yet (whole tournaments to the Final, comparing the layered bracket, the ladder, a waterfall with second chances and double elimination on the same measures). Needs bundle B.
-
-### B. App-written brackets for every format (`layered-*.ts`, `ladder-*.ts`, `bracket-versions.ts`)
-Built: both recipes for FFA, head to head and the team formats of three or more teams a room (`docs/rules.md`, "Layered bracket", "Ladder").
-- **B5. To do — Single elimination's Semis as a stage of its own**: its own size rules, `semisGames`/`semisBestOf` and the floor `getMinimumBracketUnits`, or one more elimination round, now that the written brackets choose between two endings. With it, **Gap** — a Semis size override smaller than the Final is accepted (FFA at 37 with Semis 6 cuts to 6 players that "advance 8" into an 8-seat Final; only the other direction is checked, `planSizeOverrides`, `generation-plan-bracket.ts`).
+- **A2. To do — Letting the app choose the best setup for a field.** The app already writes the layered bracket and the ladder side by side, works out "Advance to bracket" and plans to the games in all. Left: recommending the pooling (kind and counted rounds), the recipe and the ending for a mode and a head count, and how many games a stage gets. The pooling evidence is in (`HANDOFF_LOG.md`, "Which pooling system ranks best"); the bracket side is not simulated yet (whole tournaments to the Final, comparing the layered bracket, the ladder, a waterfall with second chances and double elimination on the same measures).
 
 ### D. Points, ties and match results (`match-results.ts`, `round-match-formats.ts`, `scoring.ts`)
 - **D2. To do — Tie-margin defaults per mode, target score and in-game scoring type.** The game has three target scores and several in-game scoring types (flat, flattened, percent), and the margin that suits a tie differs by mode. `defaultTieMargin` holds one value (`team-4v4: 100` at target 1400) and isn't adjusted for a team a player short. Needs the target score as a setting the app knows (today free text in round notes), shown and edited in Setup. The organiser is gathering the values.
@@ -70,7 +65,7 @@ Built: both recipes for FFA, head to head and the team formats of three or more 
 
 ### I. Screens and texts
 - **I3. The Setup screen, in three passes** (each a plan of its own):
-  - **I3b. To do — The full rework**, after B and A2 have added to Setup. With it: moving the roster's loading (Setup's ROSTER panel) into the Players tab; as a starting point, the redesign leftovers (the exit icon's glyph, the emoji marks ✋ ⚖ ⚠, the Q17 board's Setup controls: toggles, steppers, a roster list; the folded-round ideas "your place, big" and "standings after the round"; the Custom bracket graph panel of the running Admin, about 930 px for a 9-round graph at 1024 px: fold it by default or compact its read-only view).
+  - **I3b. To do — The full rework**, after A2 has added to Setup. With it: moving the roster's loading (Setup's ROSTER panel) into the Players tab; as a starting point, the redesign leftovers (the exit icon's glyph, the emoji marks ✋ ⚖ ⚠, the Q17 board's Setup controls: toggles, steppers, a roster list; the folded-round ideas "your place, big" and "standings after the round"; the Custom bracket graph panel of the running Admin, about 930 px for a 9-round graph at 1024 px: fold it by default or compact its read-only view).
   - **I3c. To do — A last pass on the small Setup additions** of the bundles built after I3b (G1, G3, D2's target score, D3, D4's match format), once the last of them is built.
 - **I4. To do — Review the texts on the whole website**, last. Already found: `waterfall-best.ts` ("room(s)" and "--"), `roster.ts` ("team(s)"), the head-count check's "players are registered --" in a team format, the other "--" in the Custom bracket checks, a built-in Final or Semis that messages through `plainRoundName` as "Round N", and `waterfall-graph-check.ts`'s "The Qual line sends no qualification rank on" under an entry round, where the editor says "Entry round"; and the folded chip of the finished rounds in a Custom bracket on a phone, "R1–13" after Round 4 (`round-strip.ts` counts every room as a round); and, in a double elimination, a placeholder that names a winners room by the stored round number ("Room 8A, Rank 1" under a column headed R6); and, in the same bracket's columns, NOW on the first title of a round's column ("R8 · Winners", finished) while one of its losers rounds is being played (`BracketRounds.tsx`, `renderWave`).
 - **I5. Ideas, not requested, for the Final, Rankings and the Bracket's rows**: the Final as a live leaderboard (reordering after each game, likely with a "next game" step); a tie for 3rd on the Rankings podium (a fourth or a shared card); game scores outside the Bracket (Rankings, the export image, which game each unit won); gold, silver and bronze on the Final's rows; "ABS?" on the admin's EXPECTED rows and team member lines, with a legend row.

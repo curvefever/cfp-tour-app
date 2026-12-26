@@ -6,6 +6,41 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## B5: single elimination's Semis, one size and a size that works (built — 2026-12-26)
+
+The backlog asked whether the Semis stays a stage of its own or becomes one more elimination round, and recorded that a Semis smaller than the Final was accepted. One build.
+
+**Why the Semis stays a stage.** Measured on the engine (12 to 53 in the bracket; FFA, 2v2, 2v2v2, 2v2v2v2, 2v2v2v2v2), the team and head-to-head formats end the same way with either: their last cut is two full rooms. Only FFA differs:
+
+| FFA, in the bracket | With a Semis | As an ordinary round |
+|---|---|---|
+| 24 | 24, 20, 16, Final 8 | 24, 18, 14, 12, Final 8 |
+| 16 | 16, Final 8 | 16, 13, 12, Final 8 (a round with one player out) |
+
+**Organiser's decisions** (2026-12-26): the Semis keeps its two full rooms, the top half of each into the Final (FFA 16, top 4 of 8); the floor stays (under two rooms of the smallest size single elimination refuses). So the default bracket does not change.
+
+**What was wrong around it.** A Semis no larger than the Final was accepted (FFA at 37, 24 in the bracket: 6 "advanced 8", 8 was a Semis nobody left); a unit could sit alone in a Semis room (2v2 with 3); a Final of one was accepted; and the Semis size and the Survivors list were two numbers for one thing (list "20" planned a Semis of 16 that Next Round reshaped to 20).
+
+**Parts.**
+- **A. One Semis size** (`single-elimination.ts`: `semisSizeOf`, `smallestSemisSize`, `semisSizeRefusal`): Setup's refusals, the stored `semisSize`, and the Semis built by `eliminationRound`. `parseEliminationTargets` no longer judges single elimination's last target.
+- **B. The live edit**: the same rules while pooling and mid-bracket, where a Semis can now be made smaller; the panel shows the minimum; a saved list that contradicts the snapshot's typed Semis size clears it. A mid-bracket panel of a tournament with no room size is now hidden, as the pooling one already refused.
+- **C. Setup**: the Semis line is tagged typed when the size or the Survivors list is.
+
+**Decisions** (planner, open to correction): the list's last number is the Semis size; a different typed size is refused, naming both, so nothing typed is ignored; one Semis room or last-resort rooms stay allowed when typed; both size override fields stay (I3b decides).
+
+**Testing.**
+- The three functions; the Semis field by field as before for FFA 16, 14, 13, 12, 20, 2v2v2v2 7, 2v2v2v2v2 9, 1v1 4 and 6; the default brackets at 31, 37, 43 and 53, with a table and with no pooling, for the five formats, written down from the code before the change; the refusals and their order; the live edit, with "Copy settings" generating the same rounds and Semis after each kind of edit; the Setup tag.
+- Once, not kept: the old and the new builder give the same Semis and Final in all 2570 accepted combinations of format, odd-count strategy, size up to 60 and Final size.
+- Related tests of the changed files: 372 files, 10588 tests, all passed. Lint, format and types of the changed files clean.
+- No live check and no e2e (no layout, routing or sign-in change).
+- Full suite: pending.
+
+**Accepted limit found while building.** "Final size override (6) can't exceed the default Semis size (4)" is checked against the default even where a list gives the Semis (1v1, list "8", Final 6, no typed size), so such a Final needs the Semis size typed too. It predates this build; the build's clearing of a contradicted Semis size reaches it: copied settings of such a tournament need the size typed again (`docs/rules.md`).
+
+**Out of scope.** A gentler last cut in FFA, a Semis under the floor, a direct step from pooling to the Final; a second-chance ending in single elimination; removing the Semis or Final size field or any Setup layout change (I3b); the default games of the Semis and Final; both double eliminations, the layered bracket, the ladder and the Custom bracket; rewriting stored tournaments.
+
+---
+
 ## B4 stage 3 and close-out: Kings Valley is removed (built — 2026-12-25)
 
 Last of the three B4 stages. After it, Kings Valley can't be chosen or generated; a stored tournament opens as before and can't be sent on. With it B4 is closed.
