@@ -8,7 +8,7 @@ import { isPoolingRound } from './pooling';
 import { applyMatchFormats } from './round-match-formats';
 import { rosterKeys } from './roster';
 import { buildScheduleRounds, getMinimumBracketUnits } from './schedule-generation';
-import { defaultSemisSize, eliminationRound } from './single-elimination';
+import { eliminationRound, semisSizeOf, semisSizeRefusal, smallestSemisSize } from './single-elimination';
 import { generatedConfig } from './generated-config';
 import type { MaterializedGamemodeConfig, TournamentRound, TournamentState } from './types';
 
@@ -40,7 +40,8 @@ export type AdvancementScope =
   | {
       kind: 'bracket';
       rounds: Array<{ index: number; label: string; players: number; advTotal: number }>;
-      semisSize: number;
+      /** The smallest accepted last value: the smallest Semis that works before this Final. */
+      minSemisSize: number;
     }
   | { kind: 'none'; reason: string };
 
@@ -97,6 +98,8 @@ export function advancementEditScope(state: TournamentState): AdvancementScope {
     return none('Shared-Final double elimination advancement can only be edited before its bracket starts.');
   }
   if (!isEliminationRound(current)) return none('Semis and the Final have fixed sizes.');
+  const config = generatedConfig(state);
+  if (!config) return none('This tournament is missing its room size.');
   const semisIndex = state.rounds.findIndex((round) => round.isSemis);
   const rounds = state.rounds.slice(state.curRound, semisIndex).map((round, offset) => ({
     index: state.curRound + offset,
@@ -104,7 +107,7 @@ export function advancementEditScope(state: TournamentState): AdvancementScope {
     players: round.players,
     advTotal: round.advTotal,
   }));
-  return { kind: 'bracket', rounds, semisSize: state.gamemodeConfig.semisSize ?? 0 };
+  return { kind: 'bracket', rounds, minSemisSize: smallestSemisSize(config.finalSize, config.roomSize) };
 }
 
 /** The elimination rounds' advTotals, played ones included: what "Copy settings" should reproduce. */
@@ -112,9 +115,19 @@ function eliminationTargetList(rounds: TournamentRound[]): number[] {
   return rounds.filter(isEliminationRound).map((round) => round.advTotal);
 }
 
+/** Whether a typed Semis size would contradict the list, and so keep the settings from generating again. */
+function contradictsTypedSemis(
+  state: Pick<TournamentState, 'settings' | 'scheduleLogic'>,
+  targets: number[] | undefined,
+): boolean {
+  if (state.scheduleLogic !== 'single-elimination' || !targets?.length) return false;
+  const typed = state.settings?.semisOverride?.trim();
+  return !!typed && Number(typed) !== targets.at(-1);
+}
+
 /** The config and the settings snapshot with the elimination targets (and the qualification count) written; the config keeps the type it came with. */
 function syncSettings<Config extends Partial<MaterializedGamemodeConfig>>(
-  state: Pick<TournamentState, 'settings'> & { gamemodeConfig: Config },
+  state: Pick<TournamentState, 'settings' | 'scheduleLogic'> & { gamemodeConfig: Config },
   targets: number[] | undefined,
   qualAdv: number | undefined,
 ): {
@@ -127,13 +140,24 @@ function syncSettings<Config extends Partial<MaterializedGamemodeConfig>>(
     ...state.settings,
     eliminationRoundTargets: targets?.join(',') ?? '',
     ...(qualAdv !== undefined ? { qualAdv: String(qualAdv) } : {}),
+    ...(contradictsTypedSemis(state, targets) ? { semisOverride: '' } : {}),
   };
   return { gamemodeConfig, settings };
 }
 
-/** Single elimination's Semis shrinks with the number entering the bracket unless the organiser set its size. */
-function followsEntryCount(state: TournamentState): boolean {
-  return state.scheduleLogic === 'single-elimination' && !state.settings?.semisOverride?.trim();
+/**
+ * The Semis size of a bracket rebuilt while pooling runs. Single elimination takes the list's last value, else the
+ * size the organiser typed in Setup, else the default for the new entry count; a shared Final keeps what it stored.
+ */
+function poolingSemisSize(
+  state: TournamentState,
+  config: MaterializedGamemodeConfig,
+  targets: number[] | undefined,
+  bracketEntryCount: number,
+): number {
+  if (state.scheduleLogic !== 'single-elimination') return config.semisSize;
+  const typed = state.settings?.semisOverride?.trim() ? config.semisSize : null;
+  return semisSizeOf({ targets, typed, roomSize: config.roomSize, bracketEntryCount });
 }
 
 function parseQualAdv(text: string, bounds: { min: number; max: number }): number | string {
@@ -165,9 +189,6 @@ function applyPoolingEdit(
   const poolingPhase = state.cfg.poolingPhase ?? 'none';
   const entryCount = poolingPhase === 'none' ? scope.maxQualAdv : qualAdv;
   const lbQualifiers = config.lbQualifiers ?? 0;
-  const semisSize = followsEntryCount(state)
-    ? defaultSemisSize(config.roomSize, entryCount)
-    : config.semisSize;
   const parsedTargets = parseEliminationTargets(input.targetsText, {
     schedule: state.scheduleLogic,
     bracketEntryCount: entryCount,
@@ -179,6 +200,11 @@ function applyPoolingEdit(
   });
   if (!parsedTargets.ok) return { ok: false, error: parsedTargets.error };
   const targets = parsedTargets.values;
+  const semisSize = poolingSemisSize(state, config, targets, entryCount);
+  if (state.scheduleLogic === 'single-elimination') {
+    const refusal = semisSizeRefusal(semisSize, config.finalSize, config.roomSize, state.gameFormat);
+    if (refusal) return { ok: false, error: refusal };
+  }
   const seedingOverrides = config.explicitSeedingOverrides;
   if (seedingOverrides && targets?.length !== seedingOverrides.length) {
     return {
@@ -189,7 +215,11 @@ function applyPoolingEdit(
 
   const cfg = { ...state.cfg, qualAdv };
   const synced = syncSettings(
-    { settings: state.settings, gamemodeConfig: { ...config, semisSize } },
+    {
+      settings: state.settings,
+      scheduleLogic: state.scheduleLogic,
+      gamemodeConfig: { ...config, semisSize },
+    },
     targets,
     scope.qualAdvEditable ? qualAdv : undefined,
   );
@@ -258,10 +288,6 @@ function validateBracketTargets(
       return `Advancement counts must not increase from round to round — got ${targets.join(',')}.`;
     }
   }
-  const last = targets[targets.length - 1];
-  if (last < scope.semisSize) {
-    return `The last advancement count (${last}) must be at least ${scope.semisSize} (the Semis size).`;
-  }
   return null;
 }
 
@@ -275,6 +301,10 @@ function applyBracketEdit(
   if (invalid) return { ok: false, error: invalid };
   const config = generatedConfig(state);
   if (!config) return { ok: false, error: 'This tournament is missing its room size.' };
+  // The last value is the Semis size from now on.
+  const semisSize = targets[targets.length - 1];
+  const refusal = semisSizeRefusal(semisSize, config.finalSize, config.roomSize, state.gameFormat);
+  if (refusal) return { ok: false, error: refusal };
 
   const rounds = [...state.rounds];
   rounds[state.curRound] = {
@@ -293,12 +323,7 @@ function applyBracketEdit(
     );
   }
   const semisIndex = state.curRound + targets.length;
-  const fitted = fitRoundToPool(
-    rounds[semisIndex],
-    targets[targets.length - 1],
-    config.roomSize,
-    state.gameFormat,
-  );
+  const fitted = fitRoundToPool(rounds[semisIndex], semisSize, config.roomSize, state.gameFormat);
   if ('error' in fitted) return { ok: false, error: fitted.error };
   rounds[semisIndex] = fitted;
   // The rebuilt rounds play the format of their stage again.
@@ -308,7 +333,11 @@ function applyBracketEdit(
     ok: true,
     state: {
       ...state,
-      ...syncSettings(state, eliminationTargetList(formatted), undefined),
+      ...syncSettings(
+        { ...state, gamemodeConfig: { ...state.gamemodeConfig, semisSize } },
+        eliminationTargetList(formatted),
+        undefined,
+      ),
       rounds: formatted,
     },
   };

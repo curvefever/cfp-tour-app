@@ -3,6 +3,7 @@ import { generateTournament } from '../generation';
 import { applyAdvancementEdit, advancementEditScope } from '../live-advancement-edit';
 import { createTournamentRuntime } from '../runtime';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
+import { applyTournamentSettings } from '../tournament-settings';
 import type { TournamentState } from '../types';
 import { scoreCurrentRound, scoreThenPress } from './play-through';
 import { fixedIdSource, rosterFor, startedState } from './test-fixtures';
@@ -165,6 +166,96 @@ describe('advancement edit: pooling', () => {
   });
 });
 
+describe('advancement edit: the Semis size', () => {
+  const start = (overrides: Parameters<typeof createDefaultSetup>[0] = {}) =>
+    build(37, {
+      scheduleLogic: 'single-elimination',
+      poolingPhase: 'qual-table',
+      qualAdv: '24',
+      ...overrides,
+    });
+  const poolingEdit = (state: TournamentState, targetsText: string) =>
+    unwrap(applyAdvancementEdit(state, { kind: 'pooling', qualAdv: '24', targetsText }));
+  const semisOf = (state: TournamentState) => state.rounds.find((round) => round.isSemis);
+
+  /** "Copy settings" of the edited tournament, generated for the same roster. */
+  function expectCopyToGenerateTheSame(state: TournamentState) {
+    const copied = applyTournamentSettings(createDefaultSetup(), state.settings!);
+    const result = generateTournament(
+      createDefaultTournamentState({ confirmedCount: 37, players: rosterFor('ffa-individual', 37) }),
+      copied,
+      createTournamentRuntime({ ids: fixedIdSource() }),
+    );
+    const again = startedState(result);
+    expect(again.rounds).toHaveLength(state.rounds.length);
+    const { players, rooms, advTotal } = semisOf(state)!;
+    expect(semisOf(again)).toMatchObject({ players, rooms, advTotal });
+  }
+
+  it('while pooling, takes the end of the list, and a blank list brings the default back', () => {
+    const twenty = poolingEdit(start(), '20');
+    expect(semisOf(twenty)).toMatchObject({ players: 20, rooms: [7, 7, 6] });
+    expect(twenty.gamemodeConfig.semisSize).toBe(20);
+    const twelve = poolingEdit(twenty, '20,12');
+    expect(semisOf(twelve)).toMatchObject({ players: 12, rooms: [6, 6] });
+    const blank = poolingEdit(twelve, '');
+    expect(semisOf(blank)).toMatchObject({ players: 16, rooms: [8, 8] });
+    expect(blank.gamemodeConfig.semisSize).toBe(16);
+  });
+
+  it('while pooling, refuses a list ending no larger than the Final', () => {
+    expect(applyAdvancementEdit(start(), { kind: 'pooling', qualAdv: '24', targetsText: '20,8' })).toEqual({
+      ok: false,
+      error: expect.stringContaining('at least 9'),
+    });
+  });
+
+  it('keeps a typed Semis size while the list agrees or is blank, and copies the settings', () => {
+    const typed = start({ semisOverride: '16' });
+    for (const targets of ['20,16', '']) {
+      const edited = poolingEdit(typed, targets);
+      expect(edited.settings?.semisOverride).toBe('16');
+      expect(edited.gamemodeConfig.semisSize).toBe(16);
+      expectCopyToGenerateTheSame(edited);
+    }
+  });
+
+  it('clears a typed Semis size a list saved while pooling contradicts, and copies the settings', () => {
+    const edited = poolingEdit(start({ semisOverride: '16' }), '20,12');
+    expect(edited.settings?.semisOverride).toBe('');
+    expectCopyToGenerateTheSame(edited);
+  });
+
+  it('clears a typed Semis size a mid-bracket edit contradicts, and copies the settings', () => {
+    const base = playToFirstElimination(start({ semisOverride: '16' }));
+    const values = bracketScope(base).rounds.map((entry) => entry.advTotal);
+    values[values.length - 1] = 12;
+    const edited = unwrap(applyAdvancementEdit(base, { kind: 'bracket', targets: values }));
+    expect(edited.settings?.semisOverride).toBe('');
+    expectCopyToGenerateTheSame(edited);
+  });
+
+  it('keeps a typed Semis size a mid-bracket edit agrees with', () => {
+    const base = playToFirstElimination(start({ semisOverride: '16' }));
+    const values = bracketScope(base).rounds.map((entry) => entry.advTotal);
+    const edited = unwrap(applyAdvancementEdit(base, { kind: 'bracket', targets: values }));
+    expect(edited.settings?.semisOverride).toBe('16');
+    expectCopyToGenerateTheSame(edited);
+  });
+
+  it('leaves the unused Semis size of a shared Final alone', () => {
+    const shared = build(43, {
+      scheduleLogic: 'double-elimination-shared-final',
+      poolingPhase: 'none',
+      semisOverride: '16',
+    });
+    const edited = unwrap(
+      applyAdvancementEdit(shared, { kind: 'pooling', qualAdv: '', targetsText: '24,12,6' }),
+    );
+    expect(edited.settings?.semisOverride).toBe('16');
+  });
+});
+
 describe('advancement edit: pooling, a team format', () => {
   const start = () =>
     startedState(
@@ -261,7 +352,7 @@ describe('advancement edit: single-elimination bracket', () => {
     expect(state.rounds[state.curRound].isFinal).toBe(true);
   });
 
-  it('fits Semis to a last value above the Semis size', () => {
+  it('fits Semis to a last value above the planned Semis size', () => {
     const base = inBracket();
     const scope = bracketScope(base);
     const values = scope.rounds.map((entry) => entry.advTotal);
@@ -271,6 +362,31 @@ describe('advancement edit: single-elimination bracket', () => {
     expect(semis?.players).toBe(18);
     expect(semis?.rooms.reduce((total, size) => total + size, 0)).toBe(18);
     expect(semis?.advTotal).toBe(edited.gamemodeConfig.finalSize);
+    expect(edited.gamemodeConfig.semisSize).toBe(18);
+  });
+
+  it('makes the Semis smaller than planned, and plays it through to the Final', () => {
+    const base = inBracket();
+    const values = bracketScope(base).rounds.map((entry) => entry.advTotal);
+    expect(values.at(-1)).toBe(16);
+    values[values.length - 1] = 12;
+    let state = unwrap(applyAdvancementEdit(base, { kind: 'bracket', targets: values }));
+    expect(state.gamemodeConfig.semisSize).toBe(12);
+    expect(state.rounds.find((round) => round.isSemis)).toMatchObject({ players: 12, rooms: [6, 6] });
+    while (!state.rounds[state.curRound].isFinal) state = scoreThenPress(state);
+    expect(state.rounds[state.curRound].players).toBe(8);
+  });
+
+  it('refuses a last value no larger than the Final, and gives the smallest that works', () => {
+    const base = inBracket();
+    const scope = bracketScope(base);
+    const values = scope.rounds.map((entry) => entry.advTotal);
+    values[values.length - 1] = 8;
+    expect(scope.minSemisSize).toBe(9);
+    expect(applyAdvancementEdit(base, { kind: 'bracket', targets: values })).toEqual({
+      ok: false,
+      error: 'The Semis (8 players) must be larger than the Final (8 players): at least 9.',
+    });
   });
 
   it('keeps each later round seeding override', () => {
@@ -306,7 +422,7 @@ describe('advancement edit: single-elimination bracket', () => {
     expect(edit([...values, 16]).ok).toBe(false);
     expect(edit(values.slice(0, -1)).ok).toBe(false);
     if (values.length > 1) expect(edit([values[0] - 1, values[0]]).ok).toBe(false);
-    expect(edit([...values.slice(0, -1), scope.semisSize - 1]).ok).toBe(false);
+    expect(edit([...values.slice(0, -1), scope.minSemisSize - 1]).ok).toBe(false);
     expect(edit([32, ...values.slice(1)]).ok).toBe(false);
   });
 });

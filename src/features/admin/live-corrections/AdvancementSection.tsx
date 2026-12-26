@@ -110,7 +110,7 @@ function BracketFields({ scope }: { scope: BracketScope }) {
         ))}
       </div>
       <p className='mt-2 text-sm text-muted'>
-        Then Semis with {values.at(-1)} (minimum {scope.semisSize}).
+        Then Semis with {values.at(-1)} (minimum {scope.minSemisSize}).
       </p>
       <SaveRow error={error} onSave={() => save({ kind: 'bracket', targets: values.map(Number) })} />
     </div>
