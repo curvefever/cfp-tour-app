@@ -1030,6 +1030,36 @@ describe('SyncCoordinator', () => {
       expect(update).toHaveBeenCalledTimes(2);
     });
 
+    /** Whether each patch sent so far said it follows a failed one. */
+    const marks = (update: SyncTransport['update']) =>
+      vi.mocked(update).mock.calls.map((call) => call[2].afterFailed ?? 'unmarked');
+
+    const failsOnce = () =>
+      vi.fn<SyncTransport['update']>().mockRejectedValueOnce(offline()).mockResolvedValue(SAVED);
+
+    it('marks what it sends after a failed push, until a send is saved', async () => {
+      const update = failsOnce();
+      const { coordinator } = startWriter(empty(), { update });
+      coordinator.updateLocal(empty(), edited(1));
+      await vi.advanceTimersByTimeAsync(400 + 2_000);
+      coordinator.updateLocal(edited(1), edited(2));
+      await vi.advanceTimersByTimeAsync(400);
+      expect(marks(update)).toEqual(['unmarked', true, 'unmarked']);
+    });
+
+    it('marks nothing once a snapshot carries the write that failed', async () => {
+      const update = failsOnce();
+      const { coordinator, handlers } = startWriter(empty(), { update });
+      coordinator.updateLocal(empty(), edited(1));
+      await vi.advanceTimersByTimeAsync(400);
+      // It was stored all the same.
+      const stamp = writeIdOf(update);
+      handlers.onValue(marshalForFirebase({ ...edited(1), revision: { draw: stamp, scores: stamp } }));
+      coordinator.updateLocal(edited(1), edited(2));
+      await vi.advanceTimersByTimeAsync(400);
+      expect(marks(update)).toEqual(['unmarked', 'unmarked']);
+    });
+
     it('does not retry in viewer mode', async () => {
       const update = vi.fn<SyncTransport['update']>().mockRejectedValue(offline());
       const { handlers, transport } = subscribeCapturing({ update });

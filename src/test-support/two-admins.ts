@@ -45,17 +45,47 @@ export function createAdmin() {
   const outcomes: string[] = [];
   const stored: Record<string, unknown>[] = [];
   const unanswered: Record<string, unknown>[] = [];
+  /** The scores a lost send carried, by box, until the box is typed in again or a snapshot shows the value. */
+  const lost = new Map<string, unknown>();
+  const resent = new WeakMap<Record<string, unknown>, string[]>();
   let shown = normalizeLiveTournamentState(storedTournament(), runtime.ids);
+
+  const scoresOf = (patch: Record<string, unknown>) =>
+    Object.entries(patch).flatMap(([path, value]) => {
+      const [map, key] = path.split('/');
+      return map === 'scores' && key ? [[key, value] as const] : [];
+    });
+  const lose = (patch: Record<string, unknown>) =>
+    scoresOf(patch).forEach(([key, value]) => lost.set(key, value));
+
+  function save(patch: Record<string, unknown>, afterFailed: boolean) {
+    stored.push(patch);
+    const again = scoresOf(patch).filter(([key]) => lost.delete(key));
+    if (afterFailed)
+      resent.set(
+        patch,
+        again.map(([key]) => key),
+      );
+  }
+
+  /** A lost send whose value the snapshot holds was stored after all. */
+  function forgetShown(snapshot: unknown) {
+    const scores = readStored(snapshot)?.scores ?? {};
+    lost.forEach((value, key) => {
+      if ((scores[key] ?? null) === value) lost.delete(key);
+    });
+  }
 
   const transport: SyncTransport = {
     async update(tournamentId, patch, stamp, summary) {
       if (loseWrite) {
         loseWrite = false;
+        lose(patch);
         throw new Error('The write never arrived.');
       }
       const outcome = await writeTournamentPatch({ data: { tournamentId, patch, summary, ...stamp } });
       outcomes.push(outcome.status);
-      if (outcome.status === 'saved') stored.push(patch);
+      if (outcome.status === 'saved') save(patch, stamp.afterFailed === true);
       if (snapshotFirst) {
         const snapshot = snapshotFirst;
         snapshotFirst = null;
@@ -64,6 +94,7 @@ export function createAdmin() {
       if (!loseAnswer) return outcome;
       loseAnswer = false;
       if (outcome.status === 'saved') unanswered.push(patch);
+      lose(patch);
       throw new Error('The answer was lost.');
     },
     subscribe(_tournamentId, receive) {
@@ -100,13 +131,22 @@ export function createAdmin() {
     stored,
     /** Those of them whose answer was lost. */
     unanswered,
+    /** The boxes a lost send carried that are still to be typed in again or shown stored. */
+    lost: lost as ReadonlyMap<string, unknown>,
+    /** The boxes of a stored patch that a lost send carried before, and that it sent again with the mark. */
+    resent: (patch: Record<string, unknown>) => resent.get(patch) ?? [],
+    /** The box was typed in again: what it gets now is no resend. */
+    typedAgain: (key: string) => void lost.delete(key),
     shown: () => shown,
     /** A change the screen hands over as a function. */
     change: (redo: Redo) => apply(redo, redo),
     /** A change the screen hands over as a finished state. */
     set: (change: Redo) => apply(change),
     /** A snapshot reaches this admin: the newest stored tournament, or one kept from earlier. */
-    deliver: (snapshot: unknown = storedValue()) => onValue(snapshot),
+    deliver(snapshot: unknown = storedValue()) {
+      forgetShown(snapshot);
+      onValue(snapshot);
+    },
     send: () => coordinator.flush(),
     /** Another tournament is opened, and then this one again: its first snapshot is still to come. */
     reopen() {

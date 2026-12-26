@@ -85,6 +85,13 @@ describe('validatePatchInput and what a patch was built on', () => {
     expect(validate({ writeId: 'write001', builtOn: {} }).builtOn).toEqual({});
   });
 
+  it('passes on the mark of a send after a failed one, and nothing else in its place', () => {
+    const marked = (afterFailed: unknown) => validate({ writeId: 'write001', builtOn: {}, afterFailed });
+    expect(marked(true).afterFailed).toBe(true);
+    for (const other of [false, 'true', 1, null, undefined])
+      expect(marked(other)).not.toHaveProperty('afterFailed');
+  });
+
   it('refuses a missing or malformed write id or stamp', () => {
     for (const stamp of [
       { builtOn: {} },

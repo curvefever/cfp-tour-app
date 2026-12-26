@@ -22,6 +22,12 @@ function send(patch: Record<string, unknown>, builtOn: TournamentRevision = {}, 
   return writeTournamentPatch({ data: { tournamentId: 'cup', patch, writeId, builtOn } });
 }
 
+/** The same from a tab whose earlier send failed. */
+function sendAfterFailed(patch: Record<string, unknown>, builtOn: TournamentRevision) {
+  const data = { tournamentId: 'cup', patch, writeId: 'write001', builtOn, afterFailed: true };
+  return writeTournamentPatch({ data });
+}
+
 const STORED = { draw: 'draw0001', scores: 'score001', notes: 'note0001' };
 const stored = (path: string) => fakeFirebaseValue(`${paths.tournament}/${path}`);
 
@@ -91,6 +97,40 @@ describe('writeTournamentPatch', () => {
     ]);
     expect(outcomes).toEqual([{ status: 'saved' }, { status: 'stale' }]);
     expect(stored('curRound')).toBe(1);
+  });
+
+  describe('a patch sent after a failed one', () => {
+    const BEHIND = { ...STORED, scores: 'before00' };
+
+    it('writes nothing when a score has been saved since it was built', async () => {
+      expect(await sendAfterFailed({ 'scores/r0-rm0-p0': 5 }, BEHIND)).toEqual({ status: 'stale' });
+      expect(fakeFirebaseWrites()).toBe(0);
+    });
+
+    it('is saved when no score has been saved since', async () => {
+      expect(await sendAfterFailed({ 'scores/r0-rm0-p0': 5 }, STORED)).toEqual({ status: 'saved' });
+      expect(stored('scores')).toEqual({ 'r0-rm0-p0': 5 });
+    });
+
+    it('is the only one refused: a first send of a score is saved all the same', async () => {
+      expect(await send({ 'scores/r0-rm0-p0': 5 }, BEHIND)).toEqual({ status: 'saved' });
+    });
+
+    it('is refused with a title alone too, whose saved send would end the marking', async () => {
+      expect(await sendAfterFailed({ title: 'Winter Cup' }, BEHIND)).toEqual({ status: 'stale' });
+      expect(stored('title')).toBe('Autumn Cup');
+    });
+
+    it('gets the finished refusal once the tournament is finished', async () => {
+      resetFakeFirebase({
+        [`${paths.tournament}/lifecycle`]: lifecycleOf('finished'),
+        [`${paths.tournament}/revision`]: STORED,
+      });
+      await expect(sendAfterFailed({ 'scores/r0-rm0-p0': 5 }, BEHIND)).rejects.toThrow(
+        'This tournament is finished. Reopen it to change it.',
+      );
+      expect(fakeFirebaseWrites()).toBe(0);
+    });
   });
 
   it('refuses the patch of a stale admin tab once the tournament is finished, and writes nothing', async () => {

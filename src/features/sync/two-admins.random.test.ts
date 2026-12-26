@@ -10,12 +10,12 @@ import type { Redo } from './pending-edits';
  * Many random orders of typed scores, titles, notes, changes back, snapshots, lost sends and lost answers, each from
  * a fixed seed: a failure names its seed and lists its steps.
  *
- * Another admin's score may only go without a word when the two type into one box and the later save wins. No order is
- * excused. Two kinds of order can still lose one, where the app can't tell it from an ordinary save, and none is among
- * these seeds (past them: 862, 1064, 1528, 1939):
- * - a send stored but not answered, after which B types back the very value that was there before it;
- * - the next send going out before a snapshot has brought B's value.
- * Bug 6 of the H6 stage 1 review, a note stored twice, is why notes are compared by their texts only.
+ * Another admin's score may only go without a word when the two type into one box and the later save wins. That does
+ * not cover a failed send: what it carried never replaces a score saved since that had not reached its sender.
+ *
+ * Accepted limits, kept out of the orders or of what is compared: another admin's score equal to one of this admin's
+ * failed sends counts as this admin's own (so B types other values than A), and a note can be stored twice (so notes
+ * are compared by their texts only).
  */
 
 vi.mock('@tanstack/react-start', () => import('../../test-support/server-fn'));
@@ -46,6 +46,7 @@ const TIME_LIMIT_MS = 180_000;
 /** Few boxes and few values, so that the two admins often meet in one box with one score. */
 const BOXES = 4;
 const VALUES = [1, 2, 3];
+const THEIR_VALUES = [4, 5, 6];
 const TITLES = ['Cup', 'Mine', 'Other'];
 const NOTED_AT = '2026-12-24T10:00:00Z';
 
@@ -89,6 +90,8 @@ class Order {
   /** B's saved scores that A has not knowingly replaced, and those of them A has had a snapshot of. */
   private readonly theirs = new Map<string, number>();
   private readonly seen = new Set<string>();
+  /** Those of B's scores that reached A while no lost send of A's carried their box. */
+  private readonly reachedFirst = new Set<string>();
   /** What A had in each box when the send that is on its way started. */
   private sentTyped = new Map<string, number | null>();
   private readonly theirNotes: string[] = [];
@@ -112,6 +115,7 @@ class Order {
     // Clearing or typing over B's score on the screen is meant to take it.
     const showsTheirs = this.seen.has(key) && this.theirs.get(key) === this.score(this.a.shown(), key);
     if (showsTheirs && value !== this.theirs.get(key)) this.theirs.delete(key);
+    this.a.typedAgain(key);
     this.typed.set(key, value);
     this.a.change(entered(key, value));
   }
@@ -159,6 +163,9 @@ class Order {
 
   private deliver(): void {
     this.log.push('A gets a snapshot');
+    this.theirs.forEach((_value, key) => {
+      if (!this.a.lost.has(key)) this.reachedFirst.add(key);
+    });
     this.a.deliver();
     this.theirs.forEach((_value, key) => this.seen.add(key));
   }
@@ -167,7 +174,7 @@ class Order {
   private async othersSave(): Promise<void> {
     this.b.deliver();
     const key = this.random.pick(this.boxes);
-    const value = this.random.pick(VALUES);
+    const value = this.random.pick(THEIR_VALUES);
     const what = this.random.pick(['score', 'score', 'score', 'note', 'title']);
     const isEmpty = this.score(storedTournament(), key) === null;
     if (what === 'score' && isEmpty) this.b.change(entered(key, value));
@@ -186,6 +193,7 @@ class Order {
     this.log.push(`B saves ${value} in ${key}`);
     this.theirs.set(key, value);
     this.seen.delete(key);
+    this.reachedFirst.delete(key);
   }
 
   private loseSomething(): void {
@@ -218,16 +226,19 @@ class Order {
 
   /**
    * A score A typed was stored in a box B had saved: two admins typing into one box, where the later save wins, as it
-   * always did. What A does with that box afterwards is done to A's own score.
+   * always did. What A does with that box afterwards is done to A's own score. A lost send's score sent again without
+   * B's having reached A is no such save.
    */
   private excuseOverwritten(): void {
-    this.a.stored.splice(0).forEach((patch) =>
+    this.a.stored.splice(0).forEach((patch) => {
+      const resent = this.a.resent(patch);
       this.theirs.forEach((_value, key) => {
+        if (resent.includes(key) && !this.reachedFirst.has(key)) return;
         const sent = patch[`scores/${key}`];
         if (sent === this.typed.get(key) || sent === this.sentTyped.get(key))
           if (typeof sent === 'number') this.theirs.delete(key);
-      }),
-    );
+      });
+    });
   }
 
   /** The keys of B's scores that are gone or replaced, although A neither wanted that nor saw them. */
