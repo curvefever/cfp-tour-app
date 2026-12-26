@@ -16,8 +16,7 @@ import type { SeedCandidate } from './seeding';
 import { selectPoolingBye, seedFromPoolingExit } from './pooling-exit-draw';
 import { pairsAbsenteesInRound, tieredSeed } from './wave-draw';
 import { recordRoomHistory } from './room-history';
-import { manageUnitsPanel, unitLabelLower, unitLabelPluralLower } from './formats';
-import type { GameFormatKey, RoomSize, RoundAssignment, TournamentRound, TournamentState } from './types';
+import type { RoomSize, RoundAssignment, TournamentRound, TournamentState } from './types';
 import { generatedConfig } from './generated-config';
 import { currentColumn, nextColumnStart, usesDependencyPlay } from './round-columns';
 import {
@@ -83,10 +82,6 @@ function absenteeBye(
   const likely = likelyAbsentees(state, roundIndex);
   const absentees = advancing.filter((entry) => likely.has(entry.name));
   return absentees.length % 2 === 1 ? absentees[absentees.length - 1] : undefined;
-}
-
-function malformedOrdinaryFinalMessage(actual: number, gameFormat: GameFormatKey): string {
-  return `Can't advance — an odd number of ${unitLabelPluralLower(gameFormat)} (${actual}) would be heading into the Final, which can't form a clean head-to-head match. This usually means a ${unitLabelLower(gameFormat)} was removed mid-tournament. Check ${manageUnitsPanel(gameFormat)} before advancing.`;
 }
 
 type Advancement = ReturnType<typeof roomBasedComputeAdvancement>;
@@ -164,10 +159,12 @@ type Refusal = Extract<RoundAdvanceResult, { status: 'blocked' }>;
 /** The next round's line-up, or why it can't be seated. */
 type Seating = { ok: true; seeded: RoundAssignment[] } | { ok: false; refusal: Refusal };
 
-/** Who is left to seat and who sits the next round out with a bye, or why a bye can't be given. */
-type ByeChoice =
-  | { ok: true; advancing: SeedCandidate[]; newByes: SeedCandidate[]; absentByeNames: ReadonlySet<string> }
-  | { ok: false; refusal: Refusal };
+/** Who is left to seat, and who sits the next round out with a bye. */
+interface ByeChoice {
+  advancing: SeedCandidate[];
+  newByes: SeedCandidate[];
+  absentByeNames: ReadonlySet<string>;
+}
 
 function seatFixedDraw({ state, roundIndex }: NextSeating, fixedDraw: RoundAssignment[]): Seating {
   // The whole schedule for this round was already decided at generation
@@ -217,7 +214,7 @@ function seatSwissRound({ state, roundIndex, nextRound, advancing }: NextSeating
 
 /**
  * The byes the next round gives, taken out of who is left to seat. A bye of a no-elimination round is counted
- * on the working copy.
+ * on the working copy. The Final gives none: it is one room, of any size.
  */
 function chooseByes(seating: NextSeating, roomSize: RoomSize): ByeChoice {
   const { state, roundIndex, nextRound } = seating;
@@ -225,7 +222,7 @@ function chooseByes(seating: NextSeating, roomSize: RoomSize): ByeChoice {
   const newByes: SeedCandidate[] = [];
   const absentByeNames = new Set<string>();
   const joiners = new Set(lateJoinersOf(state, roundIndex));
-  if (state.gamemodeConfig.oddCountStrategy === 'bye' && !nextRound.isWaterfall) {
+  if (state.gamemodeConfig.oddCountStrategy === 'bye' && !nextRound.isWaterfall && !nextRound.isFinal) {
     let needed = 0;
     if (nextRound.bracketPhaseFirstRound) {
       needed = nextPowerOf2AndRounds(advancing.length).bracketSize - advancing.length;
@@ -233,17 +230,6 @@ function chooseByes(seating: NextSeating, roomSize: RoomSize): ByeChoice {
       needed = 1;
     }
     if (needed > 0) {
-      if (nextRound.isFinal) {
-        return {
-          ok: false,
-          refusal: {
-            status: 'blocked',
-            reason: 'malformed-final',
-            message: malformedOrdinaryFinalMessage(advancing.length, state.gameFormat),
-            state,
-          },
-        };
-      }
       if (nextRound.isNoElim && needed === 1) {
         const absentBye = absenteeBye(state, nextRound, roundIndex + 1, advancing, roomSize.ideal);
         const chosen =
@@ -261,13 +247,13 @@ function chooseByes(seating: NextSeating, roomSize: RoomSize): ByeChoice {
       }
     }
   }
-  return { ok: true, advancing, newByes, absentByeNames };
+  return { advancing, newByes, absentByeNames };
 }
 
 /** Fits the next round to who is left to seat, draws it, and adds the units with a bye to its line-up. */
 function seatAndAppendByes(
   { input, state, roundIndex, round, nextRound, groupExit }: NextSeating,
-  { advancing, newByes, absentByeNames }: Extract<ByeChoice, { ok: true }>,
+  { advancing, newByes, absentByeNames }: ByeChoice,
 ): Seating {
   // A hand-authored waterfall graph keeps its room count and routes: fewer arrivals than it
   // declares are drawn short (fitWaterfallRoundAt, not distributeRooms), more block.
@@ -310,9 +296,7 @@ function seatSeededRound(seating: NextSeating): Seating {
     };
   }
   const { roomSize } = config;
-  const byes = chooseByes(seating, roomSize);
-  if (!byes.ok) return byes;
-  return seatAndAppendByes(seating, byes);
+  return seatAndAppendByes(seating, chooseByes(seating, roomSize));
 }
 
 /** Seats the next round the way its kind asks for. */
