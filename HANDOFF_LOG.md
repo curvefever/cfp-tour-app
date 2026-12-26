@@ -34,7 +34,7 @@ The backlog asked whether the Semis stays a stage of its own or becomes one more
 - Related tests of the changed files: 372 files, 10588 tests, all passed. Lint, format and types of the changed files clean.
 - After the review: 1v1 with 13 in the bracket and a Final of 6 under the list "8" at 31, 37, 43 and 53 registered; the same with no list refused as before, and the lists "6" and "4" refused by their Semis; a 1v1 tournament (31 of 37 in the bracket, Semis 8, Final 6) saving "12" and "12,10" while pooling and ending its list at 10 and at 12 mid-bracket, "Copy settings" generating the same rounds and Semis each time. Related tests of the four changed code and test files: 365 files, 10408 tests, all passed; lint, format and types clean.
 - No live check and no e2e (no layout, routing or sign-in change).
-- Full suite: pending.
+- Full suite: passed on `8095d364` (470 files, 11878 tests).
 
 **Found while building, fixed after the review** (organiser, 2026-12-26). "Final size override (6) can't exceed the default Semis size (4)" was checked against the default even where a list gave the Semis (1v1, list "8", Final 6, no typed size), so such a Final needed the Semis size typed too; the build's clearing of a contradicted Semis size reached it, and the copied settings were refused. The organiser had it fixed in this build: with a list typed, single elimination skips that check and the list's end is judged against the Final (`semisSizeRefusal`). Without a list, and in the other schedules, the check, its place in the order and its message are as before. It can no longer be broken together with a bad targets list, so the check-order test pairs it with the seeding overrides without targets.
 
