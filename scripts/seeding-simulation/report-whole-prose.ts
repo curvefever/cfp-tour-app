@@ -74,7 +74,8 @@ export const LENGTH_CLOSING = [
   '2v2v2v2: its top 16 lead kept more than half at both counts. **What can be skipped:** single elimination against the',
   'ladder or the layered bracket (never closed by half), FFA’s ladder against the layered bracket (less than half',
   'closed), and double elimination against the ladder (one exception, head-to-head teams at 37 on the top 16). Double',
-  'elimination’s lead over the layered bracket on the top 16 (FFA, and 1v1 at 37) does go with more pooling rounds.',
+  'elimination’s top 16 lead over the layered bracket (FFA at 37 and 53, 1v1 at 37) closes by more than half when the',
+  'layered bracket plays longer. At FFA 53 that took a typed “Games in all”; 9 pooling rounds closed only 45%.',
 ];
 
 export const INFO_PARAGRAPHS = [
