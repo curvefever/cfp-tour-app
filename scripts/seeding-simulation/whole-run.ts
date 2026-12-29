@@ -187,8 +187,11 @@ function seatsOf(state: TournamentState, roundIndex: number): TournamentState['a
   return state.assignments[roundIndex].filter((seat) => final || seat.room !== null);
 }
 
-/** Every room drawn for a round played is scored, no unit sits in two of them, and no round is played twice. */
+/** Every round in play is played, each room of it scored, no unit in two of them, and no round twice. */
 function checkRounds(state: TournamentState, inPlay: number[], play: Play, round: number): void {
+  for (const index of roundsInPlay(state).filter((open) => !inPlay.includes(open))) {
+    play.faults.push(`rooms of round ${index + 1} in play but not played`);
+  }
   const seen = new Set<string>();
   for (const index of inPlay) {
     if (play.playedRounds.has(index)) play.faults.push(`round ${index + 1} played twice`);

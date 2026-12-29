@@ -23,7 +23,7 @@ import {
  *   the main cells (and 2v2's check), the length check or the qualification options; one shard, each cell saved as
  *   <dir>/<key>.json, saved cells skipped, no new cell after m minutes; `--trial` is 60 runs a cell:
  *     tsx scripts/seeding-simulation/run-whole.ts --out <dir> [--length|--options] [--trial|--runs 1000]
- *       [--shard 0/6] [--minutes 8]
+ *       [--shard 0/6] [--minutes 5]      (--minutes 4 with --length: a cell already started runs to its end)
  *   the time per cell and the projected full time of saved cells:
  *     tsx scripts/seeding-simulation/run-whole.ts --timing <dir>
  *   the tables of saved cells:

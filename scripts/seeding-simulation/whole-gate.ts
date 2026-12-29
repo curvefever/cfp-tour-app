@@ -1,6 +1,6 @@
 import { scoreModelFor } from './matched-model';
 import type { ScoreModel } from './score-model';
-import { fieldHash, isPlayed, playCell, poolingHash } from './whole-cells';
+import { fieldHash, isPlayed, playCell, poolingHash, type CellResult } from './whole-cells';
 import { BRACKETS, FAMILIES, familyOf, PAIRS_CHECK, type Family } from './whole-families';
 import { mainLength, type WholeJob } from './whole-jobs';
 import { MEASURES, placeMeasures, type Standing } from './whole-measures';
@@ -101,19 +101,32 @@ function checkMeasures(gate: Gate): void {
   expect("FFA's Final share", ffa.inFinal, 0.75);
 }
 
-/** Point 7: a mode the family stands for gives the same runs as the mode the family is played as. */
+/** The two cells of point 7 must hold the same runs. */
+function compareCells(gate: Gate, label: string, played: CellResult, other: CellResult): void {
+  if (!isPlayed(played) || !isPlayed(other)) {
+    fail(gate, 7, `${label}: refused`);
+    return;
+  }
+  const differing = MEASURES.filter((name) => played.columns[name].join() !== other.columns[name].join());
+  if (differing.length > 0) fail(gate, 7, `${label}: ${differing.join(', ')} differ`);
+  if (played.fieldHashes.join() !== other.fieldHashes.join()) fail(gate, 7, `${label}: fields differ`);
+}
+
+/**
+ * Point 7: a mode the family stands for gives the same runs as the mode the family is played as. A cell that throws
+ * fails the point, so the seven points are still printed.
+ */
 function checkSameMode(gate: Gate, family: Family, standsIn: Family, count: number): void {
   for (const job of jobOf(family, count, family.levels[0])) {
-    const played = playCell(job, GATE_RUNS, family);
-    const other = playCell(job, GATE_RUNS, standsIn);
     const label = `${standsIn.gameFormat} against ${family.gameFormat}, ${count}, ${job.bracket}`;
-    if (!isPlayed(played) || !isPlayed(other)) {
-      fail(gate, 7, `${label}: refused`);
-      continue;
+    try {
+      const played = playCell(job, GATE_RUNS, family);
+      compareCells(gate, label, played, playCell(job, GATE_RUNS, standsIn));
+    } catch (error) {
+      // The first fault only: a broken run has thousands, and points 3 to 5 list them.
+      const [first] = (error as Error).message.split('; ');
+      fail(gate, 7, `${label}: ${first}`);
     }
-    const differing = MEASURES.filter((name) => played.columns[name].join() !== other.columns[name].join());
-    if (differing.length > 0) fail(gate, 7, `${label}: ${differing.join(', ')} differ`);
-    if (played.fieldHashes.join() !== other.fieldHashes.join()) fail(gate, 7, `${label}: fields differ`);
   }
 }
 
