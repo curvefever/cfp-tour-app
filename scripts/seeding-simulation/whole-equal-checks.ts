@@ -56,10 +56,12 @@ function checkShapes(saved: Saved[]): Point {
   const failures = saved.flatMap(({ job, bracketRounds, inBracket, cell }) => {
     const total = job.length.rounds + bracketRounds;
     const lengths = otherThan(cell.columns.rounds, total);
-    const sizes = otherThan(cell.columns.inBracket, inBracket);
+    // A typed number is the one to hold: the planner reads the same form as the run, so its answer cannot.
+    const size = job.length.inBracket ?? inBracket;
+    const sizes = otherThan(cell.columns.inBracket, size);
     return [
       ...(lengths.length ? [`${jobKey(job)}: ${lengths.join('/')} rounds, not ${total}`] : []),
-      ...(sizes.length ? [`${jobKey(job)}: ${sizes.join('/')} in the bracket, not ${inBracket}`] : []),
+      ...(sizes.length ? [`${jobKey(job)}: ${sizes.join('/')} in the bracket, not ${size}`] : []),
     ];
   });
   const text = 'every run takes the planned rounds, with the planned number in the bracket';
