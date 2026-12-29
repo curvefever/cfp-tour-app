@@ -153,5 +153,3 @@ export function lengthJobs(): WholeJob[] {
     ),
   );
 }
-
-export const allJobs = (): WholeJob[] => [...mainJobs(), ...checkJobs(), ...lengthJobs(), ...optionJobs()];

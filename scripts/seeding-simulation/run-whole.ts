@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync } from 'node:fs';
-import { writeWholeSummary } from './report-whole';
+import { writeWholeReport } from './report-whole';
+import { checkResults } from './whole-checks';
 import { cellPath, isPlayed, loadCells, playCell, readCell, saveCell } from './whole-cells';
 import { runGate } from './whole-gate';
 import {
-  allJobs,
   checkJobs,
   FULL_RUNS,
   jobKey,
@@ -26,7 +26,9 @@ import {
  *       [--shard 0/6] [--minutes 5]      (--minutes 4 with --length: a cell already started runs to its end)
  *   the time per cell and the projected full time of saved cells:
  *     tsx scripts/seeding-simulation/run-whole.ts --timing <dir>
- *   the tables of saved cells:
+ *   the checks on a full run's saved cells, against the trial's:
+ *     tsx scripts/seeding-simulation/run-whole.ts --check <dir> <trial dir>
+ *   the results report of a full run's saved cells:
  *     tsx scripts/seeding-simulation/run-whole.ts --report <dir> <file.md>
  * Not part of `pnpm test`.
  */
@@ -121,8 +123,10 @@ function main(args: string[]): void {
   }
   const timing = option(args, '--timing');
   if (timing) return printTiming(timing);
+  const check = option(args, '--check');
+  if (check) return checkResults(check, args[args.indexOf('--check') + 2]);
   const report = option(args, '--report');
-  if (report) return writeWholeSummary(report, args[args.indexOf('--report') + 2], allJobs());
+  if (report) return writeWholeReport(report, args[args.indexOf('--report') + 2]);
   playShard(args);
 }
 
