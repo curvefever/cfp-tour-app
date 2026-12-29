@@ -147,6 +147,8 @@ describe('the sentence with numbers typed for the ladder', () => {
     ['20 “Bracket rounds”', { ladderRounds: '20' }, NONE],
     ['“Bracket rounds” that are no number', { ladderRounds: 'abc' }, NONE],
     ['50 “In the ladder”', { ladderInLadder: '50' }, NONE],
+    ['60 “Expected to play”', { ladderExpected: '60' }, NONE],
+    ['a number out typed for round 5', { ladderOutCounts: 'Round 5: 8' }, NONE],
     [
       '44 “In the ladder”, too long for 12 rounds',
       { ladderInLadder: '44' },
@@ -159,6 +161,12 @@ describe('the sentence with numbers typed for the ladder', () => {
     ],
   ])('speaks of them, not of the field, with %s at FFA 53', (_name, setup, reason) => {
     expect(suggestedBracket(formOf('ffa-individual', setup), 53)?.reason).toBe(reason);
+  });
+
+  it('speaks of them with “Games in all” at 10: 2v2v2v2 at 43', () => {
+    expect(suggestedBracket(formOf('team-2v2v2v2', { gamesTarget: '10' }), 43)?.reason).toBe(
+      'With the numbers typed in, a ladder of 8 rounds in all takes only 12 of the 39 teams expected to play.',
+    );
   });
 });
 
