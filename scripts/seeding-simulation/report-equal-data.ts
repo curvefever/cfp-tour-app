@@ -1,3 +1,4 @@
+import { outText } from './report-exits';
 import { cellOf, gapOf, mainOf, resultsOf, type Cells, type Gap, type Result } from './report-whole-data';
 import type { PlayedCell } from './whole-cells';
 import { COUNTS, equalRows, type EqualBracket, type EqualRow } from './whole-equal';
@@ -15,6 +16,9 @@ export interface Side {
   rounds: number;
   job: WholeJob;
 }
+
+/** A bracket's "out at the pooling", as "21 of 39 (54%)". */
+export const sideOut = ({ job, size }: Side) => outText(job.count, size);
 
 export interface Pairing {
   ladder: Side;

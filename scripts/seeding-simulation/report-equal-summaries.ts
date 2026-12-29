@@ -1,6 +1,7 @@
 import {
   onlyHere,
   poolingsIn,
+  sideOut,
   RESULT_WORDS,
   unitsOf,
   verdictOf,
@@ -10,7 +11,7 @@ import {
   type Row,
   type Side,
 } from './report-equal-data';
-import { outText, shareOut, shareText, takesFew } from './report-exits';
+import { shareOut, shareText, takesFew } from './report-exits';
 import { infoCriteria } from './report-equal-tables';
 import { average, markdownTable, resultsOf, signed, valueOf, type Result } from './report-whole-data';
 import { criterionValue, type Criterion } from './report-whole-info-measures';
@@ -157,8 +158,6 @@ function shortestAhead(field: Field, ladders: Ladder[]): Ladder | undefined {
   const behind = ladders.map((each) => verdictOf(each, field.family).ahead !== 'ladder').lastIndexOf(true);
   return ladders[behind + 1];
 }
-
-const sideOut = ({ job, size }: Side) => outText(job.count, size);
 
 function cutRow(field: Field, label: string[], pairing: Pairing, words: string): string[] {
   const results = resultsOf('solo').map((result) => {

@@ -32,8 +32,8 @@ function header(family: Family): string[] {
   return [
     'Rounds in total',
     'Pooling rounds among them',
-    `${inBracket} in the ladder’s bracket, and out at the pooling`,
-    `${inBracket} in the layered bracket, and out at the pooling`,
+    `${inBracket} in the ladder’s bracket, and out at the pooling, of those expected to play`,
+    `${inBracket} in the layered bracket, and out at the pooling, of those expected to play`,
     ...results,
     'Which bracket is ahead, and on what',
   ];
