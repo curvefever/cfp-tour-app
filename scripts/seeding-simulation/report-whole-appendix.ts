@@ -1,4 +1,5 @@
 import { average, mainOf, markdownTable, valueOf, type Cells } from './report-whole-data';
+import { ladderAgainstDouble } from './report-whole-families';
 import { lengthAppendix } from './report-whole-length';
 import { optionsAppendix } from './report-whole-options';
 import { METHOD } from './report-whole-prose';
@@ -54,6 +55,7 @@ export function appendixSection(cells: Cells): string[] {
     '### Method',
     '',
     ...METHOD,
+    ...ladderAgainstDouble(cells),
     '',
     '### Refusals',
     '',

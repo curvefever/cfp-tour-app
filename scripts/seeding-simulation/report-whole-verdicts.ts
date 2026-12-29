@@ -55,7 +55,10 @@ const runsOfField = (cells: Cells, field: LengthField) =>
 
 const gamesOf = (cell: PlayedCell) => average(cell.columns.finalistGames);
 
-/** The loser's lengthened cell that does best on the result, against the winner as planned. */
+/** Games a lengthened cell's finalists must gain to count: less is the same length, and any gain of it chance. */
+const LEAST_LONGER = 0.5;
+
+/** Of the loser's cells that did get longer, the one that does best on the result, against the winner as planned. */
 function bestLonger(
   winner: PlayedCell,
   loser: PlayedCell,
@@ -63,9 +66,9 @@ function bestLonger(
   measure: Measure,
 ): Longer | undefined {
   const gap = difference(winner, loser, measure).mean;
-  const [best] = [...lengthened].sort(
-    (first, second) => average(second.columns[measure]) - average(first.columns[measure]),
-  );
+  const [best] = lengthened
+    .filter((cell) => gamesOf(cell) - gamesOf(loser) >= LEAST_LONGER)
+    .sort((first, second) => average(second.columns[measure]) - average(first.columns[measure]));
   if (!best) return undefined;
   const left = difference(winner, best, measure);
   return { job: best.job, games: gamesOf(best), left, closed: (gap - left.mean) / gap };

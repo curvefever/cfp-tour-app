@@ -66,7 +66,7 @@ function countLine(verdicts: Verdict[]): string {
   const unchecked = of('unchecked').length;
   return (
     `Of ${verdicts.length} comparisons: ${of('level').length} show no difference to explain, ` +
-    `${of('not-length').length} are not about length (the side ahead plays no more), ` +
+    `${of('not-length').length} are not about length (the side ahead plays less than one game more), ` +
     `${of('worth').length} are worth comparing at equal length and ${skipped.length} can be skipped` +
     `${unchecked ? ` (${unchecked} had no longer version)` : ''}. In ${skipped.filter(stillShort).length} of the ` +
     `skipped ones, the longer version still has its finalists play at least a game less than the side ahead.`
