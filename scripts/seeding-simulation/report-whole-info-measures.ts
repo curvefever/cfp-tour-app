@@ -66,7 +66,11 @@ interface Compared {
 }
 
 /** One count's difference to the layered bracket, and whether it is big at every level. */
-function compared(cells: PlayedCell[], references: PlayedCell[], measure: Criterion['measure']): Compared {
+export function compared(
+  cells: PlayedCell[],
+  references: PlayedCell[],
+  measure: Criterion['measure'],
+): Compared {
   const each = cells.map((cell, level) => {
     const reference = references[level];
     const gap = measure === 'late' ? lateDifference(cell, reference) : difference(cell, reference, measure);

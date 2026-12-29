@@ -12,7 +12,7 @@ import { jobKey, mainLength, type WholeJob } from './whole-jobs';
 export type EqualBracket = 'ladder' | 'layered';
 
 /** Registered fields. Under these today's ladder is already about as short as the layered bracket. */
-const COUNTS: Partial<Record<FamilyKey, number[]>> = {
+export const COUNTS: Partial<Record<FamilyKey, number[]>> = {
   ffa: [37, 43, 53],
   rooms4: [31, 37, 43],
   rooms3: [31, 37, 43],

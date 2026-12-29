@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync } from 'node:fs';
+import { writeEqualReport } from './report-equal';
 import { writeWholeReport } from './report-whole';
 import { checkResults } from './whole-checks';
 import { cellPath, isPlayed, loadCells, playCell, readCell, saveCell } from './whole-cells';
@@ -37,6 +38,8 @@ import {
  *     tsx scripts/seeding-simulation/run-whole.ts --out <dir> --equal [--runs 1000] [--shard 0/6] [--minutes 3]
  *   the checks on its saved cells, against the first run's full cells (`--runs` when a cell has another number):
  *     tsx scripts/seeding-simulation/run-whole.ts --check-equal <dir> <earlier full dir> [--runs 1000]
+ *   the report of the equal-length run's saved cells, today's brackets read from the first run's full cells:
+ *     tsx scripts/seeding-simulation/run-whole.ts --report-equal <dir> <earlier full dir> <file.md>
  * Not part of `pnpm test`.
  */
 
@@ -139,6 +142,11 @@ function main(args: string[]): void {
     const earlier = args[args.indexOf('--check-equal') + 2];
     if (!checkEqual(equal, earlier, runsOf(args, 'equal'))) process.exitCode = 1;
     return;
+  }
+  const equalReport = option(args, '--report-equal');
+  if (equalReport) {
+    const [earlier, file] = args.slice(args.indexOf('--report-equal') + 2);
+    return writeEqualReport(equalReport, earlier, file);
   }
   const report = option(args, '--report');
   if (report) return writeWholeReport(report, args[args.indexOf('--report') + 2]);
