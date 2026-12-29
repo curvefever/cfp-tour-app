@@ -1,7 +1,15 @@
 import { writeFileSync } from 'node:fs';
 import { appendix } from './report-equal-appendix';
 import { equalFamilies, fieldsOf, unitsOf, type Field } from './report-equal-data';
-import { BETTER_OR_LONGER, FIELD_NOTES, INTRO, SHARES, TRUST, WHAT_TO_USE } from './report-equal-prose';
+import {
+  BETTER_OR_LONGER,
+  FIELD_NOTES,
+  INTRO,
+  PER_FIELD,
+  SHARES,
+  TRUST,
+  WHAT_TO_USE,
+} from './report-equal-prose';
 import { costTable, cutTable, overviewTable, shareTable } from './report-equal-summaries';
 import { infoTable, mainTable } from './report-equal-tables';
 import { loadCells } from './whole-cells';
@@ -53,7 +61,8 @@ export function writeEqualReport(dir: string, earlierDir: string, file: string):
     '### What the bracket that is ahead costs',
     '',
     'Averages over the lengths where that bracket is ahead, for both brackets; in brackets the smallest and largest',
-    'difference, the ladder minus the layered bracket.',
+    'difference, the ladder minus the layered bracket. A layered bracket that has no bracket that long plays fewer',
+    'rounds than the ladder. Those lengths are averaged in too, and the count of lengths says how many they are.',
     ...costTable(families, fields),
     '',
     '## Better, or only longer?',
@@ -62,6 +71,8 @@ export function writeEqualReport(dir: string, earlierDir: string, file: string):
     ...cutTable(fields),
     '',
     '## Per mode and count',
+    '',
+    ...PER_FIELD,
     ...fields.flatMap(fieldSection),
     '',
     '## 4 or 5 qualification rounds at the same total?',

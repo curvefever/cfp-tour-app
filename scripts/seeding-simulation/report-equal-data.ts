@@ -54,7 +54,7 @@ function rowsOf(cells: Cells, family: Family, count: number): Row[] {
   }));
 }
 
-const isOwn = ({ job }: Side) => !job.length.bracketRounds && !job.length.inBracket;
+export const isOwn = ({ job }: Side) => !job.length.bracketRounds && !job.length.inBracket;
 
 /**
  * Today's brackets, as the app writes them with nothing typed: after 5 pooling rounds from the earlier run, after fewer

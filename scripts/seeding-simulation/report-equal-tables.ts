@@ -15,7 +15,7 @@ import type { Family } from './whole-families';
 
 /** A field's two tables: the results that decide, and the criteria that are for information. */
 
-const COLUMN_WORDS: Record<string, (units: string) => string> = {
+export const COLUMN_WORDS: Record<string, (units: string) => string> = {
   top8: (units) => `Of the 8 strongest ${units}, how many finish in the top 8`,
   top16: (units) => `Of the 16 strongest ${units}, how many finish in the top 16`,
   inFinal: (units) => `Final places held by the ${units} that deserve them`,

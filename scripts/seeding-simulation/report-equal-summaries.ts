@@ -86,6 +86,12 @@ const aheadRows = (field: Field, bracket: 'ladder' | 'layered', pooling: number)
       row.pooling === pooling && verdictOf(row, field.family).ahead === bracket && !onlyHere(field, row),
   );
 
+function lengthsAhead(rows: Row[], all: Row[]): string {
+  const shorter = rows.filter((row) => row.layered.rounds < row.total).length;
+  const note = shorter ? ` (${shorter} against a shorter layered bracket)` : '';
+  return `${rows.length} of ${all.length}${note}`;
+}
+
 function costLine(family: Family, own: Field[], bracket: 'ladder' | 'layered', pooling: number): string[][] {
   const rows = own.flatMap((field) => aheadRows(field, bracket, pooling));
   if (!rows.length) return [];
@@ -99,7 +105,7 @@ function costLine(family: Family, own: Field[], bracket: 'ladder' | 'layered', p
   const costs = costCriteria(family).map((criterion) =>
     costCell(rows, (side) => valueAt(side, criterion), criterion.show),
   );
-  return [[family.name, name, `${pooling}`, `${rows.length} of ${all.length}`, size, ...costs]];
+  return [[family.name, name, `${pooling}`, lengthsAhead(rows, all), size, ...costs]];
 }
 
 /** What the bracket that is ahead takes for it, per mode and pooling, over the lengths where it is ahead. */
@@ -108,7 +114,7 @@ export function costTable(families: Family[], fields: Field[]): string[] {
     'Mode',
     'Bracket that is ahead',
     'Pooling rounds',
-    'Lengths it is ahead at (counted over the counts)',
+    'At how many of the lengths played it is ahead, all counts together',
     'Players or teams in the bracket',
     'Pairs that meet again in the bracket',
     'Games a finalist plays in all',
@@ -127,8 +133,10 @@ export function costTable(families: Family[], fields: Field[]): string[] {
 
 const CUT_TO = 12;
 
+type Ladder = Pairing & { total: number };
+
 /** Today's ladder after one pooling, and every shorter one, each against today's layered bracket. */
-export function cutLadders(field: Field, pooling: number): Array<Pairing & { total: number }> {
+export function cutLadders(field: Field, pooling: number): Ladder[] {
   const today = field.today.find((each) => each.pooling === pooling) as Field['today'][number];
   const shorter = field.rows
     .filter((row) => row.pooling === pooling && row.total < today.ladder.rounds)
@@ -136,9 +144,8 @@ export function cutLadders(field: Field, pooling: number): Array<Pairing & { tot
   return [...shorter, { total: today.ladder.rounds, ladder: today.ladder, layered: today.layered }];
 }
 
-/** The shortest ladder from which every longer one, today's too, is still ahead of today's layered bracket. */
-export function shortestAhead(field: Field, pooling: number) {
-  const ladders = cutLadders(field, pooling);
+/** The shortest of the ladders from which every longer one, today's too, is still ahead of today's layered bracket. */
+function shortestAhead(field: Field, ladders: Ladder[]): Ladder | undefined {
   const behind = ladders.map((each) => verdictOf(each, field.family).ahead !== 'ladder').lastIndexOf(true);
   return ladders[behind + 1];
 }
@@ -155,14 +162,15 @@ function cutRow(field: Field, label: string[], pairing: Pairing, words: string):
 function cutRows(field: Field, pooling: number): string[][] {
   const ladders = cutLadders(field, pooling);
   const today = ladders[ladders.length - 1];
-  const cut = ladders.filter(({ total }) => total <= CUT_TO).pop() as (typeof ladders)[number];
-  const shortest = shortestAhead(field, pooling);
+  const cut = ladders.filter(({ total }) => total <= CUT_TO).pop() as Ladder;
+  const shortest = shortestAhead(field, ladders);
   const label = [`${field.family.name}, ${field.count} registered`, `${pooling}`];
   const layered = `against the layered bracket’s ${today.layered.rounds}`;
-  const row = (each: (typeof ladders)[number], words: string) => {
-    const last = each === shortest ? ': the shortest still ahead' : '';
-    return cutRow(field, label, each, `${words} ${layered}${last}`);
+  const mark = (each: Ladder) => {
+    if (each !== shortest) return '';
+    return each === today ? ': no shorter one played is still ahead' : ': the shortest still ahead';
   };
+  const row = (each: Ladder, words: string) => cutRow(field, label, each, `${words} ${layered}${mark(each)}`);
   const already = today.total <= CUT_TO ? ', already 12 or fewer,' : ',';
   const rows = [row(today, `today’s ${today.total} rounds${already}`)];
   if (cut !== today) rows.push(row(cut, `cut to ${cut.total} rounds,`));
@@ -196,8 +204,8 @@ const better = (family: Family, four: Side, five: Side) => {
   const lead = ladderOn.length - layeredOn.length || sum;
   const names = (results: Result[]) => results.map(({ measure }) => RESULT_WORDS[measure]).join(' and ');
   const words = [
-    ladderOn.length ? `4 rounds, on ${names(ladderOn)}` : '',
-    layeredOn.length ? `5 rounds, on ${names(layeredOn)}` : '',
+    ladderOn.length ? `4 pooling rounds, on ${names(ladderOn)}` : '',
+    layeredOn.length ? `5 pooling rounds, on ${names(layeredOn)}` : '',
   ].filter(Boolean);
   return { side: lead > 0 ? four : five, words: words.join('; ') || 'no clear difference' };
 };
@@ -231,7 +239,7 @@ export function shareTable(family: Family, fields: Field[]): string[] {
     'The layered bracket does better with',
     'Ahead with 5 pooling rounds for both',
     'Ahead with 4 pooling rounds for both',
-    'Ahead with each at its better share',
+    'Ahead when each bracket gets the number of pooling rounds that suits it better',
   ];
   const lines = fields
     .filter((field) => field.family === family)

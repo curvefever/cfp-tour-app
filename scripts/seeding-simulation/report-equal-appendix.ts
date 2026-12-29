@@ -1,27 +1,37 @@
-import { poolingsIn, unitsOf, type Field, type Pairing, type Side } from './report-equal-data';
+import { isOwn, poolingsIn, unitsOf, type Field, type Pairing, type Side } from './report-equal-data';
 import { cutLadders, shareChoices } from './report-equal-summaries';
-import { infoTable } from './report-equal-tables';
+import { COLUMN_WORDS, infoTable } from './report-equal-tables';
 import { METHOD } from './report-equal-prose';
 import { gapOf, markdownTable, resultsOf, signed, type Result } from './report-whole-data';
 import type { Family } from './whole-families';
 
 /** Every difference with its error, what was typed, the room shapes and the figures with 4 pooling rounds. */
 
-function difference(one: Side, other: Side, result: Result): string {
+function gapText(one: Side, other: Side, result: Result) {
   const { mean, se, real } = gapOf(one.cells, other.cells, result.measure);
   const percent = result.measure === 'inFinal';
   const show = (value: number) => (percent ? `${(100 * value).toFixed(1)}%` : value.toFixed(2));
-  const text = `${signed(mean, show)} ± ${show(2 * se)}`;
+  return { text: `${signed(mean, show)} ± ${show(2 * se)}`, real };
+}
+
+function difference(one: Side, other: Side, result: Result): string {
+  const { text, real } = gapText(one, other, result);
   return real ? `**${text}**` : text;
 }
 
-const RESULT_HEADS: Record<string, string> = {
-  top8: 'Right top 8',
-  top16: 'Right top 16',
-  inFinal: 'Final places deserved',
-};
+/** The difference over both levels of predictability, then each level's on its own. */
+function byLevel(one: Side, other: Side, result: Result): string {
+  const both = difference(one, other, result);
+  if (one.cells.length < 2) return both;
+  const at = (side: Side, level: number) => ({ ...side, cells: [side.cells[level]] });
+  const each = one.cells.map((_, level) => gapText(at(one, level), at(other, level), result).text);
+  return `${both} (${each.join(', ')})`;
+}
 
-const resultHeads = (family: Family) => resultsOf(family.key).map(({ measure }) => RESULT_HEADS[measure]);
+const resultHeads = (family: Family, what: string) =>
+  resultsOf(family.key).map(
+    ({ measure }) => `${COLUMN_WORDS[measure](unitsOf(family))}: difference, ${what}`,
+  );
 
 const differences = (family: Family, one: Side, other: Side) =>
   resultsOf(family.key).map((result) => difference(one, other, result));
@@ -31,17 +41,26 @@ const gapRow = (family: Family, words: string[], { ladder, layered }: Pairing) =
   ...differences(family, ladder, layered),
 ];
 
+const shorterMark = ({ total, layered }: Field['rows'][number]) => (layered.rounds < total ? ' †' : '');
+
 function differenceTable(family: Family, fields: Field[]): string[] {
-  const header = ['Registered', 'Rounds in total', 'Pooling rounds', ...resultHeads(family)];
+  const results = resultHeads(family, 'ladder minus layered bracket');
+  const header = ['Registered', 'Rounds in total', 'Pooling rounds', ...results];
   const lines = fields.flatMap((field) => [
     ...field.today.map((today) =>
       gapRow(
         family,
-        [`${field.count}`, `today: ${today.ladder.rounds} / ${today.layered.rounds}`, `${today.pooling}`],
+        [
+          `${field.count}`,
+          `today: ladder ${today.ladder.rounds}, layered bracket ${today.layered.rounds}`,
+          `${today.pooling}`,
+        ],
         today,
       ),
     ),
-    ...field.rows.map((row) => gapRow(family, [`${field.count}`, `${row.total}`, `${row.pooling}`], row)),
+    ...field.rows.map((row) =>
+      gapRow(family, [`${field.count}`, `${row.total}${shorterMark(row)}`, `${row.pooling}`], row),
+    ),
   ]);
   return [
     '',
@@ -51,8 +70,51 @@ function differenceTable(family: Family, fields: Field[]): string[] {
   ];
 }
 
+/** Each layered bracket a typed number gives after one pooling, once. */
+function typedBrackets(field: Field, pooling: number): Side[] {
+  const typed = field.rows
+    .filter((row) => row.pooling === pooling && !isOwn(row.layered))
+    .map(({ layered }) => [`${layered.size} ${layered.rounds}`, layered] as const);
+  return [...new Map(typed).values()];
+}
+
+function typedRows(family: Family, field: Field): string[][] {
+  return field.today.flatMap(({ pooling, layered: own }) =>
+    typedBrackets(field, pooling).map((typed) => [
+      `${field.count}`,
+      `${pooling}`,
+      `${typed.size}`,
+      `${typed.rounds}`,
+      `${own.size}`,
+      `${own.rounds}`,
+      ...resultsOf(family.key).map((result) => byLevel(typed, own, result)),
+    ]),
+  );
+}
+
+function typedDifferences(family: Family, fields: Field[]): string[] {
+  const units = unitsOf(family);
+  const header = [
+    'Registered',
+    'Pooling rounds',
+    `Typed layered bracket: ${units} in it`,
+    'Typed layered bracket: rounds in total',
+    `The app’s own layered bracket: ${units} in it`,
+    'The app’s own layered bracket: rounds in total',
+    ...resultHeads(family, 'typed layered bracket minus the app’s own'),
+  ];
+  const lines = fields.flatMap((field) => typedRows(family, field));
+  return [
+    '',
+    `### ${family.name}: each typed layered bracket minus the app’s own, after the same pooling`,
+    '',
+    ...markdownTable(header, lines),
+  ];
+}
+
 function cutDifferences(family: Family, fields: Field[]): string[] {
-  const header = ['Registered', 'Pooling rounds', 'Ladder’s rounds in total', ...resultHeads(family)];
+  const results = resultHeads(family, 'ladder minus layered bracket');
+  const header = ['Registered', 'Pooling rounds', 'Ladder’s rounds in total', ...results];
   const lines = fields.flatMap((field) =>
     poolingsIn(field.rows).flatMap((pooling) =>
       cutLadders(field, pooling).map((each) =>
@@ -69,7 +131,8 @@ function cutDifferences(family: Family, fields: Field[]): string[] {
 }
 
 function shareDifferences(family: Family, fields: Field[]): string[] {
-  const header = ['Registered', 'Rounds in total', 'Bracket', ...resultHeads(family)];
+  const results = resultHeads(family, '4 pooling rounds minus 5');
+  const header = ['Registered', 'Rounds in total', 'Bracket', ...results];
   const lines = fields
     .flatMap(shareChoices)
     .flatMap(({ field, total, four, five }) =>
@@ -164,8 +227,13 @@ export function appendix(families: Family[], fields: Field[]): string[] {
     '## Every difference ± 2 standard errors',
     '',
     'Run by run on the same field, the first bracket minus the second, **bold** where it is beyond 2 standard errors at',
-    'both levels of predictability (head to head has one level).',
+    'both levels of predictability (head to head has one level). † marks a length where the layered bracket has no',
+    'bracket that long and plays a shorter one.',
     ...families.flatMap((family) => differenceTable(family, of(family))),
+    '',
+    'In the next tables the figures in brackets are each level of predictability on its own: FFA-like first, then',
+    'team-like.',
+    ...families.flatMap((family) => typedDifferences(family, of(family))),
     ...families.flatMap((family) => cutDifferences(family, of(family))),
     ...rooms.flatMap((family) => shareDifferences(family, of(family))),
     '',
@@ -174,7 +242,8 @@ export function appendix(families: Family[], fields: Field[]): string[] {
     '',
     '## Room shapes at 37 registered',
     '',
-    'Each round as its rooms, the units in each room joined with “+”, the rounds in order. The last is the Final.',
+    'Each round as its rooms, the players or teams in each room joined with “+”, the rounds in order. The last is the',
+    'Final.',
     ...shapeTable(fields),
     '',
     '## For information with 4 pooling rounds',
