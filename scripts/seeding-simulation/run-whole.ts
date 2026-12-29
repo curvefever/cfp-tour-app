@@ -2,6 +2,8 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { writeWholeReport } from './report-whole';
 import { checkResults } from './whole-checks';
 import { cellPath, isPlayed, loadCells, playCell, readCell, saveCell } from './whole-cells';
+import { equalJobs } from './whole-equal';
+import { checkEqual } from './whole-equal-checks';
 import { runGate } from './whole-gate';
 import {
   checkJobs,
@@ -30,6 +32,11 @@ import {
  *     tsx scripts/seeding-simulation/run-whole.ts --check <dir> <trial dir>
  *   the results report of a full run's saved cells:
  *     tsx scripts/seeding-simulation/run-whole.ts --report <dir> <file.md>
+ *   the ladder against the layered bracket at the same number of rounds, 1000 runs a cell, sharded as above
+ *   (`--timing <dir>` projects these too):
+ *     tsx scripts/seeding-simulation/run-whole.ts --out <dir> --equal [--runs 1000] [--shard 0/6] [--minutes 3]
+ *   the checks on its saved cells, against the first run's full cells (`--runs` when a cell has another number):
+ *     tsx scripts/seeding-simulation/run-whole.ts --check-equal <dir> <earlier full dir> [--runs 1000]
  * Not part of `pnpm test`.
  */
 
@@ -43,6 +50,7 @@ function option(args: string[], name: string): string | undefined {
 function jobsOf(args: string[]): WholeJob[] {
   if (args.includes('--length')) return lengthJobs();
   if (args.includes('--options')) return optionJobs();
+  if (args.includes('--equal')) return equalJobs();
   return [...mainJobs(), ...checkJobs()];
 }
 
@@ -92,6 +100,7 @@ function printTiming(dir: string): void {
     ['main and the 2v2 check', [...mainJobs(), ...checkJobs()]],
     ['length check', lengthJobs()],
     ['qualification options', optionJobs()],
+    ['equal length', equalJobs()],
   ];
   console.log('| part | cells timed | ms a run (mean, slowest) | minutes at full runs on 6 shards |');
   console.log('|---|---|---|---|');
@@ -125,6 +134,12 @@ function main(args: string[]): void {
   if (timing) return printTiming(timing);
   const check = option(args, '--check');
   if (check) return checkResults(check, args[args.indexOf('--check') + 2]);
+  const equal = option(args, '--check-equal');
+  if (equal) {
+    const earlier = args[args.indexOf('--check-equal') + 2];
+    if (!checkEqual(equal, earlier, runsOf(args, 'equal'))) process.exitCode = 1;
+    return;
+  }
   const report = option(args, '--report');
   if (report) return writeWholeReport(report, args[args.indexOf('--report') + 2]);
   playShard(args);

@@ -12,10 +12,19 @@ import type { PoolingLevel } from './score-model';
 
 /** The cells of the whole-tournament comparison: family × count × level × bracket × length. */
 
-/** `check`: 2v2 on its own. `length`: a shorter bracket made longer. `options`: the other qualification options. */
-export type JobSet = 'main' | 'check' | 'length' | 'options';
+/**
+ * `check`: 2v2 on its own. `length`: a shorter bracket made longer. `options`: the other qualification options.
+ * `equal`: the ladder against the layered bracket at the same number of rounds.
+ */
+export type JobSet = 'main' | 'check' | 'length' | 'options' | 'equal';
 
-export const FULL_RUNS: Record<JobSet, number> = { main: 1000, check: 1000, length: 500, options: 1000 };
+export const FULL_RUNS: Record<JobSet, number> = {
+  main: 1000,
+  check: 1000,
+  length: 500,
+  options: 1000,
+  equal: 1000,
+};
 export const TRIAL_RUNS = 60;
 
 export interface WholeJob {
@@ -36,8 +45,13 @@ export const mainLength = (family: Family): Length => ({
 });
 
 export function jobKey(job: WholeJob): string {
-  const { rounds, uncounted, gamesTarget } = job.length;
-  const length = `r${rounds}u${uncounted}${gamesTarget ? `-g${gamesTarget}` : ''}`;
+  const { rounds, uncounted, gamesTarget, bracketRounds, inBracket } = job.length;
+  const typed = [
+    gamesTarget ? `-g${gamesTarget}` : '',
+    bracketRounds ? `-b${bracketRounds}` : '',
+    inBracket ? `-s${inBracket}` : '',
+  ].join('');
+  const length = `r${rounds}u${uncounted}${typed}`;
   return `${job.set}-${job.family}-${job.count}-${job.level}-${job.bracket}-${length}`;
 }
 
@@ -67,7 +81,7 @@ function fieldJobs(set: JobSet, families: Family[]): WholeJob[] {
 export const mainJobs = (): WholeJob[] => fieldJobs('main', FAMILIES);
 export const checkJobs = (): WholeJob[] => fieldJobs('check', [PAIRS_CHECK]);
 
-const OPTION_FIELDS: Array<[FamilyKey, number]> = [
+export const OPTION_FIELDS: Array<[FamilyKey, number]> = [
   ['ffa', 37],
   ['rooms4', 31],
   ['rooms3', 31],

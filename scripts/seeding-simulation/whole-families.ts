@@ -119,11 +119,16 @@ function scheduleLogicOf(family: Family, bracket: Bracket): ScheduleLogicKey {
   return family.margin ? 'double-elimination' : 'double-elimination-shared-final';
 }
 
-/** How long a tournament is made: its pooling rounds, how many are not counted, and a typed "Games in all". */
+/**
+ * How long a tournament is made: its pooling rounds, how many are not counted, a typed "Games in all", and, in the
+ * layered bracket and the ladder, a typed "Bracket rounds" and number in the bracket.
+ */
 export interface Length {
   rounds: number;
   uncounted: number;
   gamesTarget?: number;
+  bracketRounds?: number;
+  inBracket?: number;
 }
 
 function poolingSetup(family: Family, length: Length): Partial<PersistedSetup> {
@@ -141,7 +146,20 @@ function poolingSetup(family: Family, length: Length): Partial<PersistedSetup> {
   };
 }
 
-/** A new tournament's Setup form with the family, the bracket and the pooling rounds typed; the rest is the app's own. */
+const typed = (value?: number) => (value ? String(value) : '');
+
+/** "Bracket rounds" and the number in the bracket, typed in the bracket's own two fields. */
+function bracketSetup(bracket: Bracket, { bracketRounds, inBracket }: Length): Partial<PersistedSetup> {
+  if (bracket === 'ladder') {
+    return { ladderRounds: typed(bracketRounds), ladderInLadder: typed(inBracket) };
+  }
+  if (bracket === 'layered') {
+    return { layeredRounds: typed(bracketRounds), layeredInBracket: typed(inBracket) };
+  }
+  return {};
+}
+
+/** A new tournament's Setup form with the family, the bracket and the length typed; the rest is the app's own. */
 export function setupOf(family: Family, bracket: Bracket, length: Length): PersistedSetup {
   return {
     ...newTournamentSetup(),
@@ -149,7 +167,8 @@ export function setupOf(family: Family, bracket: Bracket, length: Length): Persi
     scheduleLogic: scheduleLogicOf(family, bracket),
     qualAdv: '',
     teamScoringRule: family.teamScoringRule ?? '',
-    gamesTarget: length.gamesTarget ? String(length.gamesTarget) : '',
+    gamesTarget: typed(length.gamesTarget),
     ...poolingSetup(family, length),
+    ...bracketSetup(bracket, length),
   };
 }
