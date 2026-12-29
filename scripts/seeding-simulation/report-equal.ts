@@ -63,6 +63,7 @@ export function writeEqualReport(dir: string, earlierDir: string, file: string):
     'Averages over the lengths where that bracket is ahead, for both brackets; in brackets the smallest and largest',
     'difference, the ladder minus the layered bracket. A layered bracket that has no bracket that long plays fewer',
     'rounds than the ladder. Those lengths are averaged in too, and the count of lengths says how many they are.',
+    'Leads marked “may be chance” in the grid above are left out of the averages and of the count.',
     ...costTable(families, fields),
     '',
     '## Better, or only longer?',
