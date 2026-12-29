@@ -225,7 +225,7 @@ describe('the layered bracket with the other number of levels', () => {
       .filter((line) => line.logic === 'layered')
       .map((line) => [
         line.name,
-        line.levels,
+        line.typed?.value,
         line.inUse,
         line.refused === null ? line.inBracket : line.refused,
       ]);
@@ -235,7 +235,12 @@ describe('the layered bracket with the other number of levels', () => {
       ['Layered bracket', undefined, false, 40],
       ['Layered, 3 levels', '3', false, 40],
     ]);
-    expect(linesOf(53).map((line) => line.name)).toEqual(['Layered bracket', 'Layered, 3 levels', 'Ladder']);
+    expect(linesOf(53).map((line) => line.name)).toEqual([
+      'Layered bracket',
+      'Layered, 3 levels',
+      'Ladder',
+      'Ladder, 8 bracket rounds',
+    ]);
   });
 
   it('FFA at 80, whose plan has three levels: "Layered, 2 levels"', () => {
@@ -277,5 +282,62 @@ describe('a short layered bracket', () => {
       .filter((line) => line.logic === 'layered')
       .map((line) => line.name);
     expect(names).toEqual(['Layered bracket']);
+  });
+});
+
+describe('the suggested line', () => {
+  const marked = (count: number, setup: Setup = {}) =>
+    linesOf(count, setup).filter((line) => line.suggestedBecause !== undefined);
+
+  it.each<[string, Setup]>([
+    ['FFA', {}],
+    ['2v2v2', { gameFormat: 'team-2v2v2' }],
+    ['2v2v2v2', { gameFormat: 'team-2v2v2v2' }],
+    ['1v1 after a Swiss', { gameFormat: 'individual-1v1', poolingPhase: 'swiss' }],
+  ])('is one line for %s at every awkward count', (_name, setup) => {
+    expect([31, 37, 43, 53].map((count) => marked(count, setup).length)).toEqual([1, 1, 1, 1]);
+  });
+
+  it('is none where nothing was simulated', () => {
+    expect(marked(31, { poolingPhase: 'none' })).toEqual([]);
+  });
+
+  it('is a line added under the ladder’s, never in use, that types its "Bracket rounds": FFA at 53', () => {
+    const lines = linesOf(53, { scheduleLogic: 'ladder' });
+    expect(lines.map((line) => line.suggestedBecause !== undefined)).toEqual([false, false, false, true]);
+    const [own, added] = lines.slice(2);
+    expect([own.inUse, own.typed]).toEqual([true, undefined]);
+    expect([added.logic, added.inUse, added.typed]).toEqual([
+      'ladder',
+      false,
+      { field: 'ladderRounds', value: '8' },
+    ]);
+    expect(plannedLine(53, 'ladder', { ladderRounds: '8' }).shape).toEqual(
+      added.refused === null ? added.shape : added.refused,
+    );
+  });
+
+  it('stands right under the layered line, before the other number of levels: 1v1 at 43 after a Swiss', () => {
+    // A new tournament's pooling numbers: 5 Swiss rounds, so the layered bracket's own 8 make 13.
+    const lines = linesOf(43, {
+      gameFormat: 'individual-1v1',
+      poolingPhase: 'swiss',
+      poolingDefaultsVersion: '1',
+      swissRoundsOverride: '',
+    });
+    expect(lines.slice(0, 2).map((line) => [line.name, line.typed?.field])).toEqual([
+      ['Layered bracket', undefined],
+      ['Layered, 7 bracket rounds', 'layeredRounds'],
+    ]);
+    expect(lines[1].suggestedBecause).toBeDefined();
+    expect(lines.at(-1)?.logic).toBe('ladder');
+  });
+
+  it('is the ladder’s own line once its "Bracket rounds" are typed, with no added line', () => {
+    const lines = linesOf(53, { ladderRounds: '8' });
+    expect(lines.map((line) => line.name)).toEqual(['Layered bracket', 'Layered, 3 levels', 'Ladder']);
+    expect(marked(53, { ladderRounds: '8' }).map((line) => [line.name, line.inUse])).toEqual([
+      ['Ladder', true],
+    ]);
   });
 });

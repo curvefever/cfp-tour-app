@@ -4,13 +4,15 @@ import { SCHEDULE_LOGIC_WORDS, unitLabelPluralLower } from '../../../domain/tour
 import { ladderGateRefusal, planLadderFor } from '../../../domain/tournament/ladder-form';
 import { layeredGateRefusal, planLayeredFor } from '../../../domain/tournament/layered-form';
 import type { PersistedSetup } from '../../../domain/tournament/types';
+import { suggestedBracket, type RoundsToType } from './bracket-suggestion';
 import { ladderFlags, ladderGridOf } from './ladder-summary';
 import { gridOf, layeredFlags } from './layered-summary';
 import { NOTHING_TO_PLAN } from './plan-summary-text';
 
 /**
  * The brackets the app can write for this form and head count, one line each, for the versions panel of Setup. Each line
- * reads the plan its own panel shows, with that bracket's own typed fields: nothing is planned another way. Pure.
+ * reads the plan its own panel shows, with that bracket's own typed fields, or with the one field "Use this" on it types:
+ * nothing is planned another way. One line at most is marked as suggested (`bracket-suggestion.ts`). Pure.
  */
 
 /** What one bracket's plan comes to. */
@@ -32,8 +34,10 @@ export type VersionLine = {
   name: string;
   /** The schedule logic of the form is this one. */
   inUse: boolean;
-  /** The Levels "Use this" types as well: on the layered line with the other number of levels only. */
-  levels?: LevelsChoice;
+  /** The field "Use this" types as well: on an added line only, whose plan is the one with it typed. */
+  typed?: TypedByLine;
+  /** Why this line's plan is the suggested one; on the suggested line only. */
+  suggestedBecause?: string;
 } & (
   | ({
       refused: null;
@@ -51,6 +55,8 @@ export type BracketVersions = {
 } & ({ kind: 'waiting'; message: string } | { kind: 'ready'; lines: VersionLine[] });
 
 type LevelsChoice = '2' | '3';
+
+type TypedByLine = RoundsToType | { field: 'layeredLevels'; value: LevelsChoice };
 
 const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
 
@@ -135,7 +141,34 @@ function layeredLines(
   const levels: LevelsChoice = planned.plan.levelCount.value === 2 ? '3' : '2';
   const other = lineOf('layered', { ...form, layeredLevels: levels }, count, target, false);
   if (other.refused !== null) return [own];
-  return [own, { ...other, name: `Layered, ${levels} levels`, levels }];
+  return [
+    own,
+    { ...other, name: `Layered, ${levels} levels`, typed: { field: 'layeredLevels', value: levels } },
+  ];
+}
+
+/** The names of the lines that type "Bracket rounds": "Ladder, 8 bracket rounds". */
+const SHORT_NAMES: Record<AppWrittenLogic, string> = { layered: 'Layered', ladder: 'Ladder' };
+
+/**
+ * The lines with the suggested plan marked: the bracket's own line, or one added under it that types the "Bracket
+ * rounds" of the suggested plan.
+ */
+function markSuggested(
+  lines: VersionLine[],
+  form: PersistedSetup,
+  count: number,
+  target: number | undefined,
+): VersionLine[] {
+  const suggestion = suggestedBracket(form, count);
+  if (!suggestion) return lines;
+  const { logic, typed, reason: suggestedBecause } = suggestion;
+  // A bracket's own line is the first of its lines.
+  const own = lines.findIndex((line) => line.logic === logic);
+  if (!typed) return lines.map((line, index) => (index === own ? { ...line, suggestedBecause } : line));
+  const shorter = lineOf(logic, { ...form, [typed.field]: typed.value }, count, target, false);
+  const name = `${SHORT_NAMES[logic]}, ${typed.value} bracket rounds`;
+  return [...lines.slice(0, own + 1), { ...shorter, name, typed, suggestedBecause }, ...lines.slice(own + 1)];
 }
 
 /**
@@ -157,5 +190,5 @@ export function bracketVersions(setup: PersistedSetup, count: number | null): Br
       ? layeredLines(form, count, target, inUse)
       : [lineOf(logic, form, count, target, inUse)];
   });
-  return { kind: 'ready', lines, gamesRefusal };
+  return { kind: 'ready', lines: markSuggested(lines, form, count, target), gamesRefusal };
 }

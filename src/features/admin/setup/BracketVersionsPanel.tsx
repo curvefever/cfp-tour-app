@@ -64,13 +64,14 @@ function VersionRow({ line, most, onUse }: { line: VersionLine; most: number; on
   return (
     <li
       className='border-b border-surface-hover px-4.5 py-2.5 last:border-b-0'
-      data-levels={line.levels}
+      data-levels={line.typed?.field === 'layeredLevels' ? line.typed.value : undefined}
       data-version={line.logic}
     >
       <div className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 @2xl:grid-cols-[minmax(0,1fr)_auto_5.5rem]'>
         <span className='flex flex-wrap items-center gap-2 text-sm font-semibold'>
           {line.name}
           {line.inUse ? <Badge tone='primary'>in use</Badge> : null}
+          {line.suggestedBecause ? <Badge tone='success'>suggested</Badge> : null}
         </span>
         {line.refused === null ? (
           <span className='order-last col-span-2 grid grid-cols-[2.5rem_5.5rem_5.5rem_minmax(0,1fr)] items-center gap-x-2 @2xl:order-none @2xl:col-span-1 @2xl:grid-cols-[3rem_6.5rem_6rem_6rem]'>
@@ -89,6 +90,7 @@ function VersionRow({ line, most, onUse }: { line: VersionLine; most: number; on
           )}
         </span>
       </div>
+      {line.suggestedBecause ? <p className='mt-1 text-xs text-muted'>{line.suggestedBecause}</p> : null}
       {line.refused === null && line.flags.length > 0 ? (
         <ul className='mt-1 flex flex-col text-xs text-warning'>
           {line.flags.map((flag) => (
@@ -124,7 +126,8 @@ function GamesTargetField({ value, onChange }: { value: string; onChange: (value
 
 /**
  * The brackets the app can write for this form and head count, side by side, when there are at least two: what each
- * takes, and "Use this" to choose it. The chosen one's own panel, with its rooms, is below.
+ * takes, which one is suggested and why, and "Use this" to choose one. The chosen one's own panel, with its rooms, is
+ * below. Nothing is chosen by itself.
  */
 export function BracketVersionsPanel({
   appPlan = NO_TYPED_COUNT,
@@ -161,12 +164,12 @@ export function BracketVersionsPanel({
           <ul>
             {lines.map((line) => (
               <VersionRow
-                key={`${line.logic}${line.levels ?? ''}`}
+                key={`${line.logic}${line.typed?.field ?? ''}${line.typed?.value ?? ''}`}
                 line={line}
                 most={most}
                 onUse={() => {
                   change('scheduleLogic', line.logic);
-                  if (line.levels) change('layeredLevels', line.levels);
+                  if (line.typed) change(line.typed.field, line.typed.value);
                 }}
               />
             ))}

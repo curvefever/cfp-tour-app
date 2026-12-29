@@ -60,7 +60,7 @@ describe('the versions panel', () => {
     expect(
       [...document.querySelectorAll('[data-version]')].map((line) => line.getAttribute('data-version')),
     ).toEqual(['layered', 'ladder']);
-    expect(row('ladder').textContent).toContain('Ladderin use23in it5out at the table13games');
+    expect(row('ladder').textContent).toContain('Ladderin usesuggested23in it5out at the table13games');
     expect(within(row('ladder')).queryByRole('button')).toBeNull();
     expect(within(row('layered')).getByRole('button').textContent).toBe('Use this');
   });
@@ -162,5 +162,33 @@ describe('the layered bracket with the other number of levels', () => {
     expect(screen.getByRole('heading', { name: 'VERSIONS FOR 31 TEAMS' })).toBeTruthy();
     expect(layeredRows()).toEqual([null, '3']);
     expect(screen.getByRole('button', { name: 'Use this: Layered, 3 levels' })).toBeTruthy();
+  });
+});
+
+describe('the suggested bracket', () => {
+  const lines = () => [...document.querySelectorAll<HTMLElement>('[data-version]')];
+  const marked = () => lines().filter((line) => within(line).queryByText('suggested') !== null);
+  const WHY = 'In simulations the ladder ranked the strongest best at this length.';
+
+  it('carries the badge and its reason under the line', () => {
+    show(31, { scheduleLogic: 'layered' });
+    expect(marked()).toEqual([row('ladder')]);
+    expect(within(row('ladder')).getByText(WHY).className).toContain('text-muted');
+    expect(within(row('layered')).queryByText(WHY)).toBeNull();
+  });
+
+  it('"Use this" on "Ladder, 8 bracket rounds" chooses the ladder with 8 rounds, then marked on its own line', () => {
+    show(53, { scheduleLogic: 'layered' });
+    fireEvent.click(useThis('Ladder, 8 bracket rounds'));
+    expect([current.setup.scheduleLogic, current.setup.ladderRounds]).toEqual(['ladder', '8']);
+    expect(screen.queryByText('Ladder, 8 bracket rounds')).toBeNull();
+    expect(marked()).toHaveLength(1);
+    expect(marked()[0].textContent).toContain('Ladderin usesuggested');
+    expect(marked()[0].textContent).toContain(WHY);
+  });
+
+  it('is not marked while the panel waits for a head count', () => {
+    show(null);
+    expect(screen.queryByText('suggested')).toBeNull();
   });
 });

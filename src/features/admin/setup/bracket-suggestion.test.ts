@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest';
+import { planLadderFor } from '../../../domain/tournament/ladder-form';
+import { planLayeredFor } from '../../../domain/tournament/layered-form';
+import { roundsBeforeBracket } from '../../../domain/tournament/pooling-rounds';
+import { newTournamentSetup } from '../../../domain/tournament/state-defaults';
+import type { GameFormatKey, PersistedSetup } from '../../../domain/tournament/types';
+import { ladderFrom, suggestedBracket, takesEnough, type Suggestion } from './bracket-suggestion';
+import { setupAfterFormatChange } from './format-change-rules';
+
+/** A new tournament's Setup after choosing the format. */
+const formOf = (gameFormat: GameFormatKey, setup: Partial<PersistedSetup> = {}): PersistedSetup => ({
+  ...setupAfterFormatChange(newTournamentSetup(), gameFormat),
+  ...setup,
+});
+
+/** "30/39, 11": those in the suggested plan's bracket, those expected to play, and its rounds in all. */
+function figuresOf(form: PersistedSetup, count: number, { logic, typed }: Suggestion): string {
+  const changed = typed ? { ...form, [typed.field]: typed.value } : form;
+  const rounds = (bracketRounds: number) => roundsBeforeBracket(changed, count) + bracketRounds;
+  if (logic === 'ladder') {
+    const planned = planLadderFor(changed, count);
+    if (!planned.ok) throw new Error(planned.message);
+    const { inLadder, play, bracketRounds } = planned.plan;
+    return `${inLadder.value}/${play.value}, ${rounds(bracketRounds.value)}`;
+  }
+  const planned = planLayeredFor(changed, count);
+  if (!planned.ok) throw new Error(planned.message);
+  const { inBracket, play, bracketRounds } = planned.plan;
+  return `${inBracket.value}/${play.value}, ${rounds(bracketRounds.value)}`;
+}
+
+const WHY: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^In simulations the ladder ranked the strongest best at this length\./, 'best'],
+  [/^The app has no ladder for this field\./, 'no ladder'],
+  [/^There is no ladder of 12 rounds or fewer in all/, 'none short enough'],
+  [/^A ladder of \d+ rounds in all takes only (\d+) of the (\d+) /, 'takes $1 of $2'],
+  [/^In simulations a ladder of \d+ rounds in all did not rank clearly better\./, 'not better'],
+];
+
+/** The reason in short: which of its sentences it is. */
+function whyOf(reason: string): string {
+  const [pattern, short] = WHY.find(([sentence]) => sentence.test(reason)) ?? [/.*/, reason];
+  const found = pattern.exec(reason);
+  return short.replace(/\$(\d)/g, (_, group) => found?.[Number(group)] ?? '');
+}
+
+/** "ladder 8 rounds 36/48, 12 (best)", or "none". */
+function suggestedAt(form: PersistedSetup, count: number): string {
+  const suggestion = suggestedBracket(form, count);
+  if (!suggestion) return 'none';
+  const { logic, typed, reason } = suggestion;
+  const rounds = typed ? ` ${typed.value} rounds` : '';
+  return `${logic}${rounds} ${figuresOf(form, count, suggestion)} (${whyOf(reason)})`;
+}
+
+const bracketOf = (form: PersistedSetup, count: number) => {
+  const suggestion = suggestedBracket(form, count);
+  return suggestion && [suggestion.logic, suggestion.typed?.value ?? 'own'];
+};
+
+describe('the suggested bracket of a new tournament', () => {
+  it.each<[number, RegExp]>([
+    [14, /^none$/],
+    [15, /^layered .*\(no ladder\)$/],
+    [23, /^layered .*\(not better\)$/],
+    [27, /^layered .*\(not better\)$/],
+    [31, /^ladder 23\/28, 10 \(best\)$/],
+    [37, /^ladder 26\/33, 10 \(best\)$/],
+    [43, /^ladder 30\/39, 11 \(best\)$/],
+    [48, /^ladder 30\/43, 10 \(best\)$/],
+    [49, /^layered .*\(takes 30 of 44\)$/],
+    [53, /^ladder 8 rounds 36\/48, 12 \(best\)$/],
+    [64, /^layered .*\(none short enough\)$/],
+  ])('FFA at %i registered', (count, expected) => {
+    expect(suggestedAt(formOf('ffa-individual'), count)).toMatch(expected);
+  });
+
+  it.each<[number, RegExp]>([
+    [23, /^layered .*\(not better\)$/],
+    [31, /^ladder 24\/28, 11 \(best\)$/],
+    [37, /^ladder 28\/33, 12 \(best\)$/],
+    [43, /^ladder 8 rounds 28\/39, 12 \(best\)$/],
+    [45, /^layered .*\(takes 28 of 41\)$/],
+    [53, /^layered .*\(takes 28 of 48\)$/],
+  ])('2v2v2v2 at %i registered', (count, expected) => {
+    expect(suggestedAt(formOf('team-2v2v2v2'), count)).toMatch(expected);
+  });
+
+  describe.each<GameFormatKey>(['team-2v2v2', 'team-3v3v3'])('%s', (gameFormat) => {
+    it.each<[number, RegExp]>([
+      [23, /^layered .*\(not better\)$/],
+      [31, /^layered 21\/28, 10 \(not better\)$/],
+      [37, /^layered .*\(takes 21 of 33\)$/],
+      [43, /^layered .*\(takes 21 of 39\)$/],
+      [53, /^layered .*\(takes 21 of 48\)$/],
+    ])('at %i registered', (count, expected) => {
+      expect(suggestedAt(formOf(gameFormat), count)).toMatch(expected);
+    });
+  });
+
+  describe.each<GameFormatKey>(['individual-1v1', 'team-2v2', 'team-5v5'])(
+    '%s after a Swiss',
+    (gameFormat) => {
+      it.each<[number, RegExp]>([
+        [9, /^layered \d+\/8, \d+ \(not better\)$/],
+        [23, /^layered .*\(takes 12 of 21\)$/],
+        [31, /^layered .*\(takes 12 of 28\)$/],
+        [37, /^layered .*\(takes 12 of 33\)$/],
+        [43, /^layered 7 rounds 32\/39, 12 \(/],
+        [80, /^layered \d+\/72, \d+ \(/],
+      ])('at %i registered', (count, expected) => {
+        expect(suggestedAt(formOf(gameFormat), count)).toMatch(expected);
+      });
+    },
+  );
+
+  it('says why in one sentence, with the ladder’s own rounds, numbers and unit', () => {
+    const reasonAt = (gameFormat: GameFormatKey, count: number) =>
+      suggestedBracket(formOf(gameFormat), count)?.reason;
+    expect(reasonAt('ffa-individual', 31)).toBe(
+      'In simulations the ladder ranked the strongest best at this length.',
+    );
+    expect(reasonAt('team-2v2v2', 43)).toBe(
+      'A ladder of 12 rounds in all takes only 21 of the 39 teams expected to play.',
+    );
+    expect(reasonAt('team-2v2v2', 31)).toBe(
+      'In simulations a ladder of 12 rounds in all did not rank clearly better.',
+    );
+    expect(reasonAt('ffa-individual', 64)).toBe(
+      'There is no ladder of 12 rounds or fewer in all for this field.',
+    );
+    expect(reasonAt('ffa-individual', 15)).toBe('The app has no ladder for this field.');
+  });
+
+  it('adds the rounds of a layered bracket that is over 12 of them', () => {
+    expect(suggestedBracket(formOf('individual-1v1'), 80)?.reason).toBe(
+      'A ladder of 12 rounds in all takes only 12 of the 72 players expected to play. It takes 13 rounds in all.',
+    );
+  });
+});
+
+describe('a length the organiser typed', () => {
+  it.each<[string, Partial<PersistedSetup>, string]>([
+    ['“Bracket rounds” at 9', { ladderRounds: '9' }, '36/48, 13'],
+    ['“Games in all” at 16', { gamesTarget: '16' }, '40/48, 14'],
+  ])('is judged as it is, with %s at FFA 53', (_name, setup, figures) => {
+    const form = formOf('ffa-individual', setup);
+    expect(bracketOf(form, 53)).toEqual(['ladder', 'own']);
+    expect(figuresOf(form, 53, suggestedBracket(form, 53)!)).toBe(figures);
+  });
+
+  it('is each bracket’s own: the layered bracket’s "Bracket rounds" leaves the ladder’s to the app', () => {
+    expect(bracketOf(formOf('ffa-individual', { layeredRounds: '8' }), 53)).toEqual(['ladder', '8']);
+  });
+});
+
+describe('the length from which the ladder is suggested', () => {
+  const lengths = [
+    [23, 12],
+    [31, 17],
+    [37, 9],
+  ] as const;
+
+  it.each([
+    [12, 12],
+    [23, 12],
+    [27, 17],
+    [31, 17],
+    [34, 17],
+    [37, 9],
+    [80, 9],
+  ])('at %i registered is %i rounds: the longer of the simulated counts around it', (count, rounds) => {
+    expect(ladderFrom(lengths, count)).toBe(rounds);
+  });
+});
+
+describe('the share a ladder has to take', () => {
+  it('is 70% as a rounded percentage: 30 of 43 (69.8%) passes, 30 of 44 (68%) does not', () => {
+    expect(takesEnough(30, 43)).toBe(true);
+    expect(takesEnough(30, 44)).toBe(false);
+    expect(takesEnough(7, 10)).toBe(true);
+  });
+});
+
+describe('where nothing was simulated', () => {
+  it.each<[string, GameFormatKey, Partial<PersistedSetup>]>([
+    ['FFA with no pooling phase', 'ffa-individual', { poolingPhase: 'none' }],
+    ['1v1 with no pooling phase', 'individual-1v1', { poolingPhase: 'none' }],
+    ['1v1 after groups', 'individual-1v1', { poolingPhase: 'group-stage' }],
+    ['1v1 after a qualification table', 'individual-1v1', { poolingPhase: 'qual-table' }],
+    ['rooms of five', 'team-2v2v2v2v2', {}],
+  ])('suggests nothing: %s', (_name, gameFormat, setup) => {
+    expect(suggestedBracket(formOf(gameFormat, setup), 31)).toBeNull();
+  });
+});
