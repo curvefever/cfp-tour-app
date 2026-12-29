@@ -21,7 +21,7 @@ A bundle groups entries that touch the same files or answer the same question, c
 
 ### A. Evidence, then the app's recommendation (`scripts/seeding-simulation/`, then Setup)
 - **A3. To do — Suggesting the pooling and the length too**: a block in Setup, small. The organiser found the first drawing too dense and wants to go over what it shows together before any plan.
-  - No simulation to the Final yet for group stages, no pooling phase and rooms of five, so nothing is suggested there; nor for Best-of or two-game rounds and other Final lengths, where the suggestion is taken from the simulated format.
+  - No simulation to the Final yet for group stages, no pooling phase, head to head after a qualification table and rooms of five, so nothing is suggested there; nor for Best-of or two-game rounds and other Final lengths, where the suggestion is taken from the simulated format.
 
 ### D. Points, ties and match results (`match-results.ts`, `round-match-formats.ts`, `scoring.ts`)
 - **D2. To do — Tie-margin defaults per mode, target score and in-game scoring type.** The game has three target scores and several in-game scoring types (flat, flattened, percent), and the margin that suits a tie differs by mode. `defaultTieMargin` holds one value (`team-4v4: 100` at target 1400) and isn't adjusted for a team a player short. Needs the target score as a setting the app knows (today free text in round notes), shown and edited in Setup. The organiser is gathering the values.
