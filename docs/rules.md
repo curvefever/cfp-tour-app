@@ -289,6 +289,29 @@ Schedule logic "Ladder (the app writes it)": a Custom bracket the app writes its
 - **Cost.** A plan takes a few milliseconds (each number of players left at each round is worked out once), and the plan of a form is kept for the last eight inputs (`planLadderFor`).
 - **Not covered.** Typing the moves, and adapting to a withdrawal once the first ladder round is drawn (it ripples as in any Custom bracket). In head to head: more than two out of a ladder round, one out (it needs a bye or a room of three), a ladder of more than 30, byes in the ladder, and best losers. The Rankings order inside one column of a hand-made Custom bracket. Rooms of different sizes are never compared: every room is a round of its own.
 
+### The suggested bracket (`features/admin/setup/bracket-suggestion.ts`)
+Setup's versions panel marks one of the layered bracket and the ladder as suggested, from the simulations ("Which bracket ranks best" and "The ladder against the layered bracket at equal length" in `HANDOFF_LOG.md`). The panel and its sentences: `docs/views.md`, "Versions panel". Nothing is chosen by itself.
+
+- **Rounds in all** are the pooling rounds and the bracket rounds, each played one after another, the Final included. At most **12** are aimed for.
+- **Each bracket's plan** is its own when that takes 12 rounds in all or fewer, or when the organiser chose the length ("Games in all", or that bracket's "Bracket rounds"). Else it is the plan with "Bracket rounds" typed as 12 less the pooling rounds, if there is one. No other size in the bracket is searched for.
+- **The ladder** is suggested when it has such a plan, that plan takes at least **70%** of those expected to play (as a rounded percentage: 30 of 43 is 70%), and its rounds in all reach the length in the table. Else the **layered bracket** is, on such a plan, or on its own when none fits 12 rounds.
+- **Nothing is suggested** where the layered bracket is refused, or where nothing was simulated: no pooling phase, a group stage, head to head after a qualification table, rooms of five.
+
+| Simulated, after | Registered: rounds in all from which the ladder is suggested |
+|---|---|
+| FFA, qualification table | 23: never · 31: 10 · 37: 9 · 43: 9 · 53: 9 |
+| Rooms of four teams, qualification table | 17: never · 25: never · 31: 11 · 37: 11 · 43: 12 |
+| Rooms of three teams, qualification table | 17: never · 25: never · 31: 13 · 37: 13 · 43: 12 |
+| Head to head (every format), Swiss | 12: never · 17: never · 23: 12 · 31: 17 · 37: 19 |
+
+The row follows the room size, not the format.
+
+Accepted limits:
+- Between two simulated head counts the longer of their two lengths counts, so a doubt goes to the layered bracket; above the largest count its length is used, below the smallest the smallest's. Those counts were not played.
+- 49 FFA players get the layered bracket, between 48 and 50 who get the ladder: the ladder planned there takes 30 of 44 (68%).
+- A large head-to-head field's suggestion can take more than 12 rounds (1v1 at 80: 13); its sentence says so.
+- A ladder refused for any reason, a typed number too, reads as "The app has no ladder for this field."; the ladder's own line shows the refusal.
+
 ## Match formats
 Every round plays **1–4 games summed** or a **Best of N** (3, 5 or 7 in Setup; the rule is "Best of N" under "Waterfall bracket"). A round's format is its **override**, else the format of its **stage**, else one game. One function decides it, `applyMatchFormats` (`round-match-formats.ts`), which `buildTournamentProgression` runs over every schedule, so generation, a rebuilt future (`rebuildFutureRounds`) and the live advancement edit give a round the same answer; `stageMatchFields(games, bestOf, largestRoom)` (`match-format.ts`) works the round's `numGames` and `bestOf` out (a Best of N's game count is for the round's largest room; `fitRoundToPool` and `refitPoolingRound` work it out again for a re-fitted room). A round with the default one game and no override carries neither field; the Semis and the Final always carry `numGames`.
 - **Stages** (`matchStage(round)`). *Pooling*: the warm-ups, qualification table, Swiss and group stage rounds (`isPoolingRound`), select "Pooling rounds". *Bracket*: the rounds before the Semis, "Elimination rounds" (single elimination), "Winners rounds" (both double eliminations), "Ladder rounds" (the ladder, and a stored Kings Valley). *Losers*: the losers rounds of both double eliminations, "Losers rounds". *Semis* (single elimination, "Semis format") and *Final* ("Finals format"; every format but the race Grand Final). No stage: the graph rounds of a Custom bracket, whose format is their ROUNDS line's ("Waterfall bracket", "Match format per round"; a graph Final with no token of its own follows the Finals format), and the race Grand Final, which keeps its own win targets.

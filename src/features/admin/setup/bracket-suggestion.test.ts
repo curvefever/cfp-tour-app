@@ -69,6 +69,7 @@ describe('the suggested bracket of a new tournament', () => {
     [43, /^ladder 30\/39, 11 \(best\)$/],
     [48, /^ladder 30\/43, 10 \(best\)$/],
     [49, /^layered .*\(takes 30 of 44\)$/],
+    [50, /^ladder .*\(best\)$/],
     [53, /^ladder 8 rounds 36\/48, 12 \(best\)$/],
     [64, /^layered .*\(none short enough\)$/],
   ])('FFA at %i registered', (count, expected) => {

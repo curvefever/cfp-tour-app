@@ -6,6 +6,50 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## A2: the versions panel suggests a bracket, and the reports show who goes out at the pooling (built — 2026-12-29)
+
+Planner, coordinator, implementer and reviewer sessions; two stages on `test`, nothing pushed: stage 1 `65e2380a` and `bc99e070` (reviewed and passed), stage 2 `ed478a0d` and the commit with this entry. The final review follows.
+
+**Context.** The simulations say which bracket ranks best by mode, head count and length, but Setup listed the layered bracket and the ladder side by side and left the choice open. The reports also hid who goes out: a ladder cut short takes few into the bracket, so many go out at the pooling, and the organiser did not see it from the report.
+
+**Decisions (organiser, 2026-12-29).** Aim for at most 12 rounds in all, pooling and Final included, each played one after another. When it is close, the layered bracket. The suggestion is a mark in the versions panel; a bigger "Suggested setup" block in THE APP'S PLAN was shown and put off as too dense with too little useful information. The ladder only when it takes at least 70% of those expected to play, even where it ranked better. How many go out at the pooling must be clearly in the report.
+
+**Decisions (planner, open to correction).**
+- The 12 rounds are a constant, not a field, and count with the form's own pooling rounds.
+- They apply only while the length is the app's: with "Games in all" or that bracket's "Bracket rounds" typed, the line is judged as it is.
+- A suggested bracket longer than 12 rounds as planned gets one more line under it that types the "Bracket rounds".
+- 70% is compared as a rounded percentage (30 of 43 is 70%).
+- Between two simulated head counts the longer length counts; above the largest its length, below the smallest the smallest's.
+- FFA at 31: the ladder was played with 6 bracket rounds after 5 pooling rounds (11 in all); after Setup's 4 that is 10 rounds, taken as good enough.
+- No mark where nothing was simulated: no pooling phase, a group stage, a head-to-head qualification table, rooms of five.
+- With Setup's 4 qualification rounds one more round is left for the bracket than in the example the organiser saw, so 2v2v2v2 at 43 takes 28 of 39 (72%) and gets the ladder; at 45 and above, the layered bracket.
+- 49 FFA players get the layered bracket between 48 and 50 that get the ladder (30 of 44 is 68%): accepted.
+
+**Stage 1: the reports (`scripts/seeding-simulation/`).** Both bracket reports show who is "out at the pooling" (those expected to play minus those in the bracket), regenerated from the saved cells with no tournament played again. The equal-length report has an opening paragraph, a table "Who goes out at the pooling", a mark where the ladder takes under 70%, a column in the costs table, and the figure beside the numbers in the bracket; the whole-tournament report has a column in its family tables and a line in "What to use".
+
+**Who goes out at the pooling (headline figures).**
+- The ladder is ahead at 59 lengths ("may be chance" left out); **29 of them with a ladder that takes under 70% of those expected to play**: FFA 9 of 21, 2v2v2v2 3 of 15, 2v2v2 and 3v3v3 11 of 15, 1v1 3 of 4, 2v2/3v3/4v4 3 of 4.
+- 2v2v2 at 43 registered (39 expected), 12 rounds in all after 5 pooling rounds: the ladder sends out 21 (54%), the layered bracket 6 (15%).
+- Averaged over the lengths where the ladder is ahead, by mode and pooling: the ladder 24 to 47% out, the layered bracket 10 to 25%.
+- FFA ladders cut to 9 rounds in all: 8 to 27 out (24 to 56%), today's layered bracket 5 to 8 (15 to 18%).
+- As the app plans them today: the same number out in 17 of 25 fields; 2 apart in 6 (the ladder sends out more in 4, the layered bracket in 2); the other two are FFA 53 (ladder 12, layered 8) and 2v2v2 43 (12 and 6).
+- Not only the ladder: at 9 rounds, head to head and in 2v2v2v2 after 5 pooling rounds, the layered bracket sends out just as many. A shorter ladder never sends out fewer, and mostly more.
+- Not tested: whether few in the bracket is the cause of the ladder's good results. In the simulated runs a few more turned up than Setup expects, so slightly more went out in them.
+
+**Stage 2: the panel (`src/features/admin/setup/`).** `bracket-suggestion.ts` (new, pure: the rule and the simulated lengths as data) says which bracket, with which "Bracket rounds" and why; `bracket-versions.ts` marks that line or adds the one with the rounds typed (`VersionLine.typed`, what "Use this" types, replaces `levels`); `BracketVersionsPanel.tsx` draws the badge and the sentence. The rule: `docs/rules.md`, "The suggested bracket"; the panel: `docs/views.md`, "Versions panel".
+
+**Decided while building, open to correction.**
+- The badge is green; the sentence stands above the bracket's flags.
+- The added line stands right under its bracket's own line, so before "Layered, 3 levels".
+- The sentence under a layered bracket gives the shortened ladder's figures (2v2v2 at 43: "only 21 of the 39"), while the ladder's own line shows the ladder as planned (27 in it, longer than 12 rounds, which the line does not show).
+- A ladder refused for a typed number also reads "The app has no ladder for this field."
+
+**Testing.** The planned table of suggestions for a new tournament came out as written for FFA, 2v2v2v2, 2v2v2, 3v3v3, 1v1, 2v2 and 5v5, at the counts 9 to 80 (`bracket-suggestion.test.ts`), with the 70% edge (30 of 43 passes, 30 of 44 does not), the longer of two neighbouring counts, typed lengths, and no mark where nothing was simulated; the marked and added lines in `bracket-versions.test.ts`; the badge, sentence and "Use this" in `BracketVersionsPanel.render.test.tsx`. Lint, format, types and the related tests passed. Live check on the local dev server, on a made-up draft with the database stubbed: FFA at 37 and 53 and 2v2v2 at 43 (badge, sentence, added line, "Use this"), and the panel at 1280 and 390 px. Stage 1 has no tests (report scripts); its reviewer recomputed the figures from the saved cells. Full suite: not run (no shared code).
+
+**Out of scope.** The "Suggested setup" block, suggesting the pooling, a field for the 12 rounds, starting new tournaments on the suggestion, changing any default, suggesting single or double elimination, match formats and Final lengths, new simulations.
+
+---
+
 ## The ladder against the layered bracket at equal length (simulation, report only) (done — 2026-12-29)
 
 Planner, coordinator, implementer and reviewer sessions; two stages on `test`, nothing pushed: stage 1 `1ed6267b` (the 340 tournaments, their checks, a 20-run trial; reviewed and passed), then in stage 2 `7c350635` (the fix from that review), `65cf3f9e` (the report code) and the commit with this entry. Stage 2's review is the final one. It found the run and the figures right and ten faults in the report: sentences claiming more than their tables, a shortened-ladder table listing today's ladders as cut ones, missing costs and headings that did not stand alone. `6f60b17c` fixes them, with no tournament played again. A second reviewer's re-check found five more wordings, mostly missing costs, fixed in `1a682f63`; the final review then passed. The headline findings below are the corrected ones. Dev tool only: nothing in `src/` changed. The results file is local and not tracked.
@@ -28,6 +72,8 @@ Planner, coordinator, implementer and reviewer sessions; two stages on `test`, n
 - **1v1: level at 9 rounds, the layered bracket at 10** (clearly at 37); from 12 the ladder at 23; at 31 and 37 mostly no clear pick (the ladder on the top 8 and the Final, the layered bracket on the top 16), except the ladder at 37 with 12 rounds. **Head-to-head teams:** level at 9, the layered bracket at 10 at 31 and 37; the ladder at 23 from 11; at 31 the layered bracket leads at 11 to 13; at 37 no clear pick from 12. Where the ladder leads at 23 from 12 rounds (1v1 and teams), 5 to 10 pairs meet again against 1 to 5 and finalists play 1.6 to 2.8 games more.
 - **Head to head at 37, the example.** Today's ladder (19 rounds) against today's layered bracket (12), 1v1: top 8 6.10 against 5.45, top 16 13.14 against 12.43, Final 60.9% against 54.3%. Cut to 12 rounds: 5.55 against 5.45, 12.37 against 12.43, 57.4% against 54.3%. On the top 8 and the top 16 nearly all of that lead was length; on the Final about half is left (3.1 points, give or take 2.5). A ladder of 14 rounds or fewer takes 16 players or fewer, so its top 16 is the Swiss's own.
 - **4 or 5 qualification rounds at the same total:** no comparison turns a ladder lead into a layered bracket lead or back; 4 rounds are clearly better on a result in only 9 of 76 cases.
+
+**Noted 2026-12-29: many of the ladder's leads come with far more going out at the pooling.** See 'A2: the versions panel suggests a bracket, and the reports show who goes out at the pooling' above.
 
 **Testing.** Stage 2's fix: `--check-equal` passes on the 20-run trial; with the form made to type the number in the bracket plus one (in a throwaway copy), the old check passed everything and the new one fails point 2. Full run: 340 tournaments of 1000 runs, 69 minutes on 6 shards, no errors, no refusals; `--check-equal` passed all five points on it (24 fields with the same strengths and absentees, 42 groups with the same pooling standings, 52 cells identical to the earlier run's). Recomputed by hand from the saved cells: 1v1 37's top 8 today and cut to 12, and the paired top-8 difference of 2v2v2 37 at 12 rounds. Awkward counts: FFA 37, 43, 53; rooms of four and three 31, 37, 43; head to head 23, 31, 37. `prettier --check` and `pnpm typecheck | grep scripts/` clean. For the final review's fixes: the report regenerated from the saved cells, its sentences checked against them, format and types clean again. Full suite: not run (no shared code).
 

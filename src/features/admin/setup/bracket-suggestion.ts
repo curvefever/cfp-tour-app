@@ -22,9 +22,8 @@ export type LadderLengths = ReadonlyArray<readonly [registered: number, roundsIn
 const NEVER = Infinity;
 
 /**
- * Where the ladder ranked the strongest clearly better than the layered bracket in the simulations: "How the app's
- * brackets rank against the alternatives at the same number of games" and "The ladder against the layered bracket at
- * equal length" in `HANDOFF_LOG.md`.
+ * Where the ladder ranked the strongest clearly better than the layered bracket in the simulations: "Which bracket ranks
+ * best" and "The ladder against the layered bracket at equal length" in `HANDOFF_LOG.md`.
  */
 const LADDER_FROM = {
   ffaTable: [
