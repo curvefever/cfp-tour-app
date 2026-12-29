@@ -83,37 +83,49 @@ export interface RunResult {
 /** The engine's own refusal to generate a field with the given settings. */
 export class GenerationRefused extends Error {}
 
+/** A started tournament of `count` units in a game format, generated from a whole Setup form. */
+export function startFromSetup(
+  gameFormat: GameFormatKey,
+  count: number,
+  setup: PersistedSetup,
+  random: () => number,
+): TournamentState {
+  const teamSize = getGameFormat(gameFormat)?.teamSize ?? 0;
+  const players =
+    teamSize > 0
+      ? Array.from({ length: count }, (_, index): TournamentTeam => ({
+          teamId: `t${index + 1}`,
+          teamName: `Team ${index + 1}`,
+          members: Array.from({ length: teamSize }, (_, slot) => ({ name: `${'abcde'[slot]}${index}` })),
+        }))
+      : Array.from({ length: count }, (_, index) => `P${index + 1}`);
+  const result = generateTournament(
+    createDefaultTournamentState({ confirmedCount: count, players }),
+    setup,
+    createTournamentRuntime({ random: { next: random } }),
+  );
+  if (result.status !== 'generated') throw new GenerationRefused(result.message);
+  return { ...result.state, started: true };
+}
+
 /** A started tournament of `count` units of a kind, drawn with the given Setup settings on top of single elimination. */
 export function startTournament(
   field: { kind: PoolingKind; count: number },
   settings: NonNullable<Parameters<typeof createDefaultSetup>[0]>,
   random: () => number,
 ): TournamentState {
-  const config = field;
-  const teamSize = getGameFormat(GAME_FORMAT[config.kind])?.teamSize ?? 0;
-  const players =
-    teamSize > 0
-      ? Array.from({ length: config.count }, (_, index): TournamentTeam => ({
-          teamId: `t${index + 1}`,
-          teamName: `Team ${index + 1}`,
-          members: Array.from({ length: teamSize }, (_, slot) => ({ name: `${'abc'[slot]}${index}` })),
-        }))
-      : Array.from({ length: config.count }, (_, index) => `P${index + 1}`);
   const setup = createDefaultSetup({
-    gameFormat: GAME_FORMAT[config.kind],
-    ...KIND_SETUP[config.kind],
+    gameFormat: GAME_FORMAT[field.kind],
+    ...KIND_SETUP[field.kind],
     scheduleLogic: 'single-elimination',
     ...settings,
   });
-  const result = generateTournament(
-    createDefaultTournamentState({ confirmedCount: config.count, players }),
-    setup,
-    createTournamentRuntime({ random: { next: random } }),
-  );
-  if (result.status !== 'generated') {
-    throw new GenerationRefused(`generation refused: ${config.kind}-${config.count}: ${result.message}`);
+  try {
+    return startFromSetup(GAME_FORMAT[field.kind], field.count, setup, random);
+  } catch (error) {
+    if (!(error instanceof GenerationRefused)) throw error;
+    throw new GenerationRefused(`generation refused: ${field.kind}-${field.count}: ${error.message}`);
   }
-  return { ...result.state, started: true };
 }
 
 function buildTournament(config: Config, random: () => number): TournamentState {

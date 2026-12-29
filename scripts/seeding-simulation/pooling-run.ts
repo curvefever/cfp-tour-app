@@ -93,7 +93,10 @@ const seatedIn = (state: TournamentState, roundIndex: number) => [
  * The organiser without information: each tie the engine asks about is decided by a random order through its own path.
  * One at a time, read again after each: a room tie can change who is tied at a cut.
  */
-function decideTies(state: TournamentState, random: () => number): { state: TournamentState; count: number } {
+export function decideTies(
+  state: TournamentState,
+  random: () => number,
+): { state: TournamentState; count: number } {
   let next = state;
   for (let count = 0; ; count += 1) {
     const open = Object.entries(getAllColumnTies(next)).find(([key, tie]) => !isTieResolved(key, tie, next));
@@ -109,7 +112,7 @@ function decideTies(state: TournamentState, random: () => number): { state: Tour
 }
 
 /** Next Round, deciding whatever ties it asks about first. `from` is the state the press went through on. */
-function pressNextRound(
+export function pressNextRound(
   state: TournamentState,
   random: () => number,
   byeRule?: PoolingJob['byeRule'],
