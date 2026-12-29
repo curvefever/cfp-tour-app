@@ -310,7 +310,8 @@ Accepted limits:
 - Between two simulated head counts the longer of their two lengths counts, so a doubt goes to the layered bracket; above the largest count its length is used, below the smallest the smallest's. Those counts were not played.
 - 49 FFA players get the layered bracket, between 48 and 50 who get the ladder: the ladder planned there takes 30 of 44 (68%).
 - A large head-to-head field's suggestion can take more than 12 rounds (1v1 at 80: 13); its sentence says so.
-- A ladder refused for any reason, a typed number too, reads as "The app has no ladder for this field."; the ladder's own line shows the refusal.
+- Best-of or two-game rounds and other Final lengths were not simulated: the mark stays there, taken from the simulations' format (one game a round, the app's usual Final).
+- With a number typed for the ladder ("Expected to play", "In the ladder", "Bracket rounds", the numbers out, "Games in all"), a sentence about what the ladder cannot do says "with the numbers typed in", whether or not they are the cause.
 
 ## Match formats
 Every round plays **1–4 games summed** or a **Best of N** (3, 5 or 7 in Setup; the rule is "Best of N" under "Waterfall bracket"). A round's format is its **override**, else the format of its **stage**, else one game. One function decides it, `applyMatchFormats` (`round-match-formats.ts`), which `buildTournamentProgression` runs over every schedule, so generation, a rebuilt future (`rebuildFutureRounds`) and the live advancement edit give a round the same answer; `stageMatchFields(games, bestOf, largestRoom)` (`match-format.ts`) works the round's `numGames` and `bestOf` out (a Best of N's game count is for the round's largest room; `fitRoundToPool` and `refitPoolingRound` work it out again for a re-fitted room). A round with the default one game and no override carries neither field; the Semis and the Final always carry `numGames`.

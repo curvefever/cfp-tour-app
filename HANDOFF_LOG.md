@@ -8,7 +8,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ## A2: the versions panel suggests a bracket, and the reports show who goes out at the pooling (built — 2026-12-29)
 
-Planner, coordinator, implementer and reviewer sessions; two stages on `test`, nothing pushed: stage 1 `65e2380a` and `bc99e070` (reviewed and passed), stage 2 `ed478a0d` and the commit with this entry. The final review follows.
+Planner, coordinator, implementer and reviewer sessions; two stages on `test`, nothing pushed: stage 1 `65e2380a` and `bc99e070` (reviewed and passed), stage 2 `ed478a0d` and `a3500947` (this entry), then the fix from that stage's review. The final review follows.
 
 **Context.** The simulations say which bracket ranks best by mode, head count and length, but Setup listed the layered bracket and the ladder side by side and left the choice open. The reports also hid who goes out: a ladder cut short takes few into the bracket, so many go out at the pooling, and the organiser did not see it from the report.
 
@@ -42,9 +42,12 @@ Planner, coordinator, implementer and reviewer sessions; two stages on `test`, n
 - The badge is green; the sentence stands above the bracket's flags.
 - The added line stands right under its bracket's own line, so before "Layered, 3 levels".
 - The sentence under a layered bracket gives the shortened ladder's figures (2v2v2 at 43: "only 21 of the 39"), while the ladder's own line shows the ladder as planned (27 in it, longer than 12 rounds, which the line does not show).
-- A ladder refused for a typed number also reads "The app has no ladder for this field."
+- Changed at review, the plan's sentence "There is no ladder of 12 rounds or fewer in all for this field.": false at FFA 64 and 70, where a typed "In the ladder" gives such a ladder. Now "The app plans no ladder of 12 rounds or fewer in all for this field."
+- Changed at review: with a number typed for the ladder, the sentences about what it cannot do speak of the typed numbers ("The app plans no ladder with the numbers typed in."), since the field may well have a ladder without them. The same for a ladder under 70% ("With the numbers typed in, a ladder of 12 rounds in all takes only 32 of the 48 players…").
+- Changed at review: "The layered bracket takes 13 rounds in all.", since "It takes…" after a sentence about the ladder read as the ladder's.
+- Should the mark disappear, or its sentence soften, for a match format or Final length that was not simulated (Best-of or two-game rounds, other Final lengths)? For now it stays.
 
-**Testing.** The planned table of suggestions for a new tournament came out as written for FFA, 2v2v2v2, 2v2v2, 3v3v3, 1v1, 2v2 and 5v5, at the counts 9 to 80 (`bracket-suggestion.test.ts`), with the 70% edge (30 of 43 passes, 30 of 44 does not), the longer of two neighbouring counts, typed lengths, and no mark where nothing was simulated; the marked and added lines in `bracket-versions.test.ts`; the badge, sentence and "Use this" in `BracketVersionsPanel.render.test.tsx`. Lint, format, types and the related tests passed. Live check on the local dev server, on a made-up draft with the database stubbed: FFA at 37 and 53 and 2v2v2 at 43 (badge, sentence, added line, "Use this"), and the panel at 1280 and 390 px. Stage 1 has no tests (report scripts); its reviewer recomputed the figures from the saved cells. Full suite: not run (no shared code).
+**Testing.** The planned table of suggestions for a new tournament came out as written for FFA, 2v2v2v2, 2v2v2, 3v3v3, 1v1, 2v2 and 5v5, at the counts 9 to 80 (`bracket-suggestion.test.ts`), with the 70% edge (30 of 43 passes, 30 of 44 does not), the longer of two neighbouring counts, typed lengths, the sentences with numbers typed, and no mark where nothing was simulated; the marked and added lines in `bracket-versions.test.ts`; the badge, sentence and "Use this" in `BracketVersionsPanel.render.test.tsx`. Lint, format, types and the related tests passed. Live check on the local dev server, on a made-up draft with the database stubbed: FFA at 37 and 53 and 2v2v2 at 43 (badge, sentence, added line, "Use this"), and the panel at 1280 and 390 px. Stage 1 has no tests (report scripts); its reviewer recomputed the figures from the saved cells. Full suite: not run (no shared code).
 
 **Out of scope.** The "Suggested setup" block, suggesting the pooling, a field for the 12 rounds, starting new tournaments on the suggestion, changing any default, suggesting single or double elimination, match formats and Final lengths, new simulations.
 

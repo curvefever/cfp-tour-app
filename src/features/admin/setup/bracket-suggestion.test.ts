@@ -32,7 +32,7 @@ function figuresOf(form: PersistedSetup, count: number, { logic, typed }: Sugges
 const WHY: ReadonlyArray<readonly [RegExp, string]> = [
   [/^In simulations the ladder ranked the strongest best at this length\./, 'best'],
   [/^The app has no ladder for this field\./, 'no ladder'],
-  [/^There is no ladder of 12 rounds or fewer in all/, 'none short enough'],
+  [/^The app plans no ladder of 12 rounds or fewer in all for this field\./, 'none short enough'],
   [/^A ladder of \d+ rounds in all takes only (\d+) of the (\d+) /, 'takes $1 of $2'],
   [/^In simulations a ladder of \d+ rounds in all did not rank clearly better\./, 'not better'],
 ];
@@ -128,15 +128,37 @@ describe('the suggested bracket of a new tournament', () => {
       'In simulations a ladder of 12 rounds in all did not rank clearly better.',
     );
     expect(reasonAt('ffa-individual', 64)).toBe(
-      'There is no ladder of 12 rounds or fewer in all for this field.',
+      'The app plans no ladder of 12 rounds or fewer in all for this field.',
     );
     expect(reasonAt('ffa-individual', 15)).toBe('The app has no ladder for this field.');
   });
 
   it('adds the rounds of a layered bracket that is over 12 of them', () => {
     expect(suggestedBracket(formOf('individual-1v1'), 80)?.reason).toBe(
-      'A ladder of 12 rounds in all takes only 12 of the 72 players expected to play. It takes 13 rounds in all.',
+      'A ladder of 12 rounds in all takes only 12 of the 72 players expected to play. The layered bracket takes 13 rounds in all.',
     );
+  });
+});
+
+describe('the sentence with numbers typed for the ladder', () => {
+  const NONE = 'The app plans no ladder with the numbers typed in.';
+
+  it.each<[string, Partial<PersistedSetup>, string]>([
+    ['20 “Bracket rounds”', { ladderRounds: '20' }, NONE],
+    ['“Bracket rounds” that are no number', { ladderRounds: 'abc' }, NONE],
+    ['50 “In the ladder”', { ladderInLadder: '50' }, NONE],
+    [
+      '44 “In the ladder”, too long for 12 rounds',
+      { ladderInLadder: '44' },
+      'The app plans no ladder of 12 rounds or fewer in all with the numbers typed in.',
+    ],
+    [
+      '32 “In the ladder”, under 70%',
+      { ladderInLadder: '32' },
+      'With the numbers typed in, a ladder of 12 rounds in all takes only 32 of the 48 players expected to play.',
+    ],
+  ])('speaks of them, not of the field, with %s at FFA 53', (_name, setup, reason) => {
+    expect(suggestedBracket(formOf('ffa-individual', setup), 53)?.reason).toBe(reason);
   });
 });
 

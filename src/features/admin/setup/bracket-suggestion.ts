@@ -135,14 +135,29 @@ function candidateOf(
   return shorter && { ...shorter, typed: { field, value } };
 }
 
-/** Why the layered bracket is suggested rather than the ladder. */
+/** The fields whose typed numbers the ladder's plan reads. */
+const LADDER_NUMBERS = [
+  'ladderExpected',
+  'ladderInLadder',
+  'ladderRounds',
+  'ladderOutCounts',
+  'gamesTarget',
+] as const;
+
+/**
+ * Why the layered bracket is suggested rather than the ladder. With numbers typed for the ladder, what it cannot do may
+ * be their doing, so the sentence says it is about them.
+ */
 function whyNotTheLadder(form: PersistedSetup, own: Figures | null, ladder: Candidate | null): string {
-  if (!own) return 'The app has no ladder for this field.';
-  if (!ladder) return `There is no ladder of ${MAX_ROUNDS_IN_ALL} rounds or fewer in all for this field.`;
+  const typed = LADDER_NUMBERS.some((field) => form[field].trim() !== '');
+  const where = typed ? 'with the numbers typed in' : 'for this field';
+  if (!own) return typed ? `The app plans no ladder ${where}.` : 'The app has no ladder for this field.';
+  if (!ladder) return `The app plans no ladder of ${MAX_ROUNDS_IN_ALL} rounds or fewer in all ${where}.`;
   const length = `a ladder of ${ladder.roundsInAll} rounds in all`;
   if (!takesEnough(ladder.inBracket, ladder.play)) {
+    const subject = typed ? `With the numbers typed in, ${length}` : `A${length.slice(1)}`;
     const units = unitLabelPluralLower(form.gameFormat);
-    return `A${length.slice(1)} takes only ${ladder.inBracket} of the ${ladder.play} ${units} expected to play.`;
+    return `${subject} takes only ${ladder.inBracket} of the ${ladder.play} ${units} expected to play.`;
   }
   return `In simulations ${length} did not rank clearly better.`;
 }
@@ -156,7 +171,9 @@ export interface Suggestion {
 
 function layeredSuggestion(layered: Candidate, whyNot: string): Suggestion {
   const long =
-    layered.roundsInAll > MAX_ROUNDS_IN_ALL ? ` It takes ${layered.roundsInAll} rounds in all.` : '';
+    layered.roundsInAll > MAX_ROUNDS_IN_ALL
+      ? ` The layered bracket takes ${layered.roundsInAll} rounds in all.`
+      : '';
   return { logic: 'layered', typed: layered.typed, reason: `${whyNot}${long}` };
 }
 
