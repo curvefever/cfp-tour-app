@@ -10,6 +10,7 @@ import {
   type Row,
   type Side,
 } from './report-equal-data';
+import { outText, shareOut, shareText, takesFew } from './report-exits';
 import { infoCriteria } from './report-equal-tables';
 import { average, markdownTable, resultsOf, signed, valueOf, type Result } from './report-whole-data';
 import { criterionValue, type Criterion } from './report-whole-info-measures';
@@ -27,14 +28,16 @@ function shortVerdict(field: Field, row: Row): string {
   const on = (results: Result[]) => results.map(({ measure }) => RESULT_WORDS[measure].slice(4)).join(', ');
   const chance = onlyHere(field, row) ? '; may be chance' : '';
   const short = row.layered.rounds < row.total ? ' †' : '';
-  if (ahead === 'level') return `level${short}`;
-  if (ahead === 'ladder') return `ladder (${on(ladderOn)}${chance})${short}`;
-  if (ahead === 'layered') return `layered (${on(layeredOn)}${chance})${short}`;
-  return `no pick (ladder ${on(ladderOn)}; layered ${on(layeredOn)}${chance})${short}`;
+  const few = takesFew(row.ladder.job.count, row.ladder.size) ? ' ‡' : '';
+  const marks = `${short}${few}`;
+  if (ahead === 'level') return `level${marks}`;
+  if (ahead === 'ladder') return `ladder (${on(ladderOn)}${chance})${marks}`;
+  if (ahead === 'layered') return `layered (${on(layeredOn)}${chance})${marks}`;
+  return `no pick (ladder ${on(ladderOn)}; layered ${on(layeredOn)}${chance})${marks}`;
 }
 
-/** One line per mode, count and pooling: who is ahead at every total length. */
-export function overviewTable(fields: Field[]): string[] {
+/** One line per mode, count and pooling, with a column per total length. */
+export function lengthGrid(fields: Field[], cell: (field: Field, row: Row) => string): string[] {
   const totals = rangeOf(
     fields.flatMap(({ rows }) => rows.map(({ total }) => total)),
     1,
@@ -53,12 +56,15 @@ export function overviewTable(fields: Field[]): string[] {
       `${pooling}`,
       ...totals.map((total) => {
         const row = field.rows.find((each) => each.pooling === pooling && each.total === total);
-        return row ? shortVerdict(field, row) : '–';
+        return row ? cell(field, row) : '–';
       }),
     ]),
   );
   return ['', ...markdownTable(header, lines)];
 }
+
+/** Who is ahead at every total length. */
+export const overviewTable = (fields: Field[]) => lengthGrid(fields, shortVerdict);
 
 const COSTS = ['Pairs of', 'Games a finalist', 'play fewer than 5 games', 'fewest games'];
 
@@ -80,7 +86,7 @@ function costCell(rows: Row[], value: Value, show: (value: number) => string): s
   return `${both} (${gap(Math.min(...gaps))} to ${gap(Math.max(...gaps))})`;
 }
 
-const aheadRows = (field: Field, bracket: 'ladder' | 'layered', pooling: number) =>
+export const aheadRows = (field: Field, bracket: 'ladder' | 'layered', pooling: number) =>
   field.rows.filter(
     (row) =>
       row.pooling === pooling && verdictOf(row, field.family).ahead === bracket && !onlyHere(field, row),
@@ -102,10 +108,11 @@ function costLine(family: Family, own: Field[], bracket: 'ladder' | 'layered', p
     (side) => side.size,
     (value) => value.toFixed(0),
   );
+  const out = costCell(rows, ({ job, size }) => shareOut(job.count, size), shareText);
   const costs = costCriteria(family).map((criterion) =>
     costCell(rows, (side) => valueAt(side, criterion), criterion.show),
   );
-  return [[family.name, name, `${pooling}`, lengthsAhead(rows, all), size, ...costs]];
+  return [[family.name, name, `${pooling}`, lengthsAhead(rows, all), size, out, ...costs]];
 }
 
 /** What the bracket that is ahead takes for it, per mode and pooling, over the lengths where it is ahead. */
@@ -116,6 +123,7 @@ export function costTable(families: Family[], fields: Field[]): string[] {
     'Pooling rounds',
     'At how many of the lengths played it is ahead, all counts together',
     'Players or teams in the bracket',
+    'Share of those expected to play who go out at the pooling',
     'Pairs that meet again in the bracket',
     'Games a finalist plays in all',
     'Share playing fewer than 5 games',
@@ -150,13 +158,16 @@ function shortestAhead(field: Field, ladders: Ladder[]): Ladder | undefined {
   return ladders[behind + 1];
 }
 
+const sideOut = ({ job, size }: Side) => outText(job.count, size);
+
 function cutRow(field: Field, label: string[], pairing: Pairing, words: string): string[] {
   const results = resultsOf('solo').map((result) => {
     const shown = resultsOf(field.family.key).includes(result);
     const figure = (side: Side) => result.show(valueOf(side.cells, result.measure));
     return shown ? `${figure(pairing.ladder)} / ${figure(pairing.layered)}` : 'as the top 8';
   });
-  return [...label, words, ...results, verdictWords(verdictOf(pairing, field.family))];
+  const out = `${sideOut(pairing.ladder)} / ${sideOut(pairing.layered)}`;
+  return [...label, words, out, ...results, verdictWords(verdictOf(pairing, field.family))];
 }
 
 function cutRows(field: Field, pooling: number): string[][] {
@@ -185,6 +196,7 @@ export function cutTable(fields: Field[]): string[] {
     'Mode and count',
     'Pooling rounds',
     'The ladder shown (rounds in total) against today’s layered bracket',
+    'Out at the pooling, of those expected to play: that ladder / today’s layered bracket',
     'Of the 8 strongest, how many finish in the top 8: that ladder / today’s layered bracket',
     'Of the 16 strongest, how many finish in the top 16: that ladder / today’s layered bracket',
     'Final places held by those who deserve them: that ladder / today’s layered bracket',

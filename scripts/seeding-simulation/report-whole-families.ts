@@ -1,3 +1,4 @@
+import { outText } from './report-exits';
 import {
   gapOf,
   mainOf,
@@ -51,6 +52,7 @@ function tableRow(cells: Cells, family: Family, count: number, bracket: Bracket)
   return [
     String(count),
     BRACKET_NAMES[bracket],
+    outText(count, own[0].columns.inBracket[0]),
     ...resultsOf(family.key).map((result) => resultFigure(cells, family, count, bracket, result)),
     valueOf(own, 'finalistGames').toFixed(1),
     valueOf(own, 'unitGames').toFixed(1),
@@ -59,7 +61,8 @@ function tableRow(cells: Cells, family: Family, count: number, bracket: Bracket)
 }
 
 export function familyTable(cells: Cells, family: Family): string[] {
-  const header = ['Registered', 'Bracket', ...resultsOf(family.key).map((result) => result.name), ...COSTS];
+  const results = resultsOf(family.key).map((result) => result.name);
+  const header = ['Registered', 'Bracket', 'Out at the pooling', ...results, ...COSTS];
   const rows = family.counts.flatMap((count) =>
     BRACKETS.map((bracket) => tableRow(cells, family, count, bracket)),
   );

@@ -34,6 +34,10 @@ export const WHAT_TO_USE = [
   '- **2v2, 3v3 and 4v4: the ladder from 23 registered**, as in 1v1 (the Final at 37: 49% against 41%), with one',
   '  difference: at 23 about two thirds of its lead on the top 8 goes when the layered bracket gets about as many games.',
   '',
+  '**Out at the pooling, as the app plans them,** the ladder and the layered bracket send out the same number in 17 of',
+  'the 25 fields, and differ by 2 in 6 more. The other two: FFA at 53, where 12 of the 48 expected to play go out with',
+  'the ladder and 8 with the layered bracket, and 2v2v2 and 3v3v3 at 43, where it is 12 of 39 against 6.',
+  '',
   'Behind the ladder:',
   '',
   '- **Single elimination** is behind the ladder and the layered bracket in every family, on nearly every result and',
@@ -54,6 +58,8 @@ export const TABLES_INTRO = [
   '23 registered, and says “decided by the pooling” where no bracket takes more than 16. “Games each that plays”',
   'counts everyone who came; “rounds” are rounds played one after another, the Final included. The ladder against',
   'double elimination has a table of its own in the appendix.',
+  '“Out at the pooling” is how many of those expected to play (9 in 10 of those registered, as Setup counts them) are',
+  'not in the bracket.',
 ];
 
 export const LENGTH_INTRO = [

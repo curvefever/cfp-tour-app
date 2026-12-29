@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { appendix } from './report-equal-appendix';
 import { equalFamilies, fieldsOf, unitsOf, type Field } from './report-equal-data';
+import { exitsTable, exitsWarning } from './report-equal-exits';
 import {
   BETTER_OR_LONGER,
   FIELD_NOTES,
@@ -12,6 +13,7 @@ import {
 } from './report-equal-prose';
 import { costTable, cutTable, overviewTable, shareTable } from './report-equal-summaries';
 import { infoTable, mainTable } from './report-equal-tables';
+import { FEW_IN_BRACKET } from './report-exits';
 import { loadCells } from './whole-cells';
 import type { Family } from './whole-families';
 
@@ -49,6 +51,8 @@ export function writeEqualReport(dir: string, earlierDir: string, file: string):
     '',
     '## What to use, by length',
     '',
+    ...exitsWarning(fields),
+    '',
     ...WHAT_TO_USE,
     '',
     '### Who is ahead at each length',
@@ -56,7 +60,15 @@ export function writeEqualReport(dir: string, earlierDir: string, file: string):
     'Each cell names the bracket that is ahead of the other at that number of rounds in total, and on which of the three',
     'results (top 8, top 16, Final). “Level” means no difference beyond chance. “–” means that length was not played.',
     '† marks a length where the layered bracket has no bracket that long and plays a shorter one.',
+    `‡ marks a length where the ladder takes under ${FEW_IN_BRACKET}% of those expected to play into the bracket.`,
     ...overviewTable(fields),
+    '',
+    '### Who goes out at the pooling',
+    '',
+    'The same lengths. Each cell says for each bracket how many of those expected to play are not in the bracket, so go',
+    'out at the pooling. “–” means that length was not played. At a † length above, the layered bracket’s figure is the',
+    'shorter bracket’s.',
+    ...exitsTable(fields),
     '',
     '### What the bracket that is ahead costs',
     '',

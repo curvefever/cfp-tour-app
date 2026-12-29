@@ -9,6 +9,7 @@ import {
   type Row,
   type Side,
 } from './report-equal-data';
+import { inAndOutText } from './report-exits';
 import { average, markdownTable, resultsOf, valueOf, type Result } from './report-whole-data';
 import { compared, criterionValue, type Criterion } from './report-whole-info-measures';
 import type { Family } from './whole-families';
@@ -31,12 +32,14 @@ function header(family: Family): string[] {
   return [
     'Rounds in total',
     'Pooling rounds among them',
-    `${inBracket} in the ladder`,
-    `${inBracket} in the layered bracket`,
+    `${inBracket} in the ladder’s bracket, and out at the pooling`,
+    `${inBracket} in the layered bracket, and out at the pooling`,
     ...results,
     'Which bracket is ahead, and on what',
   ];
 }
+
+const sideInAndOut = ({ job, size }: Side) => inAndOutText(job.count, size);
 
 /** Both brackets' figures of one result, the higher one bold where the difference is beyond chance. */
 function figures(pairing: Pairing, family: Family, result: Result): string[] {
@@ -59,8 +62,8 @@ function todayRow(field: Field, today: Field['today'][number]): string[] {
   const words = [
     `today: ladder ${ladder.rounds}, layered bracket ${layered.rounds}`,
     `${pooling}`,
-    `${ladder.size}`,
-    `${layered.size}`,
+    sideInAndOut(ladder),
+    sideInAndOut(layered),
   ];
   return [...cellsOfRow(field, today, words), verdictWords(verdictOf(today, field.family))];
 }
@@ -68,7 +71,7 @@ function todayRow(field: Field, today: Field['today'][number]): string[] {
 function lengthRow(field: Field, row: Row): string[] {
   const { total, pooling, ladder, layered } = row;
   const short = layered.rounds < total ? `, its longest: ${layered.rounds} rounds in all` : '';
-  const words = [`${total}`, `${pooling}`, `${ladder.size}`, `${layered.size}${short}`];
+  const words = [`${total}`, `${pooling}`, sideInAndOut(ladder), `${sideInAndOut(layered)}${short}`];
   const chance = onlyHere(field, row) ? ' (at this length only: may be chance)' : '';
   return [...cellsOfRow(field, row, words), `${verdictWords(verdictOf(row, field.family))}${chance}`];
 }
