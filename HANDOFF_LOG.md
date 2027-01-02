@@ -8,7 +8,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ## A3: Setup shows the rounds in all, says a Swiss ranks better, and is honest about untested match formats (built — 2027-01-02)
 
-Planner, coordinator and implementer sessions, one stage on `test`: `f6c736c7` (rounds in all), `820044cf` (the pooling sentence), `d10d4477` and `73d81fcf` (the note), `6d3cd917` (the layout), then this entry.
+Planner, coordinator, implementer and reviewer sessions, one stage on `test`, pushed to `main` at `8d447f6f` on 2027-01-02: `f6c736c7` (rounds in all), `820044cf` (the pooling sentence), `d10d4477` and `73d81fcf` (the note), `6d3cd917` (the layout), then this entry (`8d447f6f`). The review, also the final one, passed without findings.
 
 **Context.** The suggestion in the VERSIONS panel rests on the rounds in all, which the panel never showed: for 2v2v2 at 43 registered the sentence spoke of "a ladder of 12 rounds in all" while the ladder's line held 27 teams, because that ladder takes 14 rounds, which nothing said. Nothing said that a Swiss ranks better than a group stage or a qualification table head to head, though the pooling simulation had found it. And the mark's sentence cited the simulations also for match formats never simulated. The backlog entry was "suggesting the pooling and the length too", as a block in Setup; the first drawing was too dense, and the evidence leaves little to suggest on the pooling: the app's usual values (4 qualification rounds, a Swiss of 5) hold up. At the same total, 5 qualification rounds against 4 make mostly no clear difference in FFA; with the layered bracket in 2v2v2 and 3v3v3, one round more puts about 0.1 to 0.2 more of the 16 strongest teams in the top 16. So no block.
 
@@ -38,7 +38,7 @@ Planner, coordinator and implementer sessions, one stage on `test`: `f6c736c7` (
 - Lint, format and types on the changed files; `vitest related`: 65 files, 1351 passed, 2 skipped.
 - Live, local dev server, a made-up draft through the test hooks, at 1280 and 390 px: FFA at 53 (9, 10, 13, 12 rounds), 2v2v2 at 43 (10, 10, 14), 1v1 at 43 with no "Games in all" (16 bars on the ladder) and with 12; nothing past the panel's edge and the columns in line; the sentence at 1v1 with a group stage; the note with a Best of 3 for the bracket rounds.
 
-Full suite: not run (no shared code).
+Full suite: not run for the build (no shared code); passed on `8d447f6f` before the push to `main` (475 files, 12204 tests passed, 2 skipped).
 
 **Out of scope.** A suggestion block or line in THE APP'S PLAN; suggesting a 5th qualification round; changing any default or choosing anything by itself; a field for the 12 rounds; rounds in all anywhere else (the brackets' own panels, THE APP'S PLAN); the uneven spots of the 70% rule (FFA at 49, 2v2v2v2 from 45); new simulations (what they leave open is in `docs/backlog.md`, "Parked"); the Setup rework (I3b).
 
