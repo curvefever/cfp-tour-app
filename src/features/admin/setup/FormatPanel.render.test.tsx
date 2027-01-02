@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createDefaultSetup,
@@ -206,6 +206,15 @@ describe('the FORMAT panel of a new tournament', () => {
     expect(text).toContain(
       'Empty: 28, 75-85% of the 33 expected to play (9 in 10 of 37 registered), in 4 rooms of 7.',
     );
+  });
+
+  it('says under "Pooling phase" that a Swiss ranked better than the groups of 1v1, and nothing for FFA', () => {
+    const SENTENCE = 'In simulations a Swiss ranked the strongest better than a group stage.';
+    draw(createDefaultSetup({ ...ONE_V_ONE, poolingPhase: 'group-stage' }), 31);
+    const underSelect = document.getElementById('cfg-pooling-phase')?.parentElement;
+    expect(within(underSelect!).getByText(SENTENCE).className).toContain('text-muted');
+    cleanup();
+    expect(draw(newTournamentSetup(), 37).text).not.toContain('In simulations a Swiss ranked');
   });
 
   it('offers the layered bracket for 2v2v2v2 and 2v2v2, rooms of four and of three teams', () => {

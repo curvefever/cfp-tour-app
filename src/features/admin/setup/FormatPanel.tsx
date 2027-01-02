@@ -57,6 +57,7 @@ import { layeredGateRefusal } from '../../../domain/tournament/layered-form';
 import { LadderFields } from './LadderFields';
 import { LayeredFields } from './LayeredFields';
 import { MatchSelect } from './MatchSelect';
+import { poolingHint } from './pooling-hint';
 import { RoundOverrideList } from './RoundOverrideList';
 import { setupDerived } from './setup-derived';
 import { loadedUnitCount } from '../../../domain/tournament/roster';
@@ -160,6 +161,7 @@ export function FormatPanel({
   const format = getGameFormat(setup.gameFormat);
   const shown = visibleFormatFields(setup);
   const entryRound = formHasEntryRound(setup);
+  const swissHint = poolingHint(setup);
   const layeredOffered = layeredGateRefusal(setup) === null;
   const ladderOffered = ladderGateRefusal(setup) === null;
   const exitHelp = groupExitHelpLine(setup, registered, (format?.unitLabelPlural ?? 'players').toLowerCase());
@@ -321,6 +323,7 @@ export function FormatPanel({
             ))}
           </Select>
           {entryRound ? <p className='mt-1 text-xs text-muted'>{ENTRY_ROUND_SETUP_NOTE}</p> : null}
+          {swissHint ? <p className='mt-1 text-xs text-muted'>{swissHint}</p> : null}
         </PresenceField>
         {shown.has('drawPublication') ? (
           <PresenceField htmlFor='cfg-draw-publication' label='Draw publication'>
