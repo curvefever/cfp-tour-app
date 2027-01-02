@@ -8,7 +8,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ## G1 (part): a drawn round's uneven wins change before it has a score, and the phone's folded chip counts columns (built — 2027-01-02)
 
-Planner, coordinator, implementer and reviewer sessions, one stage on `test`, pushed there at `fef9d5e9` on 2027-01-02: `ebf17e86` (uneven wins), `33e414ea` (the chip), `b8a95d7c` (the tests the review asked for), then this entry.
+Planner, coordinator, implementer and reviewer sessions, one stage on `test`, pushed there at `fef9d5e9` and to `main` at `95b94afe` on 2027-01-02: `ebf17e86` (uneven wins), `33e414ea` (the chip), `b8a95d7c` (the tests the review asked for), then this entry.
 
 **Context.** Each seat of a `WINS` round gets its number of wins when the round is drawn, and "Edit graph" refused any change after that, even before a game was played (the Final of 1 and 2 is drawn and the organiser wants 1 and 3). On a phone the chip of the finished rounds counted every room of a ladder as a round: "R1–13" after Round 4.
 
