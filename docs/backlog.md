@@ -7,21 +7,16 @@ Tags: **To do** (asked for by the organiser), **Gap** (a known shortcoming), **D
 ## Work queue
 The organiser's order. One implementer builds at a time (every build lands on `test` in the same checkout); planning and the organiser's answers run alongside. A finished chunk leaves this list.
 
-1. **A3**.
-2. **I3b**, the full Setup rework, then **I5**.
-3. **J4**.
-4. **G3**, then **G1**.
-5. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
-6. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
+1. **I3b**, the full Setup rework, then **I5**.
+2. **J4**.
+3. **G3**, then **G1**.
+4. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
+5. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
 **Later, bigger or unclear:** I4, I6, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
 
 ## Bundles
 A bundle groups entries that touch the same files or answer the same question, cut into chunks, each a plan of its own, listed in the order that saves rework. The bundles are a suggestion; the organiser places the chunks in the queue.
-
-### A. Evidence, then the app's recommendation (`scripts/seeding-simulation/`, then Setup)
-- **A3. To do — Suggesting the pooling and the length too**: a block in Setup, small. The organiser found the first drawing too dense and wants to go over what it shows together before any plan.
-  - No simulation to the Final yet for group stages, no pooling phase, head to head after a qualification table and rooms of five, so nothing is suggested there; nor for Best-of or two-game rounds and other Final lengths, where the suggestion is taken from the simulated format.
 
 ### D. Points, ties and match results (`match-results.ts`, `round-match-formats.ts`, `scoring.ts`)
 - **D2. To do — Tie-margin defaults per mode, target score and in-game scoring type.** The game has three target scores and several in-game scoring types (flat, flattened, percent), and the margin that suits a tie differs by mode. `defaultTieMargin` holds one value (`team-4v4: 100` at target 1400) and isn't adjusted for a team a player short. Needs the target score as a setting the app knows (today free text in round notes), shown and edited in Setup. The organiser is gathering the values.
@@ -52,7 +47,7 @@ A bundle groups entries that touch the same files or answer the same question, c
 
 ### I. Screens and texts
 - **I3. The Setup screen, in three passes** (each a plan of its own):
-  - **I3b. To do — The full rework**, after A3 has added to Setup. With it: moving the roster's loading (Setup's ROSTER panel) into the Players tab; as a starting point, the redesign leftovers (the exit icon's glyph, the emoji marks ✋ ⚖ ⚠, the Q17 board's Setup controls: toggles, steppers, a roster list; the folded-round ideas "your place, big" and "standings after the round"; the Custom bracket graph panel of the running Admin, about 930 px for a 9-round graph at 1024 px: fold it by default or compact its read-only view).
+  - **I3b. To do — The full rework**. With it: moving the roster's loading (Setup's ROSTER panel) into the Players tab; as a starting point, the redesign leftovers (the exit icon's glyph, the emoji marks ✋ ⚖ ⚠, the Q17 board's Setup controls: toggles, steppers, a roster list; the folded-round ideas "your place, big" and "standings after the round"; the Custom bracket graph panel of the running Admin, about 930 px for a 9-round graph at 1024 px: fold it by default or compact its read-only view).
   - **I3c. To do — A last pass on the small Setup additions** of the bundles built after I3b (G1, G3, D2's target score, D3, D4's match format), once the last of them is built.
 - **I4. To do — Review the texts on the whole website**, last. Already found: `waterfall-best.ts` ("room(s)" and "--"), `roster.ts` ("team(s)"), the head-count check's "players are registered --" in a team format, the other "--" in the Custom bracket checks, a built-in Final or Semis that messages through `plainRoundName` as "Round N", and `waterfall-graph-check.ts`'s "The Qual line sends no qualification rank on" under an entry round, where the editor says "Entry round"; and the folded chip of the finished rounds in a Custom bracket on a phone, "R1–13" after Round 4 (`round-strip.ts` counts every room as a round); and, in a double elimination, a placeholder that names a winners room by the stored round number ("Room 8A, Rank 1" under a column headed R6); and, in the same bracket's columns, NOW on the first title of a round's column ("R8 · Winners", finished) while one of its losers rounds is being played (`BracketRounds.tsx`, `renderWave`).
 - **I5. Ideas, not requested, for the Final, Rankings and the Bracket's rows**: the Final as a live leaderboard (reordering after each game, likely with a "next game" step); a tie for 3rd on the Rankings podium (a fourth or a shared card); game scores outside the Bracket (Rankings, the export image, which game each unit won); gold, silver and bronze on the Final's rows; "ABS?" on the admin's EXPECTED rows and team member lines, with a legend row.
@@ -67,6 +62,9 @@ Not built unless the organiser brings it back.
 - **Seeding qualification rounds by results**: the tiered draw seats one unit of each place tier per room, so a room winner meets weaker opponents next. The organiser wants to take it up with the community (`HANDOFF_LOG.md`, "Smaller-room seats spread evenly, places-only placeholders, the "Expected" draw, and a seeding simulation").
 - **A best of a place read as the fair cut** (each place's units judged by percentile among rooms of their own size, not raw share): hard to follow for little gain.
 - **Typing a ladder's moves**: who plays, the ladder's size, its rounds and the number out typed; how many go up and down stays the app's.
+- **Simulations to the Final that the suggested bracket lacks**:
+  - group stages, no pooling phase, head to head after a qualification table and rooms of five, where nothing is suggested;
+  - Best-of or two-game rounds and other Final lengths, where the suggestion is taken from the simulated formats and says so.
 
 ## Waiting on CFP
 - **Login tokens, and silent renewal**: how long a token lives, whether a new login elsewhere ends older ones, whether test and production issue separate tokens, what a refresh looks like. `/auth/logintoken` returns a fresh `accessToken` that `AuthProvider.restoreSession` stores but `requireTourAdminPermission` never does; if tokens are short-lived, refresh them before they end, on the client and in the server's cache.

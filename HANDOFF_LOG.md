@@ -6,6 +6,44 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## A3: Setup shows the rounds in all, says a Swiss ranks better, and is honest about untested match formats (built — 2027-01-02)
+
+Planner, coordinator and implementer sessions, one stage on `test`: `f6c736c7` (rounds in all), `820044cf` (the pooling sentence), `d10d4477` and `73d81fcf` (the note), `6d3cd917` (the layout), then this entry.
+
+**Context.** The suggestion in the VERSIONS panel rests on the rounds in all, which the panel never showed: for 2v2v2 at 43 registered the sentence spoke of "a ladder of 12 rounds in all" while the ladder's line held 27 teams, because that ladder takes 14 rounds, which nothing said. Nothing said that a Swiss ranks better than a group stage or a qualification table head to head, though the pooling simulation had found it. And the mark's sentence cited the simulations also for match formats never simulated. The backlog entry was "suggesting the pooling and the length too", as a block in Setup; the first drawing was too dense, and the evidence leaves little to suggest on the pooling: the app's usual values (4 qualification rounds, a Swiss of 5) hold up. At the same total, 5 qualification rounds against 4 make mostly no clear difference in FFA; with the layered bracket in 2v2v2 and 3v3v3, one round more puts about 0.1 to 0.2 more of the 16 strongest teams in the top 16. So no block.
+
+**Decisions (organiser, 2027-01-02).** The rounds in all go on every line of the VERSIONS panel, with no block and no line in THE APP'S PLAN. One grey sentence under "Pooling phase" for head-to-head formats with a group stage or a qualification table; nothing changes by itself; no hint for a 5th qualification round. The mark stays for untested match formats, and its sentence says so.
+
+**Decisions (planner, open to correction).**
+- "Slightly" for the qualification table: the Swiss beat a table by 0.06 to 0.14 of the true top over 4 to 7 rounds (at 4 rounds they are close), and a group stage by 0.26 to 0.42.
+- The pooling sentence does not depend on the head count, the number of rounds, the match format or the schedule logic.
+- No colour or warning on a line over 12 rounds: the sentence under the suggested line covers it.
+- A round override counts as another match format even when its round is no longer in the schedule.
+
+**Decisions (implementer, open to correction).**
+- The wide layout of the panel starts at 848 px (`@min-[53rem]`, before 672). The fifth figure leaves the name the panel's width less 596 px, and "Ladder, 8 bracket rounds" with its badge takes 239. The next named step, 896 px, would have given a 1280 px screen (panel 855) the phone's layout. Under 848 px the bars have a row of their own.
+- `roundsInAllOf` is in `bracket-suggestion.ts`; the panel's lines and the rule both read it.
+
+**Built (`src/features/admin/setup/`), each testable on its own.**
+- Rounds in all: `VersionFigures.roundsInAll`, the first figure of every planned line.
+- The sentence: `pooling-hint.ts` (new, pure), shown by `FormatPanel.tsx` under "Pooling phase".
+- The note: `suggestedBracket` adds it to either bracket's reason; `playsUnsimulatedFormats` compares the formats generation would play for the suggested bracket with those of `newTournamentSetup()`.
+
+**Seen while building.** The two bracket panels offer "Use the usual values", which sets two games for the semi-finals and the Final; the simulations played one and three, so after that press the note shows. It follows the decision above; the shared test setup `LADDER_SETUP` has those values, and one render test of the panel now expects the note.
+
+**Testing.**
+- `bracket-versions.test.ts`: the rounds in all of every line for FFA at 31, 37 and 53, 2v2v2 and 2v2v2v2 at 43, 1v1 after a Swiss at 31 and 43, 3v3 after groups at 31 and FFA with no pooling phase at 37; with 5 qualification rounds typed; and against the sentence that names them (1v1 at 80).
+- `bracket-suggestion.test.ts`: the note for each other format alone, on a ladder (FFA at 37) and a layered bracket (2v2v2 at 43), uneven wins at 1v1 at 43, none for what is not played, and the formats of the suggested bracket rather than of the chosen schedule logic.
+- `pooling-hint.test.ts`, and the render tests of both panels.
+- Lint, format and types on the changed files; `vitest related`: 65 files, 1351 passed, 2 skipped.
+- Live, local dev server, a made-up draft through the test hooks, at 1280 and 390 px: FFA at 53 (9, 10, 13, 12 rounds), 2v2v2 at 43 (10, 10, 14), 1v1 at 43 with no "Games in all" (16 bars on the ladder) and with 12; nothing past the panel's edge and the columns in line; the sentence at 1v1 with a group stage; the note with a Best of 3 for the bracket rounds.
+
+Full suite: not run (no shared code).
+
+**Out of scope.** A suggestion block or line in THE APP'S PLAN; suggesting a 5th qualification round; changing any default or choosing anything by itself; a field for the 12 rounds; rounds in all anywhere else (the brackets' own panels, THE APP'S PLAN); the uneven spots of the 70% rule (FFA at 49, 2v2v2v2 from 45); new simulations (what they leave open is in `docs/backlog.md`, "Parked"); the Setup rework (I3b).
+
+---
+
 ## A2: the versions panel suggests a bracket, and the reports show who goes out at the pooling (built — 2026-12-29)
 
 Planner, coordinator, implementer and reviewer sessions; two stages on `test`, pushed to `main` at `c49cf0f0` on 2026-12-29: stage 1 `65e2380a` and `bc99e070`, stage 2 `ed478a0d` and `a3500947` (this entry), then `f2359a69` and `e5b09ae5`, the fixes from that stage's reviews. Both stages and the final review passed.

@@ -292,10 +292,12 @@ Schedule logic "Ladder (the app writes it)": a Custom bracket the app writes its
 ### The suggested bracket (`features/admin/setup/bracket-suggestion.ts`)
 Setup's versions panel marks one of the layered bracket and the ladder as suggested, from the simulations ("Which bracket ranks best" and "The ladder against the layered bracket at equal length" in `HANDOFF_LOG.md`). The panel and its sentences: `docs/views.md`, "Versions panel". Nothing is chosen by itself.
 
-- **Rounds in all** are the pooling rounds and the bracket rounds, each played one after another, the Final included. At most **12** are aimed for.
+- **Rounds in all** are the pooling rounds and the bracket rounds, each played one after another, the Final included. At most **12** are aimed for. The versions panel shows them on every line.
 - **Each bracket's plan** is its own when that takes 12 rounds in all or fewer, or when the organiser chose the length ("Games in all", or that bracket's "Bracket rounds"). Else it is the plan with "Bracket rounds" typed as 12 less the pooling rounds, if there is one. No other size in the bracket is searched for.
 - **The ladder** is suggested when it has such a plan, that plan takes at least **70%** of those expected to play (as a rounded percentage: 30 of 43 is 70%), and its rounds in all reach the length in the table. Else the **layered bracket** is, on such a plan, or on its own when none fits 12 rounds.
 - **Nothing is suggested** where the layered bracket is refused, or where nothing was simulated: no pooling phase, a group stage, head to head after a qualification table, rooms of five.
+- **Match formats.** The simulations played those of a new tournament: one game in pooling rounds, bracket rounds and semi-finals, three in the Final. With any other the mark and the bracket stay the same, and the sentence ends with "The simulations played one game a round and three in the Final, not these match formats." Other means a Best of N or another number of games in one of those four, a round override (even one whose round the schedule no longer has) or uneven wins in a head-to-head format; so the two-game semi-finals and Final that the bracket panels' "Use the usual values" sets count too. The formats are read as generation would for the suggested bracket, whatever the schedule logic is, so a losers rounds format, or uneven wins left in a form that has since become FFA, does not count.
+- **No pooling system, no fifth qualification round and no number of rounds is suggested.** The app's usual values (4 qualification rounds, a Swiss of 5) held up: at the same rounds in all, 5 qualification rounds against 4 make mostly no clear difference in FFA, and with the layered bracket in 2v2v2 and 3v3v3 one round more puts about 0.1 to 0.2 more of the 16 strongest teams in the top 16. Head to head, Setup says under "Pooling phase" that a Swiss ranked better (`docs/views.md`).
 
 | Simulated, after | Registered: rounds in all from which the ladder is suggested |
 |---|---|
@@ -310,7 +312,7 @@ Accepted limits:
 - Between two simulated head counts the longer of their two lengths counts, so a doubt goes to the layered bracket; above the largest count its length is used, below the smallest the smallest's. Those counts were not played.
 - 49 FFA players get the layered bracket, between 48 and 50 who get the ladder: the ladder planned there takes 30 of 44 (68%).
 - A large head-to-head field's suggestion can take more than 12 rounds (1v1 at 80: 13); its sentence says so.
-- Best-of or two-game rounds and other Final lengths were not simulated: the mark stays there, taken from the simulations' format (one game a round, the app's usual Final).
+- Best-of or two-game rounds and other Final lengths were not simulated: the mark stays there, taken from the simulations' formats, and its sentence says so.
 - With a number typed for the ladder ("Expected to play", "In the ladder", "Bracket rounds", the numbers out, "Games in all"), a sentence about what the ladder cannot do says "with the numbers typed in", whether or not they are the cause.
 
 ## Match formats
