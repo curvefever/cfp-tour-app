@@ -39,7 +39,7 @@ Planner, coordinator, implementer and reviewer sessions, one stage on `test`: `e
 - Lint, format and types on the changed files; `vitest related`: 307 files, 8549 passed, 2 skipped.
 - Live, local dev server, signed out, 390 px: a made-up FFA ladder of 37 with Round 4 finished, served through the test hooks by a throwaway Playwright script (the built-in browser can't set them before the app loads): the chip reads "R1–4 ✓".
 
-Full suite: not run yet (the review runs it).
+Full suite: passed on `b8a95d7c` (475 files, 12,234 tests passed, 2 skipped), run at the final review as two `--shard` halves at the same time (`--maxWorkers=3` each), both exit 0.
 
 **Out of scope.** Number boxes in the "Match format" panel; the wins typed on the round that plays them and the race Grand Final on uneven wins (the rest of G1); changing uneven wins once the round has a score; the two other display faults of I4 (the NOW mark on a finished winners round, the stored room number in a placeholder), with G3; the chip following hand-typed round names.
 
