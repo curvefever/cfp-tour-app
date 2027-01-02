@@ -3,14 +3,18 @@ import { fixtureTournaments, loadedState } from '../../../e2e/screens/fixtures';
 import { bracketBoxes } from '../../domain/tournament/bracket';
 import { isRoundDone, roundsInPlay } from '../../domain/tournament/round-columns';
 import { describeStandings } from '../../domain/tournament/standings-display';
+import { generateTournament } from '../../domain/tournament/generation';
+import { createDefaultSetup, createDefaultTournamentState } from '../../domain/tournament/state-defaults';
 import {
   THREE_CHAIN_GRAPH,
   atEntry,
   indexOf,
+  playToBracketEntry,
   pressed,
   scoreRound,
 } from '../../domain/tournament/__tests__/dependency-play-fixtures';
-import { withDependencyPlay } from '../../domain/tournament/__tests__/qual-waterfall';
+import { withDependencyPlay, withoutDependencyPlay } from '../../domain/tournament/__tests__/qual-waterfall';
+import { rosterFor, startedState, testRuntime } from '../../domain/tournament/__tests__/test-fixtures';
 import type { TournamentState } from '../../domain/tournament/types';
 import {
   boxHoldingRound,
@@ -175,15 +179,55 @@ describe('roundStrip, waterfall columns', () => {
     ]);
   });
 
-  it('a group ending in a column spans the round numbers of that column', () => {
+  it('a group ending in a column counts the columns, not its round numbers', () => {
     expect(strip(fixtureAt('waterfall-column-19', 5))).toEqual([
-      'R1–5 ✓',
+      'R1–4 ✓',
       'Qualification',
       'Semi A ●',
       'Round 7',
       'Semi-B',
       'Final',
     ]);
+  });
+});
+
+/** A bracket the app writes (FFA 37, three qualification rounds), in column play, with Round 4 finished. */
+function afterRound4(scheduleLogic: 'layered' | 'ladder'): TournamentState {
+  const form = createDefaultSetup({
+    scheduleLogic,
+    gameFormat: 'ffa-individual',
+    poolingPhase: 'qual-table',
+  });
+  const generated = generateTournament(
+    createDefaultTournamentState({ confirmedCount: 37, players: rosterFor(form.gameFormat, 37) }),
+    form,
+    testRuntime(),
+  );
+  const entry = playToBracketEntry(withoutDependencyPlay(startedState(generated)));
+  return playColumn(entry);
+}
+
+/** Every round in play scored and sent on. */
+function playColumn(state: TournamentState): TournamentState {
+  return pressed(roundsInPlay(state).reduce(scoreRound, state));
+}
+
+describe('roundStrip, the folded chip of a bracket the app writes', () => {
+  it.each(['layered', 'ladder'] as const)('counts the columns of a %s bracket, FFA 37', (kind) => {
+    const state = afterRound4(kind);
+    // Several rounds of a column have their own numbers; the chip counts the column once.
+    expect(strip(state)[0]).toBe('R1–4 ✓');
+  });
+
+  it('goes on counting columns later in the ladder, past its two-room stage', () => {
+    let state = afterRound4('ladder');
+    let columns = 4;
+    while (!state.rounds[state.curRound].isFinal) {
+      state = playColumn(state);
+      columns += 1;
+      expect(strip(state)[0]).toBe(`R1–${columns} ✓`);
+    }
+    expect(columns).toBeGreaterThan(6);
   });
 });
 

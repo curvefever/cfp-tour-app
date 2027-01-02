@@ -71,18 +71,6 @@ function boxItem(
 }
 
 /**
- * "R1–3": the shown numbers of the first round of the first box and the last round of the last box; a part of a
- * double-elimination column ("4.2") reads as its column ("4").
- */
-function groupLabel(state: TournamentState, grouped: BracketBox[]): string {
-  const shown = shownRoundNumbers(state);
-  const first = boxRoundIndices(grouped[0])[0];
-  const lastRounds = boxRoundIndices(grouped[grouped.length - 1]);
-  const last = lastRounds[lastRounds.length - 1];
-  return `R${shown[first]}–${shown[last]?.split('.')[0]}`;
-}
-
-/**
  * The items of the phone round strip, in order. Two or more finished boxes fold into one group item; the
  * column after the pooling rounds (`sideColumnOf`: named after the pooling phase) follows the box holding the round it
  * follows (or the group, when that box is folded into it).
@@ -109,12 +97,12 @@ export function roundStrip(state: TournamentState, column: SideColumn | null): R
 
   const items: RoundStripItem[] = [];
   if (groupSize > 0) {
-    const grouped = boxes.slice(0, groupSize);
     items.push({
       kind: 'group',
       key: 'group',
-      label: groupLabel(state, grouped),
-      boxes: grouped.map((_, index) => index),
+      // The group starts at the first column and each box is one column, whatever rounds a column holds.
+      label: `R1–${groupSize}`,
+      boxes: boxes.slice(0, groupSize).map((_, index) => index),
       done: true,
       now: false,
     });
