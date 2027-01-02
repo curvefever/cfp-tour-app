@@ -14,7 +14,7 @@ The organiser's order. One implementer builds at a time (every build lands on `t
 5. **D2** (once the organiser has the values), **D3** (low priority), then **D4**.
 6. **I3c**, the last Setup pass, once every bundle that adds to Setup is built.
 
-**Later, bigger or unclear:** I4, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
+**Later, bigger or unclear:** I4, I6, E2, E3, F7, H3, G4's big ones (a scoping session first), everything under "Parked" and "Waiting on CFP".
 
 ## Bundles
 A bundle groups entries that touch the same files or answer the same question, cut into chunks, each a plan of its own, listed in the order that saves rework. The bundles are a suggestion; the organiser places the chunks in the queue.
@@ -56,6 +56,7 @@ A bundle groups entries that touch the same files or answer the same question, c
   - **I3c. To do — A last pass on the small Setup additions** of the bundles built after I3b (G1, G3, D2's target score, D3, D4's match format), once the last of them is built.
 - **I4. To do — Review the texts on the whole website**, last. Already found: `waterfall-best.ts` ("room(s)" and "--"), `roster.ts` ("team(s)"), the head-count check's "players are registered --" in a team format, the other "--" in the Custom bracket checks, a built-in Final or Semis that messages through `plainRoundName` as "Round N", and `waterfall-graph-check.ts`'s "The Qual line sends no qualification rank on" under an entry round, where the editor says "Entry round"; and the folded chip of the finished rounds in a Custom bracket on a phone, "R1–13" after Round 4 (`round-strip.ts` counts every room as a round); and, in a double elimination, a placeholder that names a winners room by the stored round number ("Room 8A, Rank 1" under a column headed R6); and, in the same bracket's columns, NOW on the first title of a round's column ("R8 · Winners", finished) while one of its losers rounds is being played (`BracketRounds.tsx`, `renderWave`).
 - **I5. Ideas, not requested, for the Final, Rankings and the Bracket's rows**: the Final as a live leaderboard (reordering after each game, likely with a "next game" step); a tie for 3rd on the Rankings podium (a fourth or a shared card); game scores outside the Bracket (Rankings, the export image, which game each unit won); gold, silver and bronze on the Final's rows; "ABS?" on the admin's EXPECTED rows and team member lines, with a legend row.
+- **I6. To do — An information page for admins**, low urgency: a page only admins see, with the information that matters most for creating a schedule, in more detail than the other pages give, so that they can browse the rules and decisions the app is based on without going into the code files. For example: how each scoring system, pooling system and bracket system works; how the app makes its suggestions; the results of the most important simulations. The exact contents are to be scoped with the organiser first.
 
 ### J. Tests and code health
 - **J4. To do if wanted — A pass on long screen components**, after I3b: `DraftEditor`, `BracketRounds`, `BracketView`, `WaterfallGraphEditor`, `RunningWaterfallPanel`, `ManageRoster`, `AppShell`, `RoomRow`, `waterfall-draft.ts` and `layered-search.ts`'s `createBracketSearch`.
