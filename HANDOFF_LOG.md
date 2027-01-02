@@ -6,6 +6,45 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ---
 
+## G1 (part): a drawn round's uneven wins change before it has a score, and the phone's folded chip counts columns (built — 2027-01-02)
+
+Planner, coordinator, implementer and reviewer sessions, one stage on `test`: `ebf17e86` (uneven wins), `33e414ea` (the chip), then this entry.
+
+**Context.** Each seat of a `WINS` round gets its number of wins when the round is drawn, and "Edit graph" refused any change after that, even before a game was played (the Final of 1 and 2 is drawn and the organiser wants 1 and 3). On a phone the chip of the finished rounds counted every room of a ladder as a round: "R1–13" after Round 4.
+
+**Decisions (organiser, 2027-01-02).** The change goes through "Edit graph", in every bracket; in a layered bracket or a ladder that makes it a Custom bracket for good, as any hand edit does. The live "Match format" panel keeps its Final locked and says where to go; no number boxes there. The chip counts the Bracket's columns, and may differ from hand-typed round names (accepted).
+
+**Decisions (planner, open to correction).**
+- A round with a score still refuses the change, and says to clear the scores first: a new target could turn a decided match around.
+- A finished round keeps its uneven wins.
+- "Any format change" holds: to other numbers, from uneven wins to another format and back.
+- A Final with anonymous games can't change to uneven wins or to a Best of N in "Edit graph" (only "Match format" refused the Best of N before).
+
+**Decisions (implementer, open to correction).**
+- The anonymous games refusal applies only when the save changes the format, so an unchanged save is never refused by it.
+- It comes before the score refusal: clearing the scores would not lift it.
+
+**Built.** No new stored field: a save already replays every advance, and the replayed pools hold each arrival with its source round.
+- `waterfall-live-edit-locks.ts`: `winsTargetsRefusal` (finished or scored), `anonymousGamesRefusal`.
+- `waterfall-live-edit.ts`: a reached round takes the edit's `winTargets`, left out when there are none; `retargetedRounds` lists the rounds to stamp again.
+- `waterfall-live-edit-replay.ts` (`restampedRounds`) and `win-stamps.ts` (`restamped`): the stamps from the replayed pools, last in the save.
+- `stage-match-edit.ts`: the locked Final's reason says to use "Edit graph".
+- `round-strip.ts`: the chip is "R1–" and the number of folded columns.
+
+**Testing.**
+- `win-targets-play.test.ts`: a drawn Final after a Swiss of 13, 14 and 15 teams from 1 and 2 to 1 and 3, played to the podium; 1 and 3 to 2 and 2, 3 and 1 and `GAMES 3`; to a Best of 3 and back; dependency play, and "← Previous" with Next Round; a routing change that redraws the Final; a qualifier in the Final; a renamed finalist; an unchanged save; the refusals (scored, then cleared and saved; a finished round that is not the Final; anonymous games). A swap of a finalist is refused once the Final is drawn, so there is no reserve case.
+- `finals-wins.test.ts`: layered at 9, 31 and 43 and ladder at 31, 37 and 53, the numbers changed in the text "Edit graph" opens with; the locked Final's reason.
+- `RunningWaterfallPanel.render.test.tsx`: Semi-Final B's box set to 3 and saved, layered and ladder, under the panel's title "Custom bracket graph".
+- `round-strip.test.ts`: "R1–4 ✓" after Round 4 in a ladder and a layered bracket (FFA at 37), and on through the ladder; `waterfall-column-19` now reads "R1–4 ✓".
+- Lint, format and types on the changed files; `vitest related`: 307 files, 8549 passed, 2 skipped.
+- Live, local dev server, signed out, 390 px: a made-up FFA ladder of 37 with Round 4 finished, served through the test hooks by a throwaway Playwright script (the built-in browser can't set them before the app loads): the chip reads "R1–4 ✓".
+
+Full suite: not run yet (the review runs it).
+
+**Out of scope.** Number boxes in the "Match format" panel; the wins typed on the round that plays them and the race Grand Final on uneven wins (the rest of G1); changing uneven wins once the round has a score; the two other display faults of I4 (the NOW mark on a finished winners round, the stored room number in a placeholder), with G3; the chip following hand-typed round names.
+
+---
+
 ## A3: Setup shows the rounds in all, says a Swiss ranks better, and is honest about untested match formats (built — 2027-01-02)
 
 Planner, coordinator, implementer and reviewer sessions, one stage on `test`, pushed to `main` at `8d447f6f` on 2027-01-02: `f6c736c7` (rounds in all), `820044cf` (the pooling sentence), `d10d4477` and `73d81fcf` (the note), `6d3cd917` (the layout), then this entry (`8d447f6f`). The review, also the final one, passed without findings.
