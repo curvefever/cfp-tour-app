@@ -8,7 +8,7 @@ For **current app state** (rules, what's built, what's not, known issues, immedi
 
 ## G1 (part): a drawn round's uneven wins change before it has a score, and the phone's folded chip counts columns (built — 2027-01-02)
 
-Planner, coordinator, implementer and reviewer sessions, one stage on `test`: `ebf17e86` (uneven wins), `33e414ea` (the chip), then this entry.
+Planner, coordinator, implementer and reviewer sessions, one stage on `test`, pushed there at `fef9d5e9` on 2027-01-02: `ebf17e86` (uneven wins), `33e414ea` (the chip), `b8a95d7c` (the tests the review asked for), then this entry.
 
 **Context.** Each seat of a `WINS` round gets its number of wins when the round is drawn, and "Edit graph" refused any change after that, even before a game was played (the Final of 1 and 2 is drawn and the organiser wants 1 and 3). On a phone the chip of the finished rounds counted every room of a ladder as a round: "R1–13" after Round 4.
 
@@ -38,6 +38,7 @@ Planner, coordinator, implementer and reviewer sessions, one stage on `test`: `e
 - `round-strip.test.ts`: "R1–4 ✓" after Round 4 in a ladder and a layered bracket (FFA at 37), and on through the ladder; `waterfall-column-19` now reads "R1–4 ✓".
 - Lint, format and types on the changed files; `vitest related`: 307 files, 8549 passed, 2 skipped.
 - Live, local dev server, signed out, 390 px: a made-up FFA ladder of 37 with Round 4 finished, served through the test hooks by a throwaway Playwright script (the built-in browser can't set them before the app loads): the chip reads "R1–4 ✓".
+- Live, test site (2027-01-02, after the push of `fef9d5e9`): passed. Signed out at 390 px, the ladder "B2 team ladder live check 2v2v2v2 (throwaway)" (`1798142058275`), in Round 5: "R1–4 ✓". Signed in, "Uneven wins live check (throwaway)" (`1795345562797`, 3v3, Swiss and a Custom bracket, 14 teams), its Final drawn at 1 and 2 with one game scored: Semi B's box set to 3 under "Edit graph" was refused with "Clear its scores first"; with the scores cleared the same save gave "Graph saved.", "Uneven wins 1 · 3" on the Bracket, and in the database only the targets, the 3 games, that finalist's number and the graph text had changed beside the cleared scores. Not seen live: a layered bracket or a ladder with uneven wins in a drawn Final (tests only). The tournament is left at 1 and 3, its Final without scores.
 
 Full suite: passed on `b8a95d7c` (475 files, 12,234 tests passed, 2 skipped), run at the final review as two `--shard` halves at the same time (`--maxWorkers=3` each), both exit 0.
 
