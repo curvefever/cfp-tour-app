@@ -3,7 +3,11 @@ import type { AppWrittenLogic } from '../../../domain/tournament/app-written-bra
 import { getGameFormat, isHeadToHeadRoom, unitLabelPluralLower } from '../../../domain/tournament/formats';
 import { planLadderFor } from '../../../domain/tournament/ladder-form';
 import { planLayeredFor } from '../../../domain/tournament/layered-form';
+import { appFinalWins } from '../../../domain/tournament/finals-wins';
+import { sameMatchFormat } from '../../../domain/tournament/match-format';
 import { roundsBeforeBracket } from '../../../domain/tournament/pooling-rounds';
+import { matchFormatConfig, stageFormat } from '../../../domain/tournament/round-match-formats';
+import { newTournamentSetup } from '../../../domain/tournament/state-defaults';
 import type { PersistedSetup } from '../../../domain/tournament/types';
 
 /**
@@ -185,11 +189,32 @@ function layeredSuggestion(layered: Candidate, whyNot: string): Suggestion {
   return { logic: 'layered', typed: layered.typed, reason: `${whyNot}${long}` };
 }
 
+/** The stages of a suggested bracket's tournament: no losers rounds in either. */
+const SIMULATED_STAGES = ['pooling', 'bracket', 'semis', 'finals'] as const;
+
+const UNSIMULATED_FORMATS_NOTE =
+  'The simulations played one game a round and three in the Final, not these match formats.';
+
 /**
- * The suggestion for the form and the head count, or null: where nothing was simulated, and where the layered bracket is
- * refused. `form.gamesTarget` must be readable or empty.
+ * Whether the tournament of this form, generated with `logic`, plays match formats that were not simulated. The
+ * simulations played those of a new tournament's Setup: no Best of, no round of its own format, no uneven wins.
  */
-export function suggestedBracket(form: PersistedSetup, count: number): Suggestion | null {
+function playsUnsimulatedFormats(form: PersistedSetup, logic: AppWrittenLogic): boolean {
+  const played = matchFormatConfig(form, logic);
+  const simulated = matchFormatConfig(newTournamentSetup(), logic);
+  const format = getGameFormat(form.gameFormat);
+  const finalWins = format && appFinalWins(form, appRoomSize(format));
+  return (
+    SIMULATED_STAGES.some(
+      (stage) => !sameMatchFormat(stageFormat(stage, played), stageFormat(stage, simulated)),
+    ) ||
+    played.matchOverrides !== undefined ||
+    (finalWins?.ok === true && finalWins.wins !== null)
+  );
+}
+
+/** The bracket for the form and the head count, with why: `suggestedBracket` without its note on the match formats. */
+function bracketFor(form: PersistedSetup, count: number): Suggestion | null {
   const lengths = lengthsOf(form);
   const layeredOwn = lengths && figuresOf('layered', form, count);
   if (!lengths || !layeredOwn) return null;
@@ -205,4 +230,14 @@ export function suggestedBracket(form: PersistedSetup, count: number): Suggestio
   }
   const layered = candidateOf('layered', form, count, layeredOwn) ?? layeredOwn;
   return layeredSuggestion(layered, whyNotTheLadder(form, ladderOwn, ladder));
+}
+
+/**
+ * The suggestion for the form and the head count, or null: where nothing was simulated, and where the layered bracket is
+ * refused. `form.gamesTarget` must be readable or empty. With match formats that were not simulated the reason says so.
+ */
+export function suggestedBracket(form: PersistedSetup, count: number): Suggestion | null {
+  const suggestion = bracketFor(form, count);
+  if (!suggestion || !playsUnsimulatedFormats(form, suggestion.logic)) return suggestion;
+  return { ...suggestion, reason: `${suggestion.reason} ${UNSIMULATED_FORMATS_NOTE}` };
 }

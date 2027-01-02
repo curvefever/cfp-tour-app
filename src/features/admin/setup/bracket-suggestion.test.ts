@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { planLadderFor } from '../../../domain/tournament/ladder-form';
 import { planLayeredFor } from '../../../domain/tournament/layered-form';
+import { UNEVEN_WINS_ON } from '../../../domain/tournament/finals-wins';
 import { roundsBeforeBracket } from '../../../domain/tournament/pooling-rounds';
 import { newTournamentSetup } from '../../../domain/tournament/state-defaults';
 import type { GameFormatKey, PersistedSetup } from '../../../domain/tournament/types';
@@ -222,5 +223,54 @@ describe('where nothing was simulated', () => {
     ['rooms of five', 'team-2v2v2v2v2', {}],
   ])('suggests nothing: %s', (_name, gameFormat, setup) => {
     expect(suggestedBracket(formOf(gameFormat, setup), 31)).toBeNull();
+  });
+});
+
+describe('the note on match formats that were not simulated', () => {
+  const NOTE = 'The simulations played one game a round and three in the Final, not these match formats.';
+  const reasonOf = (gameFormat: GameFormatKey, count: number, setup: Partial<PersistedSetup> = {}) =>
+    suggestedBracket(formOf(gameFormat, setup), count)!.reason;
+
+  const OTHER_FORMATS: ReadonlyArray<readonly [string, Partial<PersistedSetup>]> = [
+    ['pooling rounds of 2 games', { poolingGames: '2' }],
+    ['bracket rounds Best of 3', { bracketBestOf: '3' }],
+    ['semi-finals of 2 games', { semisGames: '2' }],
+    ['a Final of 2 games', { finalsGames: '2' }],
+    ['a Final Best of 5', { finalsBestOf: '5' }],
+    ['one round override', { matchOverrides: 'Round 99: BO3' }],
+  ];
+
+  describe.each<[string, GameFormatKey, number]>([
+    ['ladder', 'ffa-individual', 37],
+    ['layered', 'team-2v2v2', 43],
+  ])('on a %s: %s at %i', (logic, gameFormat, count) => {
+    it('is not there for a new tournament', () => {
+      expect(suggestedBracket(formOf(gameFormat), count)?.logic).toBe(logic);
+      expect(reasonOf(gameFormat, count)).not.toContain(NOTE);
+    });
+
+    it.each(OTHER_FORMATS)('follows the reason with %s', (_what, setup) => {
+      expect(reasonOf(gameFormat, count, setup)).toBe(`${reasonOf(gameFormat, count)} ${NOTE}`);
+    });
+
+    it('is not there for a losers round format alone, which neither plays', () => {
+      expect(reasonOf(gameFormat, count, { losersBestOf: '3', losersGames: '2' })).not.toContain(NOTE);
+    });
+
+    it('is not there for uneven wins left in the form of a format that has none', () => {
+      expect(reasonOf(gameFormat, count, { finalsUnevenWins: UNEVEN_WINS_ON })).not.toContain(NOTE);
+    });
+  });
+
+  it('follows the reason with uneven wins at 1v1', () => {
+    const plain = reasonOf('individual-1v1', 43);
+    expect(plain).not.toContain(NOTE);
+    expect(reasonOf('individual-1v1', 43, { finalsUnevenWins: UNEVEN_WINS_ON })).toBe(`${plain} ${NOTE}`);
+  });
+
+  it('reads the formats of the suggested bracket, not of the schedule logic chosen', () => {
+    // A Custom bracket has no bracket rounds format of its own in Setup; the ladder suggested here plays it.
+    const setup = { scheduleLogic: 'waterfall-bracket', bracketBestOf: '3' } as const;
+    expect(reasonOf('ffa-individual', 37, setup)).toContain(NOTE);
   });
 });
