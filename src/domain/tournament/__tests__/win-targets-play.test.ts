@@ -20,7 +20,9 @@ import {
   playColumns,
   playDependency,
   pressed,
+  scoreRound,
 } from './dependency-play-fixtures';
+import { roundsInPlay } from '../round-columns';
 import { atEntry, firstBracketIndex, swiss, toSwissExit } from './swiss-source-fixtures';
 import { oneRoomState } from './test-fixtures';
 
@@ -502,6 +504,66 @@ describe('a graph edit after a finalist changed', () => {
       status: 'refused',
       reason: 'swap-closed',
     });
+  });
+});
+
+describe('a graph edit of a drawn uneven-wins round that is not the Final', () => {
+  const semis = (first: number, second: number) => `
+ROUNDS:
+A = 2
+B = 2
+C = 2 WINS
+D = 2
+Final = 2 FINAL
+
+ROUTES:
+Qual: 1-2->A, 3-4->B
+A: 1->C WINS ${first}, 2->D
+B: 1->C WINS ${second}, 2->D
+C: 1->Final
+D: 1->Final
+`;
+
+  /** C drawn with the winners of A and B, next to D; no score in either. */
+  const atC = () => {
+    const entry = atEntry(swiss(4, { gameFormat: 'individual-1v1', swissRoundsOverride: '2' }, semis(1, 2)));
+    return pressed(roundsInPlay(entry).reduce(scoreRound, entry));
+  };
+  const roundOfC = (state: TournamentState) => state.rounds[indexOf(state, 'C')];
+  const stampsOfC = (state: TournamentState) => stampsOf(state.assignments[indexOf(state, 'C')]);
+
+  it.each([
+    ['no score in it', (state: TournamentState) => state],
+    ['a score only in D', (state: TournamentState) => scoreRound(state, indexOf(state, 'D'))],
+  ])('changes 1 and 2 to 1 and 3 with %s', (_label, played) => {
+    const state = played(atC());
+    const upper = winnerOf(state, 'A');
+    const lower = winnerOf(state, 'B');
+    expect(stampsOfC(state)).toEqual({ [upper]: 1, [lower]: 2 });
+    const edited = saved(state, semis(1, 3));
+    expect(stampsOfC(edited)).toEqual({ [upper]: 1, [lower]: 3 });
+    expect(roundOfC(edited).numGames).toBe(3);
+  });
+
+  it('keeps its numbers once it has a score', () => {
+    const drawn = atC();
+    const state = scoreRound(drawn, indexOf(drawn, 'C'));
+    const before = structuredClone(state);
+    expect(applyWaterfallGraphEdit(state, semis(1, 3))).toEqual({
+      ok: false,
+      error:
+        'Can\'t save: a score has already been entered in "C", so its uneven wins can\'t change. Clear its scores first.',
+    });
+    expect(state).toStrictEqual(before);
+  });
+
+  it('gives a reserve the number of the round the swapped player came from', () => {
+    const state = atC();
+    const upper = winnerOf(state, 'A');
+    const swapped = swapIndividualResult(state, winnerOf(state, 'B'), 'Reserve');
+    expect(swapped.status).toBe('done');
+    if (swapped.status !== 'done') return;
+    expect(stampsOfC(saved(swapped.state, semis(1, 3)))).toEqual({ [upper]: 1, Reserve: 3 });
   });
 });
 
