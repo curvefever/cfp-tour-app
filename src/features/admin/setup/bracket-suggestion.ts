@@ -83,6 +83,13 @@ export function ladderFrom(lengths: LadderLengths, count: number): number {
 export const takesEnough = (inBracket: number, play: number): boolean =>
   Math.round((100 * inBracket) / play) >= MIN_LADDER_PERCENT;
 
+/**
+ * The rounds in all of a plan: those before the bracket, for the form it is planned with, and the bracket's own. The
+ * VERSIONS panel shows this number, and the suggestion is judged by it.
+ */
+export const roundsInAllOf = (form: PersistedSetup, count: number, bracketRounds: number): number =>
+  roundsBeforeBracket(form, count) + bracketRounds;
+
 interface Figures {
   inBracket: number;
   play: number;
@@ -104,17 +111,18 @@ const ROUNDS_FIELDS: Record<AppWrittenLogic, RoundsToType['field']> = {
 };
 
 function figuresOf(logic: AppWrittenLogic, form: PersistedSetup, count: number): Figures | null {
-  const before = roundsBeforeBracket(form, count);
   if (logic === 'ladder') {
     const planned = planLadderFor(form, count);
     if (!planned.ok) return null;
     const { inLadder, play, bracketRounds } = planned.plan;
-    return { inBracket: inLadder.value, play: play.value, roundsInAll: before + bracketRounds.value };
+    const roundsInAll = roundsInAllOf(form, count, bracketRounds.value);
+    return { inBracket: inLadder.value, play: play.value, roundsInAll };
   }
   const planned = planLayeredFor(form, count);
   if (!planned.ok) return null;
   const { inBracket, play, bracketRounds } = planned.plan;
-  return { inBracket: inBracket.value, play: play.value, roundsInAll: before + bracketRounds.value };
+  const roundsInAll = roundsInAllOf(form, count, bracketRounds.value);
+  return { inBracket: inBracket.value, play: play.value, roundsInAll };
 }
 
 /**

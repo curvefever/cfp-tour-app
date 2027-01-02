@@ -4,7 +4,7 @@ import { SCHEDULE_LOGIC_WORDS, unitLabelPluralLower } from '../../../domain/tour
 import { ladderGateRefusal, planLadderFor } from '../../../domain/tournament/ladder-form';
 import { layeredGateRefusal, planLayeredFor } from '../../../domain/tournament/layered-form';
 import type { PersistedSetup } from '../../../domain/tournament/types';
-import { suggestedBracket, type RoundsToType } from './bracket-suggestion';
+import { roundsInAllOf, suggestedBracket, type RoundsToType } from './bracket-suggestion';
 import { ladderFlags, ladderGridOf } from './ladder-summary';
 import { gridOf, layeredFlags } from './layered-summary';
 import { NOTHING_TO_PLAN } from './plan-summary-text';
@@ -21,6 +21,8 @@ interface VersionFigures {
   inBracket: number;
   outAtTable: number;
   games: number;
+  /** The rounds played before the bracket and the bracket's own. */
+  roundsInAll: number;
   /** The plan's flags, in the words of the bracket's own panel. */
   flags: string[];
   /** The units playing in each bracket round, in order. */
@@ -69,6 +71,7 @@ function layeredVersion(form: PersistedSetup, count: number): Planned {
     inBracket: plan.inBracket.value,
     outAtTable: plan.outAtTable,
     games: plan.games,
+    roundsInAll: roundsInAllOf(form, count, plan.bracketRounds.value),
     flags: layeredFlags(plan, roomSize, unitLabelPluralLower(form.gameFormat)),
     shape: gridOf(plan, firstRound).columns.map((column) =>
       sum(column.cells.flatMap((cell) => cell?.rooms.map((room) => room.seats) ?? [])),
@@ -85,6 +88,7 @@ function ladderVersion(form: PersistedSetup, count: number): Planned {
     inBracket: plan.inLadder.value,
     outAtTable: plan.outAtTable,
     games: plan.games,
+    roundsInAll: roundsInAllOf(form, count, plan.bracketRounds.value),
     flags: ladderFlags(plan, roomSize),
     shape: ladderGridOf(plan, firstRound).columns.map((column) =>
       sum(column.boxes.map((box) => box?.seats ?? 0)),

@@ -60,9 +60,21 @@ describe('the versions panel', () => {
     expect(
       [...document.querySelectorAll('[data-version]')].map((line) => line.getAttribute('data-version')),
     ).toEqual(['layered', 'ladder']);
-    expect(row('ladder').textContent).toContain('Ladderin usesuggested23in it5out at the table13games');
+    expect(row('ladder').textContent).toContain(
+      'Ladderin usesuggested10rounds in all23in it5out at the table13games',
+    );
     expect(within(row('ladder')).queryByRole('button')).toBeNull();
     expect(within(row('layered')).getByRole('button').textContent).toBe('Use this');
+  });
+
+  it('shows "rounds in all" on every planned line, and not on a refused one', () => {
+    show(53);
+    const planned = [...document.querySelectorAll<HTMLElement>('[data-version]')];
+    expect(planned.map((line) => within(line).getAllByText('rounds in all').length)).toEqual([1, 1, 1, 1]);
+    cleanup();
+    show(20);
+    expect(within(row('layered')).getByText('rounds in all')).toBeTruthy();
+    expect(within(row('ladder')).queryByText('rounds in all')).toBeNull();
   });
 
   it.each([

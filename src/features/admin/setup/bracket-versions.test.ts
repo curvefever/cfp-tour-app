@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { LADDER_SETUP } from '../../../domain/tournament/__tests__/ladder-test-support';
 import type { Setup } from '../../../domain/tournament/__tests__/test-fixtures';
-import { createDefaultSetup } from '../../../domain/tournament/state-defaults';
+import { createDefaultSetup, newTournamentSetup } from '../../../domain/tournament/state-defaults';
+import type { GameFormatKey, PersistedSetup } from '../../../domain/tournament/types';
 import { bracketVersions, type VersionLine } from './bracket-versions';
+import { setupAfterFormatChange, setupAfterPoolingChange } from './format-change-rules';
 import { ladderSummary } from './ladder-summary';
 import { layeredSummary } from './layered-summary';
 
@@ -339,5 +341,66 @@ describe('the suggested line', () => {
     expect(marked(53, { ladderRounds: '8' }).map((line) => [line.name, line.inUse])).toEqual([
       ['Ladder', true],
     ]);
+  });
+});
+
+describe('the rounds in all of each line', () => {
+  /** A new tournament's Setup after choosing the format, and the pooling phase where one is named. */
+  function newForm(gameFormat: GameFormatKey, poolingPhase?: PersistedSetup['poolingPhase']): PersistedSetup {
+    const chosen = setupAfterFormatChange(newTournamentSetup(), gameFormat);
+    return poolingPhase ? setupAfterPoolingChange(chosen, poolingPhase) : chosen;
+  }
+
+  /** "Layered bracket 8 · Ladder* 10": each line's rounds in all, the suggested one starred. */
+  function roundsOf(form: PersistedSetup, count: number): string {
+    const versions = bracketVersions(form, count);
+    if (versions?.kind !== 'ready') throw new Error(JSON.stringify(versions));
+    return versions.lines
+      .map((line) => {
+        const mark = line.suggestedBecause === undefined ? '' : '*';
+        return `${line.name}${mark} ${line.refused === null ? line.roundsInAll : line.refused}`;
+      })
+      .join(' · ');
+  }
+
+  const TABLE = [
+    ['FFA', 31, 'Layered bracket 8 · Ladder* 10'],
+    ['FFA', 37, 'Layered bracket 9 · Layered, 3 levels 10 · Ladder* 10'],
+    ['FFA', 53, 'Layered bracket 9 · Layered, 3 levels 10 · Ladder 13 · Ladder, 8 bracket rounds* 12'],
+  ] as const;
+
+  it.each(TABLE)('%s after a qualification table at %i', (_name, count, expected) => {
+    expect(roundsOf(newForm('ffa-individual'), count)).toBe(expected);
+  });
+
+  it.each<[GameFormatKey, PersistedSetup['poolingPhase'] | undefined, number, string]>([
+    ['team-2v2v2', undefined, 43, 'Layered bracket* 10 · Layered, 3 levels 10 · Ladder 14'],
+    ['team-2v2v2v2', undefined, 43, 'Layered bracket 10 · Ladder 13 · Ladder, 8 bracket rounds* 12'],
+    ['individual-1v1', 'swiss', 31, 'Layered bracket* 12 · Layered, 3 levels 14 · Ladder 17'],
+    [
+      'individual-1v1',
+      'swiss',
+      43,
+      'Layered bracket 13 · Layered, 7 bracket rounds* 12 · Layered, 3 levels 14 · Ladder 21',
+    ],
+    ['team-3v3', 'group-stage', 31, 'Layered bracket 10 · Ladder 16'],
+    ['ffa-individual', 'none', 37, 'Layered bracket 7 · Layered, 3 levels 8 · Ladder 8'],
+  ])('%s, pooling %s, at %i', (gameFormat, poolingPhase, count, expected) => {
+    expect(roundsOf(newForm(gameFormat, poolingPhase), count)).toBe(expected);
+  });
+
+  it('counts the "Qualification rounds" typed: 2v2v2 at 43 with 5 of them', () => {
+    const form = { ...newForm('team-2v2v2'), qualRoundsOverride: '5' };
+    expect(roundsOf(form, 43)).toBe('Layered bracket* 11 · Layered, 3 levels 11 · Ladder 15');
+  });
+
+  it('is on the suggested line what its sentence says it is: 1v1 at 80 after a Swiss', () => {
+    const versions = bracketVersions(newForm('individual-1v1', 'swiss'), 80);
+    const lines = versions?.kind === 'ready' ? versions.lines : [];
+    const suggested = lines.find((line) => line.suggestedBecause !== undefined);
+    if (!suggested || suggested.refused !== null) throw new Error(JSON.stringify(suggested));
+    expect(suggested.suggestedBecause).toContain(
+      `The layered bracket takes ${suggested.roundsInAll} rounds in all.`,
+    );
   });
 });

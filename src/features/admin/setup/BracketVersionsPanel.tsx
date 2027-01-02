@@ -25,7 +25,7 @@ function Shape({ players, most }: { players: number[]; most: number }) {
   return (
     <span
       aria-label={`Players per bracket round: ${players.join(', ')}`}
-      className='flex h-7 items-end gap-0.5'
+      className='col-span-full flex h-7 items-end gap-0.5 @2xl:col-span-1'
       role='img'
     >
       {players.map((count, index) => (
@@ -48,6 +48,7 @@ const gamesTone = (met: boolean | null): string | undefined => {
 function Figures({ line, most }: { line: PlannedLine; most: number }) {
   return (
     <>
+      <Figure caption='rounds in all' value={`${line.roundsInAll}`} />
       <Figure caption='in it' value={`${line.inBracket}`} />
       <Figure caption='out at the table' value={`${line.outAtTable}`} />
       <Figure caption='games' className={gamesTone(line.gamesMet)} value={line.gamesNote} />
@@ -58,7 +59,7 @@ function Figures({ line, most }: { line: PlannedLine; most: number }) {
 
 /**
  * One version: its name, its figures and "Use this". In a wide panel all in one row; in a narrow one the name and the
- * button, with the figures in a row under them.
+ * button, with the figures in a row under them and the bars in a row under those.
  */
 function VersionRow({ line, most, onUse }: { line: VersionLine; most: number; onUse: () => void }) {
   return (
@@ -74,11 +75,11 @@ function VersionRow({ line, most, onUse }: { line: VersionLine; most: number; on
           {line.suggestedBecause ? <Badge tone='success'>suggested</Badge> : null}
         </span>
         {line.refused === null ? (
-          <span className='order-last col-span-2 grid grid-cols-[2.5rem_5.5rem_5.5rem_minmax(0,1fr)] items-center gap-x-2 @2xl:order-none @2xl:col-span-1 @2xl:grid-cols-[3rem_6.5rem_6rem_6rem]'>
+          <span className='order-last col-span-2 grid grid-cols-[4.5rem_2.5rem_5.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 @2xl:order-none @2xl:col-span-1 @2xl:grid-cols-[4.5rem_3rem_6.5rem_6rem_6rem]'>
             <Figures line={line} most={most} />
           </span>
         ) : (
-          <span className='order-last col-span-2 text-sm text-warning @2xl:order-none @2xl:col-span-1 @2xl:w-[23rem]'>
+          <span className='order-last col-span-2 text-sm text-warning @2xl:order-none @2xl:col-span-1 @2xl:w-[28rem]'>
             {line.refused}
           </span>
         )}
