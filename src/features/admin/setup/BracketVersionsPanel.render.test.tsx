@@ -185,7 +185,9 @@ describe('the suggested bracket', () => {
   it('carries the badge and its reason under the line', () => {
     show(31, { scheduleLogic: 'layered' });
     expect(marked()).toEqual([row('ladder')]);
-    expect(within(row('ladder')).getByText(WHY).className).toContain('text-muted');
+    // The fixture's semi-finals and Final are of two games, which were not simulated: the reason says so.
+    const reason = `${WHY} The simulations played one game a round and three in the Final, not these match formats.`;
+    expect(within(row('ladder')).getByText(reason).className).toContain('text-muted');
     expect(within(row('layered')).queryByText(WHY)).toBeNull();
   });
 
