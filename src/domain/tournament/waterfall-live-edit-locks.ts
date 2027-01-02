@@ -7,6 +7,8 @@ import {
   usesDependencyPlay,
 } from './round-columns';
 import { matchFormatFields, sameRoundFormat } from './match-format';
+import { roundHasAnyScore } from './scoring';
+import { sameWinTargets } from './win-stamps';
 import { plainRoundName } from './round-name';
 import { routesTo } from './waterfall-steps';
 import type { OrderedWaterfallGraph, TournamentRound, TournamentState } from './types';
@@ -14,13 +16,41 @@ import { declaredWaterfallRooms } from './waterfall-bracket';
 
 /**
  * What a save of an edited waterfall graph may not change once the bracket has started: which rounds count as
- * started, the shape and match format of those rounds, the uneven wins of a drawn round, and a drawn round fed by a
- * round that is not done.
+ * started, the shape and match format of those rounds, the uneven wins of a drawn round once it has a score or is
+ * done, and a drawn round fed by a round that is not done.
  */
 
-/** A drawn round keeps the targets its units were stamped with: its sources are done, so a save can't ask for other ones. */
-export function winsTargetsRefusal(round: TournamentRound): string {
-  return `Can't save: "${round.customLabel}" has already been drawn, so its uneven wins can't change.`;
+function finishedFormatRefusal(round: TournamentRound): string {
+  return `Can't save: "${round.customLabel}" is finished, so its match format can't change.`;
+}
+
+/**
+ * Why a reached round can't take the win targets of the edit (other numbers, or a change from or to another format):
+ * it is finished, or a score is typed in it, which a new target could turn into another result. Null when it can, and
+ * when the targets are the same. Its seats are stamped again by the save (`restampedRounds`).
+ */
+export function winsTargetsRefusal(
+  state: TournamentState,
+  roundIndex: number,
+  spec: TournamentRound,
+): string | null {
+  const round = state.rounds[roundIndex];
+  if (sameWinTargets(round.winTargets, spec.winTargets)) return null;
+  if (isRoundDone(state, roundIndex)) return finishedFormatRefusal(round);
+  if (roundHasAnyScore(state, roundIndex, round)) {
+    return `Can't save: a score has already been entered in "${round.customLabel}", so its uneven wins can't change. Clear its scores first.`;
+  }
+  return null;
+}
+
+/** Why a reached round with anonymous games can't become a Best of N or a WINS round: both read games by the units' own names. */
+export function anonymousGamesRefusal(round: TournamentRound, spec: TournamentRound): string | null {
+  if (!round.anonymousGames?.length) return null;
+  const refusal = (format: string) =>
+    `Can't save: "${round.customLabel}" has anonymous games, which ${format} can't have.`;
+  if (spec.bestOf !== undefined && spec.bestOf !== round.bestOf) return refusal(`a Best of ${spec.bestOf}`);
+  if (spec.winTargets && !sameWinTargets(round.winTargets, spec.winTargets)) return refusal('uneven wins');
+  return null;
 }
 
 /** The rounds a save treats as already started. `drawn` are drawn (they keep their round and draw); `fixed` also holds the undrawn rounds of a column that has started, whose label and column stay. */
@@ -125,7 +155,7 @@ export function lockedShapeRefusal({
       isRoundDone(state, firstWaterfallIndex + index) &&
       !sameRoundFormat(oldRound, matchFormatFields(spec, finalsGames, finalsBestOf))
     ) {
-      return `Can't save: "${oldRound.customLabel}" is finished, so its match format can't change.`;
+      return finishedFormatRefusal(oldRound);
     }
   }
   return null;

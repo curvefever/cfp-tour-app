@@ -1,7 +1,8 @@
 import type { PendingBracketSeed, RoundAssignment, TournamentRound, WinTarget } from './types';
 
 /**
- * The wins a unit of a WINS round needs, stamped on its seat (`RoundAssignment.winsNeeded`) when the round is drawn:
+ * The wins a unit of a WINS round needs, stamped on its seat (`RoundAssignment.winsNeeded`) when the round is drawn,
+ * and again when a graph save changes the targets of a drawn round:
  * the target of the round the unit comes from (`PendingBracketSeed.from`, `TournamentRound.winTargets`). Seat order
  * and seeds play no part. A unit whose source matches no target (a pool that no longer fits the round) gets no stamp
  * and reads the round's larger target (`roomMatch`).
@@ -29,6 +30,20 @@ export function withWinsNeeded(
 ): RoundAssignment {
   const needed = wins?.get(entry.name);
   return needed === undefined ? entry : { ...entry, winsNeeded: needed };
+}
+
+/**
+ * The seat stamped again: its old wins needed are removed (the field left out), then it takes those of `holder`, the
+ * unit in the seat now (null once it has left).
+ */
+export function restamped(
+  entry: RoundAssignment,
+  wins: ReadonlyMap<string, number> | null,
+  holder: string | null,
+): RoundAssignment {
+  const { winsNeeded: _previous, ...seat } = entry;
+  const needed = holder === null ? undefined : wins?.get(holder);
+  return needed === undefined ? seat : { ...seat, winsNeeded: needed };
 }
 
 /** Whether two target lists name the same sources with the same wins, whatever their order. */

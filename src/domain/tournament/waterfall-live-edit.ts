@@ -19,12 +19,18 @@ import {
   withoutChangedBestDecisions,
 } from './waterfall-live-edit-exit';
 import {
+  anonymousGamesRefusal,
   lateFeederRefusal,
   lockedShapeRefusal,
   startedRounds,
   winsTargetsRefusal,
 } from './waterfall-live-edit-locks';
-import { changedLineUps, redrawRounds, withReplayedPools } from './waterfall-live-edit-replay';
+import {
+  changedLineUps,
+  redrawRounds,
+  restampedRounds,
+  withReplayedPools,
+} from './waterfall-live-edit-replay';
 import type { WaterfallParseResult } from './waterfall-parse-result';
 
 /**
@@ -48,12 +54,17 @@ function withBestOf(round: TournamentRound, best: TournamentRound['waterfallBest
   return best ? { ...rest, waterfallBest: best } : rest;
 }
 
-/** A reached round with the edited routing; one drawn short keeps its real shape and recounts the ranks it still sends on. */
+/** The round with the edited win targets, or without any (the field left out); equal targets keep the round's own list. */
+function withWinTargets(round: TournamentRound, targets: TournamentRound['winTargets']): TournamentRound {
+  if (sameWinTargets(round.winTargets, targets)) return round;
+  const { winTargets: _previous, ...rest } = round;
+  return targets ? { ...rest, winTargets: targets } : rest;
+}
+
+/** A reached round with the edited routing and win targets; one drawn short keeps its real shape and recounts the ranks it still sends on. */
 function rerouted(reachedRound: TournamentRound, spec: TournamentRound): TournamentRound {
-  const next = withBestOf(
-    { ...reachedRound, waterfallRoutes: spec.waterfallRoutes, advTotal: spec.advTotal },
-    spec.waterfallBest,
-  );
+  const routed = { ...reachedRound, waterfallRoutes: spec.waterfallRoutes, advTotal: spec.advTotal };
+  const next = withWinTargets(withBestOf(routed, spec.waterfallBest), spec.winTargets);
   if (!reachedRound.declaredRooms) return next;
   const fitted = fitWaterfallRound(next, reachedRound.players);
   return 'error' in fitted ? next : fitted;
@@ -172,10 +183,30 @@ interface BracketRounds {
   standingsRoutes: TournamentRound['standingsRoutes'];
   /** What the tournament gets: the reached rounds rerouted, the rest new. */
   newBracketRounds: TournamentRound[];
+  /** The reached rounds (indexes in the state) whose win targets the edit changes. */
+  retargeted: number[];
 }
 
-/** The bracket rounds of the edited graph, or why a drawn round can't take its new win targets. */
+/** The reached rounds whose win targets the edit changes, or why one of them can't take its new match format. */
+function retargetedRounds(
+  state: TournamentState,
+  base: EditBase,
+  materialized: TournamentRound[],
+): WaterfallParseResult<number[]> {
+  const retargeted: number[] = [];
+  for (const [index, round] of base.reached.entries()) {
+    const roundIndex = base.firstWaterfallIndex + index;
+    const spec = materialized[index];
+    const refusal = anonymousGamesRefusal(round, spec) ?? winsTargetsRefusal(state, roundIndex, spec);
+    if (refusal) return { ok: false, error: refusal };
+    if (!sameWinTargets(round.winTargets, spec.winTargets)) retargeted.push(roundIndex);
+  }
+  return { ok: true, value: retargeted };
+}
+
+/** The bracket rounds of the edited graph, or why a drawn round can't take its new match format. */
 function buildBracketRounds(
+  state: TournamentState,
   base: EditBase,
   graph: OrderedWaterfallGraph,
 ): WaterfallParseResult<BracketRounds> {
@@ -186,10 +217,8 @@ function buildBracketRounds(
     finalsGames,
     finalsBestOf,
   });
-  const winsChanged = reached.find(
-    (round, index) => !sameWinTargets(round.winTargets, materialized[index]?.winTargets),
-  );
-  if (winsChanged) return { ok: false, error: winsTargetsRefusal(winsChanged) };
+  const retargeted = retargetedRounds(state, base, materialized);
+  if (!retargeted.ok) return retargeted;
   const standingsRoutes = waterfallStandingsRoutes(graph, entryRound.roundNum);
   // Reached rounds keep their own round object (scores, numGames,
   // anonymousGames, ... untouched) -- only their routing and the advancement
@@ -201,7 +230,10 @@ function buildBracketRounds(
     return single;
   });
 
-  return { ok: true, value: { materialized, standingsRoutes, newBracketRounds } };
+  return {
+    ok: true,
+    value: { materialized, standingsRoutes, newBracketRounds, retargeted: retargeted.value },
+  };
 }
 
 /** In dependency play, why the new routing would feed a drawn round from one not done. Null when it doesn't. */
@@ -375,9 +407,9 @@ export function applyWaterfallGraphEdit(state: TournamentState, text: string): W
   });
   if (shapeRefusal) return { ok: false, error: shapeRefusal };
 
-  const built = buildBracketRounds(base, graph);
+  const built = buildBracketRounds(state, base, graph);
   if (!built.ok) return built;
-  const { materialized, standingsRoutes, newBracketRounds } = built.value;
+  const { materialized, standingsRoutes, newBracketRounds, retargeted } = built.value;
 
   const lateRefusal = dependencyLateFeederRefusal(state, newBracketRounds, firstWaterfallIndex, reached);
   if (lateRefusal) return { ok: false, error: lateRefusal };
@@ -406,7 +438,8 @@ export function applyWaterfallGraphEdit(state: TournamentState, text: string): W
   working = withStoredGraph(state, working, graph, text);
   const formatted = withEditedMatchFormats(working, materialized, reached, firstWaterfallIndex);
   if (!formatted.ok) return formatted;
-  working = formatted.value;
+  // Last: a drawn round whose wins changed has its seats stamped from the units' arrivals.
+  working = restampedRounds(formatted.value, retargeted, replayPools);
 
   const redrawnRound = redrawn.length
     ? redrawn.map((index) => working.rounds[index].customLabel).join(' + ')

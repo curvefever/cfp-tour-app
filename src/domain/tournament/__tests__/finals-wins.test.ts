@@ -7,11 +7,15 @@ import { acceptLayeredPlan } from '../layered-replan';
 import { roomMatch } from '../match-format';
 import { isFinalComplete } from '../rankings';
 import { roomFinishOrder } from '../room-results';
+import { qualTableKindOf } from '../qual-table-kind';
+import { rosterKeys } from '../roster';
+import { hasAppWrittenMark } from '../rule-versions';
 import { finalScoreKey } from '../scoring';
 import { createDefaultSetup, createDefaultTournamentState } from '../state-defaults';
 import { applyStageMatchEdit, stageMatchScope, UNEVEN_FINAL_REASON } from '../stage-match-edit';
 import { applyTournamentSettings, settingsFromForm } from '../tournament-settings';
 import type { TournamentState } from '../types';
+import { finalsMatchOf, serializeWaterfallDraft, waterfallDraftFromRounds } from '../waterfall-draft';
 import { applyHandGraphEdit } from '../waterfall-live-edit';
 import { indexOf, playColumns, playToBracketEntry } from './dependency-play-fixtures';
 import { playRound, players } from './layered-test-support';
@@ -182,6 +186,9 @@ describe.each([
     if (scope.kind !== 'stages') throw new Error(scope.kind);
     const finals = scope.stages.find((entry) => entry.stage === 'finals');
     expect(finals).toMatchObject({ locked: true, lockedReason: UNEVEN_FINAL_REASON });
+    expect(UNEVEN_FINAL_REASON).toBe(
+      'The Final plays uneven wins. To change them, use "Edit graph" under "Custom bracket graph".',
+    );
     expect(applyStageMatchEdit(state, { finals: { games: 3, bestOf: 5 } }).ok).toBe(false);
   });
 });
@@ -195,5 +202,35 @@ describe('the settings of uneven wins', () => {
       '2',
       '3',
     ]);
+  });
+});
+
+/** The graph text "Edit graph" opens with: built from the rounds, as the running Admin builds it. */
+const graphText = (state: TournamentState) =>
+  serializeWaterfallDraft(
+    waterfallDraftFromRounds(state.rounds, {
+      rankCount: rosterKeys(state.players).length,
+      finalsMatch: finalsMatchOf(state.gamemodeConfig.finalsGames, state.gamemodeConfig.finalsBestOf),
+      qualTable: qualTableKindOf(state),
+    }),
+  );
+
+describe.each([
+  ['layered', [9, 31, 43]],
+  ['ladder', [31, 37, 53]],
+] as const)('a graph edit of a drawn %s Final with uneven wins', (kind, counts) => {
+  it.each(counts)('changes the numbers at %i and makes it a Custom bracket', (count) => {
+    const { state, upper, lower } = atFinal(kind, count, TWO_AND_THREE);
+    const text = graphText(state)
+      .replace('1->Final WINS 2', '1->Final WINS 1')
+      .replace('1->Final WINS 3', '1->Final WINS 4');
+    const edited = applyHandGraphEdit(state, text);
+    expect(edited.ok ? '' : edited.error).toBe('');
+    if (!edited.ok) return;
+    expect(targetsOf(edited.state)).toEqual([1, 4]);
+    expect(edited.state.rounds[finalIndex(edited.state)].numGames).toBe(4);
+    expect(stampsOf(edited.state)).toEqual({ [upper]: 1, [lower]: 4 });
+    expect(hasAppWrittenMark(edited.state.gamemodeConfig)).toBe(false);
+    expect(edited.state.settings?.scheduleLogic).toBe('waterfall-bracket');
   });
 });

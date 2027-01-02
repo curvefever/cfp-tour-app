@@ -7,8 +7,10 @@ import { roomMatch, winsGameCount } from '../match-format';
 import { renameIndividualResult } from '../roster-edits';
 import { computeRankings, isFinalComplete } from '../rankings';
 import { parseMatchOverrides } from '../round-match-formats';
+import { flagFinalGameAnonymous } from '../score-edits';
 import { finalScoreKey, scoredMemberSlots, scoredTeamSize } from '../scoring';
 import type { RoundAssignment, TournamentRound, TournamentState } from '../types';
+import { swapIndividualResult } from '../unit-swaps';
 import { applyWaterfallGraphEdit } from '../waterfall-live-edit';
 import { goBack } from '../go-back';
 import {
@@ -338,21 +340,226 @@ describe('a live graph edit of a WINS Final', () => {
     if (!edited.ok) return;
     expect(edited.state.rounds[finalIndex(edited.state)].winTargets).toHaveLength(2);
   });
+});
 
-  it('refuses to change the targets of a Final that is drawn, and saves the unchanged graph', () => {
-    const state = toFinal(start(14, ONE_SCORE_PER_TEAM));
-    const refused = applyWaterfallGraphEdit(
-      state,
-      graph({ semiA: '1->Final WINS 2', semiB: '1->Final WINS 3' }),
-    );
-    expect(refused).toEqual({
-      ok: false,
-      error: 'Can\'t save: "Final" has already been drawn, so its uneven wins can\'t change.',
+const SCORED_FINAL =
+  'Can\'t save: a score has already been entered in "Final", so its uneven wins can\'t change. Clear its scores first.';
+
+/** The graph with the wins of the two finalists typed. */
+const typedWins = (upper: number, lower: number) =>
+  graph({ semiA: `1->Final WINS ${upper}`, semiB: `1->Final WINS ${lower}` });
+
+const finalOf = (state: TournamentState) => state.rounds[finalIndex(state)];
+const seatsOf = (state: TournamentState) => state.assignments[finalIndex(state)];
+const withoutStamps = (seats: RoundAssignment[]) => seats.map(({ winsNeeded: _wins, ...seat }) => seat);
+
+/** The saved graph's state; fails the test with the refusal when it is not saved. */
+function saved(state: TournamentState, text: string): TournamentState {
+  const edited = applyWaterfallGraphEdit(state, text);
+  expect(edited.ok ? '' : edited.error).toBe('');
+  return edited.ok ? edited.state : state;
+}
+
+const neededOf = (state: TournamentState) =>
+  Object.fromEntries(
+    roomMatch(state, finalIndex(state), 1)?.units.map((unit) => [unit.name, unit.needed]) ?? [],
+  );
+
+function expectStamps(state: TournamentState, upper: number, lower: number) {
+  const expected = { [winnerOf(state, 'Semi A')]: upper, [winnerOf(state, 'Semi B')]: lower };
+  expect(finalOf(state).winTargets?.map((target) => target.wins)).toEqual([upper, lower]);
+  expect(stampsOf(seatsOf(state))).toEqual(expected);
+  expect(neededOf(state)).toEqual(expected);
+}
+
+describe('a graph edit of a drawn Final with no score', () => {
+  it.each([13, 14, 15])('changes 1 and 2 to 1 and 3 after a Swiss of %i teams', (count) => {
+    const state = toFinal(start(count, ONE_SCORE_PER_TEAM));
+    const edited = saved(state, typedWins(1, 3));
+    expectStamps(edited, 1, 3);
+    expect(finalOf(edited).numGames).toBe(3);
+    expect(withoutStamps(seatsOf(edited))).toEqual(withoutStamps(seatsOf(state)));
+    const twice = scoreFinal(edited, [
+      [100, 300],
+      [100, 300],
+    ]);
+    expect(isFinalComplete(twice)).toBe(false);
+    const thrice = scoreFinal(edited, [
+      [100, 300],
+      [100, 300],
+      [100, 300],
+    ]);
+    expect(isFinalComplete(thrice)).toBe(true);
+    expect(computeRankings(thrice)?.finalists[0]).toMatchObject({
+      name: winnerOf(thrice, 'Semi B'),
+      rank: 1,
     });
-    const dropped = applyWaterfallGraphEdit(state, graph({ final: 'Final = 2 FINAL' }));
-    expect(dropped.ok).toBe(false);
-    const same = applyWaterfallGraphEdit(state, text);
-    expect(same.ok ? '' : same.error).toBe('');
+  });
+
+  const drawnOneThree = () => toFinal(start(14, ONE_SCORE_PER_TEAM, typedWins(1, 3)));
+
+  it.each([
+    [2, 2],
+    [3, 1],
+  ])('changes 1 and 3 to %i and %i, with the same number of games', (upper, lower) => {
+    const edited = saved(drawnOneThree(), typedWins(upper, lower));
+    expectStamps(edited, upper, lower);
+    expect(finalOf(edited).numGames).toBe(3);
+  });
+
+  it('leaves no trace of uneven wins when 1 and 3 become GAMES 3', () => {
+    const edited = saved(drawnOneThree(), graph({ final: 'Final = 2 FINAL GAMES 3' }));
+    expect('winTargets' in finalOf(edited)).toBe(false);
+    expect(finalOf(edited).numGames).toBe(3);
+    expect(seatsOf(edited).map((seat) => 'winsNeeded' in seat)).toEqual([false, false]);
+  });
+
+  it('changes to a Best of 3 and back', () => {
+    const drawn = toFinal(start(14, ONE_SCORE_PER_TEAM));
+    const bestOf = saved(drawn, graph({ final: 'Final = 2 FINAL BO3' }));
+    expect(finalOf(bestOf)).toMatchObject({ bestOf: 3, numGames: 3 });
+    expect('winTargets' in finalOf(bestOf)).toBe(false);
+    expect(seatsOf(bestOf)).toEqual(withoutStamps(seatsOf(drawn)));
+    const back = saved(bestOf, graph());
+    expectStamps(back, 1, 2);
+    expect('bestOf' in finalOf(back)).toBe(false);
+    expect(finalOf(back).numGames).toBe(2);
+  });
+
+  it('gives the same stamps in dependency play, and again after Previous and Next Round', () => {
+    const entry = atEntry(start(14, ONE_SCORE_PER_TEAM));
+    const columns = saved(playColumns(entry), typedWins(1, 3));
+    const dependency = saved(playDependency(entry, STRATEGIES['all at once']), typedWins(1, 3));
+    expect(stampsOf(seatsOf(dependency))).toEqual(stampsOf(seatsOf(columns)));
+    const again = pressed(goBack(dependency));
+    expect(stampsOf(seatsOf(again))).toEqual(stampsOf(seatsOf(columns)));
+    expect(finalOf(again).winTargets?.map((target) => target.wins)).toEqual([1, 3]);
+  });
+
+  it('draws the Final again with the new numbers when the routing sends another finalist', () => {
+    const state = toFinal(start(14, ONE_SCORE_PER_TEAM));
+    const [winner, loser] = roomFinishOrder(state, indexOf(state, 'Semi A'), 1);
+    const edited = applyWaterfallGraphEdit(
+      state,
+      graph({ semiA: '1->eliminated, 2->Final WINS 1', semiB: '1->Final WINS 3' }),
+    );
+    expect(edited.ok ? edited.redrawnRound : edited.error).toBe('Final');
+    if (!edited.ok) return;
+    expect(stampsOf(seatsOf(edited.state))).toEqual({
+      [loser]: 1,
+      [winnerOf(edited.state, 'Semi B')]: 3,
+    });
+    expect(stampsOf(seatsOf(edited.state))).not.toHaveProperty(winner);
+  });
+
+  it('leaves the rounds and the seats as they are when the graph is saved unchanged', () => {
+    const state = toFinal(start(14, ONE_SCORE_PER_TEAM));
+    const edited = saved(state, graph());
+    expect(edited.rounds).toStrictEqual(state.rounds);
+    expect(edited.assignments).toStrictEqual(state.assignments);
+  });
+});
+
+describe('a graph edit of a drawn Final with a qualifier in it', () => {
+  const qualFinal = (qual: number, semi: number) => `
+ROUNDS:
+Semi = 2
+Final = 2 FINAL WINS
+
+ROUTES:
+Qual: 1->Final WINS ${qual}, 2-3->Semi
+Semi: 1->Final WINS ${semi}
+`;
+
+  it('changes the qualifier’s number and the semi-final winner’s', () => {
+    const drawn = playColumns(
+      atEntry(swiss(9, { gameFormat: 'individual-1v1', swissRoundsOverride: '3' }, qualFinal(1, 2))),
+    );
+    const winner = winnerOf(drawn, 'Semi');
+    const qualifier = seatsOf(drawn).find((seat) => seat.name !== winner)?.name as string;
+    const edited = saved(drawn, qualFinal(3, 1));
+    expect(stampsOf(seatsOf(edited))).toEqual({ [qualifier]: 3, [winner]: 1 });
+    expect(finalOf(edited).numGames).toBe(3);
+  });
+});
+
+describe('a graph edit after a finalist changed', () => {
+  const drawn = () => toFinal(swiss(14, { gameFormat: 'individual-1v1', swissRoundsOverride: '5' }, graph()));
+
+  it('stamps a renamed finalist by the round it came from', () => {
+    const state = drawn();
+    const upper = winnerOf(state, 'Semi A');
+    const lower = winnerOf(state, 'Semi B');
+    const renamed = renameIndividualResult(state, upper, 'Zed');
+    expect(renamed.status).toBe('done');
+    if (renamed.status !== 'done') return;
+    expect(stampsOf(seatsOf(saved(renamed.state, typedWins(1, 3))))).toEqual({ Zed: 1, [lower]: 3 });
+  });
+
+  it('is never after a swap: the app allows none once the Final is drawn', () => {
+    const state = drawn();
+    expect(swapIndividualResult(state, winnerOf(state, 'Semi B'), 'Reserve')).toMatchObject({
+      status: 'refused',
+      reason: 'swap-closed',
+    });
+  });
+});
+
+describe('a graph edit refused for a reached round’s uneven wins', () => {
+  it('keeps them once a game is scored, and takes them after the scores are cleared', () => {
+    const state = scoreFinal(toFinal(start(14, ONE_SCORE_PER_TEAM)), [[100, 300]]);
+    const before = structuredClone(state);
+    for (const text of [typedWins(1, 3), typedWins(2, 1), graph({ final: 'Final = 2 FINAL GAMES 2' })]) {
+      expect(applyWaterfallGraphEdit(state, text)).toEqual({ ok: false, error: SCORED_FINAL });
+    }
+    expect(state).toStrictEqual(before);
+    saved(state, graph());
+    expectStamps(saved({ ...state, finalScores: {} }, typedWins(1, 3)), 1, 3);
+  });
+
+  it('keeps those of a finished round that is not the Final', () => {
+    const semis = (first: number, second: number) => `
+ROUNDS:
+A = 2
+B = 2
+C = 2 WINS
+D = 2
+Final = 2 FINAL
+
+ROUTES:
+Qual: 1-2->A, 3-4->B, 5-6->D
+A: 1->C WINS ${first}
+B: 1->C WINS ${second}
+C: 1->Final
+D: 1->Final
+`;
+    const state = toFinal(swiss(9, { gameFormat: 'individual-1v1', swissRoundsOverride: '3' }, semis(1, 2)));
+    // 2 and 1 take as many games as 1 and 2, 1 and 3 one more.
+    for (const text of [semis(2, 1), semis(1, 3)]) {
+      expect(applyWaterfallGraphEdit(state, text)).toEqual({
+        ok: false,
+        error: 'Can\'t save: "C" is finished, so its match format can\'t change.',
+      });
+    }
+    saved(state, semis(1, 2));
+  });
+
+  it('keeps a Final with anonymous games off uneven wins and off a Best of 3', () => {
+    const games = graph({ final: 'Final = 2 FINAL GAMES 3' });
+    const state = flagFinalGameAnonymous(
+      toFinal(swiss(14, { gameFormat: 'individual-1v1', swissRoundsOverride: '5' }, games)),
+      1,
+    );
+    expect(finalOf(state).anonymousGames).toEqual([1]);
+    const refusal = (format: string) => ({
+      ok: false,
+      error: `Can't save: "Final" has anonymous games, which ${format} can't have.`,
+    });
+    expect(applyWaterfallGraphEdit(state, graph())).toEqual(refusal('uneven wins'));
+    expect(applyWaterfallGraphEdit(state, graph({ final: 'Final = 2 FINAL BO3' }))).toEqual(
+      refusal('a Best of 3'),
+    );
+    saved(state, games);
   });
 });
 

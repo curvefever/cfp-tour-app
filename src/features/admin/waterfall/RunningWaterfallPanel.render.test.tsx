@@ -4,11 +4,24 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computeQualificationStandings } from '../../../domain/tournament/advancement';
-import { indexOf, playToBracketEntry } from '../../../domain/tournament/__tests__/dependency-play-fixtures';
+import {
+  indexOf,
+  playColumns,
+  playToBracketEntry,
+} from '../../../domain/tournament/__tests__/dependency-play-fixtures';
 import { loadStored } from '../../../domain/tournament/__tests__/old-tournaments-pins';
 import { pressNextRound } from '../../../domain/tournament/__tests__/play-through';
-import { ALL_ROUTED_GRAPHS, buildQualWaterfall } from '../../../domain/tournament/__tests__/qual-waterfall';
-import { generatedState, rosterFor, testRuntime } from '../../../domain/tournament/__tests__/test-fixtures';
+import {
+  ALL_ROUTED_GRAPHS,
+  buildQualWaterfall,
+  withoutDependencyPlay,
+} from '../../../domain/tournament/__tests__/qual-waterfall';
+import {
+  generatedState,
+  rosterFor,
+  startedState,
+  testRuntime,
+} from '../../../domain/tournament/__tests__/test-fixtures';
 import { generateTournament } from '../../../domain/tournament/generation';
 import { scoreKeysForPosition } from '../../../domain/tournament/scoring';
 import { createDefaultSetup, createDefaultTournamentState } from '../../../domain/tournament/state-defaults';
@@ -242,5 +255,42 @@ describe('what Edit graph says a save does to the bracket', () => {
     open(entered('1-8->X, 9-16->Y'));
     press('Edit graph');
     expect(screen.queryByText(/Saving here makes this a Custom bracket/)).toBeNull();
+  });
+});
+
+/** A bracket the app writes, 31 players, uneven wins in the Final, played until the Final is drawn. */
+function finalDrawn(scheduleLogic: 'layered' | 'ladder'): TournamentState {
+  const form = createDefaultSetup({
+    scheduleLogic,
+    gameFormat: 'individual-1v1',
+    poolingPhase: 'qual-table',
+    finalsUnevenWins: 'yes',
+  });
+  const generated = generateTournament(
+    createDefaultTournamentState({ confirmedCount: 31, players: rosterFor(form.gameFormat, 31) }),
+    form,
+    testRuntime(),
+  );
+  return playColumns(playToBracketEntry(withoutDependencyPlay(startedState(generated))));
+}
+
+describe('the uneven wins of a drawn Final', () => {
+  it.each(['layered', 'ladder'] as const)('are changed in the graph panel of a %s bracket', (kind) => {
+    const state = open(finalDrawn(kind));
+    expect(screen.getByText('Custom bracket graph')).toBeTruthy();
+
+    press('Edit graph');
+    press(/^Semi-Final B/);
+    fireEvent.change(screen.getByLabelText('Wins needed in Final, from Semi-Final B'), {
+      target: { value: '3' },
+    });
+    press('Save');
+
+    expect(screen.getByText('Graph saved.')).toBeTruthy();
+    const saved = app.updateState.mock.calls[0][0] as TournamentState;
+    const final = saved.rounds.findIndex((round) => round.isFinal);
+    expect(saved.rounds[final].winTargets?.map((target) => target.wins)).toEqual([1, 3]);
+    expect(saved.assignments[final].map((seat) => seat.winsNeeded).sort()).toEqual([1, 3]);
+    expect(state.assignments[final].map((seat) => seat.winsNeeded).sort()).toEqual([1, 2]);
   });
 });

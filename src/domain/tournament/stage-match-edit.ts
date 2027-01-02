@@ -43,7 +43,8 @@ export interface StageMatchEntry extends MatchFormat {
 }
 
 /** The reason the live panel gives for the Final's stage when the Final plays uneven wins. */
-export const UNEVEN_FINAL_REASON = 'The Final plays uneven wins.';
+export const UNEVEN_FINAL_REASON =
+  'The Final plays uneven wins. To change them, use "Edit graph" under "Custom bracket graph".';
 
 /** A round not finished yet, with the override it has. */
 export interface RoundMatchEntry {

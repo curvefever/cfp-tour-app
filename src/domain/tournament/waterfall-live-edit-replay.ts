@@ -6,11 +6,13 @@ import { roundHasAnyScore } from './scoring';
 import { seedRoundFromPendingPool } from './round-advance-tools';
 import type { PendingBracketSeed, TournamentState } from './types';
 import { fitWaterfallRound } from './waterfall-bracket';
+import { restamped, winsNeededByName } from './win-stamps';
 import type { WaterfallParseResult } from './waterfall-parse-result';
 
 /**
  * The replay of the advances a save of an edited waterfall graph repeats under the new routing: which line-ups it
- * changes, the pools it leaves for the rounds not drawn, and the re-draw of the rounds in play whose line-up changed.
+ * changes, the pools it leaves for the rounds not drawn, the re-draw of the rounds in play whose line-up changed, and
+ * the stamps of the drawn rounds whose win targets changed.
  */
 
 /**
@@ -50,6 +52,26 @@ export function redrawRounds(
     if (failure) return { error: failure.message };
   }
   return { state: working };
+}
+
+/**
+ * The drawn rounds at `indices` with their seats stamped again from the replayed pools, which hold each unit's
+ * arrival with the round it came from. A seat is found in its pool by the unit holding it now; one with no arrival (the
+ * unit has left) gets no stamp, as at a normal draw.
+ */
+export function restampedRounds(
+  state: TournamentState,
+  indices: number[],
+  replayPools: Map<number, PendingBracketSeed[]>,
+): TournamentState {
+  if (indices.length === 0) return state;
+  const roster = new Set(rosterKeys(state.players));
+  const assignments = state.assignments.map((seats, index) => {
+    if (!indices.includes(index)) return seats;
+    const wins = winsNeededByName(state.rounds[index], replayPools.get(index) ?? []);
+    return seats.map((seat) => restamped(seat, wins, currentUnit(state, roster, seat.name)));
+  });
+  return { ...state, assignments };
 }
 
 /** The advances the replay of a save repeats: the rounds before the column in play, or in dependency play the set of rounds done. */
