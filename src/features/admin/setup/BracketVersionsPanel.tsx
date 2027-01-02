@@ -25,7 +25,7 @@ function Shape({ players, most }: { players: number[]; most: number }) {
   return (
     <span
       aria-label={`Players per bracket round: ${players.join(', ')}`}
-      className='col-span-full flex h-7 items-end gap-0.5 @2xl:col-span-1'
+      className='col-span-full flex h-7 items-end gap-0.5 @min-[53rem]:col-span-1'
       role='img'
     >
       {players.map((count, index) => (
@@ -68,18 +68,18 @@ function VersionRow({ line, most, onUse }: { line: VersionLine; most: number; on
       data-levels={line.typed?.field === 'layeredLevels' ? line.typed.value : undefined}
       data-version={line.logic}
     >
-      <div className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 @2xl:grid-cols-[minmax(0,1fr)_auto_5.5rem]'>
+      <div className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 @min-[53rem]:grid-cols-[minmax(0,1fr)_auto_5.5rem]'>
         <span className='flex flex-wrap items-center gap-2 text-sm font-semibold'>
           {line.name}
           {line.inUse ? <Badge tone='primary'>in use</Badge> : null}
           {line.suggestedBecause ? <Badge tone='success'>suggested</Badge> : null}
         </span>
         {line.refused === null ? (
-          <span className='order-last col-span-2 grid grid-cols-[4.5rem_2.5rem_5.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 @2xl:order-none @2xl:col-span-1 @2xl:grid-cols-[4.5rem_3rem_6.5rem_6rem_6rem]'>
+          <span className='order-last col-span-2 grid grid-cols-[4.5rem_2.5rem_5.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 @min-[53rem]:order-none @min-[53rem]:col-span-1 @min-[53rem]:grid-cols-[4.5rem_3rem_6.5rem_6rem_6rem]'>
             <Figures line={line} most={most} />
           </span>
         ) : (
-          <span className='order-last col-span-2 text-sm text-warning @2xl:order-none @2xl:col-span-1 @2xl:w-[28rem]'>
+          <span className='order-last col-span-2 text-sm text-warning @min-[53rem]:order-none @min-[53rem]:col-span-1 @min-[53rem]:w-[28rem]'>
             {line.refused}
           </span>
         )}
